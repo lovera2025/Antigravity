@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show Rect, Size;
+import 'dart:ui' show Offset, Rect, Size;
 
 import '../../plano/modelo/armado_salon.dart';
 import 'camino_a_la_mesa.dart';
@@ -103,6 +103,37 @@ class CuadroDelSalon {
   /// Lo que ocupa el dibujo del salón: el panel sin su relleno.
   Rect get salon => panel.deflate(relleno);
 
+  /// Hasta dónde llega el fondo del plano detrás del panel, para que **no se vea el
+  /// fondo de la apariencia alrededor del salón** (el usuario, 28-nov-2026, mirando la
+  /// tele parada: "el plano no ocupa toda la parte de abajo y se ve el fondo de
+  /// atrás"; acostada ya era así desde el 12-nov).
+  ///
+  /// - Acostada: toda la pantalla. Lo de la espera va sobre su cartel.
+  /// - Parada con el cuadro adentro del salón (la pista, un hueco): el salón va pegado
+  ///   abajo, y el fondo del plano, de su borde de arriba hasta abajo. Arriba queda la
+  ///   apariencia.
+  /// - Con el cuadro en una franja: del panel hasta los tres bordes donde no está el
+  ///   cuadro. Con las frases arriba (lo de siempre en una tele parada), del borde de
+  ///   arriba del panel hasta abajo, de costado a costado. La franja queda con el fondo
+  ///   de la apariencia.
+  Rect banda(Size pantalla, {required bool acostada}) {
+    final todo = Offset.zero & pantalla;
+    if (acostada) return todo;
+    if (lugar == LugarDelCuadro.pista || lugar == LugarDelCuadro.hueco) {
+      return Rect.fromLTRB(0, panel.top, pantalla.width, pantalla.height);
+    }
+    if (cuadro.bottom <= panel.top + 0.5) {
+      return Rect.fromLTRB(0, panel.top, pantalla.width, pantalla.height);
+    }
+    if (cuadro.top >= panel.bottom - 0.5) {
+      return Rect.fromLTRB(0, 0, pantalla.width, panel.bottom);
+    }
+    if (cuadro.right <= panel.left + 0.5) {
+      return Rect.fromLTRB(panel.left, 0, pantalla.width, pantalla.height);
+    }
+    return Rect.fromLTRB(0, 0, panel.right, pantalla.height);
+  }
+
   // Todo en unidades de la escena (`u`, un 27avo del ancho de una pantalla
   // vertical): así se ve igual en la tele, en Recepción y en Personalizar.
 
@@ -184,6 +215,10 @@ class CuadroDelSalon {
       relleno: relleno,
       holgura: u * holguraEnU,
       separacion: u * separacionEnU,
+      // Parada, con el cuadro adentro del salón, el salón va pegado abajo: el fondo
+      // del plano baja desde ahí hasta el borde ([banda]) y arriba queda la
+      // apariencia (28-nov-2026).
+      pegadoAbajo: !(pantalla.width > pantalla.height * 1.2),
     );
 
     if (elegido == LugarElegido.pista) {
@@ -382,6 +417,10 @@ class _Calculo {
   final double holgura;
   final double separacion;
 
+  /// Con el cuadro adentro del salón (la pista, un hueco), el salón pegado abajo en
+  /// vez de al medio: en una pantalla parada.
+  final bool pegadoAbajo;
+
   _Calculo({
     required this.armado,
     required this.hoja,
@@ -393,6 +432,7 @@ class _Calculo {
     required this.relleno,
     required this.holgura,
     required this.separacion,
+    required this.pegadoAbajo,
   });
 
   /// Cuánto se puede agrandar lo mínimo adentro de [r]: 1 o más, entra.
@@ -449,7 +489,7 @@ class _Calculo {
     ];
     if (pistas.isEmpty) return null;
     pistas.sort((a, b) => (b.ancho * b.alto).compareTo(a.ancho * a.alto));
-    final salon = encajar(area);
+    final salon = encajar(area, ay: pegadoAbajo ? 1 : 0);
     final cuadro = aPantalla(pistas.first, salon).deflate(holgura);
     if (cuadro.width <= 0 || cuadro.height <= 0) return null;
     if (minimoAlcanza &&
@@ -463,7 +503,7 @@ class _Calculo {
   /// En el hueco más grande entre las mesas, con el salón al medio. Null si no
   /// entra lo mínimo.
   CuadroDelSalon? enElHueco() {
-    final salon = encajar(area);
+    final salon = encajar(area, ay: pegadoAbajo ? 1 : 0);
     final s = salon.width / caja.ancho;
     final hueco = CuadroDelSalon.huecoMasGrande(
       armado,

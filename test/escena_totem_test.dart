@@ -362,10 +362,10 @@ void main() {
     final salon = ArmadosPredefinidos.normal2aPagina3();
     final familia = [filaDe('perez'), filaDe('perez', 1), filaDe('perez', 2)];
     double uDe(Size s) => math.min(s.width, s.height * 9 / 16) / 27;
-    // Acostada, el salón va recortado a lo dibujado (28-nov-2026).
+    // El salón va recortado a lo dibujado, acostada y parada (28-nov-2026).
     CuadroDelSalon cuadroDe(Size s, {TotemConfig cfg = _masivo}) =>
         CuadroDelSalon.para(
-          EscenaTotem.acostada(s) ? SalonALoAncho.recortar(salon) : salon,
+          SalonALoAncho.recortar(salon),
           pantalla: s,
           u: uDe(s),
           elegido: LugarElegido.deClave(cfg.llegadaLugar),
@@ -404,15 +404,21 @@ void main() {
           }
           final c = cuadroDe(tamano);
           expect(tester.getRect(find.byType(PanelPlano)), c.panel);
-          // En una tele acostada el fondo del salón llega a los cuatro bordes
-          // (pedido del usuario, 12-nov-2026); parada, no hay nada debajo del
-          // panel. El dibujo no se mueve en ninguna de las dos.
-          final completo = find.byKey(const Key('salon_a_pantalla_completa'));
-          if (tamano.width > tamano.height * 1.2) {
-            expect(tester.getRect(completo), Offset.zero & tamano,
-                reason: 'acostada');
+          // El fondo del salón llega a los bordes: acostada, a los cuatro
+          // (pedido del usuario, 12-nov-2026); parada, del salón hasta abajo y
+          // de costado a costado, sin el fondo de la apariencia alrededor
+          // (28-nov). El dibujo no se mueve en ninguna de las dos.
+          final hastaLosBordes = find.byKey(const Key('salon_hasta_los_bordes'));
+          final banda = tester.getRect(hastaLosBordes);
+          expect(banda, c.banda(tamano, acostada: EscenaTotem.acostada(tamano)));
+          if (EscenaTotem.acostada(tamano)) {
+            expect(banda, Offset.zero & tamano, reason: 'acostada');
           } else {
-            expect(completo, findsNothing, reason: 'parada');
+            expect(banda.left, 0, reason: 'parada, de costado a costado');
+            expect(banda.right, tamano.width, reason: 'parada, de costado a costado');
+            expect(banda.bottom, tamano.height, reason: 'parada, hasta abajo');
+            expect(banda.top, lessThanOrEqualTo(c.panel.top + 0.5),
+                reason: 'parada, desde el salón');
           }
           // Adentro del salón (la pista) va resumido: el título entero.
           final enElSalon = c.lugar == LugarDelCuadro.pista ||
@@ -516,7 +522,7 @@ void main() {
     // el salón se dibuja recortado a lo que tiene y más grande; parada, el de
     // siempre. El camino va adentro del recorte.
     testWidgets('acostada, el salón recortado a lo dibujado y más grande; '
-        'parada, el de siempre', (tester) async {
+        'parada, también recortado y del mismo ancho', (tester) async {
       const acostada = Size(1920, 1080);
       await _montar(
         tester,
@@ -569,13 +575,19 @@ void main() {
         ),
         tamano: parada,
       );
-      expect(
-        identical(tester.widget<VistaPlano>(find.byType(VistaPlano)).armado, salon),
-        isTrue,
-        reason: 'parada, el salón de siempre',
-      );
-      expect(tester.getRect(find.byType(PanelPlano)),
-          CuadroDelSalon.para(salon, pantalla: parada, u: uDe(parada))!.panel);
+      final enParada = tester.widget<VistaPlano>(find.byType(VistaPlano));
+      expect(enParada.armado.hoja(enParada.hoja)!.caja, recorte,
+          reason: 'parada, también recortado (28-nov: "horizontal y vertical '
+              'deben verse bien")');
+      expect(tester.getRect(find.byType(PanelPlano)), cuadroDe(parada).panel);
+      final sinRecortarParada =
+          CuadroDelSalon.para(salon, pantalla: parada, u: uDe(parada))!;
+      expect(cuadroDe(parada).radioPx,
+          greaterThanOrEqualTo(sinRecortarParada.radioPx - 0.01),
+          reason: 'parada, nunca más chico');
+      expect(cuadroDe(parada).panel.height,
+          lessThan(sinRecortarParada.panel.height),
+          reason: 'parada, sin la franja vacía del playón: más lugar arriba');
     });
 
     testWidgets('acostada, el salón no se mueve entre la espera y la llegada',
@@ -606,6 +618,50 @@ void main() {
       expect(tester.getRect(find.byType(PanelPlano)), enLaEspera);
       final vista = tester.widget<VistaPlano>(find.byType(VistaPlano));
       expect(vista.armado.hoja(vista.hoja)!.caja, cajaEnLaEspera);
+    });
+
+    // Parada, el fondo del plano baja hasta el borde (28-nov-2026): lo de abajo
+    // ("N más en camino") va oscuro sobre lo claro, y las frases de arriba, que
+    // quedan sobre la apariencia, sin el cartel.
+    for (final MapEntry(key: nombre, value: tamano) in {
+      'parada': const Size(1080, 1920),
+      'acostada': const Size(1920, 1080),
+    }.entries) {
+      testWidgets('$nombre: "N más en camino" se lee sobre el fondo del plano', (tester) async {
+        await _montar(
+          tester,
+          EscenaTotem(
+            estilo: EstiloTotem.neon,
+            cfg: _masivo,
+            quieta: true,
+            enCamino: 2,
+            llegada: _llegada(familia),
+            plano: salon,
+          ),
+          tamano: tamano,
+        );
+        final color = tester.widget<Text>(find.text('2 más en camino')).style!.color!;
+        expect(color.computeLuminance(), lessThan(0.3), reason: 'oscuro sobre el fondo claro del plano');
+      });
+    }
+
+    testWidgets('parada: las frases de arriba, sin cartel; acostada (en la pista), con', (tester) async {
+      bool conCartel(Finder f) => tester
+          .widgetList<DecoratedBox>(find.ancestor(of: f, matching: find.byType(DecoratedBox)))
+          .any((d) => d.decoration is BoxDecoration && (d.decoration as BoxDecoration).color == const Color(0xFF121218));
+      await _montar(
+        tester,
+        EscenaTotem(estilo: EstiloTotem.neon, cfg: _masivo, quieta: true, plano: salon),
+        tamano: const Size(1080, 1920),
+      );
+      expect(cuadroDe(const Size(1080, 1920)).lugar, LugarDelCuadro.franjaLibre);
+      expect(conCartel(find.text('PROMOCIÓN')), isFalse, reason: 'parada, sobre la apariencia');
+      await _montar(
+        tester,
+        EscenaTotem(estilo: EstiloTotem.neon, cfg: _masivo, quieta: true, plano: salon),
+        tamano: const Size(1920, 1080),
+      );
+      expect(conCartel(find.text('PROMOCIÓN 2026')), isTrue, reason: 'acostada, en la pista');
     });
 
     testWidgets('el lugar que elige el jefe manda', (tester) async {

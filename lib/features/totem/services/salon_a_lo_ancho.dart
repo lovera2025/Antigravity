@@ -17,9 +17,10 @@ import 'camino_a_la_mesa.dart';
 /// El recorte nunca es más grande que la hoja. Sin mesas en una hoja, esa hoja
 /// queda como estaba.
 ///
-/// Lo usa [EscenaTotem] solo con la pantalla acostada: parada, el salón ya
-/// ocupa todo el ancho. El camino a la mesa se busca sobre el salón recortado,
-/// así nunca pasa por donde no se ve.
+/// Lo usa [EscenaTotem] acostada y parada (28-nov: "horizontal y vertical deben
+/// verse bien"): parada el salón ya ocupa todo el ancho, y el recorte saca la
+/// franja vacía del playón y le deja ese lugar al nombre y las frases. El camino a
+/// la mesa se busca sobre el salón recortado, así nunca pasa por donde no se ve.
 ///
 /// Sin pantalla ni base: solo cuentas, en coordenadas del plano.
 class SalonALoAncho {

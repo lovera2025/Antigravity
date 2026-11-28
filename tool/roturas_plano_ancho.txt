@@ -1,14 +1,8 @@
-A1 acostada, el salón sin recortar (como antes)
+A1 sin el recorte (acostada y parada, el salón con el playón vacío)
 lib/features/totem/estilos/escena_totem.dart
 test/escena_totem_test.dart
-    if (!EscenaTotem.acostada(pantalla)) return plano;
-    return plano;
----
-A2 parada, también recortado
-lib/features/totem/estilos/escena_totem.dart
-test/escena_totem_test.dart
-    if (!EscenaTotem.acostada(pantalla)) return plano;
-    if (false) return plano;
+      _recortado = SalonALoAncho.recortar(plano);
+      _recortado = plano;
 ---
 A4 el cuadro calculado con el salón sin recortar (el panel no coincide con el dibujo)
 lib/features/totem/estilos/escena_totem.dart
@@ -63,4 +57,40 @@ lib/features/totem/estilos/escena_totem.dart
 test/escena_totem_test.dart
     if (!identical(_recortadoDe, plano) || _recortado == null) {
     if (true) {
+---
+B1 parada, el fondo del plano solo detrás del panel (se ve la apariencia abajo)
+lib/features/totem/services/cuadro_del_salon.dart
+test/cuadro_del_salon_test.dart test/escena_totem_test.dart
+    if (cuadro.bottom <= panel.top + 0.5) {
+    if (cuadro.bottom <= panel.top + 0.5) return panel;    if (false) {
+---
+B2 parada con la pista, todo claro (sin la apariencia arriba)
+lib/features/totem/services/cuadro_del_salon.dart
+test/cuadro_del_salon_test.dart
+      return Rect.fromLTRB(0, panel.top, pantalla.width, pantalla.height);
+      return todo;
+---
+B3 parada con la pista, el salón al medio
+lib/features/totem/services/cuadro_del_salon.dart
+test/cuadro_del_salon_test.dart
+      pegadoAbajo: !(pantalla.width > pantalla.height * 1.2),
+      pegadoAbajo: false,
+---
+B4 parada, "N más en camino" blanco sobre el fondo claro del plano
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+                                            alto - 0.5 &&
+                                            alto - 0.5 && datos.apaisado &&
+---
+B5 parada, las frases de arriba con cartel aunque estén sobre la apariencia
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+    final franjaSobreElSalon = banda.contains(cuadro.cuadro.center);
+    final franjaSobreElSalon = true;
+---
+B6 la banda en la escena: solo el panel, como antes
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+    final banda = cuadro.banda(Size(d.ancho, d.alto), acostada: d.apaisado);
+    final banda = d.apaisado ? Offset.zero & Size(d.ancho, d.alto) : cuadro.panel;
 ---

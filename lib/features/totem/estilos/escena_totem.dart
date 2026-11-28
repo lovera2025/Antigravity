@@ -185,8 +185,8 @@ class EscenaTotem extends StatefulWidget {
   @visibleForTesting
   static int planosArmados = 0;
 
-  /// La pantalla está acostada (una tele, un monitor): el salón va a pantalla
-  /// completa y recortado a lo dibujado, a todo lo ancho ([SalonALoAncho]).
+  /// La pantalla está acostada (una tele, un monitor): el fondo del salón va a
+  /// pantalla completa ([CuadroDelSalon.banda]).
   static bool acostada(Size pantalla) => pantalla.width > pantalla.height * 1.2;
 
   @override
@@ -333,17 +333,16 @@ class _EscenaTotemState extends State<EscenaTotem>
   Size? _cuadroPantalla;
   String? _cuadroLugar;
 
-  // El salón que se dibuja: con la pantalla acostada, recortado a lo dibujado
-  // para que se vea a todo lo ancho ([SalonALoAncho]); parada, el de siempre.
-  // El mismo objeto mientras no cambie el plano: lo demás se guarda por
-  // identidad.
+  // El salón que se dibuja: recortado a lo dibujado ([SalonALoAncho]), así se
+  // ve a todo lo ancho acostada y, parada, sin la franja vacía del playón (28-
+  // nov-2026: "horizontal y vertical deben verse bien"). El mismo objeto
+  // mientras no cambie el plano: lo demás se guarda por identidad.
   ArmadoSalon? _recortado;
   ArmadoSalon? _recortadoDe;
 
-  ArmadoSalon? _salonMostrado(Size pantalla) {
+  ArmadoSalon? _salonMostrado() {
     final plano = widget.plano;
     if (plano == null) return null;
-    if (!EscenaTotem.acostada(pantalla)) return plano;
     if (!identical(_recortadoDe, plano) || _recortado == null) {
       _recortadoDe = plano;
       _recortado = SalonALoAncho.recortar(plano);
@@ -451,7 +450,7 @@ class _EscenaTotemState extends State<EscenaTotem>
         final ancho = c.maxWidth.isFinite ? c.maxWidth : 1080.0;
         final alto = c.maxHeight.isFinite ? c.maxHeight : 1920.0;
         final u = math.min(ancho, alto * 9 / 16) / 27;
-        final salon = _salonMostrado(Size(ancho, alto));
+        final salon = _salonMostrado();
         final guia = _guiaPara(salon, widget.llegada);
         final cuadro =
             tema == null ? null : _cuadroPara(salon, Size(ancho, alto), u);
@@ -595,7 +594,7 @@ class _EscenaTotemState extends State<EscenaTotem>
                             fontSize: u * 0.75,
                             letterSpacing: u * 0.15,
                             // Sobre un fondo propio claro, oscuro. Y sobre
-                            // el salón a pantalla completa, si es claro.
+                            // el fondo del plano (llega abajo), si es claro.
                             color: receta != null && receta.textoOscuro
                                 ? Color.lerp(
                                     receta.colores.saludo,
@@ -604,7 +603,11 @@ class _EscenaTotemState extends State<EscenaTotem>
                                   )
                                 : cuadro != null &&
                                         tema != null &&
-                                        datos.apaisado &&
+                                        cuadro
+                                                .banda(Size(ancho, alto),
+                                                    acostada: datos.apaisado)
+                                                .bottom >=
+                                            alto - 0.5 &&
                                         tema.fondo.computeLuminance() > 0.5
                                     // Oscuro en la medida en que el salón
                                     // claro está a la vista: detrás del
@@ -692,12 +695,16 @@ class _EscenaTotemState extends State<EscenaTotem>
 
     final enElSalon = cuadro.lugar == LugarDelCuadro.pista ||
         cuadro.lugar == LugarDelCuadro.hueco;
-    // En una tele acostada el salón es toda la pantalla (pedido del usuario,
-    // 12-nov-2026): el fondo del plano llega a los cuatro bordes, sin las dos
-    // bandas con el fondo de la apariencia a los costados. Desde el 28-nov el
-    // dibujo va recortado a lo que tiene (sin el playón vacío) y agrandado
-    // hasta el alto ([SalonALoAncho]), y su borde sigue latiendo.
-    final pantallaCompleta = d.apaisado;
+    // El fondo del plano llega hasta los bordes ([CuadroDelSalon.banda]): en una
+    // tele acostada es toda la pantalla (pedido del usuario, 12-nov-2026); parada,
+    // del salón hasta abajo y de costado a costado (28-nov: "se ve el fondo de
+    // atrás"). Desde el 28-nov el dibujo va recortado a lo que tiene (sin el
+    // playón vacío, [SalonALoAncho]), y su borde sigue latiendo.
+    final banda = cuadro.banda(Size(d.ancho, d.alto), acostada: d.apaisado);
+    // Lo de la espera o la tarjeta en una franja que cae sobre el fondo del
+    // plano (acostada) va sobre su cartel: el fondo es claro y las letras de las
+    // apariencias, no. Parada, la franja queda con el fondo de la apariencia.
+    final franjaSobreElSalon = banda.contains(cuadro.cuadro.center);
     // Opaco: que no se transparente el nombre del sector de abajo.
     final cartelClaro = receta != null && receta.textoOscuro;
     final cartel =
@@ -740,7 +747,7 @@ class _EscenaTotemState extends State<EscenaTotem>
     // a pantalla completa caen sobre el fondo claro del plano, y las letras de
     // las apariencias son claras. Van sobre el cartel, como en la pista.
     Widget enLaFranja(Widget hijo) =>
-        pantallaCompleta ? sobreCartel(hijo, 1) : hijo;
+        franjaSobreElSalon ? sobreCartel(hijo, 1) : hijo;
 
     PanelPlano panelDe(ParteDelPanel parte) => PanelPlano(
           armado: plano,
@@ -803,54 +810,41 @@ class _EscenaTotemState extends State<EscenaTotem>
     // Lo que se mueve va adentro de lo mismo que se apaga: el salón y su borde
     // que late se apagan juntos, como una sola cosa (si no, el borde se veía
     // más pálido mientras vuelve el salón). Solo cuesta mientras vuelve.
+    // El panel, adentro de la banda.
+    final panelEnBanda = cuadro.panel.shift(-banda.topLeft);
     return [
-      if (pantallaCompleta)
-        // El fondo y el panel se apagan juntos, como una sola cosa: detrás del
-        // nombre en grande no se nota dónde termina uno y empieza el otro.
-        Positioned.fill(
-          key: const ValueKey('el-salon'),
-          child: Opacity(
-            opacity: opacidad,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                d.enFoto(
-                  Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(
-                        key: const Key('salon_a_pantalla_completa'),
-                        color: tema.fondo,
-                      ),
-                      Positioned.fromRect(rect: cuadro.panel, child: panel),
-                    ],
-                  ),
-                  // Fuera de la tele es el panel entero, con lo que se mueve
-                  // adentro: en vivo.
-                  activa: tele,
-                  clave: claveDelSalon,
+      // El fondo y el panel se apagan juntos, como una sola cosa: detrás del
+      // nombre en grande no se nota dónde termina uno y empieza el otro.
+      Positioned.fromRect(
+        key: const ValueKey('el-salon'),
+        rect: banda,
+        child: Opacity(
+          opacity: opacidad,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              d.enFoto(
+                Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(
+                      key: const Key('salon_hasta_los_bordes'),
+                      color: tema.fondo,
+                    ),
+                    Positioned.fromRect(rect: panelEnBanda, child: panel),
+                  ],
                 ),
-                if (encima != null)
-                  Positioned.fromRect(rect: cuadro.panel, child: encima),
-              ],
-            ),
-          ),
-        )
-      else
-        Positioned.fromRect(
-          key: const ValueKey('el-salon'),
-          rect: cuadro.panel,
-          child: Opacity(
-            opacity: opacidad,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                d.enFoto(panel, activa: tele, clave: claveDelSalon),
-                ?encima,
-              ],
-            ),
+                // Fuera de la tele es el panel entero, con lo que se mueve
+                // adentro: en vivo.
+                activa: tele,
+                clave: claveDelSalon,
+              ),
+              if (encima != null)
+                Positioned.fromRect(rect: panelEnBanda, child: encima),
+            ],
           ),
         ),
+      ),
       if (e < 1)
         Positioned.fromRect(
           key: const ValueKey('la-espera'),

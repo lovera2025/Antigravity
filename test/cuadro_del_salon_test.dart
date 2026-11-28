@@ -299,4 +299,64 @@ void main() {
       expect(CuadroDelSalon.para(normal, pantalla: const Size(10, 10), u: 0.3), isNotNull);
     });
   });
+
+  // El fondo del plano hasta los bordes (28-nov-2026: "el plano no ocupa toda la
+  // parte de abajo y se ve el fondo de atrás").
+  group('la banda: el fondo del plano hasta los bordes', () {
+    test('acostada: toda la pantalla', () {
+      final c = cuadro(normal, apaisada);
+      expect(c.banda(apaisada, acostada: true), Offset.zero & apaisada);
+    });
+
+    test('parada, con el cuadro arriba: del salón hasta abajo, de costado a costado', () {
+      final c = cuadro(normal, vertical);
+      expect(c.lugar, LugarDelCuadro.franjaLibre);
+      final b = c.banda(vertical, acostada: false);
+      expect(b, Rect.fromLTRB(0, c.panel.top, vertical.width, vertical.height));
+      expect(b.contains(c.cuadro.center), isFalse, reason: 'la franja queda con la apariencia');
+    });
+
+    test('parada, con el cuadro en la pista: el salón pegado abajo, y del salón hasta abajo', () {
+      final conPista = ArmadoSalon(
+        clave: 'pista@1',
+        nombre: 'Con pista grande',
+        hojas: const [HojaPlano(id: 'A', titulo: 'A', caja: RectPlano(0, 0, 1600, 1000))],
+        mesas: [
+          for (var i = 0; i < 12; i++) ...[
+            MesaPlano(numero: i + 1, hoja: 'A', x: 80 + i * 130, y: 80),
+            MesaPlano(numero: i + 13, hoja: 'A', x: 80 + i * 130, y: 920),
+          ],
+        ],
+        sectores: const [
+          SectorPlano(tipo: TipoSector.pista, texto: 'Pista', hoja: 'A', caja: RectPlano(300, 200, 1000, 600)),
+        ],
+      );
+      final c = cuadro(conPista, vertical, elegido: LugarElegido.pista);
+      expect(c.lugar, LugarDelCuadro.pista);
+      final u = uDe(vertical);
+      expect(c.panel.bottom, closeTo(vertical.height - u * CuadroDelSalon.abajoEnU, 0.5),
+          reason: 'pegado abajo, sobre "N más en camino"');
+      expect(c.panel.top, greaterThan(vertical.height / 3), reason: 'arriba queda la apariencia');
+      final b = c.banda(vertical, acostada: false);
+      expect(b, Rect.fromLTRB(0, c.panel.top, vertical.width, vertical.height));
+      // Acostada, la pista sigue con el salón al medio.
+      final a = cuadro(conPista, apaisada, elegido: LugarElegido.pista);
+      final u2 = uDe(apaisada);
+      final libreArriba = a.panel.top - u2 * CuadroDelSalon.margenEnU;
+      final libreAbajo = apaisada.height - u2 * CuadroDelSalon.abajoEnU - a.panel.bottom;
+      expect(libreArriba, closeTo(libreAbajo, 1));
+    });
+
+    test('parada, con el cuadro elegido abajo o al costado: el salón hacia el otro lado', () {
+      final abajo = cuadro(normal, vertical, elegido: LugarElegido.abajo);
+      expect(abajo.banda(vertical, acostada: false),
+          Rect.fromLTRB(0, 0, vertical.width, abajo.panel.bottom));
+      final izq = cuadro(normal, vertical, elegido: LugarElegido.izquierda);
+      expect(izq.banda(vertical, acostada: false),
+          Rect.fromLTRB(izq.panel.left, 0, vertical.width, vertical.height));
+      final der = cuadro(normal, vertical, elegido: LugarElegido.derecha);
+      expect(der.banda(vertical, acostada: false),
+          Rect.fromLTRB(0, 0, der.panel.right, vertical.height));
+    });
+  });
 }
