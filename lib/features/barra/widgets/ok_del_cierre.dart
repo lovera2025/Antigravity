@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemSound, SystemSoundType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../datos/aviso_al_anotar.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../cuentas/cierre_de_barra.dart';
@@ -83,10 +84,10 @@ class OkDelCierreDialog extends StatelessWidget {
     final diferencia = cuentas.diferenciaCon(contado);
     final c = centavos(diferencia);
     final color = c == 0
-        ? Colors.green.shade400
+        ? TemaBarra.of(context).bien
         : c < 0
             ? tema.colorScheme.error
-            : Colors.amber.shade600;
+            : TemaBarra.of(context).atencion;
     Widget renglon(String a, String b, {String? clave, bool fuerte = false, String? al}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(

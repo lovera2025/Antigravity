@@ -24,7 +24,7 @@ class CatalogoYPreciosScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tema = temaDeVender(DisenioBarra.nocheDorada, base: Theme.of(context));
+    final tema = temaDeVender(ref.watch(disenioDeLaBarraProvider), base: Theme.of(context));
     return Theme(
       data: tema,
       child: Builder(builder: (context) {
@@ -44,7 +44,7 @@ class CatalogoYPreciosScreen extends ConsumerWidget {
                 ),
                 Text(
                   EventoPresentacion.tituloPrincipal(fiesta),
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFA7A29A)),
+                  style: TextStyle(fontSize: 12, color: TemaBarra.of(context).textoSuave),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -121,7 +121,7 @@ class _Lista extends ConsumerWidget {
               final r => 'Recargo por transferencia: ${pct(r)} %, sobre lo transferido.',
             },
             key: const Key('catalogo_precios_recargo'),
-            style: const TextStyle(color: Color(0xFFC9C4BA)),
+            style: TextStyle(color: TemaBarra.of(context).textoMedio),
           ),
         ),
         if (van.isEmpty)
@@ -139,19 +139,19 @@ class _Lista extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
               child: Text(
                 (categoria = producto.categoria).toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   letterSpacing: 1.2,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFFA7A29A),
+                  color: TemaBarra.of(context).textoSuave,
                 ),
               ),
             ),
           ],
           DecoratedBox(
             key: Key('catalogo_precios_${producto.id}'),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFF2A2830))),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: TemaBarra.of(context).linea)),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
@@ -162,7 +162,7 @@ class _Lista extends ConsumerWidget {
                   ),
                   Text(
                     pesos(precio.precio),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: TemaBarra.dorado),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: TemaBarra.of(context).acento),
                   ),
                 ],
               ),
@@ -170,18 +170,18 @@ class _Lista extends ConsumerWidget {
           ),
         ],
         if (resto.isNotEmpty) ...[
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(4, 22, 4, 6),
             child: Text(
               'EN EL CATÁLOGO, PERO NO SE VENDE EN ESTA FIESTA',
-              style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Color(0xFFA7A29A)),
+              style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: TemaBarra.of(context).textoSuave),
             ),
           ),
           for (final p in resto)
             Padding(
               key: Key('catalogo_precios_no_va_${p.id}'),
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Text(p.nombre, style: const TextStyle(color: Color(0xFFA7A29A))),
+              child: Text(p.nombre, style: TextStyle(color: TemaBarra.of(context).textoSuave)),
             ),
         ],
         const SizedBox(height: 24),

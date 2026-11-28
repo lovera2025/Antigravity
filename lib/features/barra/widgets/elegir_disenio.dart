@@ -7,8 +7,9 @@ import '../services/imagen_de_producto.dart';
 import '../services/productos_para_vender.dart';
 import 'tarjeta_producto.dart';
 
-/// "Cómo se ve": los dos diseños, cada uno con una tarjeta pintada con su tema de
-/// verdad (no puede mentir). Tocar uno lo guarda en este equipo y VENDER se repinta.
+/// "Cómo se ve": los dos diseños (Noche y Blanco), cada uno con una tarjeta pintada con
+/// su tema de verdad (no puede mentir). Tocar uno lo guarda en este equipo y todas las
+/// pantallas de la barra se repintan.
 /// [muestra] es un producto de la fiesta; sin ninguno, un fernet de ejemplo.
 Future<void> elegirDisenio(BuildContext context, WidgetRef ref, {ProductoEnVenta? muestra}) async {
   final actual = ref.read(disenioDeLaBarraProvider);
@@ -21,6 +22,21 @@ Future<void> elegirDisenio(BuildContext context, WidgetRef ref, {ProductoEnVenta
   if (elegido != null && elegido != actual) {
     await ref.read(disenioDeLaBarraProvider.notifier).elegir(elegido);
   }
+}
+
+/// "Cómo se ve" en las demás pantallas de la barra (28-nov-2026: LAS CAJAS, STOCK y
+/// BARRA del jefe): el mismo ícono de VENDER. Lo elegido vale para todas las pantallas
+/// de la barra de este aparato.
+class BotonComoSeVe extends ConsumerWidget {
+  const BotonComoSeVe({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => IconButton(
+        key: const Key('como_se_ve'),
+        tooltip: 'Cómo se ve: Noche o Blanco',
+        onPressed: () => elegirDisenio(context, ref),
+        icon: const Icon(Icons.palette_outlined),
+      );
 }
 
 ProductoEnVenta _ejemplo() {
@@ -71,7 +87,7 @@ class _ElegirDisenio extends StatelessWidget {
           gradient: tema.fondo,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: elegido ? Theme.of(context).colorScheme.primary : Colors.transparent,
+            color: elegido ? Theme.of(context).colorScheme.primary : tema.linea,
             width: 2,
           ),
         ),
@@ -102,12 +118,12 @@ class _ElegirDisenio extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               d.nombre,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              style: TextStyle(color: tema.texto, fontWeight: FontWeight.w700),
             ),
             if (elegido)
-              const Text(
+              Text(
                 'El de este equipo',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
+                style: TextStyle(color: tema.textoMedio, fontSize: 12),
               ),
           ],
         ),

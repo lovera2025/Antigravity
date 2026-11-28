@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../central/barra_con_la_red.dart';
 import '../cuentas/cierre_de_barra.dart';
 import '../cuentas/pedido_de_cierre.dart';
@@ -782,10 +783,10 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
     final diferencia = caja.diferencia ?? 0;
     final c = centavos(diferencia);
     final color = c == 0
-        ? Colors.green.shade400
+        ? TemaBarra.of(context).bien
         : c < 0
             ? tema.colorScheme.error
-            : Colors.amber.shade600;
+            : TemaBarra.of(context).atencion;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -849,7 +850,7 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
               _aviso!.texto,
               key: const Key('cierre_aviso'),
               style: TextStyle(
-                color: _aviso!.error ? tema.colorScheme.error : Colors.green.shade400,
+                color: _aviso!.error ? tema.colorScheme.error : TemaBarra.of(context).bien,
                 fontWeight: FontWeight.bold,
               ),
             ),

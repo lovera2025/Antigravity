@@ -15,8 +15,8 @@ import 'package:arguello_events/models/evento.dart';
 import 'helpers/barra_en_memoria.dart';
 import 'helpers/operadores_en_memoria.dart';
 
-/// Los dos diseños de VENDER (Noche dorada y Mostrador, elegidos por el usuario con las
-/// maquetas del 3-nov): que ninguno se desborde, que cada equipo recuerde el suyo, que
+/// Los dos diseños de VENDER (Noche y Blanco, elegidos por el usuario con las maquetas
+/// del 3-nov y del 27-nov; Blanco se llamaba Mostrador): que ninguno se desborde, que cada equipo recuerde el suyo, que
 /// se elija desde el ícono, y la foto o la inicial de cada producto.
 const _marta = 'a0000000-0000-4000-8000-000000000001';
 
@@ -109,29 +109,31 @@ void main() {
   });
 
   group('cada equipo recuerda el suyo', () {
-    testWidgets('sin nada recordado, Noche dorada', (tester) async {
+    testWidgets('sin nada recordado, Noche', (tester) async {
       await abrir(tester);
       expect(disenioEnPantalla(tester), DisenioBarra.nocheDorada);
     });
 
-    testWidgets('con Mostrador recordado, abre en Mostrador', (tester) async {
-      prueba.disenio.disenio = DisenioBarra.mostrador;
+    testWidgets('con Blanco recordado, abre en Blanco', (tester) async {
+      prueba.disenio.disenio = DisenioBarra.blanco;
       await abrir(tester);
-      expect(disenioEnPantalla(tester), DisenioBarra.mostrador);
+      expect(disenioEnPantalla(tester), DisenioBarra.blanco);
     });
 
-    test('una clave que no se conoce va a Noche dorada', () {
+    test('una clave que no se conoce va a Noche; la de Mostrador (hasta el 28-nov) es Blanco', () {
       expect(DisenioBarra.deClave('neon'), DisenioBarra.nocheDorada);
       expect(DisenioBarra.deClave(null), DisenioBarra.nocheDorada);
-      expect(DisenioBarra.deClave('mostrador'), DisenioBarra.mostrador);
+      expect(DisenioBarra.deClave('noche_dorada'), DisenioBarra.nocheDorada);
+      expect(DisenioBarra.deClave('mostrador'), DisenioBarra.blanco);
+      expect(DisenioBarra.deClave('blanco'), DisenioBarra.blanco);
     });
 
     test('se guarda y se lee en el equipo', () async {
       SharedPreferences.setMockInitialValues({});
       const r = DisenioRecordado();
       expect(await r.leer(), DisenioBarra.nocheDorada);
-      await r.guardar(DisenioBarra.mostrador);
-      expect(await r.leer(), DisenioBarra.mostrador);
+      await r.guardar(DisenioBarra.blanco);
+      expect(await r.leer(), DisenioBarra.blanco);
     });
   });
 
@@ -140,10 +142,10 @@ void main() {
     await tocar(tester, producto(fernet));
     await tocar(tester, find.byKey(const Key('vender_disenio')));
     expect(find.byKey(const Key('elegir_disenio')), findsOneWidget);
-    await tocar(tester, find.byKey(const Key('disenio_mostrador')));
-    expect(prueba.disenio.disenio, DisenioBarra.mostrador);
+    await tocar(tester, find.byKey(const Key('disenio_blanco')));
+    expect(prueba.disenio.disenio, DisenioBarra.blanco);
     expect(prueba.disenio.guardados, 1);
-    expect(disenioEnPantalla(tester), DisenioBarra.mostrador);
+    expect(disenioEnPantalla(tester), DisenioBarra.blanco);
     expect(total(tester), r'$ 6.000', reason: 'cambiar el diseño no toca la cuenta');
   });
 
@@ -177,7 +179,7 @@ void main() {
       expect(opacidad(agua).opacity, 1);
     });
 
-    testWidgets('Noche dorada: el − n + aparece solo con el producto en la cuenta', (tester) async {
+    testWidgets('Noche: el − n + aparece solo con el producto en la cuenta', (tester) async {
       await abrir(tester);
       expect(find.byKey(Key('tarjeta_sumar_${cerveza.id}')), findsNothing);
       await tocar(tester, producto(cerveza));
@@ -185,8 +187,8 @@ void main() {
       expect(total(tester), r'$ 7.000');
     });
 
-    testWidgets('Mostrador: el − n + está siempre, y el − no hace nada en cero', (tester) async {
-      prueba.disenio.disenio = DisenioBarra.mostrador;
+    testWidgets('Blanco: el − n + está siempre, y el − no hace nada en cero', (tester) async {
+      prueba.disenio.disenio = DisenioBarra.blanco;
       await abrir(tester);
       expect(find.byKey(Key('tarjeta_sumar_${cerveza.id}')), findsOneWidget);
       await tocar(tester, find.byKey(Key('tarjeta_restar_${cerveza.id}')));
@@ -201,8 +203,8 @@ void main() {
   group('los pagos', () {
     Offset centro(WidgetTester tester, String m) => tester.getCenter(find.byKey(Key('pagar_$m')));
 
-    testWidgets('Mostrador en la tablet: tres barras, una debajo de otra', (tester) async {
-      prueba.disenio.disenio = DisenioBarra.mostrador;
+    testWidgets('Blanco en la tablet: tres barras, una debajo de otra', (tester) async {
+      prueba.disenio.disenio = DisenioBarra.blanco;
       await abrir(tester, tamano: const Size(1280, 800));
       final e = centro(tester, 'efectivo'), t = centro(tester, 'transferencia'), m = centro(tester, 'mixto');
       expect(e.dx, t.dx);
@@ -211,15 +213,15 @@ void main() {
       expect(find.text('Mercado Pago · QR'), findsOneWidget);
     });
 
-    testWidgets('Mostrador en el celular: en fila', (tester) async {
-      prueba.disenio.disenio = DisenioBarra.mostrador;
+    testWidgets('Blanco en el celular: en fila', (tester) async {
+      prueba.disenio.disenio = DisenioBarra.blanco;
       await abrir(tester, tamano: const Size(360, 740));
       final e = centro(tester, 'efectivo'), m = centro(tester, 'mixto');
       expect(e.dy, m.dy);
       expect(e.dx < m.dx, isTrue);
     });
 
-    testWidgets('Noche dorada en la tablet: en fila', (tester) async {
+    testWidgets('Noche en la tablet: en fila', (tester) async {
       await abrir(tester, tamano: const Size(1280, 800));
       expect(centro(tester, 'efectivo').dy, centro(tester, 'mixto').dy);
     });

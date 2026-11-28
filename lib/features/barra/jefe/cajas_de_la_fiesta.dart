@@ -224,7 +224,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(
             children: [
-              Expanded(child: Text(a, style: const TextStyle(color: Color(0xFFC9C4BA)))),
+              Expanded(child: Text(a, style: TextStyle(color: TemaBarra.of(context).textoMedio))),
               Text(b, key: key, style: TextStyle(fontWeight: FontWeight.w700, color: color)),
             ],
           ),
@@ -235,9 +235,9 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
       child: DecoratedBox(
         key: Key('jefe_caja_plata_${caja.id}'),
         decoration: BoxDecoration(
-          color: const Color(0xFF1C1913),
+          color: TemaBarra.of(context).alertaFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFF4A3F1C)),
+          border: Border.all(color: TemaBarra.of(context).alertaBorde),
         ),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -246,9 +246,9 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text('TIENE QUE HABER',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: Color(0xFFC9C4BA))),
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: TemaBarra.of(context).textoMedio)),
                   ),
                   Text(
                     pesos(cuentas.efectivoEsperado),
@@ -261,13 +261,13 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
               renglon('Cambio con que abrió', pesos(cuentas.cambioInicial)),
               renglon('Efectivo vendido', pesos(cuentas.efectivo)),
               if (centavos(cuentas.cambioAgregado) != 0)
-                renglon(cuentas.rotuloDelCambio, masOMenos(cuentas.cambioAgregado), color: const Color(0xFF59D38A)),
+                renglon(cuentas.rotuloDelCambio, masOMenos(cuentas.cambioAgregado), color: TemaBarra.of(context).bien),
               if (centavos(cuentas.retirado) != 0)
-                renglon(cuentas.rotuloDeLoSacado, masOMenos(-cuentas.retirado), color: const Color(0xFFFF8F82)),
+                renglon(cuentas.rotuloDeLoSacado, masOMenos(-cuentas.retirado), color: TemaBarra.of(context).mal),
               if (orden.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                const Text('LO QUE SE HIZO CON LA PLATA',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .8, color: Color(0xFFA7A29A))),
+                Text('LO QUE SE HIZO CON LA PLATA',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .8, color: TemaBarra.of(context).textoSuave)),
                 for (final m in orden)
                   Padding(
                     key: Key('jefe_caja_movimiento_${m.id}'),
@@ -299,7 +299,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                     key: const Key('jefe_caja_plata_aviso'),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      color: aviso.error ? const Color(0xFFFF8F82) : const Color(0xFF59D38A),
+                      color: aviso.error ? TemaBarra.of(context).mal : TemaBarra.of(context).bien,
                     ),
                   ),
                 ),
@@ -601,7 +601,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                   a,
                   style: TextStyle(
                     fontWeight: fuerte ? FontWeight.w800 : FontWeight.w500,
-                    color: fuerte ? TemaBarra.dorado : null,
+                    color: fuerte ? TemaBarra.of(context).acento : null,
                   ),
                 ),
               ),
@@ -623,7 +623,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
           for (final p in g.productos)
             renglon('${p.unidades} x ${p.nombre}', pesos(p.plata), key: Key('jefe_vendido_${p.productoId}')),
         ],
-        const Divider(height: 20, color: Color(0xFF2A2830)),
+        Divider(height: 20, color: TemaBarra.of(context).linea),
         renglon(
           cuentas.unidades == 1 ? '1 unidad' : '${cuentas.unidades} unidades',
           pesos(deCentavos(cuentas.porProducto.fold(0, (s, p) => s + centavos(p.plata)))),
@@ -647,7 +647,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
     return RefreshIndicator(
       key: const Key('jefe_cajas_releer'),
       onRefresh: _releerAhora,
-      color: TemaBarra.dorado,
+      color: TemaBarra.of(context).acento,
       child: lista,
     );
   }
@@ -808,9 +808,9 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF17161A),
+        color: TemaBarra.of(context).superficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF2A2830)),
+        border: Border.all(color: TemaBarra.of(context).linea),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -837,7 +837,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                   key: const Key('jefe_caja_titulo'),
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
-                Text(_horario(caja, estaNoche), style: const TextStyle(color: Color(0xFFA7A29A))),
+                Text(_horario(caja, estaNoche), style: TextStyle(color: TemaBarra.of(context).textoSuave)),
                 OutlinedButton.icon(
                   key: const Key('jefe_ver_cierre'),
                   onPressed: () => _verCierre(r, datos),
@@ -869,11 +869,11 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
           if (_verLoVendido)
             _loVendido(r.cuentas)
           else ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
                 'Anular no borra la venta: queda marcada, con el motivo, y deja de contar.',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A)),
+                style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
               ),
             ),
             if (ventas.isEmpty)
@@ -951,15 +951,15 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
     };
     final bebidas = [for (final r in v.renglones) '${r.cantidad} ${r.nombre}'].join(' · ');
     final tachado = x.anulada
-        ? const TextStyle(decoration: TextDecoration.lineThrough, color: Color(0xFFA7A29A))
+        ? TextStyle(decoration: TextDecoration.lineThrough, color: TemaBarra.of(context).textoSuave)
         : null;
     final aviso = _aviso?.ventaId == id ? _aviso : null;
     final porQueNo = x.porQueNoReimprimeElJefe;
     return DecoratedBox(
       key: Key('jefe_venta_$id'),
       decoration: BoxDecoration(
-        color: x.anulada ? const Color(0x0DFF7A6B) : null,
-        border: const Border(top: BorderSide(color: Color(0xFF2A2830))),
+        color: x.anulada ? TemaBarra.of(context).mal.withValues(alpha: 0.05) : null,
+        border: Border(top: BorderSide(color: TemaBarra.of(context).linea)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -1022,7 +1022,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
               if (porQueNo != null && !enLaWeb)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(porQueNo, style: const TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A))),
+                  child: Text(porQueNo, style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave)),
                 ),
             ],
             if (aviso != null)
@@ -1032,7 +1032,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                   aviso.texto,
                   key: Key('jefe_aviso_$id'),
                   style: TextStyle(
-                    color: aviso.error ? error : const Color(0xFF59D38A),
+                    color: aviso.error ? error : TemaBarra.of(context).bien,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1080,7 +1080,7 @@ class _EnVivo extends ConsumerWidget {
     final enLaPagina = ref.watch(enLaPaginaDeLaBarraProvider);
     return Row(
       children: [
-        const Icon(Icons.circle, size: 10, color: Color(0xFF59D38A)),
+        Icon(Icons.circle, size: 10, color: TemaBarra.of(context).bien),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -1096,7 +1096,7 @@ class _EnVivo extends ConsumerWidget {
                     : 'Se pone al día solo cuando las cajas suben sus ventas. Sin internet, cada tablet '
                         'guarda lo suyo y lo sube al volver.',
             key: const Key('jefe_en_vivo'),
-            style: const TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+            style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
           ),
         ),
       ],
@@ -1114,7 +1114,7 @@ class _Totales extends StatelessWidget {
     final r = resumen;
     final cerradas = r.cajas.length - r.abiertas;
     final kpis = [
-      ('total', 'TOTAL VENDIDO', pesos(r.total), 'sin las anuladas', TemaBarra.dorado),
+      ('total', 'TOTAL VENDIDO', pesos(r.total), 'sin las anuladas', TemaBarra.of(context).acento),
       ('efectivo', 'EFECTIVO', pesos(r.efectivo), 'lo cobrado en efectivo', null),
       (
         'transferencia',
@@ -1138,8 +1138,8 @@ class _Totales extends StatelessWidget {
           diferenciaEnPalabras(r.diferencia).replaceFirst('Justo, sin diferencia', 'Justo'),
           'de las cajas cerradas',
           centavos(r.diferencia) == 0
-              ? const Color(0xFF59D38A)
-              : (centavos(r.diferencia) < 0 ? const Color(0xFFFF8F82) : const Color(0xFFF2B84B)),
+              ? TemaBarra.of(context).bien
+              : (centavos(r.diferencia) < 0 ? TemaBarra.of(context).mal : TemaBarra.of(context).atencion),
         ),
     ];
     return Wrap(
@@ -1152,9 +1152,9 @@ class _Totales extends StatelessWidget {
             child: DecoratedBox(
               key: Key('jefe_kpi_$clave'),
               decoration: BoxDecoration(
-                color: const Color(0xFF17161A),
+                color: TemaBarra.of(context).superficie,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF2A2830)),
+                border: Border.all(color: TemaBarra.of(context).linea),
               ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -1164,11 +1164,11 @@ class _Totales extends StatelessWidget {
                   children: [
                     Text(
                       titulo,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         letterSpacing: 1,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFFA7A29A),
+                        color: TemaBarra.of(context).textoSuave,
                       ),
                     ),
                     Text(
@@ -1176,7 +1176,7 @@ class _Totales extends StatelessWidget {
                       key: Key('jefe_kpi_${clave}_valor'),
                       style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color),
                     ),
-                    Text(sub, style: const TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A))),
+                    Text(sub, style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave)),
                   ],
                 ),
               ),
@@ -1241,7 +1241,7 @@ class _Noches extends StatelessWidget {
             child: Text(
               'Estás mirando las cajas del ${elegida.largo}: no son las de esta noche.',
               key: const Key('jefe_noche_otra'),
-              style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF2B84B)),
+              style: TextStyle(fontWeight: FontWeight.w700, color: TemaBarra.of(context).atencion),
             ),
           ),
       ],
@@ -1312,21 +1312,21 @@ class _TarjetaDeCaja extends StatelessWidget {
     final cuentas = r.cuentas;
     final dif = r.diferencia ?? 0;
     final colorDif = centavos(dif) == 0
-        ? const Color(0xFF59D38A)
-        : (centavos(dif) < 0 ? const Color(0xFFFF8F82) : const Color(0xFFF2B84B));
+        ? TemaBarra.of(context).bien
+        : (centavos(dif) < 0 ? TemaBarra.of(context).mal : TemaBarra.of(context).atencion);
     Widget renglon(String a, String b) => Row(
           children: [
-            Expanded(child: Text(a, style: const TextStyle(color: Color(0xFFA7A29A)))),
+            Expanded(child: Text(a, style: TextStyle(color: TemaBarra.of(context).textoSuave))),
             Text(b, style: const TextStyle(fontWeight: FontWeight.w700)),
           ],
         );
     return SizedBox(
       width: ancho,
       child: Material(
-        color: const Color(0xFF17161A),
+        color: TemaBarra.of(context).superficie,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: Color(0xFF2A2830)),
+          side: BorderSide(color: TemaBarra.of(context).linea),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -1347,7 +1347,7 @@ class _TarjetaDeCaja extends StatelessWidget {
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: c.abierta ? const Color(0x2659D38A) : const Color(0xFF2A2830),
+                        color: c.abierta ? TemaBarra.of(context).bien.withValues(alpha: 0.15) : TemaBarra.of(context).linea,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Padding(
@@ -1358,7 +1358,7 @@ class _TarjetaDeCaja extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             letterSpacing: .8,
-                            color: c.abierta ? const Color(0xFF59D38A) : const Color(0xFFC9C4BA),
+                            color: c.abierta ? TemaBarra.of(context).bien : TemaBarra.of(context).textoMedio,
                           ),
                         ),
                       ),
@@ -1373,7 +1373,7 @@ class _TarjetaDeCaja extends StatelessWidget {
                     _horario(c, estaNoche),
                   ].join(' · '),
                   key: Key('jefe_caja_horario_${c.id}'),
-                  style: const TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+                  style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
                 ),
                 const SizedBox(height: 10),
                 // Con cuánto arrancó: lo pidió el jefe para la encargada (5-nov).
@@ -1424,9 +1424,9 @@ class _TarjetaDeCaja extends StatelessWidget {
                     ),
                   )
                 else
-                  const Text(
+                  Text(
                     'Lo contado y la diferencia aparecen cuando la cajera cierra.',
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A)),
+                    style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
                   ),
                 // Un retiro (o una anulación) que llegó después de cerrar: lo anotado no se
                 // toca; esto lo dice, con la cuenta de ahora (27-nov).
@@ -1437,7 +1437,7 @@ class _TarjetaDeCaja extends StatelessWidget {
                       'Algo llegó después del cierre (un retiro o una anulación): con todo, '
                       '${diferenciaEnPalabras(r.diferenciaConTodo!).toLowerCase()}.',
                       key: Key('jefe_caja_cambio_despues_${c.id}'),
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF2B84B)),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: TemaBarra.of(context).atencion),
                     ),
                   ),
                 // Cerró sin esperar el OK de la encargada (11-nov): para que el jefe la mire.
@@ -1447,13 +1447,13 @@ class _TarjetaDeCaja extends StatelessWidget {
                     child: Text(
                       'Cerró sin el OK de la encargada',
                       key: Key('jefe_caja_sin_ok_${c.id}'),
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFF2B84B)),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: TemaBarra.of(context).atencion),
                     ),
                   ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'VER SUS VENTAS →',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: TemaBarra.dorado),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: TemaBarra.of(context).acento),
                 ),
               ],
             ),
@@ -1478,25 +1478,25 @@ class _Stock extends StatelessWidget {
     return DecoratedBox(
       key: const Key('jefe_stock'),
       decoration: BoxDecoration(
-        color: const Color(0xFF17161A),
+        color: TemaBarra.of(context).superficie,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF2A2830)),
+        border: Border.all(color: TemaBarra.of(context).linea),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'STOCK DE LA FIESTA',
-              style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: Color(0xFFA7A29A)),
+              style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: TemaBarra.of(context).textoSuave),
             ),
             const SizedBox(height: 2),
             Text(
               '${dia == estaNoche ? 'Esta noche' : 'La noche del ${dia.corto}'}: todas las cajas '
               'descuentan del mismo; las de otros días, no. Arriba, lo agotado y lo que está en aviso.',
               key: const Key('jefe_stock_noche'),
-              style: const TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+              style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
             ),
             const SizedBox(height: 12),
             if (stock.isEmpty)
@@ -1504,20 +1504,20 @@ class _Stock extends StatelessWidget {
                 'Ningún producto lleva stock en esta fiesta. Se carga en PRECIOS.',
                 key: Key('jefe_stock_vacio'),
               ),
-            for (final s in stock) _fila(s),
+            for (final s in stock) _fila(context, s),
           ],
         ),
       ),
     );
   }
 
-  Widget _fila(StockConNombre s) {
+  Widget _fila(BuildContext context, StockConNombre s) {
     final st = s.stock;
     final inicial = st.inicial!;
     final queda = st.queda!;
     final color = st.agotado
-        ? const Color(0xFFFF7A6B)
-        : (st.enAviso ? const Color(0xFFF2B84B) : const Color(0xFF59D38A));
+        ? TemaBarra.of(context).mal
+        : (st.enAviso ? TemaBarra.of(context).atencion : TemaBarra.of(context).bien);
     final texto = st.agotado
         ? 'Agotado · ${st.vendido} de $inicial'
         : 'Quedan $queda de $inicial';
@@ -1535,7 +1535,7 @@ class _Stock extends StatelessWidget {
                 texto,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: st.enAviso ? color : const Color(0xFFC9C4BA),
+                  color: st.enAviso ? color : TemaBarra.of(context).textoMedio,
                 ),
               ),
             ],
@@ -1546,7 +1546,7 @@ class _Stock extends StatelessWidget {
             child: LinearProgressIndicator(
               value: fraccion,
               minHeight: 6,
-              backgroundColor: const Color(0xFF2A2830),
+              backgroundColor: TemaBarra.of(context).linea,
               color: color,
             ),
           ),
@@ -1651,9 +1651,9 @@ class _PedirMovimientoState extends State<_PedirMovimiento> {
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Queda anotado con tu nombre y la hora. No se borra: si te equivocás, "Corregir".',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A)),
+                style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
               ),
             ],
           ),

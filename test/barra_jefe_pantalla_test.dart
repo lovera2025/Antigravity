@@ -26,6 +26,7 @@ import 'package:arguello_events/models/evento.dart';
 
 import 'helpers/barra_en_memoria.dart';
 import 'helpers/operadores_en_memoria.dart';
+import 'package:arguello_events/features/barra/estilos/disenio_barra.dart';
 
 /// La central de la notebook, ya prendida para [eventoId] (sin abrir puertos).
 class _CentralPrendida extends CentralDeLaBarra {
@@ -1101,6 +1102,30 @@ void main() {
       });
     }
   });
+  // Noche y Blanco (28-nov-2026): BARRA del jefe sigue el diseño del aparato, en cada
+  // pestaña, en la PC y en un celular.
+  group('Noche y Blanco', () {
+    for (final pestana in PestanaBarraJefe.values) {
+      for (final (nombre, tamano) in [('la PC', const Size(1280, 900)), ('un celular', const Size(390, 844))]) {
+        testWidgets('Blanco, ${pestana.name}, en $nombre: clara y sin desbordes', (tester) async {
+          prueba.disenio.disenio = DisenioBarra.blanco;
+          await abrir(tester, pestana: pestana, tamano: tamano);
+          expect(tester.takeException(), isNull);
+          final algo = find.byKey(Key('jefe_pestana_${pestana.name}'));
+          expect(Theme.of(tester.element(algo)).brightness, Brightness.light);
+        });
+      }
+    }
+
+    testWidgets('"Cómo se ve" lo cambia y lo guarda', (tester) async {
+      await abrir(tester);
+      await tocar(tester, find.byKey(const Key('como_se_ve')));
+      await tocar(tester, find.byKey(const Key('disenio_blanco')));
+      expect(prueba.disenio.disenio, DisenioBarra.blanco);
+      expect(Theme.of(tester.element(find.byKey(const Key('jefe_pestana_catalogo')))).brightness, Brightness.light);
+    });
+  });
+
 }
 
 /// Un Bluetooth sin ningún aparato: para abrir la elección de la impresora en un test.
@@ -1137,4 +1162,5 @@ class _CanalSinNada implements CanalBle {
 
   @override
   Stream<Uint8List> escuchar(String id, CaracteristicaBle c) => const Stream.empty();
+
 }

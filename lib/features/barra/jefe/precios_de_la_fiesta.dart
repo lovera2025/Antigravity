@@ -568,7 +568,7 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
               key: const Key('jefe_precios_aviso'),
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: aviso.error ? const Color(0xFFFF8F82) : const Color(0xFF59D38A),
+                color: aviso.error ? TemaBarra.of(context).mal : TemaBarra.of(context).bien,
               ),
             ),
           ),
@@ -585,12 +585,12 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
           )
         else ...[
           if (datos.precios.where((p) => p.activo).isEmpty && _cambios == 0)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(bottom: 8),
               child: Text(
                 'Esta fiesta todavía no tiene precios. Tildá lo que va, o usá COPIAR DE OTRA FIESTA.',
                 key: Key('jefe_precios_sin_precios'),
-                style: TextStyle(color: Color(0xFFF2D77C)),
+                style: TextStyle(color: TemaBarra.of(context).acentoTexto),
               ),
             ),
           if (!angosto) _Encabezado(conCosto: veCosto),
@@ -613,9 +613,9 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
       final papel = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
+          Text(
             'ASÍ SALE LA LISTA · 58 mm',
-            style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: Color(0xFFA7A29A)),
+            style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: TemaBarra.of(context).textoSuave),
           ),
           const SizedBox(height: 8),
           PapelEnPantalla(_lista, key: const Key('jefe_lista_papel'), ancho: 260),
@@ -701,9 +701,9 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
     final puede = esJefe && !_guardando;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF17161A),
+        color: TemaBarra.of(context).superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF4A3F1C)),
+        border: Border.all(color: TemaBarra.of(context).alertaBorde),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -750,13 +750,13 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
                 '${pct(RecargoRecordado.pctDeArranque)} %), y la lista impresa no lo dice. Elegilo para que todas '
                 'arranquen igual.',
                 key: const Key('jefe_recargo_sin_elegir'),
-                style: const TextStyle(fontSize: 13, color: Color(0xFFF2D77C)),
+                style: TextStyle(fontSize: 13, color: TemaBarra.of(context).acentoTexto),
               )
             else
-              const Text(
+              Text(
                 'Cada caja arranca cada cobro con este. Va sobre lo transferido, y la cajera lo puede '
                 'cambiar en un cobro si hace falta.',
-                style: TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+                style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
               ),
           ],
         ),
@@ -794,12 +794,12 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: texto.isEmpty ? TemaBarra.dorado : const Color(0xFFA7A29A),
+                  color: texto.isEmpty ? TemaBarra.of(context).acento : TemaBarra.of(context).textoSuave,
                 ),
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.edit_outlined, size: 14, color: Color(0xFFA7A29A)),
+            Icon(Icons.edit_outlined, size: 14, color: TemaBarra.of(context).textoSuave),
           ],
         ),
       ),
@@ -938,11 +938,11 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
                 children: [
                   Text(
                     i.unidad == UnidadDeReceta.cc ? 'Precio de lista de la botella' : 'Precio de lista de cada una',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A)),
+                    style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
                   ),
                   plata(Key('jefe_botella_lista_$ing'), _filaDe(ing)!.lista, pesos: true),
                   if (i.unidad == UnidadDeReceta.cc) ...[
-                    const Text('trae', style: TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A))),
+                    Text('trae', style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave)),
                     plata(Key('jefe_botella_trae_$ing'), _filaDe(ing)!.trae, pesos: false, sufijo: 'cc'),
                   ],
                 ],
@@ -967,7 +967,7 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
               key: Key('jefe_receta_cuesta_$id'),
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                color: costo.centavos == null ? const Color(0xFFF2D77C) : const Color(0xFFF3EFE4),
+                color: costo.centavos == null ? TemaBarra.of(context).acentoTexto : TemaBarra.of(context).texto,
               ),
             ),
           ],
@@ -982,9 +982,9 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xFF1D1910),
+          color: TemaBarra.of(context).alertaFondo,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: TemaBarra.dorado),
+          border: Border.all(color: TemaBarra.of(context).acento),
         ),
         child: Padding(
           padding: const EdgeInsets.all(10),
@@ -1034,19 +1034,19 @@ class _Encabezado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const estilo = TextStyle(fontSize: 12, letterSpacing: .8, fontWeight: FontWeight.w700, color: Color(0xFFA7A29A));
+    final estilo = TextStyle(fontSize: 12, letterSpacing: .8, fontWeight: FontWeight.w700, color: TemaBarra.of(context).textoSuave);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
       child: Row(
         children: [
-          const SizedBox(width: 56, child: Text('VA', style: estilo)),
-          const Expanded(child: Text('PRODUCTO', style: estilo)),
+          SizedBox(width: 56, child: Text('VA', style: estilo)),
+          Expanded(child: Text('PRODUCTO', style: estilo)),
           SizedBox(width: 130, child: Text(conCosto ? 'VENDO A' : 'PRECIO', style: estilo)),
           const SizedBox(width: 10),
-          const SizedBox(width: 112, child: Text('STOCK', style: estilo)),
+          SizedBox(width: 112, child: Text('STOCK', style: estilo)),
           const SizedBox(width: 10),
-          const SizedBox(width: 112, child: Text('AVISAR DESDE', style: estilo)),
-          if (conCosto) ...const [
+          SizedBox(width: 112, child: Text('AVISAR DESDE', style: estilo)),
+          if (conCosto) ...[
           SizedBox(width: 10),
           SizedBox(
             width: 140,
@@ -1111,9 +1111,9 @@ class _FilaDePrecio extends StatelessWidget {
             }
           : null,
       style: IconButton.styleFrom(
-        backgroundColor: f.va ? TemaBarra.dorado : Colors.transparent,
-        foregroundColor: f.va ? const Color(0xFF141108) : const Color(0xFFF3EFE4),
-        side: BorderSide(color: f.va ? TemaBarra.dorado : const Color(0xFF4A4752)),
+        backgroundColor: f.va ? TemaBarra.of(context).acento : Colors.transparent,
+        foregroundColor: f.va ? TemaBarra.of(context).sobreAcento : TemaBarra.of(context).texto,
+        side: BorderSide(color: f.va ? TemaBarra.of(context).acento : TemaBarra.of(context).lineaFuerte),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       icon: Icon(f.va ? Icons.check : null, size: 22),
@@ -1178,7 +1178,7 @@ class _FilaDePrecio extends StatelessWidget {
             child: Text(
               t.centavos == null ? '—' : _pesosRedondos(t.centavos!),
               textAlign: TextAlign.right,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFA7A29A)),
+              style: TextStyle(fontWeight: FontWeight.w700, color: TemaBarra.of(context).textoSuave),
             ),
           )
         : TextField(
@@ -1200,7 +1200,7 @@ class _FilaDePrecio extends StatelessWidget {
       vende == null || listaEnCentavos == null ? '—' : _pesosRedondos(vende * 100 - listaEnCentavos),
       key: Key('jefe_gano_$id'),
       textAlign: TextAlign.right,
-      style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFA7A29A)),
+      style: TextStyle(fontWeight: FontWeight.w700, color: TemaBarra.of(context).textoSuave),
     );
 
     final contenido = angosto
@@ -1229,7 +1229,7 @@ class _FilaDePrecio extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        const Text('Gano ', style: TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A))),
+                        Text('Gano ', style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave)),
                         Flexible(child: gano),
                       ],
                     ),
@@ -1258,7 +1258,7 @@ class _FilaDePrecio extends StatelessWidget {
     return Opacity(
       opacity: f.va ? 1 : 0.6,
       child: DecoratedBox(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFF2A2830)))),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: TemaBarra.of(context).linea))),
         child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4), child: contenido),
       ),
     );

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../estilos/disenio_barra.dart';
+
 /// Lo que contesta quien anula una venta de la barra: el motivo (escrito, sin marca) y
 /// si el vale volvió a su mano.
 typedef AnulacionPedida = ({String motivo, bool valeVolvio});
@@ -148,7 +150,7 @@ class _AnularVentaDialogState extends State<AnularVentaDialog> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: _volvio! ? gris : Colors.orange.shade700,
+                        color: _volvio! ? gris : TemaBarra.of(context).atencion,
                       ),
                     ),
                   ),

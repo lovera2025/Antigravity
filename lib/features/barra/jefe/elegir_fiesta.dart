@@ -33,7 +33,7 @@ class ElegirFiestaDelJefe extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         subtitle: Text(fecha),
-        trailing: elegida ? const Icon(Icons.check, color: TemaBarra.dorado) : null,
+        trailing: elegida ? Icon(Icons.check, color: TemaBarra.of(context).acento) : null,
         onTap: () => Navigator.pop(context, e.id),
       );
     }

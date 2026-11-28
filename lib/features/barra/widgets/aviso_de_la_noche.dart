@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../central/central_barra_provider.dart';
 import '../datos/barra_repositorio.dart';
 import '../providers/barra_providers.dart';
@@ -59,15 +60,15 @@ class AvisoDeLaNoche extends ConsumerWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFF2B84B)),
+                      Icon(Icons.warning_amber_rounded, size: 16, color: TemaBarra.of(context).atencion),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           a,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFFF2B84B),
+                            color: TemaBarra.of(context).atencion,
                           ),
                         ),
                       ),

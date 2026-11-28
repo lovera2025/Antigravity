@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Cómo se ve VENDER. Los eligió el usuario con las maquetas (3-nov, noche): **Noche
-/// dorada** (negro y dorado, la foto grande con el nombre encima) y **Mostrador**
-/// (tarjetas blancas, el precio enorme, los pagos como barras en la tablet). Cada
-/// equipo recuerda el suyo.
+/// Cómo se ven las pantallas de la barra en este aparato. Los eligió el usuario con
+/// las maquetas (3-nov y 27-nov): **Noche** (negro y dorado, la foto grande con el
+/// nombre encima) y **Blanco** (claro, tarjetas blancas, el precio enorme: se lee mejor
+/// con luz de salón o al aire libre). Cada aparato recuerda el suyo, y vale para
+/// **todas** sus pantallas de la barra (28-nov-2026): VENDER y lo que abre, LAS CAJAS,
+/// STOCK, BARRA del jefe, CATÁLOGO Y PRECIOS y la página del iPhone.
 enum DisenioBarra {
-  nocheDorada('noche_dorada', 'Noche dorada'),
-  mostrador('mostrador', 'Mostrador');
+  nocheDorada('noche_dorada', 'Noche'),
+  blanco('blanco', 'Blanco');
 
   const DisenioBarra(this.clave, this.nombre);
 
@@ -16,10 +18,13 @@ enum DisenioBarra {
   final String clave;
   final String nombre;
 
-  /// Una clave vacía o que esta versión no conoce va a Noche dorada: nunca una
-  /// pantalla rota.
-  static DisenioBarra deClave(String? clave) =>
-      values.firstWhere((d) => d.clave == clave, orElse: () => nocheDorada);
+  /// Una clave vacía o que esta versión no conoce va a Noche: nunca una pantalla rota.
+  /// **"mostrador" es Blanco**: así se llamaba hasta el 28-nov-2026 (tarjetas blancas
+  /// sobre fondo oscuro), y el aparato que lo eligió sigue en el claro.
+  static DisenioBarra deClave(String? clave) {
+    if (clave == 'mostrador') return blanco;
+    return values.firstWhere((d) => d.clave == clave, orElse: () => nocheDorada);
+  }
 }
 
 /// Los colores de VENDER que el tema de Material no tiene: la tarjeta, el precio, la
@@ -37,7 +42,7 @@ class TemaBarra extends ThemeExtension<TemaBarra> {
   final Color tarjeta;
   final Color tarjetaBorde;
 
-  /// El borde (Noche dorada) o el halo (Mostrador) de un producto que está en la cuenta.
+  /// El borde (Noche) o el halo (Blanco) de un producto que está en la cuenta.
   final Color elegida;
   final Color nombre;
   final Color precio;
@@ -68,8 +73,49 @@ class TemaBarra extends ThemeExtension<TemaBarra> {
   final bool mixtoConBorde;
 
   /// En la tablet y la PC, los tres pagos como barras anchas, una debajo de otra
-  /// (Mostrador). En el celular van siempre en fila.
+  /// (Blanco). En el celular van siempre en fila.
   final bool pagosApilados;
+
+  // Los colores de las demás pantallas de la barra (28-nov-2026). Antes estaban fijos
+  // en cada pantalla, pensados para el fondo negro: en Noche dan exactamente lo mismo
+  // que entonces; en Blanco, los de la maqueta del 27-nov, que se leen sobre claro.
+  // **Una pantalla de la barra no escribe un color a mano: lo toma de acá**
+  // (`test/barra_noche_y_blanco_test.dart` lo vigila).
+
+  /// La letra de siempre, la de un dato que acompaña y la de una aclaración.
+  final Color texto;
+  final Color textoMedio;
+  final Color textoSuave;
+
+  /// El fondo de una tarjeta o un recuadro, y su borde o la raya entre renglones.
+  final Color superficie;
+  final Color linea;
+
+  /// Un borde que se tiene que ver (un botón sin elegir) y la raya del total.
+  final Color lineaFuerte;
+  final Color lineaTotal;
+
+  /// Bien (abierta, justo, guardado), atención (queda poco, sobra) y mal (sin stock,
+  /// falta, error).
+  final Color bien;
+  final Color atencion;
+  final Color mal;
+
+  /// El acento del diseño (dorado en Noche): un total, lo elegido, un botón principal.
+  final Color acento;
+
+  /// La letra sobre un botón del acento.
+  final Color sobreAcento;
+
+  /// Una letra de aviso que no es un error (falta la lista, sin elegir).
+  final Color acentoTexto;
+
+  /// El recuadro de un aviso: fondo y borde.
+  final Color alertaFondo;
+  final Color alertaBorde;
+
+  /// Donde va una foto que no está.
+  final Color fotoVacia;
 
   const TemaBarra({
     required this.disenio,
@@ -96,6 +142,22 @@ class TemaBarra extends ThemeExtension<TemaBarra> {
     required this.mixtoTexto,
     required this.mixtoConBorde,
     required this.pagosApilados,
+    required this.texto,
+    required this.textoMedio,
+    required this.textoSuave,
+    required this.superficie,
+    required this.linea,
+    required this.lineaFuerte,
+    required this.lineaTotal,
+    required this.bien,
+    required this.atencion,
+    required this.mal,
+    required this.acento,
+    required this.sobreAcento,
+    required this.acentoTexto,
+    required this.alertaFondo,
+    required this.alertaBorde,
+    required this.fotoVacia,
   });
 
   static const dorado = Color(0xFFD4AF37);
@@ -131,43 +193,89 @@ class TemaBarra extends ThemeExtension<TemaBarra> {
     mixtoTexto: doradoClaro,
     mixtoConBorde: true,
     pagosApilados: false,
+    texto: Color(0xFFF3EFE4),
+    textoMedio: Color(0xFFC9C4BA),
+    textoSuave: Color(0xFFA7A29A),
+    superficie: Color(0xFF17161A),
+    linea: Color(0xFF2A2830),
+    lineaFuerte: Color(0xFF4A4752),
+    lineaTotal: Color(0xFF6A6470),
+    bien: Color(0xFF59D38A),
+    atencion: Color(0xFFF2B84B),
+    mal: Color(0xFFFF8F82),
+    acento: dorado,
+    sobreAcento: Color(0xFF141108),
+    acentoTexto: Color(0xFFF2D77C),
+    alertaFondo: Color(0xFF1D1910),
+    alertaBorde: Color(0xFF4A3F1C),
+    fotoVacia: Color(0xFF241F12),
   );
 
-  static const mostrador = TemaBarra(
-    disenio: DisenioBarra.mostrador,
-    fondo: LinearGradient(colors: [Color(0xFF17181B), Color(0xFF17181B)]),
-    panel: Color(0xFF0F1012),
+  /// Blanco (28-nov-2026; antes Mostrador, con el fondo oscuro): todo claro, como la
+  /// maqueta del 27-nov. Cada letra se lee sobre su fondo (la cuenta del contraste está
+  /// en `test/barra_noche_y_blanco_test.dart`).
+  static const blanco = TemaBarra(
+    disenio: DisenioBarra.blanco,
+    fondo: LinearGradient(colors: [Color(0xFFF4F3EF), Color(0xFFF4F3EF)]),
+    panel: Colors.white,
     tarjeta: Colors.white,
-    tarjetaBorde: Colors.white,
-    elegida: Color(0xFFF5C542),
-    nombre: Color(0xFF111111),
-    precio: Color(0xFF111111),
+    tarjetaBorde: Color(0xFFE2DFD6),
+    elegida: Color(0xFFD99A1E),
+    nombre: Color(0xFF15141A),
+    precio: Color(0xFF15141A),
     precioTam: 22,
-    pasoFondo: Color(0xFFF1F1F3),
-    pasoTexto: Color(0xFF111111),
-    inicialDesde: Color(0xFFECECEF),
-    inicialHasta: Color(0xFFE2E2E6),
-    inicialTexto: Color(0xFF555555),
+    pasoFondo: Color(0xFFF1F0EC),
+    pasoTexto: Color(0xFF15141A),
+    inicialDesde: Color(0xFFECEBE6),
+    inicialHasta: Color(0xFFE2E0D8),
+    inicialTexto: Color(0xFF55534C),
     marcaFondo: Color(0xEBFFFFFF),
     marcaTexto: Color(0xFF333333),
-    marcaAviso: Color(0xFFE23B2E),
-    total: Colors.white,
-    efectivo: Color(0xFF1FAA5C),
-    transferencia: Color(0xFF009EE3),
+    marcaAviso: Color(0xFFC2362B),
+    total: Color(0xFF15141A),
+    efectivo: Color(0xFF1A8F4E),
+    transferencia: Color(0xFF0080C0),
     mixto: Color(0xFF3B3D43),
     mixtoTexto: Colors.white,
     mixtoConBorde: false,
     pagosApilados: true,
+    texto: Color(0xFF15141A),
+    textoMedio: Color(0xFF55534C),
+    textoSuave: Color(0xFF6B6960),
+    superficie: Colors.white,
+    linea: Color(0xFFE2DFD6),
+    lineaFuerte: Color(0xFFB9B6AD),
+    lineaTotal: Color(0xFF8A877F),
+    bien: Color(0xFF11733A),
+    atencion: Color(0xFF8A5A00),
+    mal: Color(0xFFB3261E),
+    acento: Color(0xFF7A6000),
+    sobreAcento: Colors.white,
+    acentoTexto: Color(0xFF7A5A00),
+    alertaFondo: Color(0xFFFFFAEB),
+    alertaBorde: Color(0xFFF0D98E),
+    fotoVacia: Color(0xFFECEBE6),
   );
+
 
   static TemaBarra de(DisenioBarra d) => switch (d) {
         DisenioBarra.nocheDorada => nocheDorada,
-        DisenioBarra.mostrador => mostrador,
+        DisenioBarra.blanco => blanco,
       };
 
-  /// El de la pantalla, o Noche dorada si se pinta fuera de VENDER (un test suelto).
-  static TemaBarra of(BuildContext context) =>
-      Theme.of(context).extension<TemaBarra>() ?? nocheDorada;
+  /// El de la pantalla. Si se pide desde más arriba del tema de la pantalla (el
+  /// `context` de un `State` que arma su tema en el `build`: así quedaban colores de
+  /// Noche en STOCK con Blanco, 28-nov-2026), el diseño elegido en este aparato. Sin
+  /// nada de eso (un test suelto), Noche.
+  static TemaBarra of(BuildContext context) {
+    final t = Theme.of(context).extension<TemaBarra>();
+    if (t != null) return t;
+    try {
+      return de(ProviderScope.containerOf(context, listen: false).read(disenioDeLaBarraProvider));
+    } catch (_) {
+      return nocheDorada;
+    }
+  }
 
   /// Un diseño no se mezcla con el otro: se cambia de una vez.
   @override
@@ -177,70 +285,86 @@ class TemaBarra extends ThemeExtension<TemaBarra> {
   TemaBarra lerp(TemaBarra? other, double t) => other == null || t < 0.5 ? this : other;
 }
 
-/// El tema de Material de VENDER con cada diseño: oscuro, con el acento del diseño, y
-/// [TemaBarra] adentro. Lo usan también la hoja de cobro y la pantalla de los vales,
-/// que se abren desde VENDER. De [base] (el tema de la app) toma solo las letras: los
-/// colores de los botones y las casillas de la app son para fondo claro.
+/// El tema de Material de las pantallas de la barra con cada diseño, con [TemaBarra]
+/// adentro: Noche oscuro con el dorado; Blanco claro, con la letra casi negra (28-nov-
+/// 2026; hasta ahí Mostrador era oscuro con tarjetas blancas). Lo usan VENDER y lo que
+/// abre (la hoja de cobro, los vales, VENTAS, cerrar caja), LAS CAJAS, STOCK, BARRA del
+/// jefe, CATÁLOGO Y PRECIOS y la página del iPhone. De [base] (el tema de la app) toma
+/// solo las letras: los colores de los botones y las casillas de la app son otros.
 ThemeData temaDeVender(DisenioBarra d, {ThemeData? base}) {
   final barra = TemaBarra.de(d);
   final noche = d == DisenioBarra.nocheDorada;
-  final acento = noche ? TemaBarra.dorado : Colors.white;
+  final brillo = noche ? Brightness.dark : Brightness.light;
+  final acento = noche ? TemaBarra.dorado : const Color(0xFF15141A);
   final esquema = ColorScheme.fromSeed(
-    seedColor: noche ? TemaBarra.dorado : const Color(0xFF009EE3),
-    brightness: Brightness.dark,
+    seedColor: noche ? TemaBarra.dorado : const Color(0xFF8A6D00),
+    brightness: brillo,
   ).copyWith(
     primary: acento,
-    onPrimary: noche ? const Color(0xFF141108) : const Color(0xFF111111),
-    surface: noche ? const Color(0xFF161618) : const Color(0xFF1E1F23),
-    onSurface: noche ? const Color(0xFFF3EFE4) : Colors.white,
-    error: const Color(0xFFFF6B5E),
+    onPrimary: noche ? const Color(0xFF141108) : Colors.white,
+    surface: noche ? const Color(0xFF161618) : Colors.white,
+    onSurface: barra.texto,
+    error: noche ? const Color(0xFFFF6B5E) : barra.mal,
   );
-  final letras = (base ?? ThemeData(brightness: Brightness.dark)).textTheme;
+  // En Noche, el esquema de siempre (que no cambie nada de lo que ya se veía); en
+  // Blanco, lo que el esquema claro de Material sacaría del color semilla, a mano.
+  final esquemaFinal = noche
+      ? esquema
+      : esquema.copyWith(
+          secondary: barra.acento,
+          onSecondary: barra.sobreAcento,
+          onSurfaceVariant: barra.textoMedio,
+          outline: barra.lineaFuerte,
+          outlineVariant: barra.linea,
+        );
+  final letras = (base ?? ThemeData(brightness: brillo)).textTheme;
   // Las de los chips salen de las letras de la app: un TextStyle suelto (solo el
   // color) dejaba los chips sin la familia de la app.
   final letraChip = letras.labelLarge ?? const TextStyle();
+  final fondoPantalla = noche ? const Color(0xFF0C0C0D) : const Color(0xFFF4F3EF);
   final tema = ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
-    colorScheme: esquema,
+    brightness: brillo,
+    colorScheme: esquemaFinal,
     // Sólido: la pantalla de los vales es otra ruta y no tiene el degradé detrás.
     // VENDER pinta el suyo y deja el Scaffold transparente.
-    scaffoldBackgroundColor: noche ? const Color(0xFF0C0C0D) : const Color(0xFF17181B),
+    scaffoldBackgroundColor: fondoPantalla,
     canvasColor: esquema.surface,
     appBarTheme: AppBarTheme(
-      backgroundColor: noche ? Colors.transparent : const Color(0xFF0F1012),
-      foregroundColor: noche ? TemaBarra.doradoClaro : Colors.white,
+      backgroundColor: noche ? Colors.transparent : fondoPantalla,
+      foregroundColor: noche ? TemaBarra.doradoClaro : barra.texto,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: noche ? Colors.transparent : const Color(0xFF26282D),
+      backgroundColor: noche ? Colors.transparent : Colors.white,
       selectedColor: acento,
-      labelStyle: letraChip.copyWith(color: noche ? const Color(0xFFCBC6B8) : const Color(0xFFE9E9E9)),
+      labelStyle: letraChip.copyWith(color: noche ? const Color(0xFFCBC6B8) : barra.texto),
       secondaryLabelStyle: letraChip.copyWith(color: esquema.onPrimary, fontWeight: FontWeight.bold),
-      side: BorderSide(color: noche ? const Color(0x1AFFFFFF) : Colors.transparent),
+      side: BorderSide(color: noche ? const Color(0x1AFFFFFF) : const Color(0xFFD9D6CD)),
       showCheckmark: false,
       shape: const StadiumBorder(),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: noche ? const Color(0x0DFFFFFF) : Colors.white,
-      hintStyle: TextStyle(color: noche ? const Color(0xFF8F8B80) : const Color(0xFF7A7A7A)),
-      prefixIconColor: noche ? const Color(0xFF8F8B80) : const Color(0xFF7A7A7A),
+      hintStyle: TextStyle(color: noche ? const Color(0xFF8F8B80) : barra.textoSuave),
+      prefixIconColor: noche ? const Color(0xFF8F8B80) : barra.textoSuave,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: noche ? const Color(0x14FFFFFF) : Colors.transparent),
+        borderSide: BorderSide(color: noche ? const Color(0x14FFFFFF) : const Color(0xFFD9D6CD)),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: noche ? const Color(0x14FFFFFF) : Colors.transparent),
+        borderSide: BorderSide(color: noche ? const Color(0x14FFFFFF) : const Color(0xFFD9D6CD)),
       ),
     ),
+    cardTheme: noche ? null : CardThemeData(color: barra.superficie, surfaceTintColor: Colors.transparent),
     dialogTheme: DialogThemeData(backgroundColor: esquema.surface),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: esquema.surface),
-    dividerColor: noche ? const Color(0x1AFFFFFF) : const Color(0xFF2C2E33),
+    dividerColor: noche ? const Color(0x1AFFFFFF) : barra.linea,
     // La raya de un texto tachado (una venta anulada) con el color de la letra: si no,
-    // queda la del tema claro de la app, casi negra, y sobre el fondo oscuro no se ve.
+    // queda la del tema de la app y sobre el fondo no se ve.
     textTheme: letras.apply(
       bodyColor: esquema.onSurface,
       displayColor: esquema.onSurface,
@@ -252,7 +376,7 @@ ThemeData temaDeVender(DisenioBarra d, {ThemeData? base}) {
 }
 
 /// El diseño que eligió este equipo, en `SharedPreferences` (clave `barra.disenio`).
-/// Nunca tira: si no se puede leer, Noche dorada.
+/// Nunca tira: si no se puede leer, Noche.
 class DisenioRecordado {
   static const _clave = 'barra.disenio';
 
@@ -277,8 +401,8 @@ class DisenioRecordado {
 
 final disenioRecordadoProvider = Provider<DisenioRecordado>((ref) => const DisenioRecordado());
 
-/// El diseño de VENDER en este equipo: arranca en Noche dorada y se pone el recordado
-/// apenas se lee. Elegir otro lo guarda.
+/// El diseño de las pantallas de la barra en este equipo: arranca en Noche y se pone el
+/// recordado apenas se lee. Elegir otro lo guarda.
 class DisenioDeLaBarra extends Notifier<DisenioBarra> {
   @override
   DisenioBarra build() {

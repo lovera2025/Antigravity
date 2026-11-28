@@ -21,11 +21,12 @@ import '../providers/barra_providers.dart';
 import 'dialogos_del_stock.dart';
 import 'stock_de_la_fiesta.dart';
 import 'texto_del_stock.dart';
+import '../widgets/elegir_disenio.dart';
 
-const _verde = Color(0xFF59D38A);
-const _ambar = Color(0xFFF2B84B);
-const _rojo = Color(0xFFFF8F82);
-const _gris = Color(0xFFA7A29A);
+Color _verde(BuildContext context) => TemaBarra.of(context).bien;
+Color _ambar(BuildContext context) => TemaBarra.of(context).atencion;
+Color _rojo(BuildContext context) => TemaBarra.of(context).mal;
+Color _gris(BuildContext context) => TemaBarra.of(context).textoSuave;
 
 /// **STOCK**: lo que hay de cada producto en cada barra y en el depósito, esta noche
 /// (decidido por el usuario con la maqueta del 25-nov-2026).
@@ -185,7 +186,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
 
   @override
   Widget build(BuildContext context) {
-    final tema = temaDeVender(DisenioBarra.nocheDorada, base: Theme.of(context));
+    final tema = temaDeVender(ref.watch(disenioDeLaBarraProvider), base: Theme.of(context));
     return Theme(data: tema, child: Builder(builder: _pantalla));
   }
 
@@ -209,11 +210,13 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
             ),
             Text(
               EventoPresentacion.tituloPrincipal(widget.fiesta),
-              style: const TextStyle(fontSize: 12, color: _gris),
+              style: TextStyle(fontSize: 12, color: _gris(context)),
               overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
+        // Noche o Blanco, para todas las pantallas de la barra de este aparato.
+        actions: const [BotonComoSeVe(), SizedBox(width: 4)],
       ),
       body: Align(
         alignment: Alignment.topCenter,
@@ -260,10 +263,10 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Lo hace en BARRA → PRECIOS → STOCK POR BARRA: carga el stock general y con cuánto '
             'arranca cada barra. Lo demás queda en el depósito.',
-            style: TextStyle(color: _gris),
+            style: TextStyle(color: _gris(context)),
           ),
           if (datos.stock.faltaElStockGeneral.isNotEmpty)
             Padding(
@@ -271,7 +274,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
               child: Text(
                 'Hay productos repartidos sin el stock general cargado: '
                 '${datos.stock.faltaElStockGeneral.map(datos.nombreDe).join(', ')}.',
-                style: const TextStyle(color: _ambar),
+                style: TextStyle(color: _ambar(context)),
               ),
             ),
         ],
@@ -294,15 +297,15 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
                   'día hasta las $alDia.'
               : 'Al día hasta las $alDia.',
           key: const Key('stock_al_dia'),
-          style: TextStyle(fontSize: 12.5, color: sinSenal ? _ambar : _gris),
+          style: TextStyle(fontSize: 12.5, color: sinSenal ? _ambar(context) : _gris(context)),
         ),
         if (!anota)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 6),
             child: Text(
               'Solo para mirar: lo anota el repositor.',
               key: Key('stock_solo_mirar'),
-              style: TextStyle(fontSize: 13, color: _gris),
+              style: TextStyle(fontSize: 13, color: _gris(context)),
             ),
           ),
         if (dicho != null)
@@ -311,24 +314,24 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
             child: Text(
               dicho.texto,
               key: const Key('stock_dicho'),
-              style: TextStyle(color: dicho.error ? _rojo : _verde, fontWeight: FontWeight.w700),
+              style: TextStyle(color: dicho.error ? _rojo(context) : _verde(context), fontWeight: FontWeight.w700),
             ),
           ),
         if (sin.isNotEmpty) ...[
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Sin stock: no se puede vender',
             key: Key('stock_sin_stock_titulo'),
-            style: TextStyle(color: _rojo, fontWeight: FontWeight.w800),
+            style: TextStyle(color: _rojo(context), fontWeight: FontWeight.w800),
           ),
           for (final s in sin) _alerta(s, datos, anota: anota),
         ],
         if (poco.isNotEmpty) ...[
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Está quedando poco',
             key: Key('stock_poco_titulo'),
-            style: TextStyle(color: _ambar, fontWeight: FontWeight.w800),
+            style: TextStyle(color: _ambar(context), fontWeight: FontWeight.w800),
           ),
           for (final s in poco) _alerta(s, datos, anota: anota),
         ],
@@ -348,9 +351,9 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
         ),
         const SizedBox(height: 8),
         if (filas.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('Acá el jefe no repartió ningún producto.', style: TextStyle(color: _gris)),
+            child: Text('Acá el jefe no repartió ningún producto.', style: TextStyle(color: _gris(context))),
           ),
         for (final s in filas) _fila(s, datos),
         const SizedBox(height: 14),
@@ -364,7 +367,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
                 onPressed: _ocupado ? null : () => _reponer(barra: lugar == kDeposito ? null : lugar),
                 icon: const Icon(Icons.add),
                 label: const Text('REPONER'),
-                style: FilledButton.styleFrom(backgroundColor: TemaBarra.dorado, foregroundColor: Colors.black),
+                style: FilledButton.styleFrom(backgroundColor: TemaBarra.of(context).acento, foregroundColor: TemaBarra.of(context).sobreAcento),
               ),
               OutlinedButton.icon(
                 key: const Key('stock_faltante'),
@@ -423,7 +426,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
             Text(
               'EN CAMINO${enCamino.quien == null ? '' : ' · ${enCamino.quien}'}',
               key: Key('stock_en_camino_$clave'),
-              style: const TextStyle(color: _verde, fontWeight: FontWeight.w800, fontSize: 12.5),
+              style: TextStyle(color: _verde(context), fontWeight: FontWeight.w800, fontSize: 12.5),
             ),
           if (anota && s.sinStock && enCamino == null)
             OutlinedButton(
@@ -449,7 +452,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
   }
 
   Widget _fila(StockDeUnLugar s, StockDeLaFiesta datos) {
-    final color = s.sinStock ? _rojo : (s.enAviso ? _ambar : _verde);
+    final color = s.sinStock ? _rojo(context) : (s.enAviso ? _ambar(context) : _verde(context));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Column(
@@ -480,7 +483,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
           Text(
             detalleDelStock(s),
             key: Key('stock_detalle_${s.productoId}'),
-            style: const TextStyle(fontSize: 12.5, color: _gris),
+            style: TextStyle(fontSize: 12.5, color: _gris(context)),
           ),
           const Divider(height: 14),
         ],
@@ -537,14 +540,14 @@ class _Movimientos extends StatelessWidget {
                               cuanto,
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: cuanto.startsWith('−') ? _rojo : _verde,
+                                color: cuanto.startsWith('−') ? _rojo(context) : _verde(context),
                               ),
                             ),
                         ],
                       ),
                       Text(
                         [?nota, m.hechoPor ?? ''].where((x) => x.isNotEmpty).join(' · '),
-                        style: const TextStyle(fontSize: 12.5, color: _gris),
+                        style: TextStyle(fontSize: 12.5, color: _gris(context)),
                       ),
                     ],
                   );
@@ -552,9 +555,9 @@ class _Movimientos extends StatelessWidget {
               ),
       ),
       actions: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(right: 8),
-          child: Text('Para corregir, se anota otro movimiento.', style: TextStyle(fontSize: 12, color: _gris)),
+          child: Text('Para corregir, se anota otro movimiento.', style: TextStyle(fontSize: 12, color: _gris(context))),
         ),
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('CERRAR')),
       ],

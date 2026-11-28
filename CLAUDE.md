@@ -925,6 +925,27 @@ al celular y se lo espera).
   solo mira, va en `_locutores` (no en los puestos), y recibe `ListaDelLocutor` de todas las escuelas solo cuando
   cambia.
 
+**28-nov (noche): la etapa E — el plano a todo lo ancho, la tele parada y Noche y Blanco, SIN PUBLICAR** (el detalle en
+"LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`; sigue la F con el usuario).
+- **El salón del tótem va recortado a lo dibujado** (`totem/services/salon_a_lo_ancho.dart`, `SalonALoAncho.recortar`:
+  las mesas con sus sillas, todos los sectores y el ingreso; nada cambia de lugar). Lo arma `EscenaTotem` una vez por
+  plano, acostada y parada, y **el camino se busca sobre el recortado**. Acostada, el salón de 152 mesas pasa del 58 %
+  al 68 % del ancho.
+- **El fondo del plano llega a los bordes: `CuadroDelSalon.banda`** (acostada, toda la pantalla; parada, del salón hasta
+  abajo y de costado a costado; pedido del usuario: "horizontal y vertical deben verse bien").
+- **Parada, automático pone la llegada ARRIBA** (en el espacio que deja el salón) si entra lo mínimo, y **lo de arriba
+  flota** (`EscenaTotem.flotaEnU`, `flotaCada`: sube y baja cada 3 s; se mueve la foto, sin volver a sacarla; quieta no
+  se mueve). "En la pista" elegida en Personalizar se respeta; con la pista parada, el salón va pegado abajo.
+- **Noche y Blanco en todas las pantallas de la barra**: `DisenioBarra.nocheDorada` y `DisenioBarra.blanco` (lo
+  guardado como `mostrador` es Blanco). **Una pantalla de la barra no escribe un color a mano: lo toma de `TemaBarra`**
+  (`texto`, `textoSuave`, `bien`, `atencion`, `mal`, `acento`, `sobreAcento`, `alertaFondo`…; en Noche, los de siempre)
+  y **toma el diseño del aparato** (`ref.watch(disenioDeLaBarraProvider)`), nunca Noche fijo:
+  `test/barra_noche_y_blanco_test.dart` lo vigila (también el contraste de Blanco). **`TemaBarra.of` pedido desde más
+  arriba del tema de la pantalla da el diseño del aparato** (el `context` de un `State` que arma su tema en el build).
+  "Cómo se ve" (`BotonComoSeVe`) está en VENDER, LAS CAJAS, STOCK y BARRA del jefe. Quedan con el tema de la app el
+  inicio de la barra, la impresora, abrir caja y la línea sin internet.
+- Roturas: `tool/roturas_plano_ancho.txt` (20) y `tool/roturas_noche_y_blanco.txt` (16).
+
 **28-nov: los que agregaron después del sorteo, la notebook a la vista y el repositor con los frenos del stock —
 programado y probado en el sandbox, SIN PUBLICAR** (etapas 1 a 3 del plan de ese día; el detalle, lo que no se hizo y
 lo que falta, en "EMPEZAR POR ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). ~84 % del plan del 4-dic.

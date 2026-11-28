@@ -17,6 +17,7 @@ import 'package:arguello_events/models/evento.dart';
 
 import 'helpers/barra_en_memoria.dart';
 import 'helpers/operadores_en_memoria.dart';
+import 'package:arguello_events/features/barra/estilos/disenio_barra.dart';
 
 const _nico = 'a0000000-0000-4000-8000-000000000009';
 
@@ -468,6 +469,42 @@ void main() {
       expect(find.byKey(const Key('stock_solo_mirar')), findsNothing);
       await abrir(tester, rol: RolEnLaBarra.cajera);
       expect(find.byKey(const Key('stock_reponer')), findsNothing);
+    });
+  });
+
+  // Noche y Blanco (28-nov-2026): STOCK sigue el diseño del aparato, y se elige desde
+  // su ícono "Cómo se ve" (el repositor no abre VENDER).
+  group('Noche y Blanco', () {
+    for (final d in DisenioBarra.values) {
+      for (final (nombre, tamano) in [('un celular', const Size(390, 844)), ('una tablet', const Size(900, 1300))]) {
+        testWidgets('${d.nombre}, en $nombre: sin desbordes, con el tema del diseño', (tester) async {
+          prueba.disenio.disenio = d;
+          await abrir(tester, tamano: tamano);
+          final titulo = find.byKey(const Key('stock_titulo'));
+          expect(Theme.of(tester.element(titulo)).brightness,
+              d == DisenioBarra.blanco ? Brightness.light : Brightness.dark);
+          // En Blanco, lo que dice cuánto queda va oscuro (se lee sobre claro); en
+          // Noche, claro.
+          final avisos = [
+            for (final t in tester.widgetList<Text>(find.byType(Text)))
+              if ((t.data ?? '').startsWith('Quedan') || (t.data ?? '').startsWith('SIN STOCK')) t,
+          ];
+          expect(avisos, isNotEmpty);
+          for (final t in avisos) {
+            final luz = t.style!.color!.computeLuminance();
+            expect(d == DisenioBarra.blanco ? luz < 0.3 : luz > 0.3, isTrue, reason: '${t.data}');
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('"Cómo se ve" lo cambia y lo guarda', (tester) async {
+      await abrir(tester);
+      await tocar(tester, 'como_se_ve');
+      await tocar(tester, 'disenio_blanco');
+      expect(prueba.disenio.disenio, DisenioBarra.blanco);
+      expect(Theme.of(tester.element(find.byKey(const Key('stock_titulo')))).brightness, Brightness.light);
     });
   });
 }

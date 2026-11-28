@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../central/barra_con_la_red.dart';
 import '../cuentas/pesos.dart';
 import '../cuentas/reglas_de_la_barra.dart';
@@ -360,7 +361,7 @@ class _VentasDeLaCajaScreenState extends ConsumerState<VentasDeLaCajaScreen> {
                   aviso.texto,
                   key: Key('aviso_$id'),
                   style: TextStyle(
-                    color: aviso.error ? tema.colorScheme.error : Colors.green.shade400,
+                    color: aviso.error ? tema.colorScheme.error : TemaBarra.of(context).bien,
                     fontWeight: FontWeight.bold,
                   ),
                 ),

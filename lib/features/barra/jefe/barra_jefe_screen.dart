@@ -27,6 +27,7 @@ import 'elegir_fiesta.dart';
 import 'ganancia_del_jefe.dart';
 import 'precios_de_la_fiesta.dart';
 import 'vista_simple_de_la_notebook.dart';
+import '../widgets/elegir_disenio.dart';
 
 /// Las tres partes de BARRA.
 /// GANANCIA va al final y solo la ve el jefe (`ReglasDeLaBarra.veElCostoYLaGanancia`).
@@ -153,7 +154,7 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = temaDeVender(DisenioBarra.nocheDorada, base: Theme.of(context));
+    final tema = temaDeVender(ref.watch(disenioDeLaBarraProvider), base: Theme.of(context));
     return Theme(
       data: tema,
       child: Builder(builder: _pantalla),
@@ -209,27 +210,35 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
               ),
               const SizedBox(width: 12),
             ],
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'BARRA',
-                  key: Key('jefe_titulo'),
-                  style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.5),
-                ),
-                Text(
-                  simple ? 'Central' : 'Modo jefe',
-                  key: const Key('jefe_subtitulo'),
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFA7A29A)),
-                ),
-              ],
+            // Flexible: en un celular, con los íconos de arriba, el título se achica en
+            // vez de desbordarse (28-nov-2026, al sumar "Cómo se ve").
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'BARRA',
+                    key: Key('jefe_titulo'),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.5),
+                  ),
+                  Text(
+                    simple ? 'Central' : 'Modo jefe',
+                    key: const Key('jefe_subtitulo'),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: TemaBarra.of(context).textoSuave),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
         // La impresora de esta PC, para la lista de precios, las copias y el cierre: la
         // misma pantalla que la cajera abre desde VENDER. En la web no hay Bluetooth.
         actions: [
+          // Noche o Blanco, para todas las pantallas de la barra de este aparato.
+          if (!simple) const BotonComoSeVe(),
           // El stock de cada barra (28-nov-2026): el jefe también repone y anota.
           if (!simple && laFiesta != null)
             IconButton(
@@ -351,12 +360,12 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (!esJefe)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(bottom: 8),
                         child: Text(
                           '$kSoloEnModoJefe: se ve todo, pero para cambiar algo hace falta el modo jefe.',
                           key: Key('jefe_sin_modo_jefe'),
-                          style: TextStyle(color: Color(0xFFF2B84B)),
+                          style: TextStyle(color: TemaBarra.of(context).atencion),
                         ),
                       ),
                     _BloqueFiesta(
@@ -430,9 +439,9 @@ class _BloqueFiesta extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF1D1910),
+        color: TemaBarra.of(context).alertaFondo,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF4A3F1C)),
+        border: Border.all(color: TemaBarra.of(context).alertaBorde),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
@@ -446,13 +455,13 @@ class _BloqueFiesta extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'FIESTA',
                   style: TextStyle(
                     fontSize: 12,
                     letterSpacing: 1.2,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFA7A29A),
+                    color: TemaBarra.of(context).textoSuave,
                   ),
                 ),
                 Text(
@@ -463,7 +472,7 @@ class _BloqueFiesta extends StatelessWidget {
                 Text(
                   fecha,
                   key: const Key('jefe_fiesta_fecha'),
-                  style: const TextStyle(fontSize: 13, color: Color(0xFFC9C4BA)),
+                  style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoMedio),
                 ),
               ],
             ),
@@ -471,8 +480,8 @@ class _BloqueFiesta extends StatelessWidget {
               key: const Key('jefe_cambiar_fiesta'),
               onPressed: onCambiar,
               style: OutlinedButton.styleFrom(
-                foregroundColor: TemaBarra.dorado,
-                side: const BorderSide(color: TemaBarra.dorado),
+                foregroundColor: TemaBarra.of(context).acento,
+                side: BorderSide(color: TemaBarra.of(context).acento),
                 minimumSize: const Size(0, 44),
               ),
               child: const Text('CAMBIAR DE FIESTA', style: TextStyle(fontWeight: FontWeight.w800)),

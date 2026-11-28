@@ -152,9 +152,9 @@ class _CatalogoDelJefeState extends ConsumerState<CatalogoDelJefe> {
                   padding: const EdgeInsets.only(bottom: 24),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF17161A),
+                      color: TemaBarra.of(context).superficie,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFF2A2830)),
+                      border: Border.all(color: TemaBarra.of(context).linea),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(18),
@@ -212,7 +212,7 @@ class _Grilla extends StatelessWidget {
                   '${productos.length} ${productos.length == 1 ? 'producto' : 'productos'} · un solo catálogo '
                   'para todas las fiestas · lo que no se vende se da de baja, nunca se borra',
                   key: const Key('jefe_catalogo_cuantos'),
-                  style: const TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+                  style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
                 ),
                 Tooltip(
                   message: esJefe ? 'Cargar un producto nuevo' : kSoloEnModoJefe,
@@ -299,10 +299,10 @@ class _TarjetaDelCatalogo extends StatelessWidget {
       );
     }
     return Material(
-      color: const Color(0xFF17161A),
+      color: TemaBarra.of(context).superficie,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: elegido ? TemaBarra.dorado : const Color(0xFF2A2830), width: elegido ? 2 : 1),
+        side: BorderSide(color: elegido ? TemaBarra.of(context).acento : TemaBarra.of(context).linea, width: elegido ? 2 : 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -329,7 +329,7 @@ class _TarjetaDelCatalogo extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: p.activo ? const Color(0xFFA7A29A) : const Color(0xFFF2B84B),
+                      color: p.activo ? TemaBarra.of(context).textoSuave : TemaBarra.of(context).atencion,
                       fontWeight: p.activo ? FontWeight.normal : FontWeight.w700,
                     ),
                   ),
@@ -353,17 +353,17 @@ class FotoDelProductoJefe extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final inicial = DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF2B2412), Color(0xFF4A3C16)],
+          colors: [TemaBarra.of(context).inicialDesde, TemaBarra.of(context).inicialHasta],
         ),
       ),
       child: Center(
         child: Text(
           nombre.trim().isEmpty ? '?' : nombre.trim()[0].toUpperCase(),
-          style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: Color(0xFFECD07A)),
+          style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: TemaBarra.of(context).inicialTexto),
         ),
       ),
     );
@@ -482,7 +482,7 @@ class _EditorDeProductoState extends State<_EditorDeProducto> {
       children: [
         Text(
           base == null ? 'PRODUCTO NUEVO' : 'EDITAR PRODUCTO',
-          style: const TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: Color(0xFFA7A29A)),
+          style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: TemaBarra.of(context).textoSuave),
         ),
         const SizedBox(height: 10),
         // Baja: más alta, los botones quedaban debajo del borde en la PC.
@@ -502,7 +502,7 @@ class _EditorDeProductoState extends State<_EditorDeProducto> {
             Text(
               automatica ? 'Foto según el nombre' : 'Foto elegida de la biblioteca',
               key: const Key('jefe_producto_foto_cual'),
-              style: const TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A)),
+              style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
             ),
             TextButton(
               key: const Key('jefe_producto_foto'),
@@ -569,7 +569,7 @@ class _EditorDeProductoState extends State<_EditorDeProducto> {
           widget.esJefe
               ? 'Llega a cada tablet cuando se prepara en la oficina, con internet.'
               : kSoloEnModoJefe,
-          style: const TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A)),
+          style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
         ),
       ],
     );
@@ -609,9 +609,9 @@ class _BibliotecaDeFotos extends StatelessWidget {
                 clave: 'automatica',
                 elegida: actual == null,
                 texto: 'Según el nombre',
-                foto: const ColoredBox(
-                  color: Color(0xFF241F12),
-                  child: Center(child: Icon(Icons.auto_awesome, color: TemaBarra.dorado)),
+                foto: ColoredBox(
+                  color: TemaBarra.of(context).fotoVacia,
+                  child: Center(child: Icon(Icons.auto_awesome, color: TemaBarra.of(context).acento)),
                 ),
                 onTap: () => Navigator.pop(context, ''),
               );
@@ -625,7 +625,7 @@ class _BibliotecaDeFotos extends StatelessWidget {
               foto: Image.asset(
                 FotoDeLaBarra.ruta(clave),
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF241F12)),
+                errorBuilder: (_, _, _) => ColoredBox(color: TemaBarra.of(context).fotoVacia),
               ),
               onTap: () => Navigator.pop(context, valor),
             );
@@ -669,7 +669,7 @@ class _Opcion extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: elegida ? TemaBarra.dorado : Colors.transparent,
+                  color: elegida ? TemaBarra.of(context).acento : Colors.transparent,
                   width: 3,
                 ),
               ),

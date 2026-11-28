@@ -24,6 +24,7 @@ import 'package:arguello_events/models/evento.dart';
 
 import 'helpers/barra_en_memoria.dart';
 import 'helpers/operadores_en_memoria.dart';
+import 'package:arguello_events/features/barra/estilos/disenio_barra.dart';
 
 /// La Encargada de barra (6.4.0): entra por BARRA con su PIN, vende con su caja como
 /// las demás y además ve LAS CAJAS de la fiesta (con cuánto cambio arrancó cada una y
@@ -489,5 +490,32 @@ void main() {
       expect(codigo.contains(prohibido), isFalse, reason: prohibido);
     }
     expect(codigo, contains('ReglasDeLaBarra.veCatalogoYPrecios'));
+  });
+
+  // Noche y Blanco (28-nov-2026): LAS CAJAS sigue el diseño del aparato, y se elige
+  // desde su ícono "Cómo se ve".
+  for (final (nombre, tamano) in [('una tablet', const Size(1024, 800)), ('un celular', const Size(390, 844))]) {
+    testWidgets('LAS CAJAS en Blanco, en $nombre: clara, sin desbordes', (tester) async {
+      prueba.disenio.disenio = DisenioBarra.blanco;
+      await abrir(tester, permisos: const PermisosEfectivos(encargadaBarra: true), tamano: tamano);
+      await tocar(tester, find.byKey(Key('barra_las_cajas_${fiesta.id}')));
+      expect(Theme.of(tester.element(find.byKey(const Key('las_cajas_titulo')))).brightness, Brightness.light);
+      expect(TemaBarra.of(tester.element(find.byKey(Key('jefe_caja_${marta.id}')))).disenio, DisenioBarra.blanco);
+      await tocar(tester, find.byKey(Key('jefe_caja_${marta.id}')));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('LAS CAJAS: "Cómo se ve" pasa de Noche a Blanco y lo guarda en el aparato', (tester) async {
+    await abrir(tester, permisos: const PermisosEfectivos(encargadaBarra: true));
+    await tocar(tester, find.byKey(Key('barra_las_cajas_${fiesta.id}')));
+    final titulo = find.byKey(const Key('las_cajas_titulo'));
+    expect(Theme.of(tester.element(titulo)).brightness, Brightness.dark);
+    await tocar(tester, find.byKey(const Key('como_se_ve')));
+    await tocar(tester, find.byKey(const Key('disenio_blanco')));
+    expect(prueba.disenio.disenio, DisenioBarra.blanco);
+    expect(prueba.disenio.guardados, 1);
+    expect(Theme.of(tester.element(titulo)).brightness, Brightness.light);
+    expect(tester.takeException(), isNull);
   });
 }

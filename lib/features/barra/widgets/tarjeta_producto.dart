@@ -47,7 +47,7 @@ class TarjetaProducto extends StatelessWidget {
   /// Cuánto mide de alto una tarjeta de [ancho] en cada diseño: la foto va en 4:3.
   static double alto(DisenioBarra d, double ancho) => switch (d) {
         DisenioBarra.nocheDorada => ancho * 0.75 + 54,
-        DisenioBarra.mostrador => (ancho - 16) * 0.75 + 138,
+        DisenioBarra.blanco => (ancho - 16) * 0.75 + 138,
       };
 
   @override
@@ -271,7 +271,7 @@ class TarjetaProducto extends StatelessWidget {
   /// Mostrador está siempre, con el − apagado en cero.
   Widget _paso(TemaBarra t, {bool chico = false}) {
     final lado = chico ? 30.0 : 34.0;
-    final mostrador = t.disenio == DisenioBarra.mostrador;
+    final mostrador = t.disenio == DisenioBarra.blanco;
     Widget boton(IconData icono, VoidCallback? alTocar, Key key) {
       final icon = SizedBox(
         width: lado,

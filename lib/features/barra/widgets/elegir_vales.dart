@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../cuentas/pesos.dart';
 import '../cuentas/silla_de_la_puerta.dart';
 import '../cuentas/vales_de_barra.dart';
@@ -515,7 +516,7 @@ class _Listo extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.check_circle, color: Colors.green, size: 20),
+          Icon(Icons.check_circle, color: TemaBarra.of(context).bien, size: 20),
           const SizedBox(width: 6),
           Flexible(child: Text(texto, style: const TextStyle(fontWeight: FontWeight.bold))),
         ],

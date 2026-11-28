@@ -482,7 +482,7 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
             onPressed: _elegirImpresora,
             icon: Icon(
               impresoraLista ? Icons.print : Icons.print_disabled_outlined,
-              color: impresoraLista ? Colors.green.shade600 : Colors.grey,
+              color: impresoraLista ? TemaBarra.of(context).bien : TemaBarra.of(context).textoSuave,
             ),
           ),
           IconButton(
@@ -844,7 +844,7 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
                 pesos(_cuenta.total),
                 key: const Key('vender_total'),
                 style: TextStyle(
-                  fontSize: t.disenio == DisenioBarra.mostrador ? 34 : 30,
+                  fontSize: t.disenio == DisenioBarra.blanco ? 34 : 30,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
                   color: t.total,
@@ -904,7 +904,7 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
         ),
         side: conBorde
             ? WidgetStateProperty.resolveWith((s) => BorderSide(
-                  color: TemaBarra.dorado.withValues(alpha: s.contains(WidgetState.disabled) ? 0.35 : 1),
+                  color: TemaBarra.of(context).acento.withValues(alpha: s.contains(WidgetState.disabled) ? 0.35 : 1),
                   width: 1.5,
                 ))
             : null,

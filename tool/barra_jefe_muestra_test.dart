@@ -29,12 +29,16 @@ import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
 import 'package:arguello_events/features/plano/estilos/estilo_plano.dart';
 import 'package:arguello_events/features/plano/estilos/fuentes_plano.dart';
+import 'package:arguello_events/features/barra/estilos/disenio_barra.dart';
 
 import '../test/helpers/barra_en_memoria.dart';
 import '../test/helpers/noche_de_barra.dart';
 import '../test/helpers/operadores_en_memoria.dart';
 
 const _salida = String.fromEnvironment('salida', defaultValue: '');
+
+/// Noche (sin nada) o Blanco: `--dart-define=disenio=blanco` (28-nov-2026).
+final _disenio = DisenioBarra.deClave(const String.fromEnvironment('disenio'));
 
 /// Lo que cobra el proveedor y cómo se prepara cada trago, como lo cargaría el jefe: las
 /// latas y botellas con su precio de lista; los tragos, con su receta (nunca un precio de
@@ -109,6 +113,7 @@ void main() {
   /// cerrada con $ 500 de menos. Una venta anulada (`test/helpers/noche_de_barra.dart`).
   Future<(BarraEnPrueba, OperadoresEnPrueba, CajaBarra)> noche() async {
     final n = await nocheDeBarra();
+    n.prueba.disenio.disenio = _disenio;
     return (n.prueba, n.operadores, n.marta);
   }
 

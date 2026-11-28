@@ -13,6 +13,7 @@ import '../providers/barra_del_jefe_provider.dart';
 import '../repositor/aviso_de_vendido_sin_stock.dart';
 import '../repositor/stock_de_las_barras_screen.dart';
 import 'catalogo_y_precios_screen.dart';
+import 'elegir_disenio.dart';
 
 /// LAS CAJAS de la Encargada de barra (6.4.0): cómo va cada caja de la fiesta, con
 /// cuánto cambio arrancó, cuánto generó y las sillas vendidas, y anular o reimprimir
@@ -36,7 +37,7 @@ class LasCajasScreen extends ConsumerWidget {
     // no le aceptó** (28-nov-2026: en LAS CAJAS no se veía, y lo que ella anulaba o
     // aceptaba podía no haber llegado sin que nada lo dijera).
     final conLaCentral = !ref.watch(enLaWebProvider) && ref.watch(clienteDeLaBarraProvider) != null;
-    final tema = temaDeVender(DisenioBarra.nocheDorada, base: Theme.of(context));
+    final tema = temaDeVender(ref.watch(disenioDeLaBarraProvider), base: Theme.of(context));
     return Theme(
       data: tema,
       child: Builder(builder: (context) {
@@ -55,12 +56,14 @@ class LasCajasScreen extends ConsumerWidget {
                 ),
                 Text(
                   EventoPresentacion.tituloPrincipal(fiesta),
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFA7A29A)),
+                  style: TextStyle(fontSize: 12, color: TemaBarra.of(context).textoSuave),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
             actions: [
+              // Noche o Blanco, para todas las pantallas de la barra de este aparato.
+              const BotonComoSeVe(),
               // El stock de cada barra: la encargada lo mira, lo anota el repositor. **En un
               // celular, solo el ícono** (28-nov-2026: en el iPhone de la encargada el
               // título quedaba "LAS CAJ…").

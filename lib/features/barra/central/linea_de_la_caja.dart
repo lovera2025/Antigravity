@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../../recepcion/services/lista_sin_internet.dart' show EstadoSinInternet;
 import '../providers/barra_providers.dart';
 import '../services/barra_sin_internet.dart';
@@ -112,9 +113,9 @@ class LineaDeLaCajaVista extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = textos;
         Color color(TonoDeLaLinea tono) => switch (tono) {
-              TonoDeLaLinea.bien => const Color(0xFF59D38A),
-              TonoDeLaLinea.atencion => const Color(0xFFF2B84B),
-              TonoDeLaLinea.quieto => const Color(0xFFA7A29A),
+              TonoDeLaLinea.bien => TemaBarra.of(context).bien,
+              TonoDeLaLinea.atencion => TemaBarra.of(context).atencion,
+              TonoDeLaLinea.quieto => TemaBarra.of(context).textoSuave,
             };
         // Las dos partes van en un Wrap: si no entran en un renglón (la tablet en vertical,
         // el celular), la central baja al segundo. Cortadas con "…" no se leía cuánto faltaba
@@ -212,7 +213,7 @@ Future<void> mostrarLaCentral(BuildContext context, WidgetRef ref) async {
                     Text(
                       cliente.problema!,
                       key: const Key('central_problema'),
-                      style: const TextStyle(color: Color(0xFFF2B84B), fontWeight: FontWeight.w700),
+                      style: TextStyle(color: TemaBarra.of(context).atencion, fontWeight: FontWeight.w700),
                     ),
                   ],
                   if (cliente.rechazadas.isNotEmpty) ...[
@@ -222,7 +223,7 @@ Future<void> mostrarLaCentral(BuildContext context, WidgetRef ref) async {
                           ? 'La central no aceptó una cosa de este aparato. Avisale a la encargada:'
                           : 'La central no aceptó ${cliente.rechazadas.length} cosas de este aparato. Avisale a la encargada:',
                       key: const Key('central_rechazos'),
-                      style: const TextStyle(color: Color(0xFFF2B84B), fontWeight: FontWeight.w700),
+                      style: TextStyle(color: TemaBarra.of(context).atencion, fontWeight: FontWeight.w700),
                     ),
                     for (final r in cliente.rechazadas.reversed.take(5))
                       Text('· ${r.motivo}', style: const TextStyle(fontSize: 13)),

@@ -36,12 +36,16 @@ import 'package:arguello_events/features/caja_sesiones/providers/app_role_provid
 import 'package:arguello_events/features/common/widgets/operational_sync_coordinator.dart';
 import 'package:arguello_events/features/plano/estilos/fuentes_plano.dart';
 import 'package:arguello_events/models/evento.dart';
+import 'package:arguello_events/features/barra/estilos/disenio_barra.dart';
 
 import '../test/helpers/barra_en_memoria.dart';
 import '../test/helpers/operadores_en_memoria.dart';
 import '../test/helpers/tema_de_la_app.dart';
 
 const _salida = String.fromEnvironment('salida', defaultValue: '');
+
+/// Noche (sin nada) o Blanco: `--dart-define=disenio=blanco` (28-nov-2026).
+final _disenio = DisenioBarra.deClave(const String.fromEnvironment('disenio'));
 const _nico = 'a0000000-0000-4000-8000-000000000009';
 const _marta = 'a0000000-0000-4000-8000-000000000001';
 
@@ -83,6 +87,7 @@ void main() {
   Future<void> armarLaNoche() async {
     SharedPreferences.setMockInitialValues({});
     prueba = BarraEnPrueba();
+    prueba.disenio.disenio = _disenio;
     b().reloj = () => ahora;
     fiesta = fiestaDePrueba(BarraEnPrueba.id(1), 'TÉCNICA PINAROLI', DateTime(2026, 12, 4, 22));
     prueba.eventos.add(fiesta);

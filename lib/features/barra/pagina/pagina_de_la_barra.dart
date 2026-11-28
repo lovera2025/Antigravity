@@ -23,19 +23,42 @@ import 'sonido_de_la_pagina.dart';
 /// notebook de la barra por el wifi, sin internet. Pide solo el PIN; la encargada (y el
 /// jefe con el PIN maestro) ve **LAS CAJAS** de la noche, el repositor **STOCK**: las
 /// mismas pantallas de la app, con la barra en memoria que le manda la notebook.
-class PaginaDeLaBarraApp extends StatelessWidget {
+///
+/// **Noche o Blanco, el que eligió este iPhone** (28-nov-2026): LAS CAJAS y STOCK lo
+/// siguen al instante (el ícono "Cómo se ve"); el PIN y la franja de arriba, desde que
+/// la página se vuelve a abrir.
+class PaginaDeLaBarraApp extends StatefulWidget {
   const PaginaDeLaBarraApp({super.key, required this.cliente});
   final ClienteDeLaPagina cliente;
+
+  @override
+  State<PaginaDeLaBarraApp> createState() => _PaginaDeLaBarraAppState();
+}
+
+class _PaginaDeLaBarraAppState extends State<PaginaDeLaBarraApp> {
+  DisenioBarra _disenio = DisenioBarra.nocheDorada;
+
+  @override
+  void initState() {
+    super.initState();
+    const DisenioRecordado().leer().then((d) {
+      if (mounted && d != _disenio) setState(() => _disenio = d);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Barra — Junior Eventos',
         debugShowCheckedModeBanner: false,
         theme: temaDeVender(
-          DisenioBarra.nocheDorada,
+          _disenio,
           // Sin internet no hay letras de respaldo: la flecha de "VER SUS VENTAS →" salía
           // como un cuadradito (Roboto no la tiene). Outfit, que viene con la app, sí.
-          base: ThemeData(brightness: Brightness.dark, useMaterial3: true, fontFamilyFallback: const ['PlanoLinea']),
+          base: ThemeData(
+            brightness: _disenio == DisenioBarra.nocheDorada ? Brightness.dark : Brightness.light,
+            useMaterial3: true,
+            fontFamilyFallback: const ['PlanoLinea'],
+          ),
         ),
         localizationsDelegates: const [
           GlobalMaterialLocalizations.delegate,
@@ -44,7 +67,7 @@ class PaginaDeLaBarraApp extends StatelessWidget {
         ],
         supportedLocales: const [Locale('es', 'AR')],
         locale: const Locale('es', 'AR'),
-        home: PaginaDeLaBarra(cliente: cliente),
+        home: PaginaDeLaBarra(cliente: widget.cliente),
       );
 }
 
@@ -307,7 +330,7 @@ class FranjaDeLaPagina extends StatelessWidget {
                         child: Text(
                           '${cliente.porConfirmar} por confirmar',
                           key: const Key('pagina_por_confirmar'),
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFFF2B84B)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: TemaBarra.of(context).atencion),
                         ),
                       ),
                     Expanded(

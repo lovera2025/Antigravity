@@ -18,9 +18,9 @@ import '../repositor/stock_de_la_fiesta.dart';
 import '../services/barras_del_salon.dart';
 import 'barra_jefe_providers.dart';
 
-const _gris = Color(0xFFA7A29A);
-const _rojo = Color(0xFFFF8F82);
-const _verde = Color(0xFF59D38A);
+Color _gris(BuildContext context) => TemaBarra.of(context).textoSuave;
+Color _rojo(BuildContext context) => TemaBarra.of(context).mal;
+Color _verde(BuildContext context) => TemaBarra.of(context).bien;
 
 /// Lo escrito para un producto en una barra.
 class _Casillas {
@@ -211,7 +211,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = temaDeVender(DisenioBarra.nocheDorada, base: Theme.of(context));
+    final tema = temaDeVender(ref.watch(disenioDeLaBarraProvider), base: Theme.of(context));
     return Theme(data: tema, child: Builder(builder: _pantalla));
   }
 
@@ -233,7 +233,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
             ),
             Text(
               EventoPresentacion.tituloPrincipal(widget.fiesta),
-              style: const TextStyle(fontSize: 12, color: _gris),
+              style: TextStyle(fontSize: 12, color: _gris(context)),
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -266,18 +266,18 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
       key: const Key('reparto_lista'),
       padding: EdgeInsets.fromLTRB(margen, 8, margen, 24),
       children: [
-        const Text(
+        Text(
           'Con cuánto arranca cada barra y desde cuánto se le avisa al repositor que está quedando '
           'poco. Lo que no repartís queda en el depósito. El stock general se carga en PRECIOS.',
-          style: TextStyle(fontSize: 13, color: _gris),
+          style: TextStyle(fontSize: 13, color: _gris(context)),
         ),
         if (!esJefe)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
               '$kSoloEnModoJefe: se ve, pero para cambiarlo hace falta el modo jefe.',
               key: Key('reparto_sin_modo_jefe'),
-              style: TextStyle(color: Color(0xFFF2B84B)),
+              style: TextStyle(color: TemaBarra.of(context).atencion),
             ),
           ),
         if (precios.isEmpty)
@@ -296,7 +296,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
             child: Text(
               dicho.texto,
               key: const Key('reparto_dicho'),
-              style: TextStyle(color: dicho.error ? _rojo : _verde, fontWeight: FontWeight.w700),
+              style: TextStyle(color: dicho.error ? _rojo(context) : _verde(context), fontWeight: FontWeight.w700),
             ),
           ),
         if (precios.isNotEmpty)
@@ -310,8 +310,8 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
                   key: const Key('reparto_guardar'),
                   onPressed: !esJefe || _guardando || !hayCambios || hayError ? null : () => _guardarReparto(datos),
                   style: FilledButton.styleFrom(
-                    backgroundColor: TemaBarra.dorado,
-                    foregroundColor: Colors.black,
+                    backgroundColor: TemaBarra.of(context).acento,
+                    foregroundColor: TemaBarra.of(context).sobreAcento,
                     minimumSize: const Size(0, 46),
                   ),
                   child: const Text('GUARDAR EL REPARTO', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -349,9 +349,9 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
       padding: const EdgeInsets.only(top: 14),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xFF17161A),
+          color: TemaBarra.of(context).superficie,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: error == null ? const Color(0xFF2A2830) : _rojo),
+          border: Border.all(color: error == null ? TemaBarra.of(context).linea : _rojo(context)),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -367,7 +367,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
                   Text(
                     'Stock general: $general',
                     key: Key('reparto_general_$p'),
-                    style: const TextStyle(fontSize: 13, color: _gris),
+                    style: TextStyle(fontSize: 13, color: _gris(context)),
                   ),
                   Text(
                     'Queda en el depósito: ${general - repartido}',
@@ -375,7 +375,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: general - repartido < 0 ? _rojo : _verde,
+                      color: general - repartido < 0 ? _rojo(context) : _verde(context),
                     ),
                   ),
                 ],
@@ -392,7 +392,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(kBarrasDelSalon[i].toUpperCase(),
-                            style: const TextStyle(fontSize: 12, letterSpacing: 1, color: _gris)),
+                            style: TextStyle(fontSize: 12, letterSpacing: 1, color: _gris(context))),
                         casilla('reparto_arranque_${p}_${i + 1}', porBarra[kBarrasDelSalon[i]]!.arranque, 'Arranca con',
                             pista: 'no lleva'),
                         casilla('reparto_aviso_${p}_${i + 1}', porBarra[kBarrasDelSalon[i]]!.aviso, 'Avisar con',
@@ -407,7 +407,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
                   child: Text(
                     error,
                     key: Key('reparto_error_$p'),
-                    style: const TextStyle(color: _rojo, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: _rojo(context), fontWeight: FontWeight.w700),
                   ),
                 ),
             ],

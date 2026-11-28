@@ -42,6 +42,9 @@ import '../test/helpers/barra_en_memoria.dart';
 import '../test/helpers/operadores_en_memoria.dart';
 
 const _salida = String.fromEnvironment('salida', defaultValue: '');
+
+/// Noche (sin nada) o Blanco: `--dart-define=disenio=blanco` (28-nov-2026).
+final _disenio = DisenioBarra.deClave(const String.fromEnvironment('disenio'));
 const _marta = 'a0000000-0000-4000-8000-000000000001';
 
 void main() {
@@ -54,6 +57,7 @@ void main() {
     final operadores = OperadoresEnPrueba();
     operadores.operadores.lista.add(operadorDePrueba(_marta, 'Marta', '5555'));
     final prueba = BarraEnPrueba();
+    prueba.disenio.disenio = _disenio;
     final fiesta = fiestaDePrueba(BarraEnPrueba.id(1), 'PUERTO VIEJO', DateTime.now().add(const Duration(days: 5)));
     prueba.eventos.add(fiesta);
     final b = prueba.barra;
@@ -134,9 +138,9 @@ void main() {
             debugShowCheckedModeBanner: false,
             theme: base,
             home: Theme(
-              data: temaDeVender(DisenioBarra.nocheDorada, base: base),
+              data: temaDeVender(_disenio, base: base),
               child: DecoratedBox(
-                decoration: BoxDecoration(gradient: TemaBarra.de(DisenioBarra.nocheDorada).fondo),
+                decoration: BoxDecoration(gradient: TemaBarra.de(_disenio).fondo),
                 child: CerrarCajaBarraScreen(caja: caja, fiesta: 'PUERTO VIEJO'),
               ),
             ),

@@ -195,7 +195,7 @@ class _GananciaDelJefeVistaState extends ConsumerState<GananciaDelJefeVista> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Text(periodo, key: const Key('jefe_ganancia_periodo'), style: const TextStyle(color: Color(0xFFC9C4BA))),
+                Text(periodo, key: const Key('jefe_ganancia_periodo'), style: TextStyle(color: TemaBarra.of(context).textoMedio)),
                 TextButton(key: const Key('jefe_ganancia_cambiar'), onPressed: _cambiar, child: const Text('CAMBIAR')),
               ],
             ),
@@ -298,10 +298,10 @@ class _GananciaDelJefeVistaState extends ConsumerState<GananciaDelJefeVista> {
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Las botellas de los tragos son una cuenta con la receta: "más o menos". Lo demás es lo que se vendió de '
               'verdad, más lo que se anotó como perdido y lo que se entregó con una venta anulada sin el vale.',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A)),
+              style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
             ),
             const SizedBox(height: 24),
           ],
@@ -322,24 +322,24 @@ class _Arriba extends StatelessWidget {
   Widget build(BuildContext context) {
     final deuda = DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF1D1910),
+        color: TemaBarra.of(context).alertaFondo,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: TemaBarra.dorado),
+        border: Border.all(color: TemaBarra.of(context).acento),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('LE DEBO AL PROVEEDOR',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: Color(0xFFC9C4BA))),
+            Text('LE DEBO AL PROVEEDOR',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 1, color: TemaBarra.of(context).textoMedio)),
             Text(
               _plata(cuenta.leDebo),
               key: const Key('jefe_ganancia_le_debo'),
-              style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: TemaBarra.dorado),
+              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: TemaBarra.of(context).acento),
             ),
-            const Text('por lo que se vendió y lo que se perdió, a precio de lista',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFFA7A29A))),
+            Text('por lo que se vendió y lo que se perdió, a precio de lista',
+                style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave)),
           ],
         ),
       ),
@@ -351,7 +351,7 @@ class _Arriba extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: ganancia ? FontWeight.w800 : FontWeight.w500,
                     fontSize: ganancia ? 17 : 14,
-                    color: ganancia ? const Color(0xFF59D38A) : null,
+                    color: ganancia ? TemaBarra.of(context).bien : null,
                   )),
             ),
             Text(b,
@@ -359,12 +359,12 @@ class _Arriba extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: ganancia ? FontWeight.w800 : FontWeight.w600,
                   fontSize: ganancia ? 19 : 14,
-                  color: ganancia ? const Color(0xFF59D38A) : null,
+                  color: ganancia ? TemaBarra.of(context).bien : null,
                 )),
           ],
         );
     final resto = DecoratedBox(
-      decoration: BoxDecoration(color: const Color(0xFF17161A), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: TemaBarra.of(context).superficie, borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(
@@ -403,14 +403,14 @@ class _Fila extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estilo = encabezado
-        ? const TextStyle(fontSize: 12, letterSpacing: .8, fontWeight: FontWeight.w700, color: Color(0xFFA7A29A))
+        ? TextStyle(fontSize: 12, letterSpacing: .8, fontWeight: FontWeight.w700, color: TemaBarra.of(context).textoSuave)
         : TextStyle(fontWeight: total ? FontWeight.w800 : FontWeight.w500);
     final primera = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(celdas.first, style: estilo),
         if (debajo != null && debajo!.isNotEmpty)
-          Text(debajo!, style: const TextStyle(fontSize: 12, color: Color(0xFFA7A29A))),
+          Text(debajo!, style: TextStyle(fontSize: 12, color: TemaBarra.of(context).textoSuave)),
       ],
     );
     final numeros = [
@@ -420,7 +420,7 @@ class _Fila extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(color: total ? const Color(0xFF6A6470) : const Color(0xFF2A2830), width: total ? 1.5 : 1),
+          top: BorderSide(color: total ? TemaBarra.of(context).lineaTotal : TemaBarra.of(context).linea, width: total ? 1.5 : 1),
         ),
       ),
       child: Padding(
@@ -454,9 +454,9 @@ class _Aviso extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 12),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: const Color(0xFF2A2210),
+            color: TemaBarra.of(context).alertaFondo,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF6E5A1E)),
+            border: Border.all(color: TemaBarra.of(context).alertaBorde),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
@@ -464,7 +464,7 @@ class _Aviso extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(texto,
-                      key: const Key('jefe_ganancia_falta_lista'), style: const TextStyle(color: Color(0xFFF2D77C))),
+                      key: const Key('jefe_ganancia_falta_lista'), style: TextStyle(color: TemaBarra.of(context).acentoTexto)),
                 ),
                 if (onIrAPrecios != null)
                   TextButton(key: const Key('jefe_ganancia_ir_a_precios'), onPressed: onIrAPrecios, child: const Text('IR A PRECIOS')),

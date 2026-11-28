@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../cuentas/pesos.dart';
 import '../cuentas/vales_de_barra.dart';
@@ -164,12 +165,12 @@ class _ValesDeLaVentaScreenState extends ConsumerState<ValesDeLaVentaScreen> {
                     key: const Key('vales_venta_guardada'),
                     margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     // Sobre el fondo oscuro del diseño: verde tenue, no el claro de antes.
-                    color: Colors.green.withValues(alpha: 0.16),
+                    color: TemaBarra.of(context).bien.withValues(alpha: 0.16),
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: Row(
                         children: [
-                          Icon(Icons.check_circle, color: Colors.green.shade400),
+                          Icon(Icons.check_circle, color: TemaBarra.of(context).bien),
                           const SizedBox(width: 8),
                           Expanded(child: Text('Venta guardada: ${pesos(v.cobrado)}')),
                           if (v.vuelto > 0)

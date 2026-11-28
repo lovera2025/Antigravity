@@ -74,14 +74,14 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
   Widget build(BuildContext context) {
     final estado = ref.watch(centralDeLaBarraProvider);
     final deEstaFiesta = estado.prendida && estado.eventoId == widget.eventoId;
-    const borde = Color(0xFF2A2830);
+    final borde = TemaBarra.of(context).linea;
     final elegida = _barra ?? kBarrasDelSalon.first;
     return DecoratedBox(
       key: const Key('central_barra_panel'),
       decoration: BoxDecoration(
-        color: const Color(0xFF17161A),
+        color: TemaBarra.of(context).superficie,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: deEstaFiesta ? const Color(0xFF2F6B4A) : borde),
+        border: Border.all(color: deEstaFiesta ? TemaBarra.of(context).bien.withValues(alpha: 0.45) : borde),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -100,7 +100,7 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                     Icon(
                       Icons.hub_outlined,
                       size: 18,
-                      color: deEstaFiesta ? const Color(0xFF59D38A) : const Color(0xFFA7A29A),
+                      color: deEstaFiesta ? TemaBarra.of(context).bien : TemaBarra.of(context).textoSuave,
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -125,8 +125,8 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                     icon: const Icon(Icons.power_settings_new),
                     label: const Text('PRENDER LA CENTRAL'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: TemaBarra.dorado,
-                      foregroundColor: Colors.black,
+                      backgroundColor: TemaBarra.of(context).acento,
+                      foregroundColor: TemaBarra.of(context).sobreAcento,
                       minimumSize: const Size(0, 44),
                     ),
                   ),
@@ -134,13 +134,13 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
             ),
             const SizedBox(height: 6),
             if (estado.error != null && estado.eventoId == widget.eventoId)
-              Text(estado.error!, style: const TextStyle(color: Color(0xFFFF8F82)))
+              Text(estado.error!, style: TextStyle(color: TemaBarra.of(context).mal))
             else if (!deEstaFiesta) ...[
-              const Text(
+              Text(
                 'Prendela en la notebook de cada barra la noche de la fiesta: las tablets de esa barra '
                 'la encuentran solas por el wifi y se ven entre ellas, también sin internet. Si las dos '
                 'notebooks se ven, se pasan todo solas.',
-                style: TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+                style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -164,25 +164,25 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                     ? 'Esta notebook no está conectada a ningún wifi: conectala al router del salón.'
                     : 'Las tablets la encuentran solas. Si alguna no, que escriba ${estado.direccion}.',
                 key: const Key('central_barra_direccion'),
-                style: const TextStyle(fontSize: 13, color: Color(0xFFC9C4BA)),
+                style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoMedio),
               ),
               if (!estado.contestaBusqueda)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
                     'Esta notebook no puede contestarles a las tablets que la buscan: van a tener que '
                     'escribir la dirección.',
-                    style: TextStyle(fontSize: 13, color: Color(0xFFF2B84B)),
+                    style: TextStyle(fontSize: 13, color: TemaBarra.of(context).atencion),
                   ),
                 ),
               const SizedBox(height: 6),
               _OtraBarra(estado),
               const SizedBox(height: 10),
               if (estado.soloCajas.isEmpty)
-                const Text(
+                Text(
                   'Todavía no se conectó ninguna caja.',
                   key: Key('central_barra_sin_cajas'),
-                  style: TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+                  style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
                 )
               else
                 for (final c in estado.soloCajas) _Caja(c),
@@ -237,13 +237,13 @@ class _ParaElIphone extends StatelessWidget {
                 'Con el teléfono en el wifi de esta barra, la cámara al QR (o escribir $enlace en Safari). '
                 'Entra solo con su PIN, sin internet.',
                 key: const Key('central_barra_enlace_de_la_pagina'),
-                style: const TextStyle(fontSize: 13, color: Color(0xFFC9C4BA)),
+                style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoMedio),
               ),
               const SizedBox(height: 4),
               Text(
                 abiertas.isEmpty ? 'Nadie la tiene abierta.' : 'La tienen abierta: ${abiertas.join(', ')}.',
                 key: const Key('central_barra_paginas'),
-                style: const TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+                style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
               ),
             ],
           ),
@@ -269,15 +269,15 @@ class _OtraBarra extends StatelessWidget {
       final nombres = {for (final o in conectadas) o.barra ?? 'la otra barra'}.join(' y ');
       texto = 'Enganchada con la central de $nombres: se pasan todo, y la encargada ve las dos barras '
           'desde cualquier punta.';
-      color = const Color(0xFF59D38A);
+      color = TemaBarra.of(context).bien;
     } else if (estado.otras.isNotEmpty) {
       texto = 'Se cortó el enganche con la otra barra: cada una sigue sola y se juntan cuando se '
           'vuelvan a ver (o con internet).';
-      color = const Color(0xFFF2B84B);
+      color = TemaBarra.of(context).atencion;
     } else {
       texto = 'No ve la central de otra barra: esta barra trabaja sola. Si las dos notebooks quedan en '
           'la misma red, se enganchan solas.';
-      color = const Color(0xFFA7A29A);
+      color = TemaBarra.of(context).textoSuave;
     }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,7 +316,7 @@ class _Rechazos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ambar = Color(0xFFF2B84B);
+    final ambar = TemaBarra.of(context).atencion;
     final n = rechazos.length;
     final ultimos = rechazos.reversed.take(5).toList();
     return Column(
@@ -325,7 +325,7 @@ class _Rechazos extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.report_gmailerrorred_outlined, size: 16, color: ambar),
+            Icon(Icons.report_gmailerrorred_outlined, size: 16, color: ambar),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -333,7 +333,7 @@ class _Rechazos extends StatelessWidget {
                     ? 'La central no aceptó una cosa que le mandaron: no se guardó ni se repartió.'
                     : 'La central no aceptó $n cosas que le mandaron: no se guardaron ni se repartieron.',
                 key: const Key('central_barra_rechazos'),
-                style: const TextStyle(fontSize: 13, color: ambar, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 13, color: ambar, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -344,7 +344,7 @@ class _Rechazos extends StatelessWidget {
             child: Text(
               '${_hora(ultimos[i].cuando)} · ${ultimos[i].nombre}: ${ultimos[i].motivo}',
               key: Key('central_barra_rechazo_$i'),
-              style: const TextStyle(fontSize: 13, color: Color(0xFFC9C4BA)),
+              style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoMedio),
             ),
           ),
         if (n > ultimos.length)
@@ -352,7 +352,7 @@ class _Rechazos extends StatelessWidget {
             padding: const EdgeInsets.only(left: 22, top: 2),
             child: Text(
               'y ${n - ultimos.length} más de antes.',
-              style: const TextStyle(fontSize: 13, color: Color(0xFFA7A29A)),
+              style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
             ),
           ),
       ],
@@ -370,16 +370,16 @@ class _Caja extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = caja.porSubir;
     final (texto, color) = !caja.conectada
-        ? ('desconectada', const Color(0xFFA7A29A))
+        ? ('desconectada', TemaBarra.of(context).textoSuave)
         : p.vacio
-            ? ('al día', const Color(0xFF59D38A))
-            : ('${p.enPalabras} por subir', const Color(0xFFF2B84B));
+            ? ('al día', TemaBarra.of(context).bien)
+            : ('${p.enPalabras} por subir', TemaBarra.of(context).atencion);
     return Padding(
       key: Key('central_barra_caja_${caja.equipo}'),
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Icon(Icons.circle, size: 9, color: caja.conectada ? const Color(0xFF59D38A) : const Color(0xFF6B675F)),
+          Icon(Icons.circle, size: 9, color: caja.conectada ? TemaBarra.of(context).bien : TemaBarra.of(context).textoSuave),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -478,7 +478,7 @@ class _EstaNotebookState extends ConsumerState<_EstaNotebook> {
       key: const Key('central_barra_esta_notebook'),
       style: TextStyle(
         fontSize: 13,
-        color: _hay && p.vacio ? const Color(0xFF59D38A) : const Color(0xFFC9C4BA),
+        color: _hay && p.vacio ? TemaBarra.of(context).bien : TemaBarra.of(context).textoMedio,
       ),
     );
   }

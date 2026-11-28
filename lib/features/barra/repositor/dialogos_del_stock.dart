@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../estilos/disenio_barra.dart';
 import '../cuentas/stock_por_barra.dart';
 import '../datos/barra_repositorio.dart';
 import 'stock_de_la_fiesta.dart';
@@ -12,15 +13,17 @@ import 'texto_del_stock.dart';
 /// llave. **Ninguna hace cuentas**: lo que se puede (no más de lo que hay en el depósito,
 /// no más de lo que tiene una barra) y lo que falta lo dice [StockPorBarra].
 
-const _ambar = Color(0xFFF2B84B);
-const _rojo = Color(0xFFFF8F82);
-const _gris = Color(0xFFA7A29A);
+Color _ambar(BuildContext context) => TemaBarra.of(context).atencion;
+Color _rojo(BuildContext context) => TemaBarra.of(context).mal;
+Color _gris(BuildContext context) => TemaBarra.of(context).textoSuave;
 
-Widget _rotulo(String texto) => Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 6),
-      child: Text(
-        texto,
-        style: const TextStyle(fontSize: 12, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: _gris),
+Widget _rotulo(String texto) => Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 6),
+        child: Text(
+          texto,
+          style: TextStyle(fontSize: 12, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: _gris(context)),
+        ),
       ),
     );
 
@@ -111,7 +114,10 @@ Widget _error(String? texto, {String clave = 'stock_error'}) => texto == null
     ? const SizedBox.shrink()
     : Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: Text(texto, key: Key(clave), style: const TextStyle(color: _rojo, fontWeight: FontWeight.w700)),
+        child: Builder(
+          builder: (context) => Text(texto,
+              key: Key(clave), style: TextStyle(color: _rojo(context), fontWeight: FontWeight.w700)),
+        ),
       );
 
 AlertDialog _ventana({
@@ -282,7 +288,7 @@ class _ReponerDialogState extends State<_ReponerDialog> {
             '${d.nombreDe(p)}: el jefe cargó ${d.generalDe(p) ?? 0} al principio · '
             'en el depósito ${enElDeposito == 1 ? 'queda 1' : 'quedan $enElDeposito'}.',
             key: const Key('reponer_del_jefe'),
-            style: const TextStyle(fontSize: 13, color: _gris),
+            style: TextStyle(fontSize: 13, color: _gris(context)),
           ),
         ),
         _rotulo('A QUÉ BARRA'),
@@ -312,7 +318,7 @@ class _ReponerDialogState extends State<_ReponerDialog> {
               deOtra
                   ? 'La $otra tiene ${_stock.cuantoSePuedePasar(otra, p)}: pasa de ahí a la $b.'
                   : 'Como mucho, lo que queda en el depósito ($enElDeposito).',
-              style: const TextStyle(fontSize: 13, color: _gris),
+              style: TextStyle(fontSize: 13, color: _gris(context)),
             ),
           ),
         ],
@@ -353,7 +359,7 @@ class _ReponerDialogState extends State<_ReponerDialog> {
           child: Text(
             cuentaDeLaReposicion(tenia: tenia, trae: _cantidad),
             key: const Key('reponer_cuenta'),
-            style: TextStyle(fontSize: 13, color: tenia < 0 ? _ambar : _gris),
+            style: TextStyle(fontSize: 13, color: tenia < 0 ? _ambar(context) : _gris(context)),
           ),
         ),
         if (ajuste != 0) ...[
@@ -364,7 +370,7 @@ class _ReponerDialogState extends State<_ReponerDialog> {
                   ? 'Contaste ${-ajuste} menos que la cuenta. ¿Qué pasó con ${-ajuste == 1 ? 'esa' : 'esas'}?'
                   : 'Contaste $ajuste más que la cuenta. ¿De dónde salieron?',
               key: const Key('reponer_no_da'),
-              style: const TextStyle(color: _ambar, fontWeight: FontWeight.w700),
+              style: TextStyle(color: _ambar(context), fontWeight: FontWeight.w700),
             ),
           ),
           _Opciones<String>(
@@ -380,7 +386,7 @@ class _ReponerDialogState extends State<_ReponerDialog> {
           padding: const EdgeInsets.only(top: 12),
           child: Text(
             'Al guardar, a las cajeras de la $b y a la encargada les sale el aviso de que se repuso.',
-            style: const TextStyle(fontSize: 12, color: _gris),
+            style: TextStyle(fontSize: 12, color: _gris(context)),
           ),
         ),
       ],
@@ -495,12 +501,12 @@ class _FaltanteDialogState extends State<_FaltanteDialog> {
           decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
         ),
         _error(error, clave: 'faltante_error'),
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 12),
           child: Text(
             'No es una venta: no cambia la plata de ninguna caja. Resta del stock y queda escrito con '
             'la hora y quién lo anotó.',
-            style: TextStyle(fontSize: 12, color: _gris),
+            style: TextStyle(fontSize: 12, color: _gris(context)),
           ),
         ),
       ],
@@ -594,7 +600,7 @@ class _ConteoDialogState extends State<_ConteoDialog> {
           child: Text(
             'La cuenta del programa da $hay.',
             key: const Key('conteo_cuenta'),
-            style: const TextStyle(fontSize: 13, color: _gris),
+            style: TextStyle(fontSize: 13, color: _gris(context)),
           ),
         ),
         if (ajuste != 0) ...[
@@ -605,7 +611,7 @@ class _ConteoDialogState extends State<_ConteoDialog> {
                   ? '${-ajuste == 1 ? 'Falta 1' : 'Faltan ${-ajuste}'}. ¿Qué pasó?'
                   : '${ajuste == 1 ? 'Sobra 1' : 'Sobran $ajuste'}. ¿De dónde salieron?',
               key: const Key('conteo_no_da'),
-              style: const TextStyle(color: _ambar, fontWeight: FontWeight.w700),
+              style: TextStyle(color: _ambar(context), fontWeight: FontWeight.w700),
             ),
           ),
           _Opciones<String>(
@@ -710,11 +716,11 @@ class _EntradaDialogState extends State<_EntradaDialog> {
           ),
         ),
         _error(error, clave: 'entrada_error'),
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 12),
           child: Text(
             'Suma al depósito: recién ahí se puede reponer más. El jefe lo ve.',
-            style: TextStyle(fontSize: 12, color: _gris),
+            style: TextStyle(fontSize: 12, color: _gris(context)),
           ),
         ),
       ],
