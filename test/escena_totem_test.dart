@@ -20,10 +20,12 @@ import 'package:arguello_events/features/totem/estilos/plano_del_totem.dart';
 import 'package:arguello_events/features/totem/estilos/totem_estilo.dart';
 import 'package:arguello_events/features/totem/estilos/tu_fondo.dart';
 import 'package:arguello_events/features/totem/services/bienvenidas_totem.dart';
+import 'package:arguello_events/features/totem/services/camino_a_la_mesa.dart';
 import 'package:arguello_events/features/totem/services/contenido_bienvenida.dart';
 import 'package:arguello_events/features/totem/services/cuadro_del_salon.dart';
 import 'package:arguello_events/features/totem/services/ficha_totem.dart';
 import 'package:arguello_events/features/totem/services/foto_guardada.dart';
+import 'package:arguello_events/features/totem/services/salon_a_lo_ancho.dart';
 import 'package:arguello_events/models/invitado.dart';
 import 'package:arguello_events/models/totem_config.dart';
 
@@ -360,9 +362,10 @@ void main() {
     final salon = ArmadosPredefinidos.normal2aPagina3();
     final familia = [filaDe('perez'), filaDe('perez', 1), filaDe('perez', 2)];
     double uDe(Size s) => math.min(s.width, s.height * 9 / 16) / 27;
+    // Acostada, el salón va recortado a lo dibujado (28-nov-2026).
     CuadroDelSalon cuadroDe(Size s, {TotemConfig cfg = _masivo}) =>
         CuadroDelSalon.para(
-          salon,
+          EscenaTotem.acostada(s) ? SalonALoAncho.recortar(salon) : salon,
           pantalla: s,
           u: uDe(s),
           elegido: LugarElegido.deClave(cfg.llegadaLugar),
@@ -509,6 +512,102 @@ void main() {
       expect(tester.getRect(find.byType(PanelPlano)), enLaEspera);
     });
 
+    // El plano a todo lo ancho (28-nov-2026, aprobado con un dibujo): acostada,
+    // el salón se dibuja recortado a lo que tiene y más grande; parada, el de
+    // siempre. El camino va adentro del recorte.
+    testWidgets('acostada, el salón recortado a lo dibujado y más grande; '
+        'parada, el de siempre', (tester) async {
+      const acostada = Size(1920, 1080);
+      await _montar(
+        tester,
+        EscenaTotem(
+          estilo: EstiloTotem.neon,
+          cfg: _masivo,
+          quieta: true,
+          llegada: _llegada(familia),
+          plano: salon,
+        ),
+        tamano: acostada,
+      );
+      expect(tester.takeException(), isNull);
+      final vista = tester.widget<VistaPlano>(find.byType(VistaPlano));
+      final hoja = vista.hoja;
+      final recorte = SalonALoAncho.recorteDe(salon, hoja)!;
+      expect(vista.armado.hoja(hoja)!.caja, recorte,
+          reason: 'acostada, la hoja recortada');
+      expect(recorte.ancho * recorte.alto,
+          lessThan(salon.hoja(hoja)!.caja.ancho * salon.hoja(hoja)!.caja.alto),
+          reason: 'la Normal tiene lugar vacío alrededor');
+      final sinRecortar =
+          CuadroDelSalon.para(salon, pantalla: acostada, u: uDe(acostada))!;
+      expect(cuadroDe(acostada).radioPx, greaterThan(sinRecortar.radioPx),
+          reason: 'las mesas, más grandes');
+      expect(tester.getRect(find.byType(PanelPlano)), cuadroDe(acostada).panel);
+      // El camino se busca en el salón que se ve, y queda entero adentro.
+      expect(vista.ruta, CaminoALaMesa.trazar(SalonALoAncho.recortar(salon), 12),
+          reason: 'el camino, buscado en el salón recortado');
+      for (final p in vista.ruta!) {
+        expect(
+          p.dx >= recorte.x - 0.5 &&
+              p.dx <= recorte.derecha + 0.5 &&
+              p.dy >= recorte.y - 0.5 &&
+              p.dy <= recorte.abajo + 0.5,
+          isTrue,
+          reason: 'el camino, adentro del recorte: $p',
+        );
+      }
+
+      const parada = Size(1080, 1920);
+      await _montar(
+        tester,
+        EscenaTotem(
+          estilo: EstiloTotem.neon,
+          cfg: _masivo,
+          quieta: true,
+          llegada: _llegada(familia),
+          plano: salon,
+        ),
+        tamano: parada,
+      );
+      expect(
+        identical(tester.widget<VistaPlano>(find.byType(VistaPlano)).armado, salon),
+        isTrue,
+        reason: 'parada, el salón de siempre',
+      );
+      expect(tester.getRect(find.byType(PanelPlano)),
+          CuadroDelSalon.para(salon, pantalla: parada, u: uDe(parada))!.panel);
+    });
+
+    testWidgets('acostada, el salón no se mueve entre la espera y la llegada',
+        (tester) async {
+      const acostada = Size(1920, 1080);
+      await _montar(
+        tester,
+        EscenaTotem(estilo: EstiloTotem.cristal, cfg: _masivo, quieta: true, plano: salon),
+        tamano: acostada,
+      );
+      final enLaEspera = tester.getRect(find.byType(PanelPlano));
+      final cajaEnLaEspera = tester
+          .widget<VistaPlano>(find.byType(VistaPlano))
+          .armado
+          .hoja(tester.widget<VistaPlano>(find.byType(VistaPlano)).hoja)!
+          .caja;
+      await _montar(
+        tester,
+        EscenaTotem(
+          estilo: EstiloTotem.cristal,
+          cfg: _masivo,
+          quieta: true,
+          llegada: _llegada(familia),
+          plano: salon,
+        ),
+        tamano: acostada,
+      );
+      expect(tester.getRect(find.byType(PanelPlano)), enLaEspera);
+      final vista = tester.widget<VistaPlano>(find.byType(VistaPlano));
+      expect(vista.armado.hoja(vista.hoja)!.caja, cajaEnLaEspera);
+    });
+
     testWidgets('el lugar que elige el jefe manda', (tester) async {
       const tamano = Size(1920, 1080);
       final cfg = _masivo.copyWith(llegadaLugar: 'derecha');
@@ -641,34 +740,69 @@ void main() {
       );
     });
 
-    testWidgets('animada: se arma una vez por llegada y el salón no cambia de '
-        'cuadro a cuadro', (tester) async {
-      EscenaTotem.planosArmados = 0;
-      final llegada = _llegada(familia);
-      final clave = Object();
-      await _montar(
-        tester,
-        EscenaTotem(
-          estilo: EstiloTotem.neon,
-          cfg: _masivo,
-          llegada: llegada,
-          claveLlegada: clave,
-          plano: salon,
-        ),
-      );
-      TemaPlano? tema;
-      Object? estado;
-      for (var i = 0; i < 20; i++) {
+    // Acostada, también el salón recortado es el mismo objeto de cuadro a
+    // cuadro: si se armara de nuevo, la tele sacaría otra foto del salón y
+    // volvería a buscar el camino.
+    for (final MapEntry(key: nombre, value: tamano) in {
+      'parada': const Size(1080, 1920),
+      'acostada': const Size(1920, 1080),
+    }.entries) {
+      testWidgets('animada, $nombre: se arma una vez por llegada y el salón no '
+          'cambia de cuadro a cuadro', (tester) async {
+        EscenaTotem.planosArmados = 0;
+        final llegada = _llegada(familia);
+        final clave = Object();
+        await _montar(
+          tester,
+          EscenaTotem(
+            estilo: EstiloTotem.neon,
+            cfg: _masivo,
+            llegada: llegada,
+            claveLlegada: clave,
+            plano: salon,
+          ),
+          tamano: tamano,
+        );
+        TemaPlano? tema;
+        Object? estado;
+        Object? armado;
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          final v = tester.widget<VistaPlano>(find.byType(VistaPlano));
+          if (tema != null) expect(identical(v.tema, tema), isTrue);
+          if (estado != null) expect(identical(v.estado, estado), isTrue);
+          if (armado != null) expect(identical(v.armado, armado), isTrue);
+          tema = v.tema;
+          estado = v.estado;
+          armado = v.armado;
+        }
+        // Llega alguien más a la cola: la escena se vuelve a armar con lo
+        // mismo y el salón sigue siendo el mismo.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              backgroundColor: Colors.black,
+              body: EscenaTotem(
+                estilo: EstiloTotem.neon,
+                cfg: _masivo,
+                llegada: llegada,
+                claveLlegada: clave,
+                enCamino: 3,
+                plano: salon,
+              ),
+            ),
+          ),
+        );
         await tester.pump(const Duration(milliseconds: 100));
-        final v = tester.widget<VistaPlano>(find.byType(VistaPlano));
-        if (tema != null) expect(identical(v.tema, tema), isTrue);
-        if (estado != null) expect(identical(v.estado, estado), isTrue);
-        tema = v.tema;
-        estado = v.estado;
-      }
-      expect(EscenaTotem.planosArmados, 1);
-      expect(tester.takeException(), isNull);
-    });
+        expect(
+          identical(tester.widget<VistaPlano>(find.byType(VistaPlano)).armado, armado),
+          isTrue,
+          reason: 'el mismo salón aunque la escena se vuelva a armar',
+        );
+        expect(EscenaTotem.planosArmados, 1);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('la foto', () {

@@ -1,0 +1,66 @@
+A1 acostada, el salón sin recortar (como antes)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+    if (!EscenaTotem.acostada(pantalla)) return plano;
+    return plano;
+---
+A2 parada, también recortado
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+    if (!EscenaTotem.acostada(pantalla)) return plano;
+    if (false) return plano;
+---
+A4 el cuadro calculado con el salón sin recortar (el panel no coincide con el dibujo)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+            tema == null ? null : _cuadroPara(salon, Size(ancho, alto), u);
+            tema == null ? null : _cuadroPara(widget.plano, Size(ancho, alto), u);
+---
+A5 sin las sillas en el recorte (la mesa del borde, cortada)
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+    final r = armado.radio * CaminoALaMesa.conSillas;
+    final r = armado.radio;
+---
+A6 sin los sectores en el recorte (el escenario o el Ingreso, afuera)
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+      sumar(s.caja.x, s.caja.y, s.caja.derecha, s.caja.abajo);
+
+---
+A7 sin el punto de ingreso en el recorte
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+      sumar(ingreso.x, ingreso.y, ingreso.x, ingreso.y);
+
+---
+A8 sin margen (el camino de la vuelta, cortado)
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+    final margen = armado.radio * margenEnRadios;
+    final margen = 0.0;
+---
+A9 el recorte más grande que la hoja
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+    final a = math.max(caja.x, x0 - margen);
+    final a = x0 - margen;
+---
+A10 una hoja sin mesas, recortada igual
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+    if (mesas.isEmpty) return null;
+
+---
+A11 siempre un salón nuevo, aunque no cambie nada
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+    return cambio ? armado.copyWith(hojas: hojas) : armado;
+    return armado.copyWith(hojas: hojas);
+---
+A12 la escena arma el recorte de nuevo en cada dibujo (el salón "se mueve" para la foto)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+    if (!identical(_recortadoDe, plano) || _recortado == null) {
+    if (true) {
+---

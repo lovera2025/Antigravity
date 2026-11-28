@@ -15,6 +15,7 @@ import '../services/contenido_bienvenida.dart';
 import '../services/cuadro_del_salon.dart';
 import '../services/foto_guardada.dart';
 import '../services/plano_de_la_llegada.dart';
+import '../services/salon_a_lo_ancho.dart';
 import '../widgets/imagen_que_reintenta.dart';
 import 'escena_cristal.dart';
 import 'escena_gala.dart';
@@ -184,6 +185,10 @@ class EscenaTotem extends StatefulWidget {
   @visibleForTesting
   static int planosArmados = 0;
 
+  /// La pantalla está acostada (una tele, un monitor): el salón va a pantalla
+  /// completa y recortado a lo dibujado, a todo lo ancho ([SalonALoAncho]).
+  static bool acostada(Size pantalla) => pantalla.width > pantalla.height * 1.2;
+
   @override
   State<EscenaTotem> createState() => _EscenaTotemState();
 }
@@ -328,8 +333,25 @@ class _EscenaTotemState extends State<EscenaTotem>
   Size? _cuadroPantalla;
   String? _cuadroLugar;
 
-  CuadroDelSalon? _cuadroPara(Size pantalla, double u) {
+  // El salón que se dibuja: con la pantalla acostada, recortado a lo dibujado
+  // para que se vea a todo lo ancho ([SalonALoAncho]); parada, el de siempre.
+  // El mismo objeto mientras no cambie el plano: lo demás se guarda por
+  // identidad.
+  ArmadoSalon? _recortado;
+  ArmadoSalon? _recortadoDe;
+
+  ArmadoSalon? _salonMostrado(Size pantalla) {
     final plano = widget.plano;
+    if (plano == null) return null;
+    if (!EscenaTotem.acostada(pantalla)) return plano;
+    if (!identical(_recortadoDe, plano) || _recortado == null) {
+      _recortadoDe = plano;
+      _recortado = SalonALoAncho.recortar(plano);
+    }
+    return _recortado;
+  }
+
+  CuadroDelSalon? _cuadroPara(ArmadoSalon? plano, Size pantalla, double u) {
     if (plano == null) return null;
     if (!identical(_cuadroPlano, plano) ||
         _cuadroPantalla != pantalla ||
@@ -366,16 +388,18 @@ class _EscenaTotemState extends State<EscenaTotem>
   String? _guiaMesa;
   String? _guiaNombre;
 
-  PlanoDeLaLlegada? _guiaPara(ContenidoBienvenida? c) {
-    if (c == null || widget.plano == null) return null;
+  // Sobre el salón que se dibuja ([_salonMostrado]): recortado, el camino se
+  // busca adentro del recorte y nunca pasa por donde no se ve.
+  PlanoDeLaLlegada? _guiaPara(ArmadoSalon? plano, ContenidoBienvenida? c) {
+    if (c == null || plano == null) return null;
     final nombre = c.nombres.isEmpty ? '' : c.nombres.first;
-    if (!identical(_guiaPlano, widget.plano) ||
+    if (!identical(_guiaPlano, plano) ||
         _guiaMesa != c.mesa ||
         _guiaNombre != nombre) {
-      _guiaPlano = widget.plano;
+      _guiaPlano = plano;
       _guiaMesa = c.mesa;
       _guiaNombre = nombre;
-      _guia = PlanoDeLaLlegada.para(widget.plano, mesa: c.mesa, nombre: nombre);
+      _guia = PlanoDeLaLlegada.para(plano, mesa: c.mesa, nombre: nombre);
       EscenaTotem.planosArmados++;
     }
     return _guia;
@@ -420,7 +444,6 @@ class _EscenaTotemState extends State<EscenaTotem>
     final escena = _escenaDe(estilo);
     // La guardada en la PC: sin internet se sigue viendo (sección 5).
     final foto = widget.foto ?? fotoDelEvento(widget.cfg);
-    final guia = _guiaPara(widget.llegada);
     final tema =
         widget.plano == null ? null : temaPlanoDelTotem(estilo, color);
     return LayoutBuilder(
@@ -428,7 +451,10 @@ class _EscenaTotemState extends State<EscenaTotem>
         final ancho = c.maxWidth.isFinite ? c.maxWidth : 1080.0;
         final alto = c.maxHeight.isFinite ? c.maxHeight : 1920.0;
         final u = math.min(ancho, alto * 9 / 16) / 27;
-        final cuadro = tema == null ? null : _cuadroPara(Size(ancho, alto), u);
+        final salon = _salonMostrado(Size(ancho, alto));
+        final guia = _guiaPara(salon, widget.llegada);
+        final cuadro =
+            tema == null ? null : _cuadroPara(salon, Size(ancho, alto), u);
         return ClipRect(
           child: AnimatedBuilder(
             animation: Listenable.merge([_entrada, _reloj, _acomodo]),
@@ -448,7 +474,7 @@ class _EscenaTotemState extends State<EscenaTotem>
                 u: u,
                 ancho: ancho,
                 alto: alto,
-                apaisado: ancho > alto * 1.2,
+                apaisado: EscenaTotem.acostada(Size(ancho, alto)),
                 qrUrl: widget.qrUrl,
                 enCamino: widget.enCamino,
                 entrada: e,
@@ -551,7 +577,8 @@ class _EscenaTotemState extends State<EscenaTotem>
                         ),
                       ),
                   ] else
-                    ..._conElSalon(escena, datos, cuadro, tema, guia, receta),
+                    ..._conElSalon(
+                        escena, datos, salon!, cuadro, tema, guia, receta),
                   if (llegada != null && widget.enCamino > 0)
                     Positioned(
                       left: 0,
@@ -577,7 +604,7 @@ class _EscenaTotemState extends State<EscenaTotem>
                                   )
                                 : cuadro != null &&
                                         tema != null &&
-                                        ancho > alto * 1.2 &&
+                                        datos.apaisado &&
                                         tema.fondo.computeLuminance() > 0.5
                                     // Oscuro en la medida en que el salón
                                     // claro está a la vista: detrás del
@@ -643,15 +670,17 @@ class _EscenaTotemState extends State<EscenaTotem>
   /// entero: así se achica sin moverse nada adentro. Si el cuadro cae adentro
   /// del salón (la pista o un hueco), va sobre un cartel oscuro: el salón es
   /// claro y las letras de las apariencias, no.
+  ///
+  /// [plano] es el que se dibuja ([_salonMostrado]): acostada, recortado.
   List<Widget> _conElSalon(
     EscenaEstilo escena,
     DatosEscena d,
+    ArmadoSalon plano,
     CuadroDelSalon cuadro,
     TemaPlano tema,
     PlanoDeLaLlegada? guia,
     RecetaDibujada? receta,
   ) {
-    final plano = widget.plano!;
     final llegada = widget.llegada;
     final e = d.entrada.clamp(0.0, 1.0);
     final a = llegada == null
@@ -665,8 +694,9 @@ class _EscenaTotemState extends State<EscenaTotem>
         cuadro.lugar == LugarDelCuadro.hueco;
     // En una tele acostada el salón es toda la pantalla (pedido del usuario,
     // 12-nov-2026): el fondo del plano llega a los cuatro bordes, sin las dos
-    // bandas con el fondo de la apariencia a los costados. El dibujo no cambia
-    // de lugar ni de tamaño (ya ocupa todo el alto), y su borde sigue latiendo.
+    // bandas con el fondo de la apariencia a los costados. Desde el 28-nov el
+    // dibujo va recortado a lo que tiene (sin el playón vacío) y agrandado
+    // hasta el alto ([SalonALoAncho]), y su borde sigue latiendo.
     final pantallaCompleta = d.apaisado;
     // Opaco: que no se transparente el nombre del sector de abajo.
     final cartelClaro = receta != null && receta.textoOscuro;
