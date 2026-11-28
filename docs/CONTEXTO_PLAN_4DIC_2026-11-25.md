@@ -40,7 +40,7 @@ ocupa toda la parte de abajo y se ve el fondo de atrás"; "acordate que horizont
 - **No probado en el emulador:** lo parado (la banda, arriba y el flotar) se probó con pruebas y muestras de los 10
   salones de verdad (`tool/tele_salones_de_verdad_test.dart`, 25 en verde), no con la tele girada en el emulador.
 
-**3. Noche y Blanco (SIN GUARDAR al escribir esto; ver el punto de abajo):** cada aparato elige Noche o Blanco y vale
+**3. Noche y Blanco (`e327710`):** cada aparato elige Noche o Blanco y vale
 para **todas** las pantallas de la barra (la maqueta del 27-nov). Mostrador pasó a ser **Blanco**, claro de verdad
 (`DisenioBarra.blanco`; lo guardado como `mostrador` se lee como Blanco). `TemaBarra` suma los colores que las
 pantallas tenían escritos a mano (`texto`, `textoMedio`, `textoSuave`, `superficie`, `linea`, `lineaFuerte`,
@@ -52,9 +52,17 @@ barra), CATÁLOGO Y PRECIOS y la página del iPhone (el PIN y la franja, desde q
 (`BotonComoSeVe`) también en LAS CAJAS, STOCK y BARRA del jefe. Encontrado al probar: el título de BARRA del jefe se
 desbordaba 9,5 puntos en un celular (ahora `Flexible`). Las muestras salen en los dos (`--dart-define=disenio=blanco`
 en `tool/barra_jefe_muestra_test.dart`, `repositor_y_stock_muestra_test.dart`, `barra_cierre_muestra_test.dart`;
-capturas en `build/capturas_noche_y_blanco/`, **sin mirar todavía**). Roturas escritas: `tool/roturas_noche_y_blanco.txt`
-(14, **sin correr**). Lo que queda con el tema de la app (no es de la barra): el inicio de la barra, la impresora, abrir
-caja y la línea sin internet.
+capturas en `build/capturas_noche_y_blanco/`, las comparaciones en `comparar/`, mandadas). Al mirarlas aparecieron
+dos cosas, arregladas: **la central de la barra y la línea de la caja** (`central/`) tenían su fondo oscuro fijo, y
+**STOCK quedaba con letras de Noche en Blanco** porque algunas pantallas piden el color con el `context` del `State`,
+que está más arriba del tema que arman: ahora `TemaBarra.of` sin el tema de la pantalla da el diseño del aparato. Los
+botones dorados llevan `sobreAcento` (no negro fijo). Roturas: `tool/roturas_noche_y_blanco.txt`, **16 de 16**. Lo que
+queda con el tema de la app (no es de la barra): el inicio de la barra, la impresora, abrir caja y la línea sin internet.
+
+**Al cerrar la E (28-nov, noche):** la suite entera **7.097 en verde, ninguna falla** (`build/suite_28nov_E/`); las
+roturas de la tele **56 de 56**, las del plano 20 de 20, las de Noche y Blanco 16 de 16. Las 570 roturas de todas las
+listas se revisaron contra el código: solo una de `tool/roturas_retiros_pantalla.txt` tenía el texto de antes del 28-nov
+(la subida del retiro ahora es `subir(...)`): puesta al día y atrapada. **Sigue la F con él.**
 
 ### ANTES: 28-nov (tarde), chat "donde nos quedamos?" — los arreglos probados y el locutor en marcha
 

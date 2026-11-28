@@ -25,7 +25,7 @@ test/barra_jefe_pantalla_test.dart
 el retiro anotado no sube
 lib/features/barra/jefe/cajas_de_la_fiesta.dart
 test/barra_jefe_pantalla_test.dart
-        unawaited(ref.read(subirDeLaBarraProvider)('barra_caja_movimientos', hecho.id));
+        unawaited(subir('barra_caja_movimientos', hecho.id));
 
 ---
 la tarjeta no avisa lo que llego despues del cierre
