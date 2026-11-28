@@ -359,4 +359,31 @@ void main() {
           Rect.fromLTRB(0, 0, der.panel.right, vertical.height));
     });
   });
+
+  // Parada, automático va arriba (28-nov-2026, elegido con fotos: "al tope de lo que se
+  // puede el plano y el nombre dentro"); acostada, la pista como siempre.
+  test('parada, automático va arriba aunque haya pista; acostada, en la pista', () {
+    final conPista = ArmadoSalon(
+      clave: 'pista@1',
+      nombre: 'Con pista grande',
+      hojas: const [HojaPlano(id: 'A', titulo: 'A', caja: RectPlano(0, 0, 1600, 1000))],
+      mesas: [
+        for (var i = 0; i < 12; i++) ...[
+          MesaPlano(numero: i + 1, hoja: 'A', x: 80 + i * 130, y: 80),
+          MesaPlano(numero: i + 13, hoja: 'A', x: 80 + i * 130, y: 920),
+        ],
+      ],
+      sectores: const [
+        SectorPlano(tipo: TipoSector.pista, texto: 'Pista', hoja: 'A', caja: RectPlano(300, 200, 1000, 600)),
+      ],
+    );
+    final parada = cuadro(conPista, vertical);
+    expect(parada.lugar, LugarDelCuadro.franjaLibre);
+    expect(parada.cuadro.bottom, lessThanOrEqualTo(parada.panel.top));
+    expect(parada, cuadro(conPista, vertical, elegido: LugarElegido.arriba),
+        reason: 'lo mismo que elegir Arriba');
+    expect(parada.radioPx, cuadro(conPista, vertical, elegido: LugarElegido.pista).radioPx,
+        reason: 'el salón, igual de grande');
+    expect(cuadro(conPista, apaisada).lugar, LugarDelCuadro.pista);
+  });
 }

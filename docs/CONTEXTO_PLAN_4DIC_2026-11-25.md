@@ -2,7 +2,61 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO: 28-nov (tarde), chat "donde nos quedamos?" — los arreglos probados y el locutor en marcha
+### LO ÚLTIMO: 28-nov (noche), chat "etapa E" — el plano a todo lo ancho, la tele parada y Noche y Blanco
+
+**Etapa E del plan.** Nada publicado. Lo que sigue es la **F con el usuario** (abajo, "AL CORTAR" del bloque de la tarde).
+
+**1. El plano a todo lo ancho en la tele acostada (`c2eea40`, aprobado con un dibujo el 28-nov):**
+`totem/services/salon_a_lo_ancho.dart` (`SalonALoAncho.recortar`): cada hoja con mesas se recorta a lo dibujado (las
+mesas con sus sillas, **todos** los sectores y el punto de ingreso) con medio radio de margen; nada cambia de lugar ni
+se acuesta. `EscenaTotem._salonMostrado` lo arma una vez por plano; el camino se busca sobre el recortado (así nunca
+pasa por donde no se ve). Con los 10 salones de verdad (`tool/plano_a_lo_ancho_medidas_test.dart`): el de 152 mesas
+pasa del 58 % al 68 % del ancho (mesas 17 % más grandes); ningún camino de ninguna mesa se sale. **La tele entera en
+el emulador** (`Recepcion_Tablet` como tele 1920×1080, `-gpu swiftshader_indirect`, el celular en el navegador de la
+app por `adb forward tcp:8787`): abre, menú con el control, sumar celular, dos bienvenidas, girar a vertical y volver,
+salir al inicio y volver (mismo proceso, saluda al volver). Fluidez: espera 45-47 por segundo, la bienvenida lo peor
+28-30 (el 27-nov: 48-49 y 27). Huella IGUAL. Capturas: `build/capturas_plano_ancho/`, `build/capturas_tele_plano_ancho/`.
+**Ojo con el emulador:** `adb install -r` falló por falta de lugar y corrió la app de prueba del 27-nov sin que se
+notara; ahora se desinstala la vieja primero (`adb uninstall ar.com.junioreventos.app.prueba`).
+
+**2. La tele parada (`6418b5a` y el commit que sigue), pedido del usuario mirando la tele girada:** "el plano no
+ocupa toda la parte de abajo y se ve el fondo de atrás"; "acordate que horizontal y vertical deben verse bien".
+- **`CuadroDelSalon.banda`**: el fondo del plano llega a los bordes. Acostada, toda la pantalla (como desde el 12-nov);
+  parada, del salón hasta abajo y de costado a costado (con el cuadro elegido abajo o al costado, hacia el otro lado).
+  La escena dibuja el fondo y el panel en una sola foto (`salon_hasta_los_bordes`). "N más en camino" va oscuro sobre
+  el plano claro; las frases de arriba, parada, sin cartel.
+- **El recorte también parado** (el salón ya ocupa todo el ancho: lo que gana es el lugar de arriba).
+- **Parada, automático va ARRIBA** si entra lo mínimo, en vez de la pista (elegido con fotos: "me gusta ese de la
+  derecha porque es al tope de lo que se puede el plano y el nombre dentro"); "En la pista" elegida en Personalizar se
+  respeta. Con el cuadro en la pista parada, el salón va pegado abajo (`pegadoAbajo`).
+- **Lo de arriba flota** (idea del usuario: "que flote en ese espacio de arriba que está en negro"): la espera y el
+  nombre acomodado suben y bajan `EscenaTotem.flotaEnU` (0,22 de la escena) cada `flotaCada` (3 s, divide el minuto
+  del reloj); se mueve la foto entera, sin volver a sacarla; quieta no se mueve. Solo parada y con el cuadro arriba.
+  GIF: `build/capturas_nombre_arriba/Flota_salon_5.gif` y `_8.gif` (mandados).
+- Pruebas: `test/salon_a_lo_ancho_test.dart`, `test/cuadro_del_salon_test.dart` ("la banda…", "parada, automático va
+  arriba…"), `test/escena_totem_test.dart` (recorte, banda, "N más en camino", flotar). Roturas:
+  `tool/roturas_plano_ancho.txt` (20 de 20; el camino buscado sin recortar no se puede romper: en los salones de
+  fábrica y los 10 de verdad da igual mesa por mesa). La tele y el tótem: 557 en verde.
+- **No probado en el emulador:** lo parado (la banda, arriba y el flotar) se probó con pruebas y muestras de los 10
+  salones de verdad (`tool/tele_salones_de_verdad_test.dart`, 25 en verde), no con la tele girada en el emulador.
+
+**3. Noche y Blanco (SIN GUARDAR al escribir esto; ver el punto de abajo):** cada aparato elige Noche o Blanco y vale
+para **todas** las pantallas de la barra (la maqueta del 27-nov). Mostrador pasó a ser **Blanco**, claro de verdad
+(`DisenioBarra.blanco`; lo guardado como `mostrador` se lee como Blanco). `TemaBarra` suma los colores que las
+pantallas tenían escritos a mano (`texto`, `textoMedio`, `textoSuave`, `superficie`, `linea`, `lineaFuerte`,
+`lineaTotal`, `bien`, `atencion`, `mal`, `acento`, `sobreAcento`, `acentoTexto`, `alertaFondo`, `alertaBorde`,
+`fotoVacia`): **en Noche, exactamente los de antes**; en Blanco, los de la maqueta, con el contraste de WCAG medido
+(`test/barra_noche_y_blanco_test.dart`, que también falla si una pantalla de la barra escribe un color a mano o fija
+Noche). Siguen el diseño: VENDER y lo que abre, LAS CAJAS, STOCK, BARRA del jefe (las cuatro pestañas y el stock por
+barra), CATÁLOGO Y PRECIOS y la página del iPhone (el PIN y la franja, desde que se vuelve a abrir). "Cómo se ve"
+(`BotonComoSeVe`) también en LAS CAJAS, STOCK y BARRA del jefe. Encontrado al probar: el título de BARRA del jefe se
+desbordaba 9,5 puntos en un celular (ahora `Flexible`). Las muestras salen en los dos (`--dart-define=disenio=blanco`
+en `tool/barra_jefe_muestra_test.dart`, `repositor_y_stock_muestra_test.dart`, `barra_cierre_muestra_test.dart`;
+capturas en `build/capturas_noche_y_blanco/`, **sin mirar todavía**). Roturas escritas: `tool/roturas_noche_y_blanco.txt`
+(14, **sin correr**). Lo que queda con el tema de la app (no es de la barra): el inicio de la barra, la impresora, abrir
+caja y la línea sin internet.
+
+### ANTES: 28-nov (tarde), chat "donde nos quedamos?" — los arreglos probados y el locutor en marcha
 
 **Plan de este chat:** `C:\Users\lover\.claude\plans\donde-nos-quedamos-functional-kahn-of-3e5c74a9-52d3-417b-a4cb-86363a142cb8.md`
 (pasos 1 a 4 de corrido; **para el mouse, la nube o su OK: notificación al celular y esperarlo**, dijo "ando haciendo

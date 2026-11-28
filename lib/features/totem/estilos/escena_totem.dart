@@ -180,6 +180,13 @@ class EscenaTotem extends StatefulWidget {
   /// Cuánto se ve el salón detrás del nombre en grande.
   static const salonDetrasDelNombre = 0.22;
 
+  /// Parada, lo de arriba (la espera y el nombre acomodado) flota: sube y baja
+  /// [flotaEnU] de la escena cada [flotaCada] segundos (28-nov-2026, idea del
+  /// usuario: "que flote en ese espacio de arriba que está en negro"). Divide el
+  /// minuto del reloj: no salta al dar la vuelta.
+  static const flotaEnU = 0.22;
+  static const flotaCada = 3.0;
+
   /// Cuántas veces se armó el plano de una llegada. Solo los tests: se arma
   /// una vez por llegada, no en cada cuadro.
   @visibleForTesting
@@ -812,6 +819,15 @@ class _EscenaTotemState extends State<EscenaTotem>
     // más pálido mientras vuelve el salón). Solo cuesta mientras vuelve.
     // El panel, adentro de la banda.
     final panelEnBanda = cuadro.panel.shift(-banda.topLeft);
+    // Parada, lo de arriba flota ([EscenaTotem.flotaEnU]): se mueve la foto entera,
+    // sin volver a sacarla. Quieta (tests, muestras), no se mueve.
+    final flota = !d.apaisado && !enElSalon && cuadro.cuadro.bottom <= cuadro.panel.top + 0.5;
+    final dy = flota
+        ? math.sin(2 * math.pi * d.reloj / EscenaTotem.flotaCada) * d.u * EscenaTotem.flotaEnU
+        : 0.0;
+    Widget flotando(Widget hijo) => flota
+        ? Transform.translate(key: const Key('flotando'), offset: Offset(0, dy), child: hijo)
+        : hijo;
     return [
       // El fondo y el panel se apagan juntos, como una sola cosa: detrás del
       // nombre en grande no se nota dónde termina uno y empieza el otro.
@@ -860,11 +876,11 @@ class _EscenaTotemState extends State<EscenaTotem>
                     ),
                     clave: ('resumen', claveDeLaEspera),
                   )
-                : d.enFoto(
+                : flotando(d.enFoto(
                     enLaFranja(achicado(escena.espera(enCuadro))),
                     huella: escena.huellaDeLaEspera(enCuadro),
                     clave: ('espera', claveDeLaEspera),
-                  ),
+                  )),
           ),
         ),
       // El nombre en grande, sobre el salón apagado, con cartel. Se va
@@ -913,10 +929,10 @@ class _EscenaTotemState extends State<EscenaTotem>
                     ),
                     clave: ('resumen', claveDeLaLlegada),
                   )
-                : d.enFoto(
+                : flotando(d.enFoto(
                     enLaFranja(achicado(escena.llegada(enCuadro, llegada))),
                     clave: ('acomodada', claveDeLaLlegada),
-                  ),
+                  )),
           ),
         ),
     ];

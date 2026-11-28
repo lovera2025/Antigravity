@@ -664,6 +664,44 @@ void main() {
       expect(conCartel(find.text('PROMOCIÓN 2026')), isTrue, reason: 'acostada, en la pista');
     });
 
+    // Parada, lo de arriba flota (28-nov-2026): sube y baja con el reloj. Acostada y
+    // adentro del salón, quieto.
+    testWidgets('parada, lo de arriba flota; acostada, no', (tester) async {
+      await _montar(
+        tester,
+        EscenaTotem(estilo: EstiloTotem.neon, cfg: _masivo, plano: salon),
+        tamano: const Size(1080, 1920),
+      );
+      Offset donde() {
+        final t = tester.widget<Transform>(find.byKey(const Key('flotando'))).transform.getTranslation();
+        return Offset(t.x, t.y);
+      }
+      final f = find.byKey(const Key('flotando'));
+      expect(f, findsOneWidget);
+      expect(find.descendant(of: f, matching: find.text('PROMOCIÓN')), findsOneWidget,
+          reason: 'flota lo de la espera');
+      await tester.pump(const Duration(milliseconds: 100));
+      final a = donde();
+      await tester.pump(const Duration(milliseconds: 750));
+      final b = donde();
+      expect((a.dy - b.dy).abs(), greaterThan(1), reason: 'se movió');
+      expect(a.dx, 0);
+      final u = uDe(const Size(1080, 1920));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        // Menos que lo que separa lo de arriba del salón (CuadroDelSalon.separacionEnU):
+        // nunca se le encima.
+        expect(donde().dy.abs(), lessThanOrEqualTo(u * 0.3),
+            reason: 'unos milímetros, nada más');
+      }
+      await _montar(
+        tester,
+        EscenaTotem(estilo: EstiloTotem.neon, cfg: _masivo, plano: salon),
+        tamano: const Size(1920, 1080),
+      );
+      expect(find.byKey(const Key('flotando')), findsNothing, reason: 'acostada, en la pista: quieto');
+    });
+
     testWidgets('el lugar que elige el jefe manda', (tester) async {
       const tamano = Size(1920, 1080);
       final cfg = _masivo.copyWith(llegadaLugar: 'derecha');

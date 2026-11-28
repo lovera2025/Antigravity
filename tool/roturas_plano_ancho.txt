@@ -94,3 +94,27 @@ test/escena_totem_test.dart
     final banda = cuadro.banda(Size(d.ancho, d.alto), acostada: d.apaisado);
     final banda = d.apaisado ? Offset.zero & Size(d.ancho, d.alto) : cuadro.panel;
 ---
+F1 parada, automático vuelve a poner el nombre en la pista
+lib/features/totem/services/cuadro_del_salon.dart
+test/cuadro_del_salon_test.dart
+    if (!apaisada) {
+    if (false) {
+---
+F2 parada, lo de arriba no flota
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+    final flota = !d.apaisado && !enElSalon && cuadro.cuadro.bottom <= cuadro.panel.top + 0.5;
+    final flota = false;
+---
+F3 flota de más (se va encima del salón)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+  static const flotaEnU = 0.22;
+  static const flotaEnU = 2.0;
+---
+F4 flota quieto (sin el reloj)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+        ? math.sin(2 * math.pi * d.reloj / EscenaTotem.flotaCada) * d.u * EscenaTotem.flotaEnU
+        ? d.u * EscenaTotem.flotaEnU
+---

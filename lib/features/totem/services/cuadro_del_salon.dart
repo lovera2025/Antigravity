@@ -57,7 +57,11 @@ enum LugarElegido {
 /// la espera y en la llegada: la tarjeta cae donde estaban las frases y el salón
 /// no se mueve.
 ///
-/// Automático: la pista de baile (lo pidió el jefe, y el usuario lo confirmó el
+/// Parada, automático va arriba, en el espacio que deja el salón, si entra lo
+/// mínimo (28-nov-2026): el salón al máximo y la llegada entera, que flota
+/// ([EscenaTotem]); la pista queda libre. Si no entra, lo de abajo.
+///
+/// Acostada, automático: la pista de baile (lo pidió el jefe, y el usuario lo confirmó el
 /// 5-nov: "debería mostrarse la pista"), si entra lo resumido (el nombre y la
 /// mesa, en grande); si no, donde mejor se lee entre el hueco más grande sin
 /// mesas y la franja que el salón deja libre (arriba o a la izquierda). Si nada
@@ -229,6 +233,15 @@ class CuadroDelSalon {
           calculo.franja(elegido, forzada: true, minimoAlcanza: false);
     }
 
+    // Parada, arriba, en el espacio que deja el salón (28-nov-2026, el usuario con
+    // las fotos: "me gusta ese de la derecha, al tope de lo que se puede el plano y
+    // el nombre dentro"): ahí la llegada va entera y flota, y la pista queda libre
+    // para la mesa encendida y el camino. Solo si entra lo mínimo.
+    final apaisada = pantalla.width > pantalla.height * 1.2;
+    if (!apaisada) {
+      final arriba = calculo.franja(LugarElegido.arriba, forzada: false, minimoAlcanza: true);
+      if (arriba != null) return arriba;
+    }
     // La pista, si entra lo resumido.
     final pista = calculo.enLaPista(minimoAlcanza: true);
     if (pista != null) return pista;
@@ -250,7 +263,6 @@ class CuadroDelSalon {
       }
       return mejor;
     }
-    final apaisada = pantalla.width > pantalla.height * 1.2;
     return calculo.franja(
       apaisada ? LugarElegido.izquierda : LugarElegido.arriba,
       forzada: true,
