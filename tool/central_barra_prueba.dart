@@ -11,6 +11,12 @@
 //   abre su caja y vende: "Quedan" baja en la otra tablet, y la notebook ve las cajas.
 // - CORTAR INTERNET (arriba de la notebook): nada sube a la nube; con internet, cada dos
 //   segundos "sube" todo, y las líneas dicen "Todo subido".
+// - Abajo (28-nov-2026, la noche simulada): la tablet de Romi (encargada, 7777: LAS
+//   CAJAS, retiros, el OK del cierre) y la de Nico (repositor, 5555: STOCK). El jefe ya
+//   repartió en la Barra 1 la cerveza (12) y el agua (3). Con la central prendida, BARRA
+//   → CAJAS muestra PARA EL IPHONE: la página de `build/barra_pagina` (armarla antes con
+//   `flutter build web --release -t lib/barra_pagina_main.dart --no-web-resources-cdn
+//   -o build/barra_pagina`), donde entran Romi y Nico con su PIN.
 // Los papeles no salen por la impresora: se guardan en memoria.
 //
 // **Con un celular o una tablet de verdad** (etapa 9): con `--dart-define=red=todas` la
@@ -33,6 +39,7 @@ import 'package:arguello_events/features/barra/jefe/barra_jefe_screen.dart';
 import 'package:arguello_events/features/barra/providers/barra_providers.dart';
 
 import '../test/helpers/barra_en_memoria.dart' show PapelEnMemoria;
+import 'raiz_del_proyecto.dart';
 import 'salon_de_barra_prueba.dart';
 
 /// `--dart-define=red=todas`: la notebook escucha por el wifi de verdad.
@@ -65,14 +72,20 @@ Future<void> _agrandarCuandoSeVea() async {
 }
 
 class SalonDePrueba {
-  SalonDePrueba(this.tabletA, this.tabletB, this.notebook);
+  SalonDePrueba(this.tabletA, this.tabletB, this.notebook, {required this.encargada, required this.repositor});
 
   final EquipoDePrueba tabletA;
   final EquipoDePrueba tabletB;
   final EquipoDePrueba notebook;
+
+  /// La tablet de Romi, la encargada.
+  final EquipoDePrueba encargada;
+
+  /// La de Nico, el repositor.
+  final EquipoDePrueba repositor;
   bool hayInternet = true;
 
-  List<EquipoDePrueba> get todos => [tabletA, tabletB, notebook];
+  List<EquipoDePrueba> get todos => [tabletA, tabletB, encargada, repositor, notebook];
 
   void cambiarInternet() {
     hayInternet = !hayInternet;
@@ -107,12 +120,21 @@ class SalonDePrueba {
 /// notebook escucha por el wifi y las dos tablets de la ventana la buscan en esta PC.
 SalonDePrueba armarSalon({required int puertoBusqueda, bool redDeVerdad = false}) {
   final eventos = fiestasDePrueba();
-  final catalogo = catalogoDePrueba();
+  final catalogo = catalogoDePrueba(conReparto: true);
   final enEstaPc = RedDePrueba.enEstaPc(puertoBusqueda: puertoBusqueda);
   final redTablet = redDeVerdad ? RedDePrueba.tabletEnLaPc : enEstaPc;
   final redNotebook = redDeVerdad ? RedDePrueba.delSalon : enEstaPc;
 
-  EquipoDePrueba equipo(String id, String nombre, RedDePrueba red, {String? cajera, String? pin, bool jefe = false}) =>
+  EquipoDePrueba equipo(
+    String id,
+    String nombre,
+    RedDePrueba red, {
+    String? cajera,
+    String? pin,
+    bool jefe = false,
+    bool encargada = false,
+    bool repositor = false,
+  }) =>
       armarEquipo(
         id: id,
         nombre: nombre,
@@ -122,13 +144,18 @@ SalonDePrueba armarSalon({required int puertoBusqueda, bool redDeVerdad = false}
         cajera: cajera,
         pin: pin,
         jefe: jefe,
+        encargada: encargada,
+        repositor: repositor,
         papel: PapelEnMemoria(),
+        paginaDelIphone: jefe ? carpetaEnBuild('barra_pagina') : null,
       );
 
   return SalonDePrueba(
     equipo('tablet-a', 'TABLET A', redTablet, cajera: 'Marta', pin: '1111'),
     equipo('tablet-b', 'TABLET B', redTablet, cajera: 'Sofía', pin: '2222'),
     equipo('notebook', 'NOTEBOOK DE LA BARRA', redNotebook, jefe: true),
+    encargada: equipo('tablet-romi', 'TABLET DE LA ENCARGADA', redTablet, cajera: 'Romi', pin: '7777', encargada: true),
+    repositor: equipo('tablet-nico', 'TABLET DEL REPOSITOR', redTablet, cajera: 'Nico', pin: '5555', repositor: true),
   );
 }
 
@@ -203,28 +230,54 @@ class _PruebaDeLaCentralState extends State<PruebaDeLaCentral> {
         color: const Color(0xFF000000),
         child: LayoutBuilder(builder: (context, c) {
           final tablet = math.min(800.0, (c.maxWidth - 12) / 3);
-          return Row(
+          // Arriba las dos cajeras y la encargada; abajo el repositor y la notebook.
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: tablet,
-                child: _lado(s.tabletA, const CajeraDePrueba(), botones: const [Text('PIN Marta 1111')]),
-              ),
-              const SizedBox(width: 6),
-              SizedBox(
-                width: tablet,
-                child: _lado(s.tabletB, const CajeraDePrueba(), botones: const [Text('PIN Sofía 2222')]),
-              ),
-              const SizedBox(width: 6),
               Expanded(
-                child: _lado(
-                  s.notebook,
-                  const BarraJefeScreen(pestanaInicial: PestanaBarraJefe.cajas),
-                  botones: [
-                    TextButton(
-                      key: const Key('prueba_internet'),
-                      onPressed: () => setState(s.cambiarInternet),
-                      child: Text(s.hayInternet ? 'CORTAR INTERNET' : 'VOLVER EL INTERNET'),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: tablet,
+                      child: _lado(s.tabletA, const CajeraDePrueba(), botones: const [Text('PIN Marta 1111')]),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      width: tablet,
+                      child: _lado(s.tabletB, const CajeraDePrueba(), botones: const [Text('PIN Sofía 2222')]),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _lado(s.encargada, const CajeraDePrueba(),
+                          botones: const [Text('PIN Romi 7777 (encargada)')]),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: tablet,
+                      child: _lado(s.repositor, const CajeraDePrueba(),
+                          botones: const [Text('PIN Nico 5555 (repositor)')]),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _lado(
+                        s.notebook,
+                        const BarraJefeScreen(pestanaInicial: PestanaBarraJefe.cajas),
+                        botones: [
+                          TextButton(
+                            key: const Key('prueba_internet'),
+                            onPressed: () => setState(s.cambiarInternet),
+                            child: Text(s.hayInternet ? 'CORTAR INTERNET' : 'VOLVER EL INTERNET'),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

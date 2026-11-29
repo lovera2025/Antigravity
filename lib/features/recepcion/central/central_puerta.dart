@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/red/servir_archivos.dart';
+import '../../../models/como_lo_nombran.dart';
 import '../../../models/invitado.dart';
 import '../../totem/services/tiempos_a_mano.dart';
 import '../chat/mensaje_de_puesto.dart';
@@ -497,6 +498,38 @@ class CentralPuerta {
       'bienvenidas': bienvenidas,
       'por': por,
     }));
+  }
+
+  /// Cómo lo nombran en cada escuela (28-nov-2026), por id de contrato: la
+  /// Tele 2 lo copia en su base, así su tótem saluda con lo nombrado y, si la
+  /// Tele 1 se apaga, lo tiene.
+  void ponerNombres(Map<String, ComoLoNombran> nombres, {String? de}) {
+    final e = _escuela(de);
+    if (e == null) return;
+    e.nombres
+      ..clear()
+      ..addAll(nombres);
+    for (final t in _teles.values) {
+      _mandarNombres(t);
+    }
+  }
+
+  /// Los nombres que la Tele 2 todavía no tiene: todos al conectarse (antes
+  /// que las filas, así un ingreso ya saluda con lo nombrado); después, lo que
+  /// cambió.
+  void _mandarNombres(_ConexionTele t) {
+    final cambiados = <Map<String, dynamic>>[];
+    for (final e in _escuelas.values) {
+      for (final n in e.nombres.values) {
+        final fila = n.toMap();
+        final firma = jsonEncode(fila);
+        if (t.nombresEnviados[n.id] == firma) continue;
+        t.nombresEnviados[n.id] = firma;
+        cambiados.add(fila);
+      }
+    }
+    if (cambiados.isEmpty) return;
+    t.mandar(jsonEncode({'t': 'nombres', 'nombres': cambiados}));
   }
 
   static String _firma(Invitado f) =>
@@ -1191,6 +1224,7 @@ class CentralPuerta {
     if (tiempos != null) {
       t.mandar(jsonEncode({'t': 'tiempos', 'tiempos': tiempos.toJson()}));
     }
+    _mandarNombres(t); // Antes que las filas: un ingreso ya saluda con lo nombrado.
     _mandarFilas(t);
     // Sus celulares, con lo de su escuela si volvió con otra; y los de "Las
     // dos", a la Tele 1 si ya no tienen la misma escuela.
@@ -1289,6 +1323,9 @@ class _Escuela {
 
   /// La lista de la puerta fila por fila, para copiarla en la Tele 2.
   final filas = <String, Invitado>{};
+
+  /// Cómo lo nombran, por id de contrato, para copiarlo en la Tele 2.
+  final nombres = <String, ComoLoNombran>{};
 }
 
 /// "La Tele 1 cambió a ESCUELA B": a qué tele se le pregunta y a qué escuela.
@@ -1337,4 +1374,7 @@ class _ConexionTele extends _Conexion {
 
   /// La firma de cada fila que ya se le mandó.
   final enviadas = <String, String>{};
+
+  /// La firma de cada fila de cómo lo nombran que ya se le mandó.
+  final nombresEnviados = <String, String>{};
 }

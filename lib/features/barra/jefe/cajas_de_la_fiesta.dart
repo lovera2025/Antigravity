@@ -340,12 +340,12 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
   }
 
   /// Si lo que se hace acá le llega a la tablet al momento: desde la página del iPhone,
-  /// o desde la notebook con la central prendida para esta fiesta.
+  /// desde la notebook con la central prendida para esta fiesta, o desde una tablet (la
+  /// de la encargada) conectada a esa central (28-nov-2026: ahí decía "con internet").
   bool _seEnteraAlMomento() {
     if (ref.read(enLaPaginaDeLaBarraProvider)) return true;
     if (ref.read(enLaWebProvider)) return false;
-    final central = ref.read(centralDeLaBarraProvider);
-    return central.prendida && central.eventoId == widget.fiesta.id;
+    return ref.read(hayCentralALaVistaProvider)(widget.fiesta.id);
   }
 
   Future<void> _anular(VentaDeLaCaja x) => _conFreno(() async {

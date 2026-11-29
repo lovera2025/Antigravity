@@ -708,6 +708,30 @@ void main() {
       expect(find.textContaining('8 al 50 % (compró 3)'), findsOneWidget);
     });
 
+    testWidgets('lo agregado después del sorteo también dice cuántas compró (28-nov, la noche '
+        'simulada: decía "8 sin descuento" con las 8 ya compradas)', (tester) async {
+      final e = EntradasEnMemoria()..conPrecio(idFiestaEntrega);
+      // PÉREZ no tenía la mesa adicional al sorteo: va sin descuento.
+      await vender(e, lugar: 0, sueltas: 3);
+      await _montar(
+        tester,
+        mostrador: false,
+        jefe: true,
+        entradas: e,
+        preparar: (m) => m.sorteos.registros.add(SorteoMesasRegistro(
+          id: 'sorteo',
+          eventoId: idFiestaEntrega,
+          tipo: TipoRegistroSorteo.sorteo,
+          resultado: const {_perez: '12, 13', EntregaEnMemoria.idLopez: '14', _gomez: '15'},
+          lugares: const {EntregaEnMemoria.idLopez: '1,0'},
+          hechoPor: 'Jefe',
+          createdAt: DateTime.utc(2026, 11, 13, 0, 40),
+        )),
+      );
+      expect(find.textContaining('8 sin descuento (compró 3)'), findsOneWidget);
+      expect(find.textContaining('al 50 % (compró'), findsNothing);
+    });
+
     testWidgets('una venta anulada no cuenta', (tester) async {
       final e = EntradasEnMemoria()..conPrecio(idFiestaEntrega);
       await vender(e, lugar: 3);

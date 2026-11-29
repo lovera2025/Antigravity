@@ -88,6 +88,9 @@ void main() {
         ('un celular', const Size(360, 740)),
         ('un celular acostado', const Size(740, 360)),
         ('una tablet parada', const Size(800, 1280)),
+        // 28-nov-2026, la noche simulada: con 600 de ancho van tres columnas al lado
+        // de la cuenta y el − n + no entraba en la tarjeta.
+        ('una tablet chica parada', const Size(600, 960)),
         ('una tablet acostada o una PC', const Size(1280, 800)),
       ]) {
         testWidgets('${d.nombre}, en $nombre: no se desborda y los tres pagos se ven', (tester) async {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 
@@ -69,6 +70,78 @@ class ComoLoNombranRepository {
       );
     });
     _cambios.add(fila.eventoId);
+  }
+
+  /// **Lo que manda la Tele 1, copiado en la base de la Tele 2, sin encolarlo**
+  /// (28-nov-2026), como `InvitadosRepository.guardarDeOtraTele`: la Tele 1 es la
+  /// que lo sube. Solo filas de [eventoId] con el id fijo de su alumno, y una que
+  /// tiene algo en la cola de este equipo no se toca. Devuelve los ids que escribió.
+  Future<Set<String>> guardarDeOtraTele(String eventoId, List<Map<String, dynamic>> filas) async {
+    if (filas.isEmpty) return const {};
+    final escritas = await copiarDeOtraTele(await LocalDatabase.instance, eventoId, filas);
+    if (escritas.isNotEmpty) _cambios.add(eventoId);
+    return escritas;
+  }
+
+  /// Lo de [guardarDeOtraTele] sobre [db] (las pruebas le pasan una base en memoria).
+  @visibleForTesting
+  static Future<Set<String>> copiarDeOtraTele(
+    Database db,
+    String eventoId,
+    List<Map<String, dynamic>> filas,
+  ) async {
+    final escritas = <String>{};
+    await db.transaction((txn) async {
+      final enCola = await txn.query(
+        '_sync_queue',
+        columns: ['registro_id'],
+        where: "tabla = 'como_lo_nombran'",
+      );
+      final trabadas = {for (final r in enCola) r['registro_id'] as String};
+      for (final f in filas) {
+        final ComoLoNombran c;
+        try {
+          c = ComoLoNombran.fromMap(f);
+        } catch (_) {
+          continue;
+        }
+        if (c.eventoId != eventoId || c.contratoAlumnoId.length != 36) continue;
+        if (c.id != UuidUtils.comoLoNombranId(c.contratoAlumnoId) || trabadas.contains(c.id)) continue;
+        await txn.insert('como_lo_nombran', c.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+        escritas.add(c.id);
+      }
+    });
+    return escritas;
+  }
+
+  /// La Tele 2 pasa a principal (la Tele 1 se apagó): lo que copió de la Tele 1
+  /// ([ids]) se encola para subir, por si la Tele 1 no llegó. En la nube es un upsert.
+  Future<void> subirLoDeOtraTele(String eventoId, Set<String> ids) async {
+    if (ids.isEmpty) return;
+    await encolarLoDeOtraTele(await LocalDatabase.instance, eventoId, ids);
+  }
+
+  /// Lo de [subirLoDeOtraTele] sobre [db].
+  @visibleForTesting
+  static Future<void> encolarLoDeOtraTele(Database db, String eventoId, Set<String> ids) async {
+    await db.transaction((txn) async {
+      for (final id in ids) {
+        final filas = await txn.query(
+          'como_lo_nombran',
+          where: 'id = ? AND evento_id = ?',
+          whereArgs: [id, eventoId],
+          limit: 1,
+        );
+        if (filas.isEmpty) continue;
+        await SyncQueue.enqueue(
+          executor: txn,
+          tabla: 'como_lo_nombran',
+          operacion: SyncOperation.insert,
+          registroId: id,
+          payload: ComoLoNombran.fromMap(filas.first).toMap(),
+        );
+      }
+    });
   }
 }
 

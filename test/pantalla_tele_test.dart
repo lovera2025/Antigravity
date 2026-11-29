@@ -470,6 +470,32 @@ void main() {
     expect(find.textContaining('SIN TELE'), findsOneWidget);
   });
 
+  testWidgets('parada, los dos QR entran en la pantalla (28-nov, la noche simulada: el '
+      'segundo se salía 70 puntos)', (tester) async {
+    await abrir(
+      tester,
+      cuartos: 1,
+      central: _CentralConLaOtra.new,
+      eventos: [eventoDePrueba(eventoMasivo, 'masivo'), eventoDePrueba(eventoParticular, 'particular')],
+      fiesta: eventoMasivo,
+    );
+    await tecla(tester, LogicalKeyboardKey.select);
+    await tester.tap(find.byKey(const ValueKey('tele_sumar_celular')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+    final pantalla = Offset.zero & MediaQuery.sizeOf(tester.element(find.byType(PantallaTele)));
+    for (final k in const [ValueKey('tele_qr'), ValueKey('tele_qr_otra')]) {
+      await tester.ensureVisible(find.byKey(k));
+      await tester.pump(const Duration(milliseconds: 300));
+      final qr = tester.getRect(find.byKey(k));
+      final enPantalla = tester.getRect(find.byType(PantallaTele));
+      // Lo que se ve de la tele parada, en las medidas de la tele girada.
+      expect(qr.width, greaterThanOrEqualTo(150), reason: '$k: se escanea');
+      expect(enPantalla.contains(qr.topLeft) && enPantalla.contains(qr.bottomRight - const Offset(1, 1)), isTrue,
+          reason: '$k entero a la vista ($qr en $enPantalla, $pantalla)');
+    }
+  });
+
   testWidgets('el QR del locutor, en SUMAR UN CELULAR, con su código', (tester) async {
     await abrir(
       tester,

@@ -2,7 +2,75 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO: 28-nov (noche), chat "etapa E" — el plano a todo lo ancho, la tele parada y Noche y Blanco
+### LO ÚLTIMO: 28-nov (22:00 a 23:00), la noche simulada con el mouse, en esta PC
+
+El usuario cedió la PC ("probemos de vuelta… como una noche simulada"). Plan:
+`C:\Users\lover\.claude\plans\escucha-probemos-devuelta-te-frolicking-crab-of-ce0aa374-2489-4a78-851f-29d4a8d4ddcd.md`.
+Todo en las ventanas de prueba y el navegador de la app (celulares, locutor, iPhone); **huella de la base IGUAL** antes y
+después. **38 capturas en `build/capturas_noche_28nov/`** (numeradas: 0x teles y locutor, 1x notebook, 2x entradas, 3x-4x
+barra). Nada publicado.
+
+**Lo recorrido:**
+- **Las dos teles** (`tele_prueba --dart-define=escuelas=distintas`): Juli en la Tele 1 (Escuela del Ceibo), Caro en la
+  Tele 2 (Colegio del Hornero), el locutor (`?locutor=7391`). Cada tele saluda solo a su escuela, con la mesa encendida y
+  el camino; CÓMO LO NOMBRAN desde el celular → el locutor lo ve al instante ("Cambió: JOACO BENTEVEO", NUEVO) → la tele
+  saluda con el apodo; GIRAR desde el celular (parada también saluda); cerrar y abrir la página (entra sola); apagar la
+  Tele 1 (Salir del modo tele) y PASAR A PRINCIPAL la Tele 2 (los apodos de las dos escuelas siguen, el locutor también).
+- **La notebook** (`central_puerta_prueba --dart-define=red=local`): Recepción, CELULARES, SUMAR AL LOCUTOR, nombrar
+  desde la PC ("MIA FER") → el locutor y VISTA DEL TÓTEM; un ingreso desde el celular.
+- **Entradas** (`venta_entradas_prueba`): al entrar a VENDER, el aviso con **solo** CHAJÁ (mesa adicional no anotada al
+  sorteo: el dudoso), FERREYRA (1 silla) y TIMBÓ (2 sillas). A PAGAR: TIMBÓ $56.000 (mesa con descuento 8 × $5.000 + 2
+  sillas sin descuento × $8.000), CHAJÁ $64.000 sin descuento; vendidas, una con internet cortado (quedó en la cola y
+  subió); VENTAS del jefe; cierre a ciegas justo ($66.000).
+- **La barra** (`central_barra_prueba`, ahora con 5 equipos): Marta vende; con señal el agua en cero **no se vende**
+  ("Pedile al repositor que reponga"); Nico VOY EN CAMINO (Marta lo ve) y REPONER (con el depósito como límite, lo
+  explica); sin la central, **avisa y deja** vender; al volver, "se vendió 1 de más" a Nico y el aviso rojo al jefe y a
+  la encargada; Romi SACAR EFECTIVO ("Sacó Romi"), ANULAR con "¿Volvió el vale?" (el stock vuelve), el OK del cierre;
+  Romi y Nico también en la página del iPhone (FALTANTE desde el iPhone llega a la tablet al momento); GANANCIA; la vista
+  simple y volver con el logo y la clave.
+
+**Lo que apareció y se arregló (cada uno con su prueba y su rotura; `tool/roturas_noche_28nov.txt`, 5 de 5, y 11 nuevas
+al final de `tool/roturas_locutor.txt`, 11 de 11):**
+1. **La Tele 2 no recibía cómo lo nombran**: saludaba a su escuela con el nombre cargado. Ahora la Tele 1 le manda
+   `{'t': 'nombres'}` (`CentralPuerta.ponerNombres`, todo al conectarse y antes que las filas; después lo que cambió),
+   `ClienteDeLaTele` lo atiende en la misma fila que las filas, y `TeleSegunda` lo guarda **sin encolar** con
+   `ComoLoNombranRepository.guardarDeOtraTele` (solo el id fijo, sin pisar lo que está en su cola); al pasar a principal
+   lo encola (`subirLoDeOtraTele`). `test/tele_segunda_nombres_test.dart` (8, tres contra SQLite de verdad).
+2. **La Tele 2 parada que pasó a principal**: los dos QR de SUMAR UN CELULAR iban en fila y el segundo se salía 70
+   puntos. Ahora `Wrap` (uno debajo del otro). Prueba en `test/pantalla_tele_test.dart`.
+3. **La entrega del jefe** decía "2 sin descuento" sin decir que ya las compró: ahora "(compró N)" también ahí
+   (`sueltasPorFamilia`). Prueba en `test/retiro_entradas_screen_test.dart`.
+4. **VENDER en una tablet de 600 de ancho parada**: tres columnas de 105 y el "− n +" se salía (Noche 10 px, Blanco hasta
+   58 px en los pagos apilados). Ahora la tarjeta nunca baja de `TarjetaProducto.anchoMinimo` (128: con menos, menos
+   columnas, nunca menos de dos; un celular acostado sigue con tres) y los pagos apilados de Blanco van sin el detalle si
+   no entra (`_anchoConDetalle`). `test/barra_disenio_test.dart` suma "una tablet chica parada" (600 × 960).
+5. **ANULAR desde la tablet de la encargada conectada a la central** decía "La tablet se entera con internet": ahora
+   pregunta lo mismo que VENDER (`hayCentralALaVistaProvider`). Prueba en `test/encargada_de_barra_test.dart`.
+- Y de proceso: **`build/puesto` salió sin `FontManifest.json` al compilarlo mientras corría `flutter test`** (lo mismo
+  que la 6.6.0). Se recompiló de cero y quedó entero. **No compilar la web con pruebas corriendo.**
+
+**Las ventanas de prueba, puestas al día:** `tele_prueba` (la dirección de verdad, `127.0.0.1`, y una institución por
+escuela, así el locutor las separa); `central_puerta_prueba --dart-define=red=local` (puerto 8787 y `127.0.0.1`);
+`venta_entradas_prueba` (TIMBÓ y CHAJÁ solo en la ventana, `sumarLaNoche(conLosDeDespues:)`, y el día fijo en el
+20-nov); `central_barra_prueba` (la tablet de Romi, encargada 7777, y la de Nico, repositor 5555; el reparto de la
+Barra 1; la página del iPhone de `build/barra_pagina`, que hay que compilar antes).
+
+**Para preguntarle (no se cambió nada):**
+- **Efectivo esperado negativo**: Romi sacó $10.000 y después se anuló una venta en efectivo de $13.000 → "Efectivo
+  esperado −$5.000 · Sobran $5.000" en el OK y en el papel. La cuenta es coherente (la venta anulada deja de contar),
+  pero un esperado negativo confunde. ¿Una línea que lo explique ("la devolución salió de lo que se sacó")?
+- **REPONER propone 12 aunque en el depósito quede 1**: GUARDAR queda apagado y abajo dice "En el depósito quedan 1:
+  no se puede reponer más". ¿Que proponga lo que queda en el depósito?
+- **El locutor cuando se apaga la Tele 1**: el código del locutor es de cada tele, así que con la Tele 2 como
+  principal el locutor tiene que escanear su QR (en la ventana se reengancha solo porque las dos usan `127.0.0.1:8787`).
+
+**No se recorrió:** las dos barras juntas y separadas (`dos_barras_prueba`; la cubre `test/noche_simulada_test.dart`),
+la silla de la noche de la barra a la puerta (cruza dos ventanas: `tool/puerta_sandbox_test.dart`), Sofía y la
+transferencia con recargo (recorridas el 27/28-nov).
+
+**La suite entera** después de los arreglos: **7.111 en verde, ninguna falla** (`build/suite_28nov_noche/`).
+
+### ANTES: 28-nov (noche), chat "etapa E" — el plano a todo lo ancho, la tele parada y Noche y Blanco
 
 **Etapa E del plan.** Nada publicado. Lo que sigue es la **F con el usuario** (abajo, "AL CORTAR" del bloque de la tarde).
 

@@ -441,6 +441,17 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
           },
           fireImmediately: true,
         ),
+      // Y cómo lo nombran (28-nov-2026): sin esto la Tele 2 saludaba con el
+      // nombre cargado, no con el que eligió la familia.
+      if (central.esTele)
+        ref.container.listen<AsyncValue<Map<String, ComoLoNombran>>>(
+          comoLoNombranDelEventoProvider(eventoId),
+          (_, nombres) {
+            final n = nombres.value;
+            if (n != null) central.ponerNombres(n, de: de);
+          },
+          fireImmediately: true,
+        ),
     ];
     _ponerTitulos(central, ref.read(eventosActivosProvider).value);
   }

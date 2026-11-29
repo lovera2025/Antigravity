@@ -7,6 +7,7 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../barra/central/buscar_central.dart';
 import '../recepcion/central/pedidos_de_la_puerta.dart';
 import '../recepcion/providers/recepcion_provider.dart' show eventosActivosProvider;
+import '../recepcion/repositories/como_lo_nombran_repository.dart';
 import '../recepcion/repositories/invitados_repository.dart';
 import '../recepcion/services/puerta_del_evento.dart' show etiquetaEventoRecepcion;
 import '../totem/providers/tiempos_a_mano_provider.dart';
@@ -87,6 +88,17 @@ class TeleSegunda extends Notifier<ClienteDeLaTele?> {
           await ref.read(invitadosRepositoryProvider).guardarDeOtraTele(e.key, e.value);
         }
       },
+      // Cómo lo nombran (28-nov-2026): cada uno a su escuela, sin encolar.
+      alRecibirNombres: (nombres) async {
+        final porEscuela = <String, List<Map<String, dynamic>>>{};
+        for (final n in nombres) {
+          final e = n['evento_id'];
+          if (e is String && e.length == 36) (porEscuela[e] ??= []).add(n);
+        }
+        for (final e in porEscuela.entries) {
+          await ref.read(comoLoNombranRepositoryProvider).guardarDeOtraTele(e.key, e.value);
+        }
+      },
       alRecibirTiempos: (t) => unawaited(
         ref.read(tiemposAManoProvider(_eventoId ?? eventoId).notifier).ponerDeOtraTele(t),
       ),
@@ -152,6 +164,10 @@ class TeleSegunda extends Notifier<ClienteDeLaTele?> {
       for (final e in (cliente?.copiadasDe ?? const <String, Set<String>>{}).entries)
         if (vigentes.isEmpty || vigentes.contains(e.key)) e.key: {...e.value},
     };
+    final nombresPorEscuela = {
+      for (final e in (cliente?.nombresCopiadosDe ?? const <String, Set<String>>{}).entries)
+        if (vigentes.isEmpty || vigentes.contains(e.key)) e.key: {...e.value},
+    };
     _escuelaDeLaTele1 = cliente?.escuelaDeLaTele1;
     soltar();
     if (porEscuela.isEmpty && eventoId != null && copiadas.isNotEmpty) {
@@ -159,6 +175,10 @@ class TeleSegunda extends Notifier<ClienteDeLaTele?> {
     }
     for (final e in porEscuela.entries) {
       await ref.read(invitadosRepositoryProvider).subirLoDeOtraTele(e.key, e.value);
+    }
+    // Cómo lo nombran, igual: por si la Tele 1 no llegó a subirlo.
+    for (final e in nombresPorEscuela.entries) {
+      await ref.read(comoLoNombranRepositoryProvider).subirLoDeOtraTele(e.key, e.value);
     }
     return copiadas;
   }

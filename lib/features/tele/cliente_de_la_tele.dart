@@ -48,6 +48,7 @@ class ClienteDeLaTele extends ChangeNotifier {
     required this.alRecibirFilas,
     required this.alRecibirBienvenidas,
     this.alRecibirTiempos,
+    this.alRecibirNombres,
     this.tiemposAlConectar,
     this.alPedirEscuela,
     this.alGirar,
@@ -103,6 +104,11 @@ class ClienteDeLaTele extends ChangeNotifier {
   /// Los segundos de la llegada de esta tele, cambiados desde un celular.
   final void Function(TiemposAMano t)? alRecibirTiempos;
 
+  /// Copia cómo lo nombran en la base de esta tele (28-nov-2026), en la misma
+  /// fila que las filas de la puerta: así un ingreso que llega después ya
+  /// saluda con lo nombrado.
+  final Future<void> Function(List<Map<String, dynamic>> nombres)? alRecibirNombres;
+
   /// Los segundos con que arranca esta tele: se le cuentan a la Tele 1, que
   /// se los muestra a los celulares de esta tele.
   final TiemposAMano? Function()? tiemposAlConectar;
@@ -137,6 +143,9 @@ class ClienteDeLaTele extends ChangeNotifier {
   /// manda las filas de todas las que atiende).
   final copiadas = <String>{};
   final copiadasDe = <String, Set<String>>{};
+
+  /// Lo mismo con cómo lo nombran: los ids copiados, por escuela.
+  final nombresCopiadosDe = <String, Set<String>>{};
 
   /// Desde cuándo está cortada.
   DateTime? _desde;
@@ -291,6 +300,8 @@ class ClienteDeLaTele extends ChangeNotifier {
         if (t != null) _mandar({'t': 'tiempos', 'tiempos': t.toJson()});
       case 'filas':
         _recibirFilas(json);
+      case 'nombres':
+        _recibirNombres(json);
       case 'tiempos':
         final t = TiemposAMano.fromJson(json['tiempos']);
         if (t != null) alRecibirTiempos?.call(t);
@@ -353,6 +364,32 @@ class ClienteDeLaTele extends ChangeNotifier {
         }
       } catch (e) {
         debugPrint('La Tele 2 no pudo copiar la lista: $e');
+      }
+    });
+  }
+
+  /// Cómo lo nombran, en la misma fila que las filas de la puerta.
+  void _recibirNombres(Map<String, dynamic> m) {
+    final recibir = alRecibirNombres;
+    final nombres = m['nombres'];
+    if (recibir == null || nombres is! List) return;
+    final lista = [
+      for (final n in nombres)
+        if (n is Map<String, dynamic>) n,
+    ];
+    if (lista.isEmpty) return;
+    _cadena = _cadena.then((_) async {
+      if (_cerrado) return;
+      try {
+        await recibir(lista);
+        for (final n in lista) {
+          final id = n['id'];
+          final evento = n['evento_id'];
+          if (id is! String) continue;
+          (nombresCopiadosDe[evento is String ? evento : _eventoId] ??= <String>{}).add(id);
+        }
+      } catch (e) {
+        debugPrint('La Tele 2 no pudo copiar cómo lo nombran: $e');
       }
     });
   }

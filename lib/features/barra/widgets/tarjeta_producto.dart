@@ -44,6 +44,12 @@ class TarjetaProducto extends StatelessWidget {
           ? (cantidad > 0 ? 'Sin stock' : 'Agotado')
           : 'Quedan $quedan';
 
+  /// Lo más angosta que puede ser una tarjeta con el − n + a la vista (el de Blanco
+  /// mide 104 más el margen de 16; el de Noche, 84 más 28 de márgenes, al lado del
+  /// precio). Un celular acostado (740) da 133 y sigue con tres columnas; una tablet de
+  /// 600 parada daba 105 y el − n + se salía: ahora va con dos.
+  static const anchoMinimo = 128.0;
+
   /// Cuánto mide de alto una tarjeta de [ancho] en cada diseño: la foto va en 4:3.
   static double alto(DisenioBarra d, double ancho) => switch (d) {
         DisenioBarra.nocheDorada => ancho * 0.75 + 54,

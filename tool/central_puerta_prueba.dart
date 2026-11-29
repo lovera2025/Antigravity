@@ -117,6 +117,7 @@ Future<void> main() async {
         acomp: _familias[i].$2,
         musica: _familias[i].$3,
         division: i < 6 ? '5° A' : '5° B',
+        institucion: 'ESCUELA DEL CEIBO',
       ),
   ];
   // La primera familia ya entró.
@@ -141,6 +142,12 @@ Future<void> main() async {
       ..escuchaCentral = InternetAddress.anyIPv4
       ..puertoCentral = kPuertoCentral
       ..leerDirecciones = direccionesDeEstaPc;
+  } else {
+    // Solo en esta PC, en el puerto de siempre y con la dirección de verdad:
+    // el navegador de la app hace de celular y de locutor.
+    mundo
+      ..puertoCentral = kPuertoCentral
+      ..direcciones = const ['127.0.0.1'];
   }
   mundo.sinInternet.sillasSinSubir = _sillas;
   mundo.invitados.hora = () => DateTime.now().toUtc();

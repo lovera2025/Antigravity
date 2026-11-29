@@ -754,13 +754,15 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
         else if (otra == null)
           Center(child: _qr(const ValueKey('tele_qr'), enlace, 260))
         else
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          // Lado a lado si entran; parada, uno debajo del otro (28-nov-2026: en
+          // una fila, el segundo se salía de la pantalla y no se podía escanear).
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 24,
+            runSpacing: 16,
             children: [
               _qrConRotulo(const ValueKey('tele_qr'), enlace,
                   'ESTA TELE · ${tituloDe(central.eventoId ?? '')}'),
-              const SizedBox(width: 24),
               _qrConRotulo(const ValueKey('tele_qr_otra'), '${central.enlace}&t=2',
                   'SIN TELE · ${tituloDe(otra)}'),
             ],

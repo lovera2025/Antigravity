@@ -3,6 +3,7 @@
 // sin nube. Lo usan `central_barra_prueba.dart` (las dos tablets y la notebook en esta PC)
 // y `tablet_barra_prueba.dart` (el celular o la tablet, por el wifi de verdad).
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import 'package:arguello_events/features/barra/central/barra_con_la_red.dart';
 import 'package:arguello_events/features/barra/central/buscar_central.dart';
 import 'package:arguello_events/features/barra/central/central_barra_provider.dart';
 import 'package:arguello_events/features/barra/cuentas/reglas_de_la_barra.dart';
+import 'package:arguello_events/features/barra/datos/stock_en_la_barra.dart';
 import 'package:arguello_events/features/barra/jefe/barra_jefe_providers.dart';
 import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart';
 import 'package:arguello_events/features/barra/providers/barra_providers.dart';
@@ -42,8 +44,9 @@ final personasDelSalon = QuienEsQuienEnMemoria();
 List<Evento> fiestasDePrueba() => [fiestaDePrueba(idPuertoViejo, 'PUERTO VIEJO', DateTime.now())];
 
 /// El catálogo y los precios de PUERTO VIEJO, los mismos en todos los equipos (como si
-/// los hubieran bajado de la nube antes de la fiesta).
-BarraEnMemoria catalogoDePrueba() {
+/// los hubieran bajado de la nube antes de la fiesta). [conReparto] (28-nov-2026): el
+/// jefe ya repartió en la Barra 1 la cerveza (12) y el agua (3), así se llega a cero.
+BarraEnMemoria catalogoDePrueba({bool conReparto = false}) {
   final catalogo = BarraEnMemoria();
   var orden = 0;
   for (final (nombre, categoria, precio, stock) in [
@@ -56,6 +59,20 @@ BarraEnMemoria catalogoDePrueba() {
   ]) {
     final p = catalogo.producto(nombre, categoria: categoria, orden: orden);
     catalogo.precio(idPuertoViejo, p, precio, orden: orden, stock: stock, aviso: stock == null ? null : 2);
+    if (conReparto && (nombre == 'Cerveza lata' || nombre == 'Agua sin gas')) {
+      // Sin esperas adentro: queda guardado en el momento.
+      unawaited(catalogo.guardarReparto(
+        StockEnLaBarra.para(
+          eventoId: idPuertoViejo,
+          productoId: p.id,
+          barra: 'Barra 1',
+          arranque: nombre == 'Cerveza lata' ? 12 : 3,
+          aviso: 2,
+          ahora: DateTime.now(),
+        ),
+        quien: 'Jefe',
+      ));
+    }
     orden++;
   }
   return catalogo;
@@ -174,11 +191,13 @@ EquipoDePrueba armarEquipo({
   String? pin,
   bool jefe = false,
   bool encargada = false,
+  bool repositor = false,
   String? barraDelEquipo,
   PapelEnMemoria? papel,
   DateTime Function()? reloj,
   BarraEnMemoria? deAntes,
   GuardadoDePrueba? guardado,
+  Directory? paginaDelIphone,
 }) {
   // [deAntes]: la misma barra de un equipo que se "reinicia" (la base queda).
   final barra = deAntes ??
@@ -188,13 +207,24 @@ EquipoDePrueba armarEquipo({
   if (deAntes == null) {
     barra.productosGuardados.addAll(catalogo.productosGuardados);
     barra.preciosGuardados.addAll(catalogo.preciosGuardados);
+    barra.repartosGuardados.addAll(catalogo.repartosGuardados);
   }
   final operadores = OperadoresEnPrueba();
   if (cajera != null) {
     final opId = 'a0000000-0000-4000-8000-${(cajera.hashCode & 0xffffff).toString().padLeft(12, '0')}';
     operadores.operadores.lista.add(operadorDePrueba(opId, cajera, pin!));
-    operadores.permisos.poner(opId, PermisosEfectivos(barra: true, encargadaBarra: encargada));
-    personasDelSalon.persona(opId, cajera, pin: pin, rol: encargada ? RolEnLaBarra.encargada : RolEnLaBarra.cajera);
+    operadores.permisos.poner(
+      opId,
+      repositor
+          ? const PermisosEfectivos(repositorBarra: true)
+          : PermisosEfectivos(barra: true, encargadaBarra: encargada),
+    );
+    personasDelSalon.persona(
+      opId,
+      cajera,
+      pin: pin,
+      rol: repositor ? RolEnLaBarra.repositor : (encargada ? RolEnLaBarra.encargada : RolEnLaBarra.cajera),
+    );
   }
   final aviso = AvisoALaRed();
   final conLaRed = BarraConLaRed(caja: barra, jefe: barra, red: barra, aviso: aviso);
@@ -230,6 +260,8 @@ EquipoDePrueba armarEquipo({
     barraDelEquipoProvider.overrideWithValue(BarraDelEquipoEnMemoria(barraDelEquipo)),
     if (reloj != null) relojDeLaBarraProvider.overrideWithValue(reloj),
     if (jefe) esRolJefeProvider.overrideWithValue(true),
+    // La página del iPhone que sirve la central (28-nov-2026): la de `build/barra_pagina`.
+    if (paginaDelIphone != null) paginaDeLaBarraProvider.overrideWithValue(paginaDelIphone),
     if (jefe) relojDelJefeProvider.overrideWithValue(reloj ?? DateTime.now),
     // Nada de salir a GitHub a buscar versiones desde una prueba.
     versionNuevaEnLaTabletProvider.overrideWith((ref) async => null),

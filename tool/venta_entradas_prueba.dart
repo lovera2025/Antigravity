@@ -50,6 +50,12 @@
 // - IBARRA, CAMILA tiene 2 acompañantes, uno sin nombre;
 // - LÓPEZ, SOFÍA, sin mesa adicional ni sillas;
 // - GÓMEZ, ANA ya retiró las suyas con la 6.9.x (las 8 juntas, 1001 a 1007).
+// En la ventana (no en los tests ni en las muestras), dos más ([NocheDeLaVenta.timbo]):
+// - TIMBÓ, BRUNO tenía su mesa adicional al sorteo y agregó 2 sillas después: la
+//   mesa con descuento y las sillas al precio del día;
+// - CHAJÁ, IVÁN pagó su mesa adicional en agosto pero no quedó anotada al sorteo
+//   (el dudoso): sin descuento.
+// Y el día de la venta, fijo en el 20-nov: la ANTICIPADA de $ 8.000 rige.
 // Con `--dart-define=ventas=muchas`, la caja de Maxi trae 700 ventas más (para ver el
 // cartel Todo junto · Por hojas de IMPRIMIR HISTORIAL).
 //
@@ -142,6 +148,8 @@ Future<void> main() async {
   SharedPreferences.setMockInitialValues({});
   GoogleFonts.config.allowRuntimeFetching = false;
   final lados = await armarLados(
+    conLosDeDespues: true,
+    hoy: () => DateTime.utc(2026, 11, 20, 12),
     papeles: PapelesDeLaPrueba(
       carpeta: carpetaEnBuild('venta_entradas_prueba'),
       abrirConElVisor: true,
@@ -807,9 +815,10 @@ Future<LadosDeLaVenta> armarLados({
   DateTime Function()? hoy,
   DateTime Function()? relojDelJefe,
   PapelesDeLaPrueba? papeles,
+  bool conLosDeDespues = false,
 }) async {
   final entrega = EntregaEnMemoria();
-  sumarLaNoche(entrega);
+  sumarLaNoche(entrega, conLosDeDespues: conLosDeDespues);
   final carla = entrega.operador(vende: true);
   final losPapeles = papeles ?? PapelesDeLaPrueba();
   final tablet = EntradasDeUnEquipo(equipo: 'tablet-carla');
@@ -938,6 +947,13 @@ abstract final class NocheDeLaVenta {
   /// 2 acompañantes, uno sin nombre.
   static const ibarra = 'a0000000-0000-4000-8000-000000000406';
 
+  /// Solo en la ventana: tenía la mesa adicional al sorteo y agregó 2 sillas después.
+  static const timbo = 'a0000000-0000-4000-8000-000000000407';
+
+  /// Solo en la ventana: la mesa adicional pagada en agosto pero no anotada al
+  /// sorteo (el dudoso): va sin descuento.
+  static const chaja = 'a0000000-0000-4000-8000-000000000408';
+
   /// Cuándo se sorteó PUERTO VIEJO.
   static final sorteoEl = DateTime.utc(2026, 11, 11, 0, 30);
 }
@@ -1001,7 +1017,7 @@ ContratoAlumno _familia(
 /// `EntregaEnMemoria` les suma una de cada caso ([NocheDeLaVenta]) y el sorteo de
 /// PUERTO VIEJO, con lo que cada familia tenía cargado: de ahí sale qué va con
 /// el descuento de PRECIOS y qué al precio del día.
-void sumarLaNoche(EntregaEnMemoria e) {
+void sumarLaNoche(EntregaEnMemoria e, {bool conLosDeDespues = false}) {
   _familia(
     e,
     id: NocheDeLaVenta.acosta,
@@ -1053,6 +1069,23 @@ void sumarLaNoche(EntregaEnMemoria e) {
     acompanantes: 2,
     nombres: const ['IBARRA, JOSÉ'],
   );
+  if (conLosDeDespues) {
+    _familia(
+      e,
+      id: NocheDeLaVenta.timbo,
+      nombre: 'TIMBÓ, BRUNO',
+      mesas: const [24, 25],
+      extras: 1,
+      sillas: 2,
+    );
+    _familia(
+      e,
+      id: NocheDeLaVenta.chaja,
+      nombre: 'CHAJÁ, IVÁN',
+      mesas: const [26, 27],
+      extras: 1,
+    );
+  }
   // El sorteo: las mesas de cada familia y lo que tenía cargado (PÉREZ, ACOSTA y
   // BENÍTEZ ya tenían su mesa adicional; FERREYRA todavía no tenía la silla).
   e.sorteos.registros.add(SorteoMesasRegistro(
@@ -1062,10 +1095,12 @@ void sumarLaNoche(EntregaEnMemoria e) {
     resultado: {
       for (final a in e.contratos.alumnos) a.id: a.numeroMesa ?? '',
     },
-    lugares: const {
+    lugares: {
       EntregaEnMemoria.idPerez: '2,0',
       NocheDeLaVenta.acosta: '2,0',
       NocheDeLaVenta.benitez: '2,0',
+      // TIMBÓ tenía la mesa, no las sillas; CHAJÁ falta a propósito (el dudoso).
+      if (conLosDeDespues) NocheDeLaVenta.timbo: '2,0',
     },
     hechoPor: 'Jefe',
     createdAt: NocheDeLaVenta.sorteoEl,

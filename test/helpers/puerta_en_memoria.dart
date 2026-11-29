@@ -37,6 +37,7 @@ import 'package:arguello_events/models/contrato_alumno.dart';
 import 'package:arguello_events/models/evento.dart';
 import 'package:arguello_events/models/invitado.dart';
 import 'package:arguello_events/models/plano_evento.dart';
+import 'package:arguello_events/core/utils/uuid_utils.dart';
 import 'package:arguello_events/models/como_lo_nombran.dart';
 import 'package:arguello_events/models/silla_puerta.dart';
 import 'package:arguello_events/models/sillas_reparto.dart';
@@ -644,6 +645,33 @@ class ComoLoNombranEnMemoria extends ComoLoNombranRepository {
 
   /// La oficina (otra PC) lo cambió y bajó: sin avisar por [cambios].
   void bajoDeOtraPc(ComoLoNombran fila) => filas[fila.contratoAlumnoId] = fila;
+
+  /// Los ids que esta tele tiene en su cola (lo nombrado acá y sin subir): lo que
+  /// llega de la Tele 1 no los pisa, como en la base de verdad.
+  final enCola = <String>{};
+
+  /// Lo que se encoló al pasar a principal, por escuela.
+  final subidosDeOtraTele = <String, Set<String>>{};
+
+  @override
+  Future<Set<String>> guardarDeOtraTele(String eventoId, List<Map<String, dynamic>> filas) async {
+    final escritas = <String>{};
+    for (final f in filas) {
+      final c = ComoLoNombran.fromMap(f);
+      if (c.eventoId != eventoId || c.id != UuidUtils.comoLoNombranId(c.contratoAlumnoId)) continue;
+      if (enCola.contains(c.id)) continue;
+      this.filas[c.contratoAlumnoId] = c;
+      escritas.add(c.id);
+    }
+    if (escritas.isNotEmpty) _avisos.add(eventoId);
+    return escritas;
+  }
+
+  @override
+  Future<void> subirLoDeOtraTele(String eventoId, Set<String> ids) async {
+    if (ids.isEmpty) return;
+    (subidosDeOtraTele[eventoId] ??= <String>{}).addAll(ids);
+  }
 }
 
 /// Todo lo que rodea al panel en una prueba.

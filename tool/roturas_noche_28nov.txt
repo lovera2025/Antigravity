@@ -1,0 +1,30 @@
+la lista del jefe no dice cuántas sin descuento compró
+lib/features/eventos/retiro_entradas_screen.dart
+test/retiro_entradas_screen_test.dart
+                    '${e.sinDescuento > 0 && _ventaAndando && (_sueltas[a.id] ?? 0) > 0 ? ' (compró ${math.min(_sueltas[a.id]!, e.sinDescuento)})' : ''}',
+                    '',
+---
+la lista del jefe cuenta las sueltas como del 50 %
+lib/features/eventos/retiro_entradas_screen.dart
+test/retiro_entradas_screen_test.dart
+        _sueltas = sueltasPorFamilia(venta.ventas, venta.anulaciones);
+        _sueltas = compradasPorFamilia(venta.ventas, venta.anulaciones);
+---
+VENDER no baja columnas cuando la tarjeta queda angosta
+lib/features/barra/widgets/vender_screen.dart
+test/barra_disenio_test.dart
+        while (cols > 2 && anchoDe(cols) < TarjetaProducto.anchoMinimo) {
+        while (false) {
+---
+los pagos apilados ponen el detalle aunque no entre
+lib/features/barra/widgets/vender_screen.dart
+test/barra_disenio_test.dart
+                  if (lugar.maxWidth >= _anchoConDetalle) ...[
+                  if (true) ...[
+---
+el cartel de anular no mira la tablet conectada a la central
+lib/features/barra/jefe/cajas_de_la_fiesta.dart
+test/encargada_de_barra_test.dart
+    return ref.read(hayCentralALaVistaProvider)(widget.fiesta.id);
+    return ref.read(centralDeLaBarraProvider).prendida;
+---

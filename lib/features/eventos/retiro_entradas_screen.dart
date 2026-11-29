@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemSound, SystemSoundType;
@@ -121,6 +122,11 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
   List<VentaEntradas> _ventas = const [];
   List<AnulacionEntradas> _anulaciones = const [];
   Map<String, int> _compradas = {};
+
+  /// Las sueltas (al precio del día) que compró cada familia: lo agregado
+  /// después del sorteo (28-nov-2026: la lista decía "2 sin descuento" sin
+  /// decir que ya las había comprado).
+  Map<String, int> _sueltas = {};
   bool _ventaAndando = false;
 
   /// Las familias a las que ya se les intentó poner al día la fila de
@@ -251,6 +257,7 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
         _ventas = venta.ventas;
         _anulaciones = venta.anulaciones;
         _compradas = compradasPorFamilia(venta.ventas, venta.anulaciones);
+        _sueltas = sueltasPorFamilia(venta.ventas, venta.anulaciones);
         _ventaAndando = venta.andando;
         _descuentoPct = venta.descuentoPct;
         _foto = foto;
@@ -1514,7 +1521,8 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
                     'mesa $mesa · ${e.vip} VIP con cena + ${e.generales} generales'
                     '${e.conDescuento > 0 ? ' · ${e.conDescuento} $_alPorciento' : ''}'
                     '${e.conDescuento > 0 && _ventaAndando && (_compradas[a.id] ?? 0) > 0 ? ' (compró ${_compradas[a.id]})' : ''}'
-                    '${e.sinDescuento > 0 ? ' · ${e.sinDescuento} sin descuento' : ''}',
+                    '${e.sinDescuento > 0 ? ' · ${e.sinDescuento} sin descuento' : ''}'
+                    '${e.sinDescuento > 0 && _ventaAndando && (_sueltas[a.id] ?? 0) > 0 ? ' (compró ${math.min(_sueltas[a.id]!, e.sinDescuento)})' : ''}',
                     style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
                   ),
                   if (entregadas.isNotEmpty && !compacta)

@@ -946,6 +946,19 @@ al celular y se lo espera).
   inicio de la barra, la impresora, abrir caja y la línea sin internet.
 - Roturas: `tool/roturas_plano_ancho.txt` (20) y `tool/roturas_noche_y_blanco.txt` (16).
 
+**28-nov (22 a 23 hs): la noche simulada con el mouse, en las ventanas de prueba** (el detalle, lo que se le pregunta y
+lo que no se recorrió, en "LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`; capturas en
+`build/capturas_noche_28nov/`). Cinco arreglos, sin publicar:
+- **La Tele 2 copia también cómo lo nombran** (`{'t': 'nombres'}`, `CentralPuerta.ponerNombres`,
+  `ComoLoNombranRepository.guardarDeOtraTele` / `subirLoDeOtraTele`, igual que las filas de la puerta): antes saludaba
+  a su escuela con el nombre cargado. **Un dato nuevo que el tótem de la Tele 2 necesite tiene que viajar por `/tele`.**
+- **VENDER: una tarjeta nunca más angosta que `TarjetaProducto.anchoMinimo` (128)**: con menos lugar, menos columnas
+  (nunca menos de dos). En una tablet de 600 parada el "− n +" se salía.
+- Los dos QR de la Tele 2 que pasó a principal van en `Wrap`; la entrega del jefe dice "(compró N)" también en lo sin
+  descuento; ANULAR dice "al momento por el wifi" también desde una tablet conectada a la central.
+- **No compilar la web (`build/puesto`, `build/barra_pagina`) mientras corre `flutter test`**: salió sin
+  `FontManifest.json`, como la 6.6.0.
+
 **28-nov: los que agregaron después del sorteo, la notebook a la vista y el repositor con los frenos del stock —
 programado y probado en el sandbox, SIN PUBLICAR** (etapas 1 a 3 del plan de ese día; el detalle, lo que no se hizo y
 lo que falta, en "EMPEZAR POR ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). ~84 % del plan del 4-dic.

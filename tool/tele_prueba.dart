@@ -311,6 +311,8 @@ Widget _tele(PapelDeLaTele papel, _SalonDePrueba elegido, _SalonDePrueba salonB)
         acomp: _familias[i].$2,
         musica: _familias[i].$3,
         division: i < 6 ? '5° A' : '5° B',
+        // Para el locutor: cada escuela con su nombre (si no, "Sin institución").
+        institucion: 'ESCUELA DEL CEIBO',
       ),
     for (var i = 0; i < _familiasB.length; i++)
       alumnoDePrueba(
@@ -321,6 +323,7 @@ Widget _tele(PapelDeLaTele papel, _SalonDePrueba elegido, _SalonDePrueba salonB)
         musica: _familiasB[i].$3,
         division: '6° A',
         evento: eventoParticular,
+        institucion: 'COLEGIO DEL HORNERO',
       ),
   ];
   final enAndroid = Platform.isAndroid;
@@ -340,7 +343,12 @@ Widget _tele(PapelDeLaTele papel, _SalonDePrueba elegido, _SalonDePrueba salonB)
   mundo
     ..escuchaCentral = enAndroid || _red ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4
     ..puertoCentral = kPuertoCentral;
-  if (enAndroid || _red) mundo.leerDirecciones = direccionesDeEstaPc;
+  if (enAndroid || _red) {
+    mundo.leerDirecciones = direccionesDeEstaPc;
+  } else {
+    // En esta PC el menú muestra la dirección de verdad (no la 192.168… de las pruebas).
+    mundo.direcciones = const ['127.0.0.1'];
+  }
   mundo.invitados.hora = () => DateTime.now().toUtc();
   mundo.sillasPuerta.hora = () => DateTime.now().toUtc();
   // "Preparar las fiestas" con la hora de verdad: las dos escuelas son hoy.

@@ -736,11 +736,19 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
         // El alto sale del ancho de cada tarjeta: la foto va en 4:3 y debajo el
         // precio (y en Mostrador el nombre y el − n +). Así no se desborda en
         // ningún tamaño ni con el equipo acostado.
-        final anchoTarjeta = (lugar.maxWidth - margen * 2 - espacio * (columnas - 1)) / columnas;
+        // Una tarjeta nunca más angosta que [TarjetaProducto.anchoMinimo] (28-nov-2026: en
+        // una tablet de 600 parada, tres columnas dejaban el − n + afuera): con menos
+        // lugar van menos columnas, nunca menos de dos.
+        var cols = columnas;
+        double anchoDe(int n) => (lugar.maxWidth - margen * 2 - espacio * (n - 1)) / n;
+        while (cols > 2 && anchoDe(cols) < TarjetaProducto.anchoMinimo) {
+          cols--;
+        }
+        final anchoTarjeta = anchoDe(cols);
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(margen, 4, margen, margen),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columnas,
+            crossAxisCount: cols,
             mainAxisSpacing: espacio,
             crossAxisSpacing: espacio,
             mainAxisExtent: TarjetaProducto.alto(disenio, anchoTarjeta),
@@ -857,6 +865,10 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
     );
   }
 
+  /// Lo que necesita un pago apilado para decir el nombre y el detalle ("TRANSFERENCIA ·
+  /// Mercado Pago · QR"): con menos, solo el nombre.
+  static const _anchoConDetalle = 240.0;
+
   /// Los tres pagos con los colores del diseño. En Mostrador, en la tablet y la PC con
   /// lugar de alto, van como barras anchas una debajo de otra, con su letra chica.
   Widget _botonesPago({bool enFila = false}) {
@@ -867,22 +879,35 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
     Widget boton(MedioBarra medio, String texto, String detalle, IconData icono, Color fondo, Color letra,
         {bool conBorde = false}) {
       final contenido = apilados
-          ? Row(
-              children: [
-                Icon(icono, size: 20),
-                const SizedBox(width: 10),
-                Text(texto, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                const SizedBox(width: 12),
-                // Todo el resto del ancho es del detalle, contra el borde derecho.
-                Expanded(
-                  child: Text(
-                    detalle,
-                    textAlign: TextAlign.right,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
-                  ),
-                ),
-              ],
+          // Con la cuenta angosta (una tablet de 600 parada, 28-nov-2026) el nombre y el
+          // detalle no entraban: va solo el nombre, achicado si hace falta.
+          ? LayoutBuilder(
+              builder: (context, lugar) => Row(
+                children: [
+                  Icon(icono, size: 20),
+                  const SizedBox(width: 10),
+                  if (lugar.maxWidth >= _anchoConDetalle) ...[
+                    Text(texto, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    const SizedBox(width: 12),
+                    // Todo el resto del ancho es del detalle, contra el borde derecho.
+                    Expanded(
+                      child: Text(
+                        detalle,
+                        textAlign: TextAlign.right,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
+                      ),
+                    ),
+                  ] else
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(texto, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      ),
+                    ),
+                ],
+              ),
             )
           : FittedBox(
               fit: BoxFit.scaleDown,

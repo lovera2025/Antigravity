@@ -88,3 +88,69 @@ test/puesto_sin_internet_test.dart
     return;
 
 ---
+la Tele 1 no escucha cómo lo nombran
+lib/features/recepcion/central/central_provider.dart
+test/tele_segunda_nombres_test.dart
+            if (n != null) central.ponerNombres(n, de: de);
+
+---
+la Tele 1 no manda los nombres al conectarse la Tele 2
+lib/features/recepcion/central/central_puerta.dart
+test/tele_segunda_nombres_test.dart
+    _mandarNombres(t); // Antes que las filas: un ingreso ya saluda con lo nombrado.
+
+---
+la Tele 1 no manda lo que cambió con la Tele 2 conectada
+lib/features/recepcion/central/central_puerta.dart
+test/tele_segunda_nombres_test.dart
+      _mandarNombres(t);
+
+---
+la Tele 1 manda cada nombre una sola vez aunque cambie
+lib/features/recepcion/central/central_puerta.dart
+test/tele_segunda_nombres_test.dart
+        if (t.nombresEnviados[n.id] == firma) continue;
+        if (t.nombresEnviados.containsKey(n.id)) continue;
+---
+la Tele 2 no atiende el mensaje de los nombres
+lib/features/tele/cliente_de_la_tele.dart
+test/tele_segunda_nombres_test.dart
+        _recibirNombres(json);
+
+---
+la Tele 2 no guarda los nombres que le llegan
+lib/features/tele/tele_segunda_provider.dart
+test/tele_segunda_nombres_test.dart
+          await ref.read(comoLoNombranRepositoryProvider).guardarDeOtraTele(e.key, e.value);
+
+---
+la Tele 2 no encola lo nombrado al pasar a principal
+lib/features/tele/tele_segunda_provider.dart
+test/tele_segunda_nombres_test.dart
+      await ref.read(comoLoNombranRepositoryProvider).subirLoDeOtraTele(e.key, e.value);
+
+---
+la Tele 2 no anota los nombres copiados
+lib/features/tele/cliente_de_la_tele.dart
+test/tele_segunda_nombres_test.dart
+          (nombresCopiadosDe[evento is String ? evento : _eventoId] ??= <String>{}).add(id);
+
+---
+en la base, lo de la cola se pisa
+lib/features/recepcion/repositories/como_lo_nombran_repository.dart
+test/tele_segunda_nombres_test.dart
+        if (c.id != UuidUtils.comoLoNombranId(c.contratoAlumnoId) || trabadas.contains(c.id)) continue;
+        if (c.id != UuidUtils.comoLoNombranId(c.contratoAlumnoId)) continue;
+---
+en la base, se copia otra escuela
+lib/features/recepcion/repositories/como_lo_nombran_repository.dart
+test/tele_segunda_nombres_test.dart
+        if (c.eventoId != eventoId || c.contratoAlumnoId.length != 36) continue;
+        if (c.contratoAlumnoId.length != 36) continue;
+---
+en la base, se encola lo que no se copió
+lib/features/recepcion/repositories/como_lo_nombran_repository.dart
+test/tele_segunda_nombres_test.dart
+        if (filas.isEmpty) continue;
+        if (filas.isEmpty) { await SyncQueue.enqueue(executor: txn, tabla: 'como_lo_nombran', operacion: SyncOperation.insert, registroId: id, payload: {'id': id}); continue; }
+---

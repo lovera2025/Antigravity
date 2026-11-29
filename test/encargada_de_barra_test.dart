@@ -107,6 +107,7 @@ void main() {
     required PermisosEfectivos permisos,
     Size tamano = const Size(1024, 800),
     bool enLaNotebook = false,
+    bool conectadaALaCentral = false,
   }) async {
     tester.view.physicalSize = tamano;
     tester.view.devicePixelRatio = 1;
@@ -120,6 +121,7 @@ void main() {
         barraDelJefeProvider.overrideWithValue(prueba.barra),
         centralSePrendeAcaProvider.overrideWithValue(enLaNotebook),
         sonarPedidoDeCierreProvider.overrideWithValue(() => sonidos++),
+        if (conectadaALaCentral) hayCentralALaVistaProvider.overrideWithValue((_) => true),
       ],
       child: MaterialApp(home: BarraHomeScreen(onCajaLista: (_, _, _) {})),
     ));
@@ -205,6 +207,24 @@ void main() {
     expect(prueba.subidasDeLaBarra, contains('barra_anulaciones ${a.id}'));
     expect(find.byKey(Key('jefe_anulada_${fernetDeMarta.id}')), findsOneWidget);
   });
+
+  // 28-nov-2026, la noche simulada: con la tablet de la encargada conectada a la central,
+  // el cartel de ANULAR decía "La tablet se entera con internet".
+  for (final conectada in [true, false]) {
+    testWidgets('al anular, el cartel dice cuándo se entera la tablet '
+        '(${conectada ? 'conectada a la central: al momento' : 'sin central: con internet'})',
+        (tester) async {
+      await abrir(tester,
+          permisos: const PermisosEfectivos(encargadaBarra: true), conectadaALaCentral: conectada);
+      await tocar(tester, find.byKey(Key('barra_las_cajas_${fiesta.id}')));
+      await tocar(tester, find.byKey(Key('jefe_caja_${marta.id}')));
+      await tocar(tester, find.byKey(Key('jefe_anular_${fernetDeMarta.id}')));
+      expect(find.textContaining('La tablet se entera al momento por el wifi.'),
+          conectada ? findsOneWidget : findsNothing);
+      expect(find.textContaining('La tablet se entera con internet.'),
+          conectada ? findsNothing : findsOneWidget);
+    });
+  }
 
   testWidgets('la encargada reimprime cualquier venta, con COPIA y su nombre', (tester) async {
     await abrir(tester, permisos: const PermisosEfectivos(encargadaBarra: true));
