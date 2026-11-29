@@ -875,6 +875,26 @@ empieza con "Para retomar en otro chat"; los nombres del caso, en `build/nombres
 - **No usar DAR MESA hasta que todas las PCs y la notebook de la puerta tengan la 6.9.4**: una 6.9.3 lee "107, 106"
   con la principal en la 106.
 
+**La 6.9.5: todo lo del 4-dic, más el locutor en el chat y el salto solo a la Tele 2 — EN CURSO, se publica apenas
+termine** (29-nov; el usuario: "terminamos y cuando terminás ya publicamos"). **Entrada: "EMPEZAR POR ACÁ" de
+`docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`**, con lo que falta en orden. Sale de la rama feature (base v85; las PCs están
+en la v82 con la 6.9.4, instalada en las tres). Plan del chat:
+`C:\Users\lover\.claude\plans\estamos-hablando-que-todo-memoized-dawn-of-1dc7400e-e6a7-46fe-b863-942a7d469abf.md`.
+- **El locutor está en el chat de la puerta** (`6f9c581`): su id en el chat es `idDelLocutorEnElChat` (`locutor:` + su
+  celular), viaja marcado (`PuestoDelChat.locutor`), y fuera del chat **sigue sin poder hacer nada**. Un celular de la
+  puerta no entra con un id `locutor:`.
+- **El salto solo a la Tele 2** (`SaltoALaTele2`, `recepcion/central/salto_a_la_tele_2.dart`): la Tele 1 les dice a los
+  celulares y al locutor dónde está la Tele 2 (`respaldo`); la Tele 2 guarda los códigos de la Tele 1
+  (`CodigoCentral.guardarLosDeLaTele1`) y los usa al tomar la lista; las páginas, a los 20 s sin la Tele 1, prueban las dos,
+  mandan lo pendiente y **se recargan desde la Tele 2** con el código, el nombre y el id en el link (`irAOtraPagina`).
+- **La Tele 2 toma la lista sola a los 3 minutos** (`TomaLaLista`, `tele/toma_la_lista.dart`): esa noche no hay nadie con
+  el PIN. **Manda la que nunca se apagó:** la Tele 1 mira si otra tomó su lista solo al arrancar (y entra como Tele 2); la
+  que tomó la lista y ve a la Tele 1 viva se la devuelve. Lo tomado queda por noche (`TomaGuardada`). El celular de la
+  escuela de la Tele 1 dice "Sin tele" (`TeleDelCelular.sinTele`). El detalle y lo que encontró la revisión, en el CONTEXTO.
+- **Frenar una corrida de roturas en segundo plano no la frena en Windows**: el bash y su `flutter test` siguen vivos y,
+  con otra corrida encima, se pisan los respaldos (el 29-nov quedaron tres archivos con la rotura puesta). Antes de correr
+  roturas, mirar que no quede ninguna (`Get-CimInstance Win32_Process` con `romper_una_regla|flutter_tester`).
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo

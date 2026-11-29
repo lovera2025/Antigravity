@@ -2,7 +2,51 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO: 29-nov, la 6.9.5: el locutor en el chat y el salto solo a la Tele 2 (EN CURSO)
+### EMPEZAR POR ACÁ (29-nov, ~23 hs; el usuario pidió seguir en otro chat)
+
+**La versión es la 6.9.5** (la eligió él) y **se publica apenas esté lo de abajo**: "terminamos y cuando terminás ya
+publicamos". Nada publicado. **La 6.9.4 está instalada en las tres PCs.** ~98 %. Todo guardado y subido (ver el último
+commit). La suite entera dio 7.142 en verde antes de la toma sola y 7.151 con una sola falla esperada después (una prueba
+que vigilaba el PIN de "pasar a principal"; ya está al día).
+
+**Lo que falta, en orden:**
+1. **Mirar el resultado de las roturas de `tool/roturas_toma_la_lista.txt`** (30 casos; corrían al cortar). Si alguna dice
+   "sigue pasando", reforzar su prueba. Antes de correr roturas, que no quede ninguna corriendo (ver "Ojo, lo que pasó con
+   las roturas", abajo).
+2. **La suite entera** (`bash tool/suite_por_tandas.sh build/suite_<fecha>`), sin escribir en `lib/` ni `test/` mientras corre.
+3. **Una pasada con el mouse por la toma sola**: `tool/tele_prueba.dart` (`flutter build windows --debug -t
+   tool/tele_prueba.dart --dart-define=escuelas=distintas`; la página del celular de `build/puesto`, compilada **sin pruebas
+   corriendo**): apagar la Tele 1 (Salir del modo tele, PIN 2026), ver la cuenta de 3:00 en la Tele 2 y que tome sola sin
+   abrir nada encima del tótem; los celulares se pasan solos y la escuela de la Tele 1 dice "Sin tele". **La vuelta de la
+   Tele 1 no se puede ver en una sola PC** (las dos teles comparten el puerto de la búsqueda, 8778, y las preferencias): la
+   cubren las pruebas (`tele_central_provider_test`, `tele_dos_escuelas_test` con UDP de verdad, `salto_a_la_tele_2_test`).
+   El permiso de pantalla es por `arguello_events.exe` (avisarle al celular y esperarlo). Huella de la base antes y después.
+4. **Publicar la 6.9.5 con él** (cada SQL con su OK en el momento):
+   - la migración: `flutter test tool/verificar_migracion_v85_test.dart --dart-define=base=<copia>` sobre una copia nueva
+     (`python -I tool/copiar_base_solo_lectura.py <archivo fuera del repo>`, con el programa cerrado; la de este chat está
+     en el scratchpad y ya no sirve). Las PCs están en la **v82**: de 82 a 85 (y `--dart-define=desde=80`);
+   - la foto de la mora "después de 6.9.4" (las tres PCs abiertas), compararla con la de "antes de 6.9.4", y la de "antes
+     de 6.9.5" (`supabase/mora_fotos.sql`);
+   - los SQL en la nube, solo de agregar, con los conteos iguales: `20261125120000_barra_stock.sql`,
+     `20261127120000_barra_costos.sql`, `20261128120000_como_lo_nombran.sql` y `supabase/lugares_cambios.sql` (este pone un
+     trigger `after` en `contratos_alumnos` que solo anota y nunca frena; revisado el 29-nov);
+   - lugares al sorteo de las 4 fiestas sin anotar, con su OK (punto 5 de "Lo primero al retomar", más abajo);
+   - la versión `6.9.5+80` en `pubspec.yaml` y `installer/junior_eventos_setup.iss`, las novedades, commit y push;
+   - el instalador por pasos (sin pruebas corriendo): Windows, `build\puesto` **y `build\barra_pagina`** de cero (mirar
+     `FontManifest.json`, `MaterialIcons-Regular.otf` y `Roboto-Regular.ttf` de las dos antes de `ISCC`), `ISCC` contando
+     los archivos, el APK con `apksigner` y "CN=Junior Eventos";
+   - el tag `v6.9.5`, el release con el Setup y el APK, y la web (`version.json` 6.9.5);
+   - "Cómo se publicó" acá, CLAUDE.md y la memoria.
+   - **Ningún nombre real** en lo agregado desde la 6.9.4 (revisado el 29-nov con 829 nombres completos; repetirlo si se
+     agrega algo).
+5. **Para decirle al publicar:** en el televisor, el protector de pantalla en "Nunca" y el **apagado automático del aparato
+   desactivado** (la app evita que se apague la pantalla mientras está en la tele, la 1 y la 2, pero no el apagado del
+   televisor); y que lo de la Tele 1 que se apaga funciona solo: si la prenden en 3 minutos, todo vuelve solo; si no, la
+   Tele 2 toma la lista sola.
+6. **Siguen sin contestar (del 28-nov):** el efectivo esperado negativo después de un retiro y una anulación, y REPONER que
+   propone 12 aunque en el depósito quede 1. La del locutor cuando se apaga la Tele 1 quedó resuelta con el salto.
+
+### LO ÚLTIMO: 29-nov, la 6.9.5: el locutor en el chat y el salto solo a la Tele 2
 
 El usuario preguntó "¿podemos publicar?": lo del 4-dic estaba programado y probado, pero antes pidió dos cosas.
 Plan aprobado: `C:\Users\lover\.claude\plans\estamos-hablando-que-todo-memoized-dawn-of-1dc7400e-e6a7-46fe-b863-942a7d469abf.md`
@@ -18,7 +62,7 @@ su `chat` armado con la conexión. **Todo lo demás que mande sigue sin hacer na
 `hayChat`), `BotonChat` arriba y `AvisoDelChat` debajo del encabezado; la pastilla se acorta en 360. Roturas:
 `tool/roturas_locutor_chat.txt` (16 de 16; una rompía la compilación y se cambió).
 
-**C, programada (sin commit al escribir esto): el salto solo a la Tele 2.** La regla, sin red: `SaltoALaTele2`
+**C, hecha (`9a71d4a`): el salto solo a la Tele 2.** La regla, sin red: `SaltoALaTele2`
 (`recepcion/central/salto_a_la_tele_2.dart`).
 - La Tele 1 anota la dirección desde la que se conectó la Tele 2 (`_ponerRespaldo`, solo una IPv4) y se la manda a los
   celulares y al locutor (`{'t':'respaldo','dir'}`), también al que llega después. El mensaje `central` a la Tele 2 lleva
@@ -51,7 +95,7 @@ no se redibujaba). Capturas y muestras en `build/capturas_salto_tele2/` (mandada
 diminuto si la ventana de Claude está minimizada**: restaurarla (ShowWindow) lo arregla.
 
 **Después del recorrido, lo que pidió (29-nov, noche): esa noche no hay nadie con el PIN, "el único jefe va a ser la misma
-tele".** Decidido con él ("está bien así"), programado y probado:
+tele".** Decidido con él ("está bien así"), programado y probado (`b86f937`):
 - **La Tele 2 toma la lista sola a los 3 minutos sin la Tele 1** (`TomaLaLista`, `tele/toma_la_lista.dart`; la cuenta en
   `PantallaTele._mirarSiTomaLaLista`, cada segundo, con el reloj de la pantalla). Solo si **estuvo conectada** esa noche (una
   que recién arranca no se adelanta). Abajo a la izquierda dice "en 2:41 esta tele toma la lista (si prenden la Tele 1, todo
@@ -70,6 +114,25 @@ tele".** Decidido con él ("está bien así"), programado y probado:
 - Pruebas: `test/toma_la_lista_test.dart`, y en `pantalla_tele_test` (la cuenta y la toma sola; la Tele 1 que vuelve),
   `tele_central_provider_test` (con `_BuscaDePrueba`), `tele_dos_escuelas_test` (también por UDP de verdad en esta PC),
   `pantalla_puesto_test` y `salto_a_la_tele_2_test`. Roturas: `tool/roturas_toma_la_lista.txt`.
+
+**La revisión independiente (29-nov, noche) encontró dos ALTAS, arregladas (commit de cierre de este chat):**
+1. Con **la misma escuela en las dos teles**, la toma no quedaba anotada (`atenderSinTele` no hace nada con la misma) y la
+   Tele 1 que volvía no la veía. Ahora `CentralPuerta.anotarQueTomoLaLista` (con `_tomoDe`) la anota igual, y el celular que
+   llega con "Tele 2" a una tele que tomó la lista de su misma escuela pasa a la 1 (`tu_tele`): si no, nadie lo saludaba.
+2. **La grave, que agregó la toma sola:** si a la **Tele 2** se le cortaba el wifi más de 3 minutos, tomaba la lista aunque
+   la Tele 1 anduviera, y al volver el wifi **la Tele 1 que andaba bien se bajaba sola**. Ahora **manda la que nunca se
+   apagó**: la Tele 1 mira si otra tomó su lista **solo al arrancar, antes de abrir la suya**
+   (`CentralDeLaPuerta._otraTomoLaLista`, 6 s, `esperaParaVerLaOtraTele1Provider`); andando, no cede nunca. Y la tele que
+   tomó la lista vigila por el wifi a la Tele 1 de esa escuela (`tomeLaListaDe`, `_vigiaDeLaTele1`): si la ve viva (contesta
+   sin `tomo`), **le devuelve la lista** (`devolverLaListaA`: el respaldo de sus celulares pasa a ser la Tele 1, así se pasan
+   solos) y la pantalla la vuelve Tele 2 (`laTele1EstaVivaProvider`, `_devolverLaLista`).
+- Además (medias y bajas): la toma sola no abre SUMAR UN CELULAR encima del tótem; **lo tomado queda guardado por noche**
+  (`TomaGuardada`): reiniciada esa noche lo vuelve a tomar, y la noche siguiente vuelve a ser la Tele 2; "Tomar la lista"
+  a mano pide el PIN si la Tele 2 nunca encontró a la Tele 1 esa noche; el celular prueba el 8787 de la Tele 2 en cada otra
+  vuelta y, con otro código, no la prueba más (cada intento le sumaba un código equivocado); un celular de la puerta no
+  entra con un id `locutor:` (leería su chat); los ids del chat llegan hasta 80.
+- Quedó como estaba, y se le dice: `/tele` no pide código (ya era así); cualquiera en el wifi del salón que sepa el número
+  del evento podría hacerse pasar por la Tele 2. El wifi del salón es de ellos.
 
 **Antes de publicar, ya hecho (29-nov, noche):** la suite entera **7.142 en verde** (antes de la toma sola); ningún nombre
 real de alumno en lo agregado desde la 6.9.4 (829 nombres completos contra una copia); la copia de la base (v82) para el
