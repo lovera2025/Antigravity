@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../chat/hoja_chat.dart' show AvisoDelChat, BotonChat;
 import '../services/lista_del_locutor.dart';
 import 'cliente_locutor.dart';
 
@@ -94,6 +95,9 @@ class _PantallaLocutorState extends State<PantallaLocutor> with WidgetsBindingOb
           children: [
             _arriba(),
             if (_c.estado != EstadoDelLocutor.conectado) _franja(),
+            // El chat de la puerta (29-nov): debajo del encabezado, sin tapar la lista
+            // ni el "Cambió: …" de abajo.
+            if (_c.hayChat) AvisoDelChat(chat: _c.chat),
             if (_c.hayLista && !_c.lista.estaVacia) _filtros(),
             Expanded(child: _lista()),
           ],
@@ -184,12 +188,21 @@ class _PantallaLocutorState extends State<PantallaLocutor> with WidgetsBindingOb
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          Container(
-            key: const Key('locutor_pastilla'),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(border: Border.all(color: color), borderRadius: BorderRadius.circular(20)),
-            child: Text(texto, style: GoogleFonts.outfit(fontSize: 12, color: color, fontWeight: FontWeight.w700)),
+          // Con el chat arriba, en un celular angosto la pastilla larga se acorta.
+          Flexible(
+            child: Container(
+              key: const Key('locutor_pastilla'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(border: Border.all(color: color), borderRadius: BorderRadius.circular(20)),
+              child: Text(
+                texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.outfit(fontSize: 12, color: color, fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
+          if (_c.hayChat) BotonChat(chat: _c.chat),
           IconButton(
             key: const Key('locutor_menos'),
             tooltip: 'Letra más chica',

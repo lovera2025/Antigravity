@@ -8,6 +8,7 @@ import 'package:arguello_events/features/recepcion/central/central_puerta.dart';
 import 'package:arguello_events/features/recepcion/central/cliente_central.dart' show GuardadoDelCelular;
 import 'package:arguello_events/features/recepcion/central/cliente_locutor.dart';
 import 'package:arguello_events/features/recepcion/central/pantalla_locutor.dart';
+import 'package:arguello_events/features/recepcion/chat/mensaje_de_puesto.dart';
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
 import 'package:arguello_events/models/como_lo_nombran.dart';
 
@@ -73,8 +74,8 @@ void main() {
     expect(listo(), isTrue, reason: que);
   }
 
-  Future<ClienteLocutor> abrir(WidgetTester tester, {String? codigo = '7391'}) async {
-    tester.view.physicalSize = const Size(390, 1400);
+  Future<ClienteLocutor> abrir(WidgetTester tester, {String? codigo = '7391', Size tam = const Size(390, 1400)}) async {
+    tester.view.physicalSize = tam;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     late int puerto;
@@ -162,6 +163,57 @@ void main() {
     central.ponerPuerta(PuertaDelEvento.particular(const []));
     final c = await abrir(tester);
     await esperar(tester, () => find.byKey(const Key('locutor_sin_lista')).evaluate().isNotEmpty);
+    await cerrar(tester, c);
+  });
+
+  // ── El chat de la puerta (29-nov-2026) ──
+
+  testWidgets('el chat: el botón arriba, el aviso debajo del encabezado y contestar desde ahí', (tester) async {
+    central.ponerPuerta(lista());
+    final alaPc = <MensajeDePuesto>[];
+    central.alLlegarALaPc = alaPc.add;
+    final c = await abrir(tester);
+    await esperar(tester, () => find.text('ANA CEIBO').evaluate().isNotEmpty);
+    await esperar(tester, () => c.chat.conversaciones.any((x) => x.id == kPuestoDeLaPc), que: 'la lista del chat');
+    expect(find.byKey(const ValueKey('boton_chat')), findsOneWidget);
+
+    await tester.runAsync(() async {
+      central.mandarDesdeLaPc(MensajeDePuesto(
+        id: 'pc-1',
+        de: kPuestoDeLaPc,
+        deNombre: 'Juli',
+        para: c.chat.yo,
+        texto: 'Nombrá a la familia de la 12',
+        hora: DateTime.now(),
+      ));
+    });
+    await esperar(tester, () => find.byKey(const ValueKey('aviso_del_chat')).evaluate().isNotEmpty, que: 'el aviso');
+    expect(find.byKey(const ValueKey('chat_sin_leer')), findsOneWidget);
+    // Debajo del encabezado: arriba de la lista, no encima.
+    final aviso = tester.getRect(find.byKey(const ValueKey('aviso_del_chat')));
+    expect(aviso.top, greaterThan(tester.getRect(find.byKey(const Key('locutor_pastilla'))).bottom));
+    expect(aviso.bottom, lessThanOrEqualTo(tester.getRect(find.text('ANA CEIBO')).top));
+
+    await tester.tap(find.byKey(const ValueKey('aviso_del_chat')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nombrá a la familia de la 12'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('texto_del_chat')), 'Ok, ya la nombro');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('enviar_chat')));
+    await tester.pump();
+    await esperar(tester, () => alaPc.any((m) => m.texto == 'Ok, ya la nombro'), que: 'la respuesta en la PC');
+    expect(alaPc.last.deNombre, 'Locutor');
+    expect(tester.takeException(), isNull);
+    await cerrar(tester, c);
+  });
+
+  testWidgets('en un celular de 360 entra el encabezado con el chat, también esperando la lista', (tester) async {
+    final c = await abrir(tester, tam: const Size(360, 780));
+    await esperar(tester, () => c.conectado && c.esperando, que: 'conectado, esperando la lista');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('boton_chat')), findsOneWidget);
+    expect(find.byKey(const Key('locutor_mas')), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'nada se sale del encabezado');
     await cerrar(tester, c);
   });
 }

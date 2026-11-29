@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../chat/chat_del_puesto.dart';
+import '../chat/mensaje_de_puesto.dart';
 import '../services/lista_del_locutor.dart';
 import 'cliente_central.dart' show GuardadoDelCelular;
 
@@ -106,6 +108,20 @@ class ClienteLocutor extends ChangeNotifier {
   bool get conectado => estado == EstadoDelLocutor.conectado;
 
   String? get codigo => _codigo;
+
+  /// **El chat de la puerta** (29-nov-2026): las recepcionistas y la PC le escriben y
+  /// él contesta. Se arma cuando ya se sabe su celular (después de [iniciar]).
+  ChatDelPuesto? _chat;
+
+  /// Si ya se puede armar el chat: hace falta el id del celular, que sale de [iniciar].
+  bool get hayChat => _celular.isNotEmpty;
+
+  ChatDelPuesto get chat => _chat ??= ChatDelPuesto(
+        yo: idDelLocutorEnElChat(_celular),
+        nombre: kNombreDelLocutor,
+        enviar: (m) => _mandar({'t': 'chat', 'm': m.toJson()}),
+        ahora: _ahora,
+      )..puedeMandar = conectado;
 
   /// La hora de la central.
   DateTime ahoraDeLaCentral() => _ahora().add(_corrimiento);
@@ -283,6 +299,18 @@ class ClienteLocutor extends ChangeNotifier {
       case 'hola':
         _ajustarLaHora(json['ahora']);
         if (!conectado) _conectado();
+      case 'chat':
+        final uno = MensajeDePuesto.fromJson(json['m']);
+        if (uno != null) chat.recibir(uno);
+        final todos = json['todos'];
+        if (todos is List) {
+          chat.ponerHistoria([for (final j in todos) ?MensajeDePuesto.fromJson(j)]);
+        }
+      case 'puestos':
+        final lista = json['lista'];
+        if (lista is List) {
+          chat.ponerPuestos([for (final j in lista) ?PuestoDelChat.fromJson(j)]);
+        }
     }
   }
 
@@ -328,6 +356,7 @@ class ClienteLocutor extends ChangeNotifier {
 
   void _poner(EstadoDelLocutor nuevo) {
     estado = nuevo;
+    _chat?.puedeMandar = nuevo == EstadoDelLocutor.conectado;
     if (!_cerrado) notifyListeners();
   }
 
@@ -341,6 +370,7 @@ class ClienteLocutor extends ChangeNotifier {
       unawaited(_canal?.sink.close());
     } catch (_) {}
     unawaited(_cambios.close());
+    _chat?.dispose();
     super.dispose();
   }
 }

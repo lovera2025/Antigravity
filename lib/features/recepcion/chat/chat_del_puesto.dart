@@ -16,12 +16,16 @@ class ConversacionDelPuesto {
   final int sinLeer;
   final MensajeDePuesto? ultimo;
 
+  /// Si es la conversación con el locutor (29-nov-2026).
+  final bool locutor;
+
   const ConversacionDelPuesto({
     required this.id,
     required this.nombre,
     required this.conectado,
     required this.sinLeer,
     this.ultimo,
+    this.locutor = false,
   });
 
   bool get esTodos => id == kTodos;
@@ -125,7 +129,7 @@ class ChatDelPuesto extends ChangeNotifier {
   /// Todos y un puesto por cada uno con el que se puede hablar, más los que ya
   /// no están pero dejaron mensajes.
   List<ConversacionDelPuesto> get conversaciones {
-    ConversacionDelPuesto armar(String id, String nombre, bool conectado) {
+    ConversacionDelPuesto armar(String id, String nombre, bool conectado, {bool locutor = false}) {
       final suyos = de(id);
       return ConversacionDelPuesto(
         id: id,
@@ -133,20 +137,21 @@ class ChatDelPuesto extends ChangeNotifier {
         conectado: conectado,
         sinLeer: suyos.length - (_vistos[id] ?? 0),
         ultimo: suyos.isEmpty ? null : suyos.last,
+        locutor: locutor,
       );
     }
 
     final lista = [armar(kTodos, 'Todos', true)];
     final ya = <String>{kTodos};
     for (final p in _puestos) {
-      if (ya.add(p.id)) lista.add(armar(p.id, p.nombre, p.conectado));
+      if (ya.add(p.id)) lista.add(armar(p.id, p.nombre, p.conectado, locutor: p.locutor));
     }
     // Uno que se fue pero dejó mensajes: se sigue viendo, apagado.
     for (final m in _mensajes) {
       final c = m.conversacionDe(yo);
       if (!ya.add(c)) continue;
       final nombre = m.de == yo ? _nombres[c] ?? 'Otro puesto' : m.deNombre;
-      lista.add(armar(c, nombre, false));
+      lista.add(armar(c, nombre, false, locutor: c.startsWith(idDelLocutorEnElChat(''))));
     }
     return lista;
   }

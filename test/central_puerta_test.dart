@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:arguello_events/features/recepcion/central/central_puerta.dart';
 import 'package:arguello_events/features/recepcion/central/pedidos_de_la_puerta.dart';
+import 'package:arguello_events/features/recepcion/chat/mensaje_de_puesto.dart';
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
 import 'package:arguello_events/features/totem/services/tiempos_a_mano.dart';
 import 'package:arguello_events/models/invitado.dart';
@@ -621,7 +622,7 @@ void main() {
       expect(central.puestos, isEmpty);
     });
 
-    test('solo mira: nunca la lista de la puerta, el chat ni los puestos; su pedido no hace nada', () async {
+    test('solo mira la lista: nunca la de la puerta, y su pedido no hace nada', () async {
       central.ponerPuerta(pc.lista());
       final l = await CelularDePrueba.conectar(puerto, codigo: codigoLocutor, id: 'loc-1', nombre: 'Locutor', rol: 'locutor');
       celulares.add(l);
@@ -630,17 +631,105 @@ void main() {
       await juli.espera('puerta');
       final alumno = pc.lista().grupos.first.titular.id;
       l.mandar({'t': 'pedido', 'id': 'x1', 'que': 'ingresar', 'persona': alumno, 'hace': 0});
-      l.mandar({'t': 'chat', 'm': {'id': 'm1', 'para': 'todos', 'texto': 'hola'}});
       l.mandar({'t': 'hola'});
       await l.espera('hola');
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(pc.filas.values.where((f) => f.estadoIngreso == EstadoIngreso.ingresado), isEmpty,
           reason: 'el locutor no ingresa a nadie');
       expect(l.tiposLlegados, isNot(contains('puerta')));
-      expect(l.tiposLlegados, isNot(contains('chat')));
-      expect(l.tiposLlegados, isNot(contains('puestos')));
       expect(l.tiposLlegados, isNot(contains('respuesta')));
-      expect(central.puestos.map((p) => p.nombre), ['Juli'], reason: 'no figura entre los puestos');
+      expect(central.puestos.map((p) => p.nombre), ['Juli'], reason: 'no figura entre los puestos que marcan');
+    });
+
+    // ── El locutor en el chat (29-nov-2026) ──
+
+    test('está en el chat: le llegan la historia y los puestos, y los demás lo ven conectado y después apagado', () async {
+      central.ponerPuerta(pc.lista());
+      final juli = await celular();
+      await juli.espera('puerta');
+      juli.mandar({
+        't': 'chat',
+        'm': {'id': 'm0', 'de': 'cel-1', 'deNombre': 'Juli', 'texto': 'Abrimos la puerta', 'hora': ahora.toIso8601String()},
+      });
+      await juli.espera('chat', cumple: (m) => m['m'] != null);
+      juli.darPorMiradoLoQueLlego();
+
+      final l = await CelularDePrueba.conectar(puerto, codigo: codigoLocutor, id: 'loc-1', nombre: 'Locutor', rol: 'locutor');
+      celulares.add(l);
+      final historia = await l.espera('chat', cumple: (m) => m['todos'] is List);
+      expect((historia['todos'] as List).map((m) => (m as Map)['texto']), ['Abrimos la puerta']);
+      final suyos = await l.espera('puestos');
+      final nombres = [for (final p in suyos['lista'] as List) (p as Map)['nombre']];
+      expect(nombres, containsAll(['PC', 'Juli', 'Locutor']));
+
+      final paraJuli = await juli.espera('puestos', cumple: (m) => jsonEncode(m).contains('Locutor'));
+      final elLocutor = (paraJuli['lista'] as List).cast<Map>().singleWhere((p) => p['nombre'] == 'Locutor');
+      expect(elLocutor['id'], idDelLocutorEnElChat('loc-1'));
+      expect(elLocutor['locutor'], true);
+      expect(elLocutor['conectado'], true);
+      expect(central.puestosDelChat.where((p) => p.locutor).single.conectado, isTrue);
+
+      await l.irse();
+      final sinEl = await juli.espera('puestos', cumple: (m) => jsonEncode(m).contains('"conectado":false'));
+      final apagado = (sinEl['lista'] as List).cast<Map>().singleWhere((p) => p['nombre'] == 'Locutor');
+      expect(apagado['conectado'], false);
+      expect(central.locutoresConectados, 0);
+    });
+
+    test('chatea: lo suyo llega con su nombre (no el que dice el mensaje) y lo que es para él llega solo a él', () async {
+      central.ponerPuerta(pc.lista());
+      final llegaronALaPc = <MensajeDePuesto>[];
+      central.alLlegarALaPc = llegaronALaPc.add;
+      final juli = await celular();
+      await juli.espera('puerta');
+      final caro = await celular(id: 'cel-2', nombre: 'Caro');
+      await caro.espera('puerta');
+      final l = await CelularDePrueba.conectar(puerto, codigo: codigoLocutor, id: 'loc-1', nombre: 'Locutor', rol: 'locutor');
+      celulares.add(l);
+      await l.espera('puestos');
+      final yo = idDelLocutorEnElChat('loc-1');
+
+      // Juli le escribe al locutor: le llega a él (y a ella), no a Caro ni a la PC.
+      juli.mandar({
+        't': 'chat',
+        'm': {'id': 'm1', 'de': 'cel-1', 'deNombre': 'Juli', 'para': yo, 'texto': 'Nombrá a la 12', 'hora': ahora.toIso8601String()},
+      });
+      final alLocutor = await l.espera('chat', cumple: (m) => m['m'] != null);
+      expect((alLocutor['m'] as Map)['texto'], 'Nombrá a la 12');
+      expect((alLocutor['m'] as Map)['deNombre'], 'Juli');
+
+      // Él contesta haciéndose pasar por otro: la central pone quién es de verdad.
+      l.mandar({
+        't': 'chat',
+        'm': {'id': 'm2', 'de': 'cel-2', 'deNombre': 'Caro', 'para': 'cel-juli', 'texto': 'Ok, la nombro', 'hora': ahora.toIso8601String()},
+      });
+      final aJuli = await juli.espera('chat', cumple: (m) => (m['m'] as Map?)?['id'] == 'm2');
+      expect((aJuli['m'] as Map)['de'], yo);
+      expect((aJuli['m'] as Map)['deNombre'], 'Locutor');
+
+      // A todos: les llega a los dos celulares, a la PC y a él.
+      l.mandar({
+        't': 'chat',
+        'm': {'id': 'm3', 'de': 'x', 'deNombre': 'x', 'texto': 'Arranco en 5', 'hora': ahora.toIso8601String()},
+      });
+      await caro.espera('chat', cumple: (m) => (m['m'] as Map?)?['id'] == 'm3');
+      await l.espera('chat', cumple: (m) => (m['m'] as Map?)?['id'] == 'm3');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(caro.tiposLlegados.where((t) => t == 'chat'), hasLength(2),
+          reason: 'la historia al entrar y el de todos: lo de Juli con el locutor no');
+      expect(llegaronALaPc.map((m) => m.id), ['m3']);
+      expect(l.tiposLlegados, isNot(contains('puerta')));
+    });
+
+    test('cambiar su código lo saca también del chat', () async {
+      central.ponerPuerta(pc.lista());
+      final l = await CelularDePrueba.conectar(puerto, codigo: codigoLocutor, id: 'loc-1', nombre: 'Locutor', rol: 'locutor');
+      celulares.add(l);
+      await l.espera('puestos');
+      expect(central.puestosDelChat.where((p) => p.locutor), hasLength(1));
+      await central.cambiarCodigoLocutor('2468');
+      expect(await l.cerro(), 4001);
+      expect(central.puestosDelChat.where((p) => p.locutor), isEmpty);
     });
 
     test('un ingreso no le reenvía la lista; un alumno nuevo sí', () async {

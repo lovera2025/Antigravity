@@ -1,0 +1,96 @@
+el locutor recibe los mensajes del chat
+lib/features/recepcion/central/central_puerta.dart
+test/central_puerta_test.dart
+    for (final c in [..._conexiones, ..._locutores]) {
+    for (final c in _conexiones) {
+---
+el locutor está en la lista del chat
+lib/features/recepcion/central/central_puerta.dart
+test/central_puerta_test.dart
+    for (final l in _locutoresDelChat.entries)
+    for (final l in <String, bool>{}.entries)
+---
+lo que manda el locutor llega a los demás
+lib/features/recepcion/central/central_puerta.dart
+test/central_puerta_test.dart
+        _repartir(MensajeDePuesto(
+        if (false) _repartir(MensajeDePuesto(
+---
+el mensaje del locutor lleva su nombre, no el que dice
+lib/features/recepcion/central/central_puerta.dart
+test/central_puerta_test.dart
+          deNombre: c.nombre,
+          deNombre: m.deNombre,
+---
+al irse, el locutor queda apagado en el chat
+lib/features/recepcion/central/central_puerta.dart
+test/central_puerta_test.dart
+    _locutoresDelChat[c.celular] = false;
+
+---
+cambiar el código del locutor lo saca del chat
+lib/features/recepcion/central/central_puerta.dart
+test/central_puerta_test.dart
+    _locutoresDelChat.clear();
+
+---
+el locutor recibe la historia al entrar
+lib/features/recepcion/central/central_puerta.dart
+test/central_puerta_test.dart
+      'todos': [for (final m in _chat.paraElPuesto(id)) m.toJson()],
+      'todos': [],
+---
+el cliente del locutor atiende el chat
+lib/features/recepcion/central/cliente_locutor.dart
+test/cliente_locutor_test.dart
+        if (uno != null) chat.recibir(uno);
+
+---
+el cliente del locutor atiende los puestos
+lib/features/recepcion/central/cliente_locutor.dart
+test/cliente_locutor_test.dart
+          chat.ponerPuestos([for (final j in lista) ?PuestoDelChat.fromJson(j)]);
+
+---
+sin conexión el locutor no manda
+lib/features/recepcion/central/cliente_locutor.dart
+test/cliente_locutor_test.dart
+    _chat?.puedeMandar = nuevo == EstadoDelLocutor.conectado;
+
+---
+el id del locutor en el chat es el suyo
+lib/features/recepcion/central/cliente_locutor.dart
+test/cliente_locutor_test.dart
+        yo: idDelLocutorEnElChat(_celular),
+        yo: _celular,
+---
+la pantalla del locutor tiene el botón del chat
+lib/features/recepcion/central/pantalla_locutor.dart
+test/pantalla_locutor_test.dart
+          if (_c.hayChat) BotonChat(chat: _c.chat),
+
+---
+la pantalla del locutor tiene el aviso del chat
+lib/features/recepcion/central/pantalla_locutor.dart
+test/pantalla_locutor_test.dart
+            if (_c.hayChat) AvisoDelChat(chat: _c.chat),
+
+---
+la pastilla se acorta en un celular angosto
+lib/features/recepcion/central/pantalla_locutor.dart
+test/pantalla_locutor_test.dart
+          Flexible(
+          SizedBox(
+---
+el locutor viaja marcado en la lista
+lib/features/recepcion/chat/mensaje_de_puesto.dart
+test/chat_de_la_noche_test.dart
+        if (locutor) 'locutor': true,
+
+---
+la lista del chat muestra el ícono del locutor
+lib/features/recepcion/chat/hoja_chat.dart
+test/chat_de_la_noche_test.dart
+                  : c.locutor
+                  : false
+---

@@ -276,9 +276,13 @@ class CentralPuerta {
   String? get codigoLocutor => _codigoLocutor;
   String? _codigoLocutor;
 
-  /// Los locutores conectados: van aparte de los puestos (no marcan, no están en el
-  /// chat ni reciben la lista de la puerta).
+  /// Los locutores conectados: van aparte de los puestos (no marcan ni reciben la
+  /// lista de la puerta). Desde el 29-nov están en el chat: su id ahí es
+  /// [idDelLocutorEnElChat] (`_Conexion.celular` ya lo lleva).
   final _locutores = <_Conexion>{};
+
+  /// Los locutores de esta noche en el chat, conectados o no (como [_puestos]).
+  final _locutoresDelChat = <String, bool>{};
   ListaDelLocutor? _listaLocutor;
   String? _firmaLocutor;
   var _versionLocutor = 0;
@@ -320,15 +324,25 @@ class CentralPuerta {
   }
 
   void _conectarLocutor(WebSocket ws, String celular) {
-    for (final vieja in _locutores.where((c) => c.celular == celular).toList()) {
+    final id = idDelLocutorEnElChat(celular);
+    for (final vieja in _locutores.where((c) => c.celular == id).toList()) {
       _locutores.remove(vieja);
       unawaited(vieja.cerrar(4003, 'reemplazada'));
     }
     ws.pingInterval = const Duration(seconds: 5);
-    final c = _Conexion(ws, celular, 'Locutor');
+    final c = _Conexion(ws, id, kNombreDelLocutor);
     _locutores.add(c);
     _avisarLocutores();
     c.mandar(_listaLocutor == null ? jsonEncode({'t': 'esperando'}) : _textoLocutor());
+    // El chat (29-nov): lo que ya hubo para él y con quién hablar; los demás lo
+    // ven conectado.
+    _locutoresDelChat[id] = true;
+    c.mandar(jsonEncode({
+      't': 'chat',
+      'todos': [for (final m in _chat.paraElPuesto(id)) m.toJson()],
+    }));
+    _avisarPuestos(salvo: c);
+    c.mandar(_textoDePuestos());
     ws.listen(
       (m) => _mensajeDelLocutor(c, m),
       onDone: () => _seFueLocutor(c),
@@ -337,19 +351,40 @@ class CentralPuerta {
     );
   }
 
-  /// Del locutor solo se atiende el latido: un pedido o un chat no hacen nada.
+  /// Del locutor se atienden el latido y el chat (29-nov-2026). Un pedido no hace
+  /// nada: no ingresa a nadie ni cambia nada.
   void _mensajeDelLocutor(_Conexion c, dynamic mensaje) {
-    if (mensaje is! String || mensaje.length > 512) return;
+    if (mensaje is! String || mensaje.length > 4096) return;
+    final Object? j;
     try {
-      final j = jsonDecode(mensaje);
-      if (j is Map && j['t'] == 'hola') {
+      j = jsonDecode(mensaje);
+    } catch (_) {
+      return;
+    }
+    if (j is! Map<String, dynamic>) return;
+    switch (j['t']) {
+      case 'hola':
         c.mandar(jsonEncode({'t': 'hola', 'ahora': _ahora().toUtc().toIso8601String()}));
-      }
-    } catch (_) {}
+      case 'chat':
+        final m = MensajeDePuesto.fromJson(j['m']);
+        if (m == null) return;
+        // Como el de un celular: de quién es lo dice la conexión.
+        _repartir(MensajeDePuesto(
+          id: m.id,
+          de: c.celular,
+          deNombre: c.nombre,
+          para: m.para,
+          texto: m.texto,
+          hora: _ahora(),
+        ));
+    }
   }
 
   void _seFueLocutor(_Conexion c) {
-    if (_locutores.remove(c)) _avisarLocutores();
+    if (!_locutores.remove(c)) return;
+    _avisarLocutores();
+    _locutoresDelChat[c.celular] = false;
+    _avisarPuestos();
   }
 
   /// Otro código del locutor: el que está conectado queda afuera (los celulares de la
@@ -363,6 +398,8 @@ class CentralPuerta {
       await c.cerrar(4001, 'codigo');
     }
     _avisarLocutores();
+    _locutoresDelChat.clear();
+    _avisarPuestos();
   }
 
   /// Las marcas de la escuela de la central (en la notebook, las de la
@@ -611,11 +648,14 @@ class CentralPuerta {
     _mandarPuestos();
   }
 
-  /// Los puestos con los que se puede hablar: la PC y los celulares.
+  /// Los puestos con los que se puede hablar: la PC, los celulares y el
+  /// locutor (29-nov-2026).
   List<PuestoDelChat> get puestosDelChat => [
     PuestoDelChat(id: kPuestoDeLaPc, nombre: _nombreDeLaPc, conectado: true),
     for (final p in puestos)
       PuestoDelChat(id: p.celular, nombre: p.nombre, conectado: p.conectado),
+    for (final l in _locutoresDelChat.entries)
+      PuestoDelChat(id: l.key, nombre: kNombreDelLocutor, conectado: l.value, locutor: true),
   ];
 
   /// Lo que manda la PC.
@@ -626,7 +666,7 @@ class CentralPuerta {
   void _repartir(MensajeDePuesto m) {
     if (!_chat.agregar(m)) return;
     final texto = jsonEncode({'t': 'chat', 'm': m.toJson()});
-    for (final c in _conexiones) {
+    for (final c in [..._conexiones, ..._locutores]) {
       if (m.loVe(c.celular)) c.mandar(texto);
     }
     if (m.loVe(kPuestoDeLaPc)) alLlegarALaPc?.call(m);
@@ -646,7 +686,7 @@ class CentralPuerta {
     final texto = _textoDePuestos();
     if (texto == _ultimosPuestos) return;
     _ultimosPuestos = texto;
-    for (final c in _conexiones) {
+    for (final c in [..._conexiones, ..._locutores]) {
       if (identical(c, salvo)) continue;
       c.mandar(texto);
     }

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:arguello_events/features/recepcion/central/central_puerta.dart';
 import 'package:arguello_events/features/recepcion/central/cliente_central.dart';
 import 'package:arguello_events/features/recepcion/central/cliente_locutor.dart';
+import 'package:arguello_events/features/recepcion/chat/chat_del_puesto.dart';
+import 'package:arguello_events/features/recepcion/chat/mensaje_de_puesto.dart';
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
 import 'package:arguello_events/models/como_lo_nombran.dart';
 
@@ -201,5 +203,66 @@ void main() {
     expect(c.conectado, isTrue);
     expect(central.puestos.single.conectado, isTrue);
     expect(central.locutoresConectados, 1);
+  });
+
+  // ── El chat de la puerta (29-nov-2026) ──
+
+  test('chatea con la PC: lo que le escriben le llega con aviso, y lo que contesta llega con su nombre', () async {
+    final alaPc = <MensajeDePuesto>[];
+    central.alLlegarALaPc = alaPc.add;
+    final c = locutor(_Navegador());
+    expect(c.hayChat, isFalse, reason: 'antes de iniciar no sabe su id');
+    await c.iniciar(codigoDelEnlace: _codigoLocutor);
+    expect(c.hayChat, isTrue);
+    await hasta(() => c.conectado && c.chat.conversaciones.any((x) => x.id == kPuestoDeLaPc),
+        que: 'la PC en su lista del chat');
+    expect(c.chat.puedeMandar, isTrue);
+    expect(c.chat.yo, startsWith('locutor:'));
+
+    final avisos = <MensajeNuevo>[];
+    final escucha = c.chat.nuevos.listen(avisos.add);
+    addTearDown(escucha.cancel);
+    central.mandarDesdeLaPc(MensajeDePuesto(
+      id: 'pc-1',
+      de: kPuestoDeLaPc,
+      deNombre: 'PC',
+      para: c.chat.yo,
+      texto: 'Nombrá a la familia de la 12',
+      hora: ahora,
+    ));
+    await hasta(() => avisos.isNotEmpty, que: 'el aviso del mensaje');
+    expect(avisos.single.conversacion, kPuestoDeLaPc);
+    expect(c.chat.sinLeer, 1);
+
+    c.chat.mandar('Ok, ya la nombro', kPuestoDeLaPc);
+    await hasta(() => alaPc.any((m) => m.texto == 'Ok, ya la nombro'), que: 'la respuesta en la PC');
+    final respuesta = alaPc.singleWhere((m) => m.texto == 'Ok, ya la nombro');
+    expect(respuesta.deNombre, kNombreDelLocutor);
+    expect(respuesta.de, c.chat.yo);
+  });
+
+  test('sin conexión no deja mandar, y al volver recibe lo que le escribieron mientras tanto', () async {
+    final c = locutor(_Navegador());
+    await c.iniciar(codigoDelEnlace: _codigoLocutor);
+    await hasta(() => c.conectado && c.chat.conversaciones.length > 1);
+    final yo = c.chat.yo;
+    await central.cerrar();
+    await hasta(() => !c.conectado, que: 'el corte');
+    expect(c.chat.puedeMandar, isFalse);
+    expect(c.chat.mandar('hola', kTodos), isNull);
+
+    await prender(desde: puerto);
+    central.ponerPuerta(lista());
+    central.mandarDesdeLaPc(MensajeDePuesto(
+      id: 'pc-2',
+      de: kPuestoDeLaPc,
+      deNombre: 'PC',
+      para: yo,
+      texto: 'Volvimos',
+      hora: ahora,
+    ));
+    await hasta(() => c.conectado && c.chat.de(kPuestoDeLaPc).any((m) => m.texto == 'Volvimos'),
+        que: 'lo de mientras tanto, al volver');
+    expect(c.chat.puedeMandar, isTrue);
   });
 }

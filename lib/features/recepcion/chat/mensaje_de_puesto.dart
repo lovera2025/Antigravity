@@ -93,6 +93,14 @@ class MensajeDePuesto {
 /// La conversación con todos.
 const kTodos = '*';
 
+/// **El id del locutor en el chat** (29-nov-2026): el de su celular con
+/// `locutor:` adelante. Lo arman igual la central y la página del locutor, y
+/// nunca coincide con el de un celular de la puerta.
+String idDelLocutorEnElChat(String celular) => 'locutor:$celular';
+
+/// Cómo se llama el locutor en el chat.
+const kNombreDelLocutor = 'Locutor';
+
 /// Un puesto con el que se puede hablar.
 class PuestoDelChat {
   /// El id del celular, o [kPuestoDeLaPc].
@@ -100,16 +108,22 @@ class PuestoDelChat {
   final String nombre;
   final bool conectado;
 
+  /// Si es el locutor (29-nov-2026): solo mira la lista y chatea. Una versión
+  /// que no conoce la marca lo muestra como un puesto más.
+  final bool locutor;
+
   const PuestoDelChat({
     required this.id,
     required this.nombre,
     required this.conectado,
+    this.locutor = false,
   });
 
   Map<String, Object?> toJson() => {
         'id': id,
         'nombre': nombre,
         'conectado': conectado,
+        if (locutor) 'locutor': true,
       };
 
   static PuestoDelChat? fromJson(Object? json) {
@@ -123,6 +137,7 @@ class PuestoDelChat {
       id: id,
       nombre: nombre,
       conectado: json['conectado'] != false,
+      locutor: json['locutor'] == true,
     );
   }
 }

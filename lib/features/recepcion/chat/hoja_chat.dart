@@ -100,8 +100,11 @@ class HojaChat extends StatefulWidget {
   final String? inicial;
 
   static const titulo = 'CHAT DE LA PUERTA';
-  static const elegir = 'Elegí a quién le hablás: lo ven la PC y los celulares '
-      'conectados a la notebook. Dura la noche.';
+  static const elegir = 'Elegí a quién le hablás: lo ven la PC, los celulares y el '
+      'locutor conectados a la notebook o a la tele. Dura la noche.';
+
+  /// Lo que dice la conversación con el locutor mientras no tiene mensajes.
+  static const delLocutor = 'El locutor: solo mira la lista';
 
   @override
   State<HojaChat> createState() => _HojaChatState();
@@ -249,6 +252,8 @@ class _HojaChatState extends State<HojaChat> {
               backgroundColor: _perla.withValues(alpha: 0.1),
               child: c.esTodos
                   ? const Icon(Icons.groups_rounded, color: _perla, size: 20)
+                  : c.locutor
+                  ? const Icon(Icons.mic_rounded, color: _perla, size: 20)
                   : Text(
                       c.nombre.isEmpty ? '?' : c.nombre[0].toUpperCase(),
                       style: _letra(negrita: true),
@@ -273,7 +278,11 @@ class _HojaChatState extends State<HojaChat> {
         title: Text(c.nombre, style: _letra(negrita: c.sinLeer > 0)),
         subtitle: Text(
           ultimo == null
-              ? (c.esTodos ? 'Para todos los puestos' : 'Sin mensajes')
+              ? (c.esTodos
+                  ? 'Para todos los puestos'
+                  : c.locutor
+                  ? HojaChat.delLocutor
+                  : 'Sin mensajes')
               : '${ultimo.de == _chat.yo ? 'Vos' : ultimo.deNombre}: '
                   '${ultimo.texto}',
           maxLines: 1,

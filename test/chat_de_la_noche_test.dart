@@ -79,6 +79,19 @@ void main() {
       expect(chat.conversaciones[2].conectado, isFalse);
     });
 
+    test('el locutor (29-nov): viaja marcado, y lo de una versión vieja sin la marca es un puesto más', () {
+      final l = PuestoDelChat(id: idDelLocutorEnElChat('cel-9'), nombre: kNombreDelLocutor, conectado: true, locutor: true);
+      final ida = PuestoDelChat.fromJson(l.toJson())!;
+      expect(ida.locutor, isTrue);
+      expect(ida.id, 'locutor:cel-9');
+      expect(PuestoDelChat.fromJson({'id': 'x', 'nombre': 'Juli', 'conectado': true})!.locutor, isFalse);
+      expect(const PuestoDelChat(id: 'x', nombre: 'Juli', conectado: true).toJson(), isNot(contains('locutor')));
+      chat.ponerPuestos([...chat.conversaciones.skip(1).map((c) => PuestoDelChat(id: c.id, nombre: c.nombre, conectado: c.conectado)), l]);
+      final suya = chat.conversaciones.singleWhere((c) => c.id == l.id);
+      expect(suya.locutor, isTrue);
+      expect(suya.nombre, 'Locutor');
+    });
+
     test('lo que manda va a la central y queda en su conversación', () {
       final m = chat.mandar('  ¿la 12 llegó?  ', kPuestoDeLaPc)!;
       expect(mandados.single.texto, '¿la 12 llegó?');
@@ -384,6 +397,21 @@ void main() {
         expect(find.text('voy'), findsOneWidget);
       },
     );
+
+    testWidgets('el locutor en la lista: con su ícono y "solo mira la lista"', (tester) async {
+      final chat = await montar(tester, const Size(390, 844));
+      chat.ponerPuestos([
+        const PuestoDelChat(id: kPuestoDeLaPc, nombre: 'Pato', conectado: true),
+        PuestoDelChat(id: idDelLocutorEnElChat('cel-9'), nombre: kNombreDelLocutor, conectado: true, locutor: true),
+      ]);
+      await tester.tap(find.byKey(const ValueKey('boton_chat')));
+      await tester.pumpAndSettle();
+      final fila = find.byKey(ValueKey('conversacion_${idDelLocutorEnElChat('cel-9')}'));
+      expect(fila, findsOneWidget);
+      expect(find.descendant(of: fila, matching: find.byIcon(Icons.mic_rounded)), findsOneWidget);
+      expect(find.descendant(of: fila, matching: find.text(HojaChat.delLocutor)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('en la PC: la lista y la conversación lado a lado', (
       tester,

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta: el locutor en el chat y el salto a la Tele 2 (29-nov)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --fondo: #141418; --tarjeta: #1E1E24; --perla: #E2E2E2; --gris: #9A9AA6;
+    --verde: #4ADE80; --ambar: #FBBF24; --rojo: #F87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0B0B0E; color: var(--perla); font-family: Outfit, system-ui, sans-serif; }
+  header.pagina { max-width: 1240px; margin: 0 auto; padding: 28px 24px 8px; }
+  header.pagina h1 { margin: 0 0 6px; font-size: 26px; }
+  header.pagina p { margin: 0; color: var(--gris); font-size: 15px; max-width: 880px; line-height: 1.45; }
+  section { max-width: 1240px; margin: 0 auto; padding: 18px 24px 8px; }
+  section h2 { font-size: 18px; color: var(--ambar); margin: 18px 0 4px; }
+  section > p { color: var(--gris); margin: 0 0 14px; font-size: 14px; max-width: 880px; line-height: 1.45; }
+  .fila { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .cel { width: 360px; height: 720px; background: var(--fondo); border-radius: 34px; border: 10px solid #26262C;
+         overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .pie { width: 360px; text-align: center; color: var(--gris); font-size: 13px; margin-top: 8px; }
+  .estado { height: 24px; font-size: 11px; color: var(--gris); padding: 4px 18px; display: flex; justify-content: space-between; }
+  .arriba { display: flex; align-items: center; gap: 6px; padding: 8px 8px 6px 16px; }
+  .arriba .titulo { flex: 1; font-weight: 700; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pastilla { font-size: 12px; font-weight: 700; border: 1px solid currentColor; border-radius: 20px; padding: 3px 9px; white-space: nowrap; }
+  .ico { width: 34px; height: 34px; display: grid; place-items: center; color: var(--perla); position: relative; font-size: 17px; }
+  .ico .num { position: absolute; top: 2px; right: 0; background: #FF5252; color: #fff; font-size: 10px; font-weight: 700;
+              border-radius: 8px; padding: 0 5px; line-height: 15px; }
+  .ico.nuevo { outline: 2px dashed var(--verde); outline-offset: 2px; border-radius: 10px; }
+  .franja { background: #3A2E0B; color: var(--ambar); font-size: 13px; padding: 8px 16px; line-height: 1.35; }
+  .aviso-chat { margin: 2px 12px 4px; background: rgba(251,191,36,.12); border-radius: 10px; padding: 9px 12px;
+                display: flex; gap: 10px; align-items: center; color: var(--ambar); font-size: 13px; }
+  .aviso-chat b { font-weight: 700; }
+  .aviso-chat .resp { font-size: 11px; font-weight: 700; margin-left: auto; white-space: nowrap; }
+  .buscar { margin: 4px 12px; border: 1px solid #55555E; border-radius: 4px; padding: 8px 10px; color: var(--gris); font-size: 14px; }
+  .chips { display: flex; gap: 6px; padding: 4px 12px 2px; overflow: hidden; }
+  .chip { border: 1px solid #44444C; border-radius: 8px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+  .chip.on { background: rgba(74,222,128,.15); border-color: var(--verde); }
+  .lista { flex: 1; overflow: hidden; }
+  .inst { color: var(--ambar); font-weight: 700; font-size: 17px; padding: 14px 16px 2px; }
+  .div { color: var(--gris); font-weight: 700; font-size: 15px; padding: 8px 16px 4px; }
+  .fam { margin: 4px 12px; background: var(--tarjeta); border-radius: 12px; padding: 10px 14px; }
+  .fam .nom { font-size: 26px; font-weight: 700; display: flex; justify-content: space-between; gap: 8px; }
+  .fam .nuevo { background: var(--verde); color: #000; font-size: 12px; border-radius: 6px; padding: 3px 6px; height: fit-content; margin-top: 4px; }
+  .fam .carg { font-size: 13px; color: var(--gris); }
+  .fam .aco { font-size: 19px; margin-top: 4px; }
+  .flota { position: absolute; left: 12px; right: 12px; bottom: 12px; border-radius: 12px; padding: 10px 14px;
+           font-weight: 700; font-size: 15px; color: #000; }
+  .flota.verde { background: var(--verde); }
+  /* chat */
+  .chat-arriba { display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid rgba(226,226,226,.08); }
+  .chat-arriba .t { flex: 1; font-weight: 700; font-size: 16px; }
+  .chat-arriba .s { font-size: 12px; color: rgba(255,255,255,.54); }
+  .ayuda { font-size: 13px; color: rgba(255,255,255,.54); padding: 10px 16px 6px; line-height: 1.4; }
+  .conv { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid rgba(226,226,226,.05); }
+  .conv .ini { width: 38px; height: 38px; border-radius: 50%; background: #2A2A32; display: grid; place-items: center; font-weight: 700; position: relative; flex: none; }
+  .conv .ini i { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--fondo); }
+  .conv .q { flex: 1; min-width: 0; }
+  .conv .q .n { font-weight: 700; font-size: 15px; }
+  .conv .q .u { font-size: 13px; color: rgba(255,255,255,.54); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv .sl { background: #FF5252; color: #fff; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 1px 7px; }
+  .conv.loc { background: rgba(74,222,128,.06); }
+  .marca { font-size: 11px; font-weight: 700; color: var(--verde); border: 1px solid var(--verde); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
+  .msgs { flex: 1; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .b { max-width: 78%; border-radius: 12px; padding: 7px 10px; background: rgba(255,255,255,.06); font-size: 14px; }
+  .b .h { font-size: 11px; color: rgba(255,255,255,.54); margin-bottom: 2px; }
+  .b.mio { align-self: flex-end; background: rgba(74,222,128,.16); }
+  .escribir { display: flex; gap: 8px; padding: 10px 12px 14px; align-items: center; }
+  .escribir .in { flex: 1; border: 1px solid rgba(255,255,255,.24); border-radius: 10px; padding: 10px 12px; color: rgba(255,255,255,.38);
+                  background: rgba(255,255,255,.04); font-size: 15px; }
+  .escribir .env { background: var(--verde); color: #000; font-weight: 700; font-size: 12px; border-radius: 20px; padding: 10px 14px; }
+  /* recepcionista */
+  .puesto-top { display: flex; align-items: center; gap: 6px; padding: 8px 8px 6px 16px; }
+  .puesto-top .t { flex: 1; font-weight: 700; font-size: 17px; }
+  .pers { margin: 4px 12px; background: var(--tarjeta); border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+  .pers .n { font-weight: 700; font-size: 17px; }
+  .pers .m { font-size: 13px; color: var(--gris); }
+  .btn-in { background: var(--verde); color: #000; font-weight: 700; font-size: 12px; border-radius: 18px; padding: 7px 12px; }
+  /* tele */
+  .tele { width: 760px; height: 428px; background: #050507; border: 12px solid #1A1A1F; border-radius: 10px; position: relative;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .tele h3 { margin: 0; color: var(--ambar); font-size: 22px; letter-spacing: .5px; }
+  .tele .qrs { display: flex; gap: 46px; }
+  .tele .qr { text-align: center; font-size: 14px; }
+  .tele .qr .cuad { width: 150px; height: 150px; background:
+     repeating-linear-gradient(90deg,#fff 0 9px,#000 9px 18px), #fff; background-blend-mode: difference;
+     border: 8px solid #fff; margin: 0 auto 8px; position: relative; }
+  .tele .qr .cuad::after { content: ""; position: absolute; inset: 0;
+     background: repeating-linear-gradient(0deg, rgba(0,0,0,.85) 0 7px, transparent 7px 14px); }
+  .tele .qr b { display: block; font-size: 15px; }
+  .tele .qr span { color: var(--gris); font-size: 12px; }
+  .tele .qr.nuevo .cuad { outline: 3px dashed var(--verde); outline-offset: 6px; }
+  .tele .nota { color: var(--gris); font-size: 13px; }
+  .tag { display: inline-block; background: rgba(74,222,128,.15); color: var(--verde); font-size: 12px; font-weight: 700; border-radius: 6px; padding: 2px 7px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<header class="pagina">
+  <h1>El locutor en el chat, y el salto solo a la Tele 2</h1>
+  <p>Maqueta del 29-nov para la 6.9.5. Los colores y las letras son los de hoy en el celular. Lo nuevo va marcado con
+  borde verde punteado o con <span class="tag">NUEVO</span>. Los nombres son inventados.</p>
+</header>
+
+<section>
+  <h2>1. El locutor recibe un mensaje</h2>
+  <p>Arriba, al lado de la letra, aparece el ícono del chat con lo sin leer. El aviso sale debajo del encabezado y no
+  tapa la lista ni el "Cambió: …" de abajo. Tocándolo se abre la conversación.</p>
+  <div class="fila">
+    <div>
+      <div class="cel">
+        <div class="estado"><span>23:14</span><span>wifi del salón</span></div>
+        <div class="arriba">
+          <div class="titulo">Escuela del Ceibo</div>
+          <span class="pastilla" style="color:var(--verde)">Conectado</span>
+          <div class="ico nuevo">💬<span class="num">1</span></div>
+          <div class="ico">A−</div><div class="ico">A+</div>
+        </div>
+        <div class="aviso-chat">💬 <span><b>Juli:</b> Llegó la familia de la 12, nombrala que está en la puerta</span><span class="resp">RESPONDER</span></div>
+        <div class="buscar">🔍 Buscar (nombre, apodo o acompañante)</div>
+        <div class="chips"><span class="chip on">CAMBIADOS (2)</span><span class="chip">Escuela del Ceibo</span><span class="chip">Colegio del Hornero</span></div>
+        <div class="lista">
+          <div class="inst">Escuela del Ceibo</div>
+          <div class="div">5° A</div>
+          <div class="fam"><div class="nom">JOACO BENTEVEO <span class="nuevo">NUEVO</span></div><div class="carg">cargado: BENTEVEO, JOAQUÍN</div><div class="aco">Marta Benteveo</div><div class="aco">Luis Benteveo</div></div>
+          <div class="fam"><div class="nom">MIA FER</div><div class="carg">cargado: CALANDRIA, MÍA FERNANDA</div><div class="aco">Rosa Calandria</div></div>
+        </div>
+        <div class="flota verde">Cambió: JOACO BENTEVEO</div>
+      </div>
+      <div class="pie">La pantalla del locutor, con el aviso del chat</div>
+    </div>
+
+    <div>
+      <div class="cel">
+        <div class="estado"><span>23:14</span><span>wifi del salón</span></div>
+        <div class="chat-arriba"><span>←</span><div class="t">Juli<div class="s">Conectado</div></div><span>✕</span></div>
+        <div class="msgs">
+          <div class="b"><div class="h">Juli · 23:12</div>¿Ya nombraste a la familia de la 12?</div>
+          <div class="b"><div class="h">Juli · 23:14</div>Llegó la familia de la 12, nombrala que está en la puerta</div>
+          <div class="b mio"><div class="h">Vos · 23:14</div>Ok, la nombro ahora</div>
+        </div>
+        <div class="escribir"><div class="in">Para Juli</div><div class="env">ENVIAR</div></div>
+      </div>
+      <div class="pie">La conversación: la misma del chat de la puerta</div>
+    </div>
+
+    <div>
+      <div class="cel">
+        <div class="estado"><span>23:14</span><span>wifi del salón</span></div>
+        <div class="chat-arriba"><div class="t">CHAT DE LA PUERTA</div><span>✕</span></div>
+        <div class="ayuda">Elegí a quién le hablás: lo ven la PC, los celulares y el locutor conectados a la tele. Dura la noche.</div>
+        <div class="conv"><div class="ini">★</div><div class="q"><div class="n">Todos</div><div class="u">Caro: Ya abrimos la puerta</div></div></div>
+        <div class="conv"><div class="ini">J<i style="background:var(--verde)"></i></div><div class="q"><div class="n">Juli</div><div class="u">Vos: Ok, la nombro ahora</div></div></div>
+        <div class="conv"><div class="ini">C<i style="background:var(--verde)"></i></div><div class="q"><div class="n">Caro</div><div class="u">Sin mensajes</div></div></div>
+        <div class="conv"><div class="ini">P<i style="background:var(--verde)"></i></div><div class="q"><div class="n">PC</div><div class="u">Sin mensajes</div></div></div>
+      </div>
+      <div class="pie">Desde el locutor: a quién le escribe</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. La recepcionista ve al locutor en su chat</h2>
+  <p>En el celular de la recepcionista y en la PC, LOCUTOR aparece en la lista, con el punto verde si está conectado.
+  El locutor sigue sin poder ingresar a nadie ni cambiar nada: solo mira su lista y chatea.</p>
+  <div class="fila">
+    <div>
+      <div class="cel">
+        <div class="estado"><span>23:13</span><span>wifi del salón</span></div>
+        <div class="chat-arriba"><div class="t">CHAT DE LA PUERTA</div><span>✕</span></div>
+        <div class="ayuda">Elegí a quién le hablás: lo ven la PC, los celulares y el locutor conectados a la tele. Dura la noche.</div>
+        <div class="conv"><div class="ini">★</div><div class="q"><div class="n">Todos</div><div class="u">Caro: Ya abrimos la puerta</div></div></div>
+        <div class="conv loc"><div class="ini">🎤<i style="background:var(--verde)"></i></div><div class="q"><div class="n">Locutor <span class="marca">NUEVO</span></div><div class="u">Conectado · solo mira la lista</div></div></div>
+        <div class="conv"><div class="ini">C<i style="background:var(--verde)"></i></div><div class="q"><div class="n">Caro</div><div class="u">Sin mensajes</div></div></div>
+        <div class="conv"><div class="ini">P<i style="background:var(--verde)"></i></div><div class="q"><div class="n">PC</div><div class="u">Sin mensajes</div></div></div>
+      </div>
+      <div class="pie">El celular de Juli: LOCUTOR en la lista</div>
+    </div>
+    <div>
+      <div class="cel">
+        <div class="estado"><span>23:14</span><span>wifi del salón</span></div>
+        <div class="puesto-top"><div class="t">Escuela del Ceibo · Juli</div><div class="ico">💬<span class="num">1</span></div></div>
+        <div class="aviso-chat">💬 <span><b>Locutor, a vos:</b> Ok, la nombro ahora</span><span class="resp">RESPONDER</span></div>
+        <div class="buscar">🔍 Buscar por nombre o DNI</div>
+        <div class="lista">
+          <div class="pers"><div><div class="n">BENTEVEO, JOAQUÍN</div><div class="m">Mesa 12 · 5° A</div></div><span class="btn-in">INGRESAR</span></div>
+          <div class="pers"><div><div class="n">CALANDRIA, MÍA</div><div class="m">Mesa 14 · 5° A</div></div><span class="btn-in">INGRESAR</span></div>
+          <div class="pers"><div><div class="n">TERO, VALENTÍN</div><div class="m">Mesa 3 · 5° B</div></div><span class="btn-in">INGRESAR</span></div>
+        </div>
+      </div>
+      <div class="pie">La respuesta del locutor le llega con el aviso de siempre</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. Se apaga la Tele 1: nadie escanea</h2>
+  <p>Mientras la Tele 2 está conectada, la Tele 1 les dice a todos dónde está. Si la Tele 1 se apaga, a los 20 segundos
+  cada página dice que espera a la Tele 2. Cuando el jefe aprieta PASAR A PRINCIPAL en la Tele 2, con su PIN, se pasan
+  solas. Si la Tele 1 vuelve antes, se quedan en la Tele 1.</p>
+  <div class="fila">
+    <div>
+      <div class="cel">
+        <div class="estado"><span>00:31</span><span>wifi del salón</span></div>
+        <div class="arriba">
+          <div class="titulo">Escuela del Ceibo</div>
+          <span class="pastilla" style="color:var(--ambar)">Sin conexión</span>
+          <div class="ico">💬</div><div class="ico">A−</div><div class="ico">A+</div>
+        </div>
+        <div class="franja" style="outline:2px dashed var(--verde);outline-offset:-2px">Sin la Tele 1 desde las 00:30 · esperando a la Tele 2. No hace falta escanear: cuando la pasen a principal, la lista vuelve sola. Mientras tanto se ve lo último que llegó.</div>
+        <div class="buscar">🔍 Buscar (nombre, apodo o acompañante)</div>
+        <div class="lista">
+          <div class="inst">Escuela del Ceibo</div>
+          <div class="div">5° A</div>
+          <div class="fam"><div class="nom">JOACO BENTEVEO</div><div class="carg">cargado: BENTEVEO, JOAQUÍN</div><div class="aco">Marta Benteveo</div></div>
+          <div class="fam"><div class="nom">MIA FER</div><div class="carg">cargado: CALANDRIA, MÍA FERNANDA</div></div>
+        </div>
+      </div>
+      <div class="pie">El locutor, esperando</div>
+    </div>
+    <div>
+      <div class="cel">
+        <div class="estado"><span>00:32</span><span>wifi del salón</span></div>
+        <div class="arriba">
+          <div class="titulo">Escuela del Ceibo</div>
+          <span class="pastilla" style="color:var(--verde)">Conectado</span>
+          <div class="ico">💬</div><div class="ico">A−</div><div class="ico">A+</div>
+        </div>
+        <div class="buscar">🔍 Buscar (nombre, apodo o acompañante)</div>
+        <div class="lista">
+          <div class="inst">Escuela del Ceibo</div>
+          <div class="div">5° A</div>
+          <div class="fam"><div class="nom">JOACO BENTEVEO</div><div class="carg">cargado: BENTEVEO, JOAQUÍN</div><div class="aco">Marta Benteveo</div></div>
+          <div class="fam"><div class="nom">MIA FER</div><div class="carg">cargado: CALANDRIA, MÍA FERNANDA</div></div>
+          <div class="inst">Colegio del Hornero</div>
+          <div class="div">6° A</div>
+          <div class="fam"><div class="nom">ANTO CHAJÁ</div><div class="carg">cargado: CHAJÁ, ANTONELLA</div></div>
+        </div>
+        <div class="flota verde" style="outline:2px dashed #000;outline-offset:-5px">Ahora estás en la Tele 2: no hace falta escanear.</div>
+      </div>
+      <div class="pie">El locutor, ya en la Tele 2</div>
+    </div>
+    <div>
+      <div class="cel">
+        <div class="estado"><span>00:32</span><span>wifi del salón</span></div>
+        <div class="puesto-top"><div class="t">Escuela del Ceibo · Juli</div><div class="ico">💬</div></div>
+        <div class="franja" style="background:rgba(74,222,128,.14);color:var(--verde);outline:2px dashed var(--verde);outline-offset:-2px">Ahora estás en la Tele 2, con tu escuela. El chat empezó de nuevo: lo de antes estaba en la Tele 1.</div>
+        <div class="buscar">🔍 Buscar por nombre o DNI</div>
+        <div class="lista">
+          <div class="pers"><div><div class="n">BENTEVEO, JOAQUÍN</div><div class="m">Mesa 12 · 5° A · entró 23:15</div></div><span class="btn-in" style="background:#2A2A32;color:var(--gris)">ENTRÓ</span></div>
+          <div class="pers"><div><div class="n">CALANDRIA, MÍA</div><div class="m">Mesa 14 · 5° A</div></div><span class="btn-in">INGRESAR</span></div>
+          <div class="pers"><div><div class="n">TERO, VALENTÍN</div><div class="m">Mesa 3 · 5° B</div></div><span class="btn-in">INGRESAR</span></div>
+        </div>
+      </div>
+      <div class="pie">El celular de Juli, ya en la Tele 2</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>4. La Tele 2 también muestra el QR del locutor</h2>
+  <p>Hoy solo la Tele 1 lo muestra. Con la 6.9.5, SUMAR UN CELULAR de la Tele 2 tiene los dos QR. Los dos llevan a la
+  Tele 1, como ya pasa con el de los celulares, así el locutor escanea en la tele que tenga más cerca, una sola vez.</p>
+  <div class="fila">
+    <div>
+      <div class="tele">
+        <h3>SUMAR UN CELULAR · TELE 2</h3>
+        <div class="qrs">
+          <div class="qr"><div class="cuad"></div><b>Recepción</b><span>Colegio del Hornero</span></div>
+          <div class="qr nuevo"><div class="cuad"></div><b>Locutor <span class="tag">NUEVO</span></b><span>Solo mira la lista y chatea</span></div>
+        </div>
+        <div class="nota">Escanealos con la cámara del celular, conectado al wifi del salón.</div>
+      </div>
+      <div class="pie" style="width:760px">La Tele 2 en SUMAR UN CELULAR</div>
+    </div>
+  </div>
+</section>
+<div style="height:40px"></div>
+</body>
+</html>
