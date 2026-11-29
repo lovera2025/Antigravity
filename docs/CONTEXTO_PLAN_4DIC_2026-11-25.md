@@ -10,9 +10,8 @@ commit). La suite entera dio 7.142 en verde antes de la toma sola y 7.151 con un
 que vigilaba el PIN de "pasar a principal"; ya está al día).
 
 **Lo que falta, en orden:**
-1. **Mirar el resultado de las roturas de `tool/roturas_toma_la_lista.txt`** (30 casos; corrían al cortar). Si alguna dice
-   "sigue pasando", reforzar su prueba. Antes de correr roturas, que no quede ninguna corriendo (ver "Ojo, lo que pasó con
-   las roturas", abajo).
+1. ~~Las roturas de `tool/roturas_toma_la_lista.txt`~~: **hechas, 30 de 30** (y las tres que habían quedado viejas en las
+   listas, al día). Los arreglos de la revisión, guardados en `33f9336` con las 268 pruebas de lo tocado en verde.
 2. **La suite entera** (`bash tool/suite_por_tandas.sh build/suite_<fecha>`), sin escribir en `lib/` ni `test/` mientras corre.
 3. **Una pasada con el mouse por la toma sola**: `tool/tele_prueba.dart` (`flutter build windows --debug -t
    tool/tele_prueba.dart --dart-define=escuelas=distintas`; la página del celular de `build/puesto`, compilada **sin pruebas
