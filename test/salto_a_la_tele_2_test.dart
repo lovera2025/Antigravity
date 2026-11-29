@@ -296,6 +296,8 @@ void main() {
     // Antes de recargarse, ya estaba conectado a la Tele 2 con su escuela.
     expect(juli.eventoId, _a);
     expect(caro.eventoId, _b);
+    // Y su tele dice "Sin tele" (la suya se apagó), no "Tele 2 (apagada)".
+    await _hasta(() => juli.teles.any((t) => t.numero == 2 && t.sinTele), que: 'sin tele');
     final j = irJuli.single;
     expect(j.host, '127.0.0.1');
     expect(j.port, p2);

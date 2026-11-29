@@ -1,0 +1,90 @@
+solo la toma una Tele 2 que estuvo conectada
+lib/features/tele/toma_la_lista.dart
+test/toma_la_lista_test.dart
+    if (!estuvoConectada || conectada || sinLaTele1Desde == null) return null;
+    if (conectada || sinLaTele1Desde == null) return null;
+---
+espera 3 minutos a la Tele 1
+lib/features/tele/toma_la_lista.dart
+test/toma_la_lista_test.dart test/pantalla_tele_test.dart
+  static const espera = Duration(minutes: 3);
+  static const espera = Duration(minutes: 1);
+---
+a los 3 minutos la Tele 2 toma la lista sola
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    if (falta == Duration.zero && !_tomando && modo != null) {
+    if (falta == Duration.zero && !_tomando && modo != null && DateTime.now().year < 2000) {
+---
+con la Tele 1 conectada no se ofrece tomar la lista
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+          if (segunda?.estado != EstadoDeLaSegunda.conectada)
+          if (true)
+---
+tomar la lista no pide PIN
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    if (ref.read(teleSegundaProvider)?.estado == EstadoDeLaSegunda.conectada) return;
+    if (!await _pinDelJefe('Pasar a principal')) return;
+---
+la Tele 1 que vuelve se pone como Tele 2
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+      if (vio) unawaited(_volverComoTele2());
+
+---
+la central anota que tomó la lista
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    _escuelaSinTele = evento;
+
+---
+una Tele 2 que vuelve con esa escuela la saca de "sin tele"
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    if (numero == 2) _escuelaSinTele = null;
+
+---
+los celulares saben que su escuela quedó sin tele
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart test/salto_a_la_tele_2_test.dart
+            'sinTele': true,
+            'sinTeleX': true,
+---
+por el wifi dice que tomó la lista
+lib/features/tele/busqueda_de_la_tele.dart
+test/tele_dos_escuelas_test.dart
+      if (tomoLaListaDe?.call(evento) ?? false) 'tomo': true,
+
+---
+la búsqueda entiende que otra tomó la lista
+lib/features/barra/central/buscar_central.dart
+test/tele_dos_escuelas_test.dart
+                tomoLaLista: json['tomo'] == true,
+
+---
+la Tele 1 solo cede si la otra tomó su lista
+lib/features/recepcion/central/central_provider.dart
+test/tele_central_provider_test.dart
+        if (!identical(_otraTele1, otra) || !d.tomoLaLista) return;
+        if (!identical(_otraTele1, otra)) return;
+---
+al apagar la central deja de buscar a la otra Tele 1
+lib/features/recepcion/central/central_provider.dart
+test/tele_central_provider_test.dart
+    _otraTele1?.parar();
+
+---
+el celular dice Sin tele
+lib/features/recepcion/central/pantalla_puesto.dart
+test/pantalla_puesto_test.dart
+      final sinTele = tele?.sinTele ?? false;
+      final sinTele = false;
+---
+el celular entiende que su escuela quedó sin tele
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+            sinTele: j['sinTele'] == true,
+
+---

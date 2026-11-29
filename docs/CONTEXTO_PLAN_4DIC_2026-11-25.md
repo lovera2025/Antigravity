@@ -41,6 +41,40 @@ su `chat` armado con la conexión. **Todo lo demás que mande sigue sin hacer na
   ahí no se ve que la Tele 2 adopte los códigos (eso lo prueban `codigos_de_la_tele1_test` y `tele_segunda_provider_test`).
 - No entra: el chat de antes del salto (vivía en la Tele 1) y el locutor sin la página del navegador.
 
+**D, hecha: el recorrido con el mouse (29-nov, 19:30 a 19:45; huella IGUAL).** Las dos teles de `tool/tele_prueba.dart`
+(la Tele 2 abre su central en el 8788), dos celulares y el locutor en el navegador de la app. El chat Juli ↔ locutor anduvo
+en un navegador de verdad; el QR del locutor está en las dos teles; se apagó la Tele 1, a los 20 s "esperando a la Tele 2";
+PASAR A PRINCIPAL y los dos celulares y el locutor se pasaron solos (`127.0.0.1:8788/?…&de_la_tele1=1`), y lo ingresado sin
+conexión llegó. **Apareció y se arregló (`764211c`):** la franja del locutor no pasaba a "esperando a la Tele 2" (ya cortada
+no se redibujaba). Capturas y muestras en `build/capturas_salto_tele2/` (mandadas). Para las muestras:
+`tool/locutor_chat_muestra_test.dart` y dos nuevas en `tool/celulares_muestra_test.dart`. **El navegador de la app se ve
+diminuto si la ventana de Claude está minimizada**: restaurarla (ShowWindow) lo arregla.
+
+**Después del recorrido, lo que pidió (29-nov, noche): esa noche no hay nadie con el PIN, "el único jefe va a ser la misma
+tele".** Decidido con él ("está bien así"), programado y probado:
+- **La Tele 2 toma la lista sola a los 3 minutos sin la Tele 1** (`TomaLaLista`, `tele/toma_la_lista.dart`; la cuenta en
+  `PantallaTele._mirarSiTomaLaLista`, cada segundo, con el reloj de la pantalla). Solo si **estuvo conectada** esa noche (una
+  que recién arranca no se adelanta). Abajo a la izquierda dice "en 2:41 esta tele toma la lista (si prenden la Tele 1, todo
+  vuelve solo)". Si la Tele 1 vuelve antes, no pasa nada.
+- **"Tomar la lista ahora" sin PIN, y solo sin la Tele 1** (con las dos andando no aparece en el menú).
+- **La Tele 1 que se prende después se pone sola como Tele 2**: la que tomó la lista lo dice por el wifi (`tomo` en
+  `RespondeLaTele1`, `CentralPuerta.tomoLaListaDe`, `DondeEstaLaCentral.tomoLaLista`); la central de la Tele 1 busca eso
+  (`buscaLaOtraTele1Provider`) y prende `otraTeleTomoLaListaProvider`, y la pantalla pasa a Tele 2 con un aviso. Nunca dos
+  listas. Una Tele 1 mal puesta que contesta por su escuela sin haberla tomado no hace ceder a nadie.
+- **"Sin tele" en el celular** (`TeleDelCelular.sinTele`, que manda la central en `teles`): la escuela de la Tele 1 que se
+  apagó ya no dice "Tele 2 (apagada)" (la recepcionista tocaba "Tele 1" y pasaba a la lista de la otra escuela), y debajo
+  `kSinTeleExplicado`. Se saca sola si esa escuela vuelve a tener tele.
+- **Lo que tiene que saber:** con las dos teles en routers distintos unidos por wifi, si el enlace se corta más de 3 minutos
+  quedan las dos como principales hasta que vuelve: cada celular sigue con la que alcanza y no se pierde nada. Con las dos en
+  el mismo router no pasa. Se le dijo.
+- Pruebas: `test/toma_la_lista_test.dart`, y en `pantalla_tele_test` (la cuenta y la toma sola; la Tele 1 que vuelve),
+  `tele_central_provider_test` (con `_BuscaDePrueba`), `tele_dos_escuelas_test` (también por UDP de verdad en esta PC),
+  `pantalla_puesto_test` y `salto_a_la_tele_2_test`. Roturas: `tool/roturas_toma_la_lista.txt`.
+
+**Antes de publicar, ya hecho (29-nov, noche):** la suite entera **7.142 en verde** (antes de la toma sola); ningún nombre
+real de alumno en lo agregado desde la 6.9.4 (829 nombres completos contra una copia); la copia de la base (v82) para el
+verificador `tool/verificar_migracion_v85_test.dart` (nuevo, de 82 o de 80 a 85, de una y de a un paso).
+
 **Ojo, lo que pasó con las roturas (29-nov):** frenar una corrida de `tool/romper_una_regla.sh` lanzada en segundo plano
 **no la frena en Windows**: el bash y su `flutter test` siguen vivos. Se largó otra corrida encima, y las dos se pisaron
 los respaldos: tres archivos quedaron con la rotura puesta (se encontraron con un script que busca, caso por caso, si el

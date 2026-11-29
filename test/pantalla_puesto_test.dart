@@ -154,6 +154,21 @@ void main() {
       expect(cliente.telesElegidas, [2]);
     });
 
+    testWidgets('su tele se apagó y otra tomó la lista: "Sin tele", y lo explica (29-nov)', (tester) async {
+      cliente
+        ..centralTele = 'Tele 1'
+        ..miTele = 2
+        ..tel = const [
+          TeleDelCelular(numero: 1, conectada: true),
+          TeleDelCelular(numero: 2, conectada: false, sinTele: true),
+        ];
+      await abrir(tester);
+      expect(find.text(kSinTele), findsOneWidget);
+      expect(find.text('Tele 2 (apagada)'), findsNothing, reason: 'no confunde: no es la Tele 2 que se cortó');
+      expect(find.byKey(const ValueKey('tu_tele_sin_tele')), findsOneWidget);
+      expect(find.text(kSinTeleExplicado), findsOneWidget);
+    });
+
     testWidgets('la Tele 2 apagada se ve "(apagada)"', (tester) async {
       cliente
         ..centralTele = 'Tele 1'

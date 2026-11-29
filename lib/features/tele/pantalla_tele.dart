@@ -30,6 +30,7 @@ import 'preparar_las_fiestas.dart';
 import 'red_de_la_tele.dart';
 import 'teclado_de_la_tele.dart';
 import 'tele_segunda_provider.dart';
+import 'toma_la_lista.dart';
 
 const _oro = Color(0xFFD4AF37);
 const _perla = Color(0xFFE8E6F0);
@@ -109,6 +110,54 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
   Timer? _mirarFluidez;
   bool _hayTotem = false;
 
+  // ── La Tele 2 toma la lista sola (29-nov-2026, `TomaLaLista`) ─────────────
+  Timer? _mirarLaToma;
+
+  /// Desde cuándo esta Tele 2 está sin la Tele 1 (con el reloj de la pantalla).
+  DateTime? _sinLaTele1Desde;
+
+  /// Cuánto falta para tomar la lista, o null si no corresponde.
+  Duration? _faltaParaTomar;
+  var _tomando = false;
+
+  /// Cada segundo, en la Tele 2: la cuenta y, al llegar a cero, pasa a principal sola.
+  void _mirarSiTomaLaLista() {
+    if (!mounted) return;
+    final modo = ref.read(modoTeleProvider);
+    final s = ref.read(teleSegundaProvider);
+    final esSegunda = modo?.papel == PapelDeLaTele.segunda && s != null;
+    final conectada = s?.estado == EstadoDeLaSegunda.conectada;
+    if (!esSegunda || conectada) {
+      _sinLaTele1Desde = null;
+    } else {
+      _sinLaTele1Desde ??= widget.ahora();
+    }
+    final falta = esSegunda
+        ? TomaLaLista.falta(
+            estuvoConectada: s.codigo != null,
+            conectada: conectada,
+            sinLaTele1Desde: _sinLaTele1Desde,
+            ahora: widget.ahora(),
+          )
+        : null;
+    if (falta?.inSeconds != _faltaParaTomar?.inSeconds) setState(() => _faltaParaTomar = falta);
+    if (falta == Duration.zero && !_tomando && modo != null) {
+      _tomando = true;
+      unawaited(_pasarAPrincipal(modo).whenComplete(() => _tomando = false));
+    }
+  }
+
+  /// La Tele 1 que se volvió a prender y ve que otra ya tomó la lista de su escuela
+  /// (29-nov-2026): se pone sola como Tele 2.
+  Future<void> _volverComoTele2() async {
+    final modo = ref.read(modoTeleProvider);
+    if (modo == null || modo.papel != PapelDeLaTele.principal) return;
+    ref.read(otraTeleTomoLaListaProvider.notifier).olvidar();
+    await ref.read(modoTeleProvider.notifier).poner(ModoTele(PapelDeLaTele.segunda, fondoQuieto: modo.fondoQuieto));
+    if (!mounted) return;
+    _mostrarAviso('Otra tele ya tenía la lista: esta pasó a ser la Tele 2.');
+  }
+
   /// Solo con [PantallaTele.conDiagnostico].
   AparatoDeLaTele? _aparato;
 
@@ -170,6 +219,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
       if (mounted && f != _ajuste.fondo) setState(() => _ajuste.fondo = f);
     }));
     _mirarFluidez = Timer.periodic(const Duration(seconds: 5), (_) => _mirar());
+    _mirarLaToma = Timer.periodic(const Duration(seconds: 1), (_) => _mirarSiTomaLaLista());
     if (widget.conDiagnostico) {
       unawaited(AparatoDeLaTele.leer().then((a) {
         if (mounted) setState(() => _aparato = a);
@@ -200,6 +250,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _fluidez.dispose();
     _mirarFluidez?.cancel();
+    _mirarLaToma?.cancel();
     unawaited(_bajadas?.cancel());
     unawaited(_apariencias?.cancel());
     _relectura?.cancel();
@@ -348,6 +399,10 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     // "Caro pasó la Tele 1 a ESCUELA B": un rato, en un cartel chico.
     ref.listen(avisoEnLaTeleProvider, (_, aviso) {
       if (aviso != null) _mostrarAviso(aviso.$2);
+    });
+    // La Tele 1 que vuelve y ve que otra tomó la lista (29-nov-2026).
+    ref.listen(otraTeleTomoLaListaProvider, (_, vio) {
+      if (vio) unawaited(_volverComoTele2());
     });
     final eventos = ref.watch(eventosActivosProvider);
     final fiesta = FiestaDeLaTele.de(
@@ -507,7 +562,11 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
   Widget _estadoAbajo(ModoTele modo, EstadoCentral central, ClienteDeLaTele? segunda) {
     String? texto;
     var color = _ambar;
-    if (modo.papel == PapelDeLaTele.segunda && segunda != null) {
+    final falta = _faltaParaTomar;
+    if (modo.papel == PapelDeLaTele.segunda && segunda != null && falta != null) {
+      // Sin la Tele 1: la cuenta para tomar la lista (29-nov-2026).
+      texto = TomaLaLista.aviso(falta);
+    } else if (modo.papel == PapelDeLaTele.segunda && segunda != null) {
       texto = switch (segunda.estado) {
         EstadoDeLaSegunda.buscando => 'Tele 2 · buscando la Tele 1 en el wifi…',
         EstadoDeLaSegunda.conectando => 'Tele 2 · conectando con la Tele 1…',
@@ -648,12 +707,15 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
                 : 'Tele 1 en ${modo.direccionAMano} · cambiar',
             alElegir: () => _abrir(_Vista.direccion),
           ),
-          _Opcion(
-            key: const ValueKey('tele_pasar_a_principal'),
-            icono: Icons.swap_horiz_rounded,
-            texto: 'Pasar a principal (si la Tele 1 se apagó)',
-            alElegir: () => _pasarAPrincipal(modo),
-          ),
+          // Solo sin la Tele 1, y sin PIN (29-nov-2026: esa noche no hay nadie con el PIN, y
+          // con las dos andando no aparece, así nadie rompe una noche que funciona).
+          if (segunda?.estado != EstadoDeLaSegunda.conectada)
+            _Opcion(
+              key: const ValueKey('tele_pasar_a_principal'),
+              icono: Icons.swap_horiz_rounded,
+              texto: 'Tomar la lista ahora (la Tele 1 no está)',
+              alElegir: () => _pasarAPrincipal(modo),
+            ),
         ],
         _Opcion(
           key: const ValueKey('tele_dos_redes'),
@@ -1128,8 +1190,9 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
   /// **atiende las dos escuelas**, la suya y la que mostraba la Tele 1
   /// (todas quedaron guardadas sin internet). Los celulares de la Tele 1
   /// escanean el QR de esta.
+  /// Sin PIN (29-nov-2026): la tele ya está en modo jefe, y solo se puede sin la Tele 1.
   Future<void> _pasarAPrincipal(ModoTele modo) async {
-    if (!await _pinDelJefe('Pasar a principal')) return;
+    if (ref.read(teleSegundaProvider)?.estado == EstadoDeLaSegunda.conectada) return;
     final segunda = ref.read(teleSegundaProvider.notifier);
     await segunda.soltarParaSerPrincipal();
     _atenderTambien = segunda.escuelaDeLaTele1;

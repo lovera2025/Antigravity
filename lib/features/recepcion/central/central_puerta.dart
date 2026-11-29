@@ -617,6 +617,9 @@ class CentralPuerta {
           'maneja': _quienesManejan(t.numero),
           if (t.evento != null) 'evento': t.evento,
           if (t.evento != null) 'titulo': _tituloDe(t.evento!),
+          // La de la Tele 1 que se apagó (29-nov): el celular dice "Sin tele".
+          if (t.numero == 2 && !t.conectada && _escuelaSinTele != null && t.evento == _escuelaSinTele)
+            'sinTele': true,
         },
     ],
     'escuelas': [for (final e in _paraElegir) e.toJson()],
@@ -847,12 +850,23 @@ class CentralPuerta {
     if (!esTele || evento == eventoId || !conoce(evento) || _teles.containsKey(2)) return;
     atender(evento);
     _deLaTele[2] = evento;
+    _escuelaSinTele = evento;
     for (final c in _conexiones) {
       if (c.tele == 2) _mandarEscuelaA(c);
     }
     _mandarManejan();
     alCambiarLasEscuelas?.call(null);
   }
+
+  /// La escuela que esta tele tomó de una Tele 1 que se apagó ([atenderSinTele]),
+  /// mientras ninguna tele la muestre (29-nov-2026).
+  String? _escuelaSinTele;
+
+  /// **Si esta tele tomó la lista de [evento]** de una Tele 1 que se apagó (29-nov-2026).
+  /// Lo contesta por el wifi (`RespondeLaTele1`): la Tele 1 que vuelve lo ve y se pone
+  /// sola como Tele 2, así nunca quedan dos listas.
+  bool tomoLaListaDe(String evento) =>
+      esTele && _escuelaSinTele == evento && !_teles.containsKey(2);
 
   // ── "La Tele 1 cambió a ESCUELA B · MANTENER · CAMBIAR" ───────────────────
 
@@ -1288,6 +1302,9 @@ class CentralPuerta {
     }
     final vieja = _teles.remove(numero);
     if (vieja != null) unawaited(vieja.cerrar(4003, 'reemplazada'));
+    // Una tele que vuelve como Tele 2 (la Tele 1 que se había apagado, 29-nov): su
+    // escuela ya no está "sin tele".
+    if (numero == 2) _escuelaSinTele = null;
     ws.pingInterval = const Duration(seconds: 5);
     atender(evento);
     final antes = _deLaTele[numero];

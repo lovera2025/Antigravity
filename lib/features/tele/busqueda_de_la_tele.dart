@@ -24,6 +24,7 @@ class RespondeLaTele1 {
   RespondeLaTele1({
     required this.puertoCentral,
     required this.conoce,
+    this.tomoLaListaDe,
     this.esperaParaReabrir = const Duration(seconds: 1),
   });
 
@@ -31,6 +32,10 @@ class RespondeLaTele1 {
 
   /// Si la escuela es de esta tele.
   final bool Function(String eventoId) conoce;
+
+  /// Si esta tele tomó la lista de esa escuela de una Tele 1 que se apagó (29-nov-2026):
+  /// lo dice (`tomo`), y la Tele 1 que vuelve se pone sola como Tele 2.
+  final bool Function(String eventoId)? tomoLaListaDe;
 
   /// Cuánto espera para volver a abrir el socket que se murió.
   final Duration esperaParaReabrir;
@@ -53,6 +58,7 @@ class RespondeLaTele1 {
       'evento': evento,
       'puerto': puertoCentral,
       'tele': true,
+      if (tomoLaListaDe?.call(evento) ?? false) 'tomo': true,
     };
   }
 

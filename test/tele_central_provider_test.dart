@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:arguello_events/core/services/connectivity_service.dart';
+import 'package:arguello_events/features/barra/central/buscar_central.dart';
 import 'package:arguello_events/core/services/sync_engine.dart';
 import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart';
 import 'package:arguello_events/features/eventos/repositories/contratos_repository.dart';
@@ -13,6 +14,7 @@ import 'package:arguello_events/features/recepcion/repositories/como_lo_nombran_
 import 'package:arguello_events/features/recepcion/repositories/sillas_puerta_repository.dart';
 import 'package:arguello_events/features/tele/giro_de_la_tele.dart';
 import 'package:arguello_events/features/tele/modo_tele.dart';
+import 'package:arguello_events/features/tele/toma_la_lista.dart';
 import 'package:arguello_events/models/evento.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,9 +29,23 @@ import 'helpers/puerta_en_memoria.dart';
 /// es uno por noche, y lo que pide un celular (otra escuela, girar) le llega a
 /// la tele. Recepción en memoria; la central escucha de verdad, solo en esta
 /// PC.
+/// La búsqueda de otra Tele 1 (29-nov-2026), sin red: la prueba dice qué encuentra.
+class _BuscaDePrueba extends BuscaCentral {
+  _BuscaDePrueba(String eventoId) : super(eventoId: eventoId);
+  void Function(DondeEstaLaCentral)? encontrada;
+  var parada = false;
+
+  @override
+  Future<void> buscar(void Function(DondeEstaLaCentral) encontrada) async => this.encontrada = encontrada;
+
+  @override
+  void parar() => parada = true;
+}
+
 void main() {
   late PuertaEnMemoria puerta;
   late ProviderContainer container;
+  final buscas = <_BuscaDePrueba>[];
   final pedidos = <String>[];
   final celulares = <CelularDePrueba>[];
   var ahora = DateTime(2026, 11, 25, 22);
@@ -68,6 +84,11 @@ void main() {
       }),
       paginaDelCelularProvider.overrideWithValue(null),
       relojDeLaCentralProvider.overrideWithValue(() => ahora),
+      buscaLaOtraTele1Provider.overrideWithValue((e) {
+        final b = _BuscaDePrueba(e);
+        buscas.add(b);
+        return b;
+      }),
     ]);
   });
 
@@ -220,5 +241,28 @@ void main() {
     expect(estado().atiende, [eventoMasivo, eventoParticular]);
     final caro = await celular('Caro', tele: 2);
     await caro.espera('puerta', cumple: (m) => m['evento'] == eventoParticular);
+  });
+
+  // ── La Tele 1 que vuelve (29-nov-2026) ──
+
+  test('la Tele 1 busca si otra tele tomó la lista de su escuela; si la ve, la pantalla lo sabe', () async {
+    buscas.clear();
+    await central().prender(eventoMasivo, comoTele: true);
+    final b = buscas.single;
+    expect(b.eventoId, eventoMasivo);
+    // Una Tele 1 que contesta por su escuela, sin haberla tomado (otra tele mal puesta): nada.
+    b.encontrada!(const DondeEstaLaCentral('192.168.0.11', 8787));
+    expect(container.read(otraTeleTomoLaListaProvider), isFalse);
+    // Una Tele 2 que tomó la lista de esta escuela: esta tiene que pasar a Tele 2.
+    b.encontrada!(const DondeEstaLaCentral('192.168.0.11', 8787, tomoLaLista: true));
+    expect(container.read(otraTeleTomoLaListaProvider), isTrue);
+    expect(b.parada, isTrue, reason: 'ya no hace falta seguir buscando');
+  });
+
+  test('al apagar la central deja de buscar', () async {
+    buscas.clear();
+    await central().prender(eventoMasivo, comoTele: true);
+    await central().apagar();
+    expect(buscas.single.parada, isTrue);
   });
 }

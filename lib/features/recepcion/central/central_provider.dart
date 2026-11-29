@@ -6,9 +6,12 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/pc_despierta.dart';
+import '../../barra/central/buscar_central.dart' show BuscaCentral;
 import '../../barra/central/central_barra_provider.dart' show vigiaDeLaRedProvider;
 import '../../barra/central/vigia_de_la_red.dart';
 import '../../tele/busqueda_de_la_tele.dart';
+import '../../tele/tele_segunda_provider.dart' show destinosDeLaBusquedaProvider;
+import '../../tele/toma_la_lista.dart';
 import '../../tele/giro_de_la_tele.dart';
 import '../../tele/modo_tele.dart';
 import '../../tele/red_de_la_tele.dart';
@@ -129,6 +132,16 @@ final direccionesDeEstaPcProvider =
     Provider<Future<List<String>> Function()>((ref) => direccionesDeEstaPc);
 
 /// El código del evento, guardado en esta PC (`CodigoCentral`).
+/// **Cómo busca la Tele 1 a otra tele que tomó la lista de su escuela** (29-nov-2026): la
+/// misma pregunta por el wifi que hace la Tele 2. Las pruebas la reemplazan.
+final buscaLaOtraTele1Provider = Provider<BuscaCentral Function(String eventoId)>(
+  (ref) => (eventoId) => BuscaCentral(
+    eventoId: eventoId,
+    puerto: kPuertoBusquedaTele,
+    destinos: ref.read(destinosDeLaBusquedaProvider),
+  ),
+);
+
 final codigoCentralProvider =
     Provider<Future<String> Function(String eventoId)>(
   (ref) => CodigoCentral.delEvento,
@@ -390,6 +403,9 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
   VigiaDeLaRed? _vigia;
   StreamSubscription<void>? _cambiosDeRed;
 
+  /// La Tele 1 busca por el wifi si otra tele ya tomó la lista de su escuela (29-nov-2026).
+  BuscaCentral? _otraTele1;
+
   /// En la tele, la noche del código ([CodigoCentral.claveDeLaNoche]).
   String? _noche;
 
@@ -621,7 +637,18 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
       final responde = RespondeLaTele1(
         puertoCentral: central.puerto!,
         conoce: central.conoce,
+        tomoLaListaDe: central.tomoLaListaDe,
       );
+      // La Tele 1 que se volvió a prender (29-nov-2026): si otra tele ya tomó la lista de
+      // esta escuela, la pantalla de la tele pasa esta a Tele 2 (nunca dos listas).
+      ref.read(otraTeleTomoLaListaProvider.notifier).olvidar();
+      final otra = ref.read(buscaLaOtraTele1Provider)(eventoId);
+      _otraTele1 = otra;
+      unawaited(otra.buscar((d) {
+        if (!identical(_otraTele1, otra) || !d.tomoLaLista) return;
+        otra.parar();
+        ref.read(otraTeleTomoLaListaProvider.notifier).vio();
+      }));
       _responde = responde;
       // Android oye la pregunta de la Tele 2 solo con el permiso del
       // multicast prendido (`RedDeLaTele`).
@@ -745,6 +772,8 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     _cambiosDeRed = null;
     await _vigia?.cerrar();
     _vigia = null;
+    _otraTele1?.parar();
+    _otraTele1 = null;
     final responde = _responde;
     _responde = null;
     if (responde != null) {

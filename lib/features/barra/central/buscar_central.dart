@@ -25,7 +25,11 @@ class DondeEstaLaCentral {
   /// El id de la notebook, si lo dijo: con él dos centrales se reconocen.
   final String? equipo;
 
-  const DondeEstaLaCentral(this.direccion, this.puerto, {this.barra, this.equipo});
+  /// La tele (29-nov-2026): es una Tele 2 que tomó la lista de esa escuela porque su Tele
+  /// 1 se apagó. La Tele 1 que vuelve, al verlo, se pone como Tele 2.
+  final bool tomoLaLista;
+
+  const DondeEstaLaCentral(this.direccion, this.puerto, {this.barra, this.equipo, this.tomoLaLista = false});
 
   /// "192.168.0.10:8797", como la muestra la notebook y como se escribe a mano.
   String get texto => '$direccion:$puerto';
@@ -304,6 +308,7 @@ class BuscaCentral {
                 p,
                 barra: barra is String && barra.length <= 40 ? barra : null,
                 equipo: equipo is String && equipo.length <= 64 ? equipo : null,
+                tomoLaLista: json['tomo'] == true,
               ));
             }
           } catch (_) {}

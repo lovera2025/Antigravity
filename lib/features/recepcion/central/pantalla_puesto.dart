@@ -50,6 +50,13 @@ TextStyle _titulo({double size = 16, Color? color}) => TextStyle(
       color: color ?? _perla,
     );
 
+/// El botón de la escuela cuya tele se apagó (29-nov-2026).
+const kSinTele = 'Sin tele';
+
+/// Lo que dice debajo, con ese botón elegido.
+const kSinTeleExplicado =
+    'Tu tele se apagó: lo que marques se anota igual, pero ninguna tele lo saluda.';
+
 class _PantallaPuestoState extends State<PantallaPuesto> {
   ClienteCentral get _c => widget.cliente;
 
@@ -367,15 +374,20 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
     Widget opcion(int n) {
       final tele = _c.teles.where((t) => t.numero == n).firstOrNull;
       // "Las dos" va solo con la misma escuela en las dos teles (25-nov-2026).
-      final apagada = (n != kLasDosTeles && n != 1 && !(tele?.conectada ?? false)) ||
-          (n == kLasDosTeles && !_c.lasDosSePuede);
+      // Su tele se apagó y otra tomó la lista (29-nov-2026): "Sin tele", no apagada.
+      final sinTele = tele?.sinTele ?? false;
+      final apagada = !sinTele &&
+          ((n != kLasDosTeles && n != 1 && !(tele?.conectada ?? false)) ||
+              (n == kLasDosTeles && !_c.lasDosSePuede));
       final on = elegida == n;
       return Padding(
         padding: const EdgeInsets.only(right: 6, bottom: 4),
         child: ChoiceChip(
           key: ValueKey('tu_tele_$n'),
           label: Text(
-            apagada
+            sinTele
+                ? kSinTele
+                : apagada
                 ? (n == kLasDosTeles
                     ? 'Las dos (otra escuela)'
                     : '${nombreDeLaTele(n)} (apagada)')
@@ -410,6 +422,12 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           for (final t in _c.teles) opcion(t.numero),
           opcion(kLasDosTeles),
         ]),
+        if (_c.teles.any((t) => t.numero == elegida && t.sinTele))
+          Text(
+            kSinTeleExplicado,
+            key: const ValueKey('tu_tele_sin_tele'),
+            style: _letra(size: 12, color: _ambar),
+          ),
       ],
     );
   }

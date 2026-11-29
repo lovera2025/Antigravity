@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'package:arguello_events/models/como_lo_nombran.dart';
 import 'dart:io';
 
+import 'package:arguello_events/features/barra/central/buscar_central.dart';
 import 'package:arguello_events/features/recepcion/central/central_puerta.dart';
 import 'package:arguello_events/features/recepcion/central/pedidos_de_la_puerta.dart';
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
@@ -423,6 +425,62 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(central.escuelaDeTele(2), _a);
       expect(t.cuantos('escuela'), 0);
+    });
+
+    test('la que tomó la lista lo dice por el wifi y a los celulares ("sin tele"), hasta que '
+        'vuelve una Tele 2 con esa escuela (29-nov)', () async {
+      expect(central.tomoLaListaDe(_b), isFalse);
+      central.atenderSinTele(_b);
+      expect(central.tomoLaListaDe(_b), isTrue);
+      expect(central.tomoLaListaDe(_a), isFalse, reason: 'la suya no la tomó de nadie');
+      final responde = RespondeLaTele1(
+        puertoCentral: 8787,
+        conoce: central.conoce,
+        tomoLaListaDe: central.tomoLaListaDe,
+      );
+      expect(responde.respuesta({'t': 'buscar', 'evento': _b})!['tomo'], true);
+      expect(responde.respuesta({'t': 'buscar', 'evento': _a}), isNot(contains('tomo')));
+      final caro = await celular('Caro', tele: 2);
+      final teles = await caro.espera('teles');
+      final dos = (teles['lista'] as List).cast<Map>().singleWhere((t) => t['n'] == 2);
+      expect(dos['sinTele'], true);
+      // Vuelve la Tele 1 de antes como Tele 2, con la escuela B: ya no está "sin tele".
+      final vuelve = await tele2(_b);
+      await _hasta(() => !central.tomoLaListaDe(_b));
+      final despues = await caro.espera('teles', cumple: (m) => !jsonEncode(m).contains('sinTele'));
+      expect((despues['lista'] as List).cast<Map>().singleWhere((t) => t['n'] == 2)['conectada'], true);
+      // Y si esa tele se corta de nuevo, es una Tele 2 que se cortó (vuelve sola): no "sin tele".
+      caro.darPorMiradoLoQueLlego();
+      await vuelve.ws.close();
+      final cortada = await caro.espera('teles', cumple: (m) =>
+          (m['lista'] as List).cast<Map>().any((t) => t['n'] == 2 && t['conectada'] == false));
+      expect((cortada['lista'] as List).cast<Map>().singleWhere((t) => t['n'] == 2), isNot(contains('sinTele')));
+      expect(central.tomoLaListaDe(_b), isFalse);
+    });
+
+    test('por el wifi de verdad (en esta PC): la Tele 1 que busca su escuela ve que otra la tomó',
+        () async {
+      central.atenderSinTele(_b);
+      final responde = RespondeLaTele1(
+        puertoCentral: 8788,
+        conoce: central.conoce,
+        tomoLaListaDe: central.tomoLaListaDe,
+      );
+      const puerto = 47781;
+      expect(await responde.escuchar(puerto: puerto, en: InternetAddress.loopbackIPv4), isTrue);
+      addTearDown(responde.cerrar);
+      final busca = BuscaCentral(
+        eventoId: _b,
+        puertos: [puerto],
+        cada: const Duration(milliseconds: 100),
+        destinos: () async => [InternetAddress.loopbackIPv4],
+      );
+      addTearDown(busca.parar);
+      final vistas = <DondeEstaLaCentral>[];
+      await busca.buscar(vistas.add);
+      await _hasta(() => vistas.isNotEmpty);
+      expect(vistas.first.tomoLaLista, isTrue);
+      expect(vistas.first.puerto, 8788);
     });
 
     test('"Pasar a principal" con la Tele 1 apagada: esta tele atiende también la escuela '

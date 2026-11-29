@@ -8,6 +8,7 @@ import 'package:arguello_events/features/tele/giro_de_la_tele.dart';
 import 'package:arguello_events/features/tele/modo_tele.dart';
 import 'package:arguello_events/features/tele/pantalla_tele.dart';
 import 'package:arguello_events/features/tele/tele_segunda_provider.dart';
+import 'package:arguello_events/features/tele/toma_la_lista.dart';
 import 'package:arguello_events/features/totem/widgets/totem_local.dart';
 import 'package:arguello_events/models/evento.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +27,12 @@ import 'helpers/puerta_en_memoria.dart';
 /// La Tele 1 vista desde la Tele 2, sin red (29-nov-2026): apenas se conecta le
 /// manda los códigos, como `CentralPuerta`.
 class _CanalDeLaTele1 implements WebSocketChannel {
-  _CanalDeLaTele1(String evento) {
+  /// [apagada]: la Tele 1 no está (29-nov-2026): el canal se cierra enseguida.
+  _CanalDeLaTele1(String evento, {bool apagada = false}) {
+    if (apagada) {
+      scheduleMicrotask(_entra.close);
+      return;
+    }
     _entra.add(jsonEncode({
       't': 'central',
       'codigo': '4821',
@@ -37,6 +43,9 @@ class _CanalDeLaTele1 implements WebSocketChannel {
   }
 
   final _entra = StreamController<dynamic>();
+
+  /// Se apaga la Tele 1.
+  void cortar() => unawaited(_entra.close());
 
   @override
   Stream<dynamic> get stream => _entra.stream;
@@ -130,6 +139,7 @@ void main() {
     CentralDeLaPuerta Function() central = _CentralQuieta.new,
     String? direccion,
     List<Override> otros = const [],
+    DateTime Function()? ahora,
   }) async {
     SharedPreferences.setMockInitialValues(preferencias);
     tester.view.physicalSize = const Size(1920, 1080);
@@ -143,7 +153,7 @@ void main() {
       alumnos: [alumnoDePrueba('c1000000-0000-4000-8000-000000000001', 'PÉREZ, JUAN', mesas: [12])],
     );
     await tester.pumpWidget(mundo.recepcion(
-      PantallaTele(ahora: () => _hoy, conDiagnostico: conDiagnostico),
+      PantallaTele(ahora: ahora ?? () => _hoy, conDiagnostico: conDiagnostico),
       eventos: eventos ?? [eventoDePrueba(eventoMasivo, 'masivo')],
       // Como en la app: todo girado como la tele.
       builder: (context, child) => GiroDeLaApp(child: child!),
@@ -578,6 +588,66 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const ValueKey('tele_locutor'))).data, contains('7391'));
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
+  });
+
+  // ── La Tele 2 toma la lista sola (29-nov-2026) ──
+
+  testWidgets('con la Tele 1 conectada no hay cuenta ni "tomar la lista"; sin ella cuenta 3 minutos '
+      'y la toma sola, sin PIN', (tester) async {
+    var reloj = _hoy;
+    var tele1Apagada = false;
+    _CanalDeLaTele1? canal;
+    await abrir(
+      tester,
+      papel: PapelDeLaTele.segunda,
+      direccion: '192.168.0.10:8787',
+      eventos: [eventoDePrueba(eventoMasivo, 'masivo')],
+      fiesta: eventoMasivo,
+      ahora: () => reloj,
+      otros: [
+        abrirCanalDeLaTeleProvider.overrideWithValue(
+          (uri) => canal = _CanalDeLaTele1(eventoMasivo, apagada: tele1Apagada),
+        ),
+      ],
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(find.byKey(const ValueKey('tele_pasar_a_principal')), findsNothing,
+        reason: 'con las dos andando no aparece');
+    await tecla(tester, LogicalKeyboardKey.goBack);
+    expect(find.textContaining('esta tele toma la lista'), findsNothing);
+
+    // Se apaga la Tele 1.
+    tele1Apagada = true;
+    canal!.cortar();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.textContaining('en 3:00 esta tele toma la lista'), findsOneWidget);
+    reloj = reloj.add(const Duration(minutes: 1, seconds: 30));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('en 1:30 esta tele toma la lista'), findsOneWidget);
+    expect(modo.puestos, isEmpty, reason: 'todavía no');
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(find.byKey(const ValueKey('tele_pasar_a_principal')), findsOneWidget,
+        reason: 'sin la Tele 1 se puede tomar antes, sin PIN');
+    await tecla(tester, LogicalKeyboardKey.goBack);
+
+    reloj = reloj.add(const Duration(minutes: 1, seconds: 30));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(modo.puestos.last?.papel, PapelDeLaTele.principal, reason: 'a los 3 minutos, sola');
+    expect(find.text('PIN del jefe'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('la Tele 1 que vuelve y ve que otra tomó la lista se pone sola como Tele 2 (29-nov)', (tester) async {
+    await abrir(tester);
+    final contenedor = ProviderScope.containerOf(tester.element(find.byType(PantallaTele)));
+    contenedor.read(otraTeleTomoLaListaProvider.notifier).vio();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(modo.puestos.last?.papel, PapelDeLaTele.segunda);
+    expect(find.textContaining('esta pasó a ser la Tele 2'), findsOneWidget);
+    expect(contenedor.read(otraTeleTomoLaListaProvider), isFalse);
   });
 
   testWidgets('sin fiesta que venga, lo dice', (tester) async {

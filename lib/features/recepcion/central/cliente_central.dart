@@ -184,6 +184,7 @@ class ClienteCentral extends ChangeNotifier {
             ],
             evento: j['evento'] is String ? j['evento'] as String : null,
             titulo: j['titulo'] is String ? j['titulo'] as String : null,
+            sinTele: j['sinTele'] == true,
           ),
     ];
     final escuelas = m['escuelas'];
@@ -1035,12 +1036,18 @@ class TeleDelCelular {
   /// La escuela que muestra (25-nov-2026), si se sabe.
   final String? evento;
   final String? titulo;
+
+  /// **Su tele se apagó y otra tomó la lista** (29-nov-2026): lo marcado se anota igual,
+  /// pero ninguna tele lo saluda. El celular dice "Sin tele", no "Tele 2 (apagada)": si
+  /// no, la recepcionista tocaba "Tele 1" y pasaba a la lista de la otra escuela.
+  final bool sinTele;
   const TeleDelCelular({
     required this.numero,
     required this.conectada,
     this.manejan = const [],
     this.evento,
     this.titulo,
+    this.sinTele = false,
   });
 }
 
