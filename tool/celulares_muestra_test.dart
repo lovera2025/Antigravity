@@ -13,6 +13,9 @@
 // - Celulares_5_celular_sin_conexion.png: sin la PC, "2 por mandar".
 // - Celulares_6_celular_ya_ingreso.png: lo que dice la central cuando otro
 //   celular ya lo había ingresado.
+// - Celulares_7_sin_la_tele1.png: se apagó la Tele 1, "esperando a la Tele 2"
+//   sin escanear (29-nov-2026, el salto).
+// - Celulares_8_ya_en_la_tele2.png: la página ya vino de la Tele 2.
 
 // ignore_for_file: avoid_print
 
@@ -283,5 +286,27 @@ void main() {
     c.avisosDePrueba.add('GARCÍA, BRUNO ya ingresó a las 22:41 · Juli.');
     await _asentar(tester);
     await _guardar(tester, clave, 'Celulares_6_celular_ya_ingreso.png', carpeta);
+  });
+
+  // ── El salto a la Tele 2 (29-nov-2026) ──
+
+  testWidgets('el celular, sin la Tele 1', (tester) async {
+    final c = ClienteDePrueba()
+      ..e = EstadoDelPuesto.sinConexion
+      ..p = _lista(adentro: {1})
+      ..esperandoT2 = true
+      ..cortada = DateTime(2026, 12, 5, 0, 30)
+      ..marcas = {idInvitadoPuerta(_id(1), 0): 'Juli'};
+    final clave = await celular(tester, c);
+    await _guardar(tester, clave, 'Celulares_7_sin_la_tele1.png', carpeta);
+  });
+
+  testWidgets('el celular, ya en la Tele 2', (tester) async {
+    final c = ClienteDePrueba()
+      ..p = _lista(adentro: {1, 2})
+      ..llegoDeLaTele1 = true
+      ..marcas = {idInvitadoPuerta(_id(1), 0): 'Juli', idInvitadoPuerta(_id(2), 0): 'Juli'};
+    final clave = await celular(tester, c);
+    await _guardar(tester, clave, 'Celulares_8_ya_en_la_tele2.png', carpeta);
   });
 }

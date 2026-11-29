@@ -154,3 +154,9 @@ test/salto_a_la_tele_2_test.dart
     if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigoDeCierre == 4001) {
     if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigoDeCierre != 4029) {
 ---
+la pantalla del locutor se entera de que espera a la Tele 2
+lib/features/recepcion/central/cliente_locutor.dart
+test/salto_a_la_tele_2_test.dart
+    if (!_cerrado) notifyListeners(); // la franja del salto
+    if (false) notifyListeners();
+---

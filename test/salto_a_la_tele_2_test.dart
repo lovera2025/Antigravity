@@ -267,6 +267,9 @@ void main() {
     await juli.iniciar(codigoDelEnlace: _codigo, teleDelEnlace: '1', nombreDelEnlace: 'Juli');
     await caro.iniciar(codigoDelEnlace: _codigo, teleDelEnlace: '2', nombreDelEnlace: 'Caro');
     await loc.iniciar(codigoDelEnlace: _codigoLocutor);
+    // Lo que ve la pantalla del locutor cada vez que se redibuja.
+    final loQueVeElLocutor = <bool>[];
+    loc.addListener(() => loQueVeElLocutor.add(loc.esperandoALaTele2));
     await _hasta(() => juli.eventoId == _a && caro.eventoId == _b && loc.hayLista, que: 'conectados');
     await _hasta(() => tele1.respaldo != null, que: 'el respaldo');
     await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -278,6 +281,8 @@ void main() {
     corrida = SaltoALaTele2.espera + const Duration(seconds: 1);
     await _hasta(() => juli.esperandoALaTele2 && caro.esperandoALaTele2 && loc.esperandoALaTele2,
         que: 'esperando a la Tele 2');
+    // Y la pantalla del locutor se entera (se redibuja), no solo el cliente.
+    await _hasta(() => loQueVeElLocutor.contains(true), que: 'la franja del locutor');
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect([...irJuli, ...irCaro, ...irLocutor], isEmpty, reason: 'sin Tele 2 prendida no se va');
 

@@ -319,6 +319,9 @@ class ClienteLocutor extends ChangeNotifier {
     }
     _salto.cortadaDesde ??= _ahora();
     _destino = _salto.destino(servidor, _ahora());
+    // Ya cortada no se vuelve a poner el estado: sin avisar, la franja no pasaba a
+    // "esperando a la Tele 2" (visto en el sandbox, 29-nov).
+    if (!_cerrado) notifyListeners(); // la franja del salto
     _intentos++;
     _reintento = Timer(pausa * (_intentos < 5 ? _intentos : 5), _conectar);
   }
