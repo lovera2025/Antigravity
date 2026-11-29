@@ -9,6 +9,8 @@ import '../chat/chat_del_puesto.dart';
 import '../chat/mensaje_de_puesto.dart';
 import '../services/lista_del_locutor.dart';
 import 'cliente_central.dart' show GuardadoDelCelular;
+import 'ir_a_otra_pagina.dart';
+import 'salto_a_la_tele_2.dart';
 
 /// En qué está la página del locutor.
 enum EstadoDelLocutor {
@@ -47,9 +49,41 @@ class ClienteLocutor extends ChangeNotifier {
     this.silencioMaximo = const Duration(seconds: 12),
     this.pausa = const Duration(seconds: 1),
     DateTime Function()? ahora,
+    List<int> Function()? puertosDeLaTele2,
+    void Function(Uri)? irA,
   })  : _guardado = guardado,
         _abrir = abrir ?? WebSocketChannel.connect,
-        _ahora = ahora ?? DateTime.now;
+        _ahora = ahora ?? DateTime.now,
+        _salto = SaltoALaTele2(puertos: puertosDeLaTele2),
+        _irA = irA ?? irAOtraPagina;
+
+  // ── El salto a la Tele 2 (29-nov-2026) ─────────────────────────────────────
+
+  final SaltoALaTele2 _salto;
+  final void Function(Uri) _irA;
+
+  /// A dónde se conecta ahora: null es [servidor] (la Tele 1, de donde vino la página).
+  Uri? _destino;
+  var _seFue = false;
+
+  /// La página vino de la Tele 1, que se apagó: el cartel de "Ahora estás en la Tele 2".
+  bool llegoDeLaTele1 = false;
+
+  /// Sin la Tele 1 hace más de 20 s y con una Tele 2 esa noche: la está buscando.
+  bool get esperandoALaTele2 => _salto.esperandoALaTele2(_ahora());
+
+  /// La Tele 2 contestó con otro código: hay que escanear su QR.
+  bool tele2ConOtroCodigo = false;
+
+  /// Ya en la Tele 2: la página se recarga desde ella, así una recarga después no
+  /// busca a la Tele 1.
+  void _quizasIrseALaTele2() {
+    final d = _destino;
+    final codigo = _codigo;
+    if (d == null || _seFue || codigo == null || !SaltoALaTele2.esOtraTele(d, servidor)) return;
+    _seFue = true;
+    _irA(SaltoALaTele2.paginaDelLocutor(d, codigo: codigo, celular: _celular));
+  }
 
   /// La dirección de la notebook (la página la sirve ella).
   final Uri servidor;
@@ -129,7 +163,12 @@ class ClienteLocutor extends ChangeNotifier {
   // ── Desde afuera ──────────────────────────────────────────────────────────
 
   /// Lee lo guardado y se conecta. [codigoDelEnlace] es el del QR (`?locutor=4821`).
-  Future<void> iniciar({String? codigoDelEnlace}) async {
+  /// Desde la Tele 2 (el salto, 29-nov): [celularDelEnlace] es el mismo de la Tele 1 y
+  /// [deLaTele1] prende el cartel de llegada.
+  Future<void> iniciar({String? codigoDelEnlace, String? celularDelEnlace, bool deLaTele1 = false}) async {
+    llegoDeLaTele1 = deLaTele1;
+    final delLink = celularDelEnlace?.trim() ?? '';
+    if (delLink.isNotEmpty && delLink.length <= 64) await _guardado.guardar(_kCelular, delLink);
     _celular = await _guardado.leer(_kCelular) ?? '';
     if (_celular.isEmpty) {
       _celular = const Uuid().v4();
@@ -210,8 +249,9 @@ class ClienteLocutor extends ChangeNotifier {
     if (estado != EstadoDelLocutor.conectado && estado != EstadoDelLocutor.sinConexion) {
       _poner(EstadoDelLocutor.conectando);
     }
-    final uri = servidor.replace(
-      scheme: servidor.scheme == 'https' ? 'wss' : 'ws',
+    final base = _destino ?? servidor;
+    final uri = base.replace(
+      scheme: base.scheme == 'https' ? 'wss' : 'ws',
       path: '/vivo',
       queryParameters: {'c': _codigo!, 'id': _celular, 'p': 'Locutor', 'r': 'locutor'},
     );
@@ -252,6 +292,13 @@ class ClienteLocutor extends ChangeNotifier {
     if (_cerrado) return;
     _canal = null;
     _latidos?.cancel();
+    // Probando la Tele 2: con otro código se sigue buscando y se dice; lo demás, como
+    // siempre.
+    final d = _destino;
+    if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigo == 4001) {
+      tele2ConOtroCodigo = true;
+      codigo = null;
+    }
     switch (codigo) {
       case 4001:
         _poner(EstadoDelLocutor.codigoMal);
@@ -270,6 +317,8 @@ class ClienteLocutor extends ChangeNotifier {
     } else if (estado != EstadoDelLocutor.sinConexion) {
       _poner(EstadoDelLocutor.conectando);
     }
+    _salto.cortadaDesde ??= _ahora();
+    _destino = _salto.destino(servidor, _ahora());
     _intentos++;
     _reintento = Timer(pausa * (_intentos < 5 ? _intentos : 5), _conectar);
   }
@@ -306,6 +355,9 @@ class ClienteLocutor extends ChangeNotifier {
         if (todos is List) {
           chat.ponerHistoria([for (final j in todos) ?MensajeDePuesto.fromJson(j)]);
         }
+      case 'respaldo':
+        // Dónde está la Tele 2 (29-nov-2026): si la Tele 1 se apaga, se la busca ahí.
+        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
       case 'puestos':
         final lista = json['lista'];
         if (lista is List) {
@@ -317,7 +369,10 @@ class ClienteLocutor extends ChangeNotifier {
   void _conectado() {
     _intentos = 0;
     sinConexionDesde = null;
+    _salto.cortadaDesde = null;
+    tele2ConOtroCodigo = false;
     _poner(EstadoDelLocutor.conectado);
+    _quizasIrseALaTele2();
   }
 
   void _ajustarLaHora(Object? hora) {

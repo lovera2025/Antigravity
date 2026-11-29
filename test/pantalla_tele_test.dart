@@ -1,21 +1,66 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/features/recepcion/central/central_provider.dart';
 import 'package:arguello_events/features/tele/calidad_de_la_tele.dart';
 import 'package:arguello_events/features/tele/giro_de_la_tele.dart';
 import 'package:arguello_events/features/tele/modo_tele.dart';
 import 'package:arguello_events/features/tele/pantalla_tele.dart';
+import 'package:arguello_events/features/tele/tele_segunda_provider.dart';
 import 'package:arguello_events/features/totem/widgets/totem_local.dart';
 import 'package:arguello_events/models/evento.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'helpers/puerta_en_memoria.dart';
+
+/// La Tele 1 vista desde la Tele 2, sin red (29-nov-2026): apenas se conecta le
+/// manda los códigos, como `CentralPuerta`.
+class _CanalDeLaTele1 implements WebSocketChannel {
+  _CanalDeLaTele1(String evento) {
+    _entra.add(jsonEncode({
+      't': 'central',
+      'codigo': '4821',
+      'codigoLocutor': '7391',
+      'evento': evento,
+      'escuelas': [evento],
+    }));
+  }
+
+  final _entra = StreamController<dynamic>();
+
+  @override
+  Stream<dynamic> get stream => _entra.stream;
+
+  @override
+  WebSocketSink get sink => _SinSalida();
+
+  @override
+  Future<void> get ready => Future<void>.value();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _SinSalida implements WebSocketSink {
+  @override
+  void add(dynamic data) {}
+
+  @override
+  Future<void> close([int? closeCode, String? closeReason]) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
 
 /// La pantalla de la tele (24-nov-2026), entera, con la fiesta y la lista en
 /// memoria y manejada con las teclas del control.
@@ -83,12 +128,14 @@ void main() {
     List<Evento>? eventos,
     String? fiesta,
     CentralDeLaPuerta Function() central = _CentralQuieta.new,
+    String? direccion,
+    List<Override> otros = const [],
   }) async {
     SharedPreferences.setMockInitialValues(preferencias);
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    modo = _ModoFijo(ModoTele(papel));
+    modo = _ModoFijo(ModoTele(papel, direccionAMano: direccion));
     giro = _GiroFijo(cuartos);
     fiestaFija = _FiestaFija(fiesta);
     mundo = PuertaEnMemoria(
@@ -107,6 +154,7 @@ void main() {
         // La central de verdad no se prende acá (eso lo prueba
         // `tele_central_test`): solo se mira lo que la tele muestra.
         centralDeLaPuertaProvider.overrideWith(central),
+        ...otros,
       ],
     ));
     await tester.pump(const Duration(milliseconds: 300));
@@ -509,6 +557,27 @@ void main() {
     expect(find.byKey(const ValueKey('tele_qr_locutor')), findsOneWidget);
     expect(tester.widgetList<QrImageView>(find.byType(QrImageView)), hasLength(2), reason: 'el de los celulares y el suyo');
     expect(tester.widget<Text>(find.byKey(const ValueKey('tele_locutor'))).data, contains('7391'));
+  });
+
+  testWidgets('la Tele 2 también muestra el QR del locutor, que lleva a la Tele 1 (29-nov)', (tester) async {
+    await abrir(
+      tester,
+      papel: PapelDeLaTele.segunda,
+      direccion: '192.168.0.10:8787',
+      eventos: [eventoDePrueba(eventoMasivo, 'masivo')],
+      fiesta: eventoMasivo,
+      otros: [abrirCanalDeLaTeleProvider.overrideWithValue((uri) => _CanalDeLaTele1(eventoMasivo))],
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tecla(tester, LogicalKeyboardKey.select);
+    await tester.tap(find.byKey(const ValueKey('tele_sumar_celular')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('tele_qr_locutor')), findsOneWidget);
+    final qrs = tester.widgetList<QrImageView>(find.byType(QrImageView)).toList();
+    expect(qrs, hasLength(2), reason: 'el de los celulares de la Tele 2 y el del locutor');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('tele_locutor'))).data, contains('7391'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
   });
 
   testWidgets('sin fiesta que venga, lo dice', (tester) async {

@@ -1,0 +1,156 @@
+la Tele 1 anota dónde está la Tele 2
+lib/features/recepcion/central/central_puerta.dart
+test/salto_a_la_tele_2_test.dart
+    if (numero == 2) _ponerRespaldo(ipDeLaTele);
+
+---
+la Tele 2 recibe el código del locutor
+lib/features/recepcion/central/central_puerta.dart
+test/salto_a_la_tele_2_test.dart test/tele_segunda_provider_test.dart
+        'codigoLocutor': ?_codigoLocutor,
+
+---
+el celular que llega recibe dónde está la Tele 2
+lib/features/recepcion/central/central_puerta.dart
+test/salto_a_la_tele_2_test.dart
+    if (respaldo != null) conexion.mandar(respaldo);
+
+---
+el locutor que llega recibe dónde está la Tele 2
+lib/features/recepcion/central/central_puerta.dart
+test/salto_a_la_tele_2_test.dart
+    if (respaldo != null) c.mandar(respaldo);
+
+---
+pasados los 20 s se prueba también la Tele 2
+lib/features/recepcion/central/salto_a_la_tele_2.dart
+test/salto_a_la_tele_2_regla_test.dart test/salto_a_la_tele_2_test.dart
+    if (v.isEven) return servidor;
+    if (true) return servidor;
+---
+la Tele 1 se espera 20 s antes de buscar la Tele 2
+lib/features/recepcion/central/salto_a_la_tele_2.dart
+test/salto_a_la_tele_2_regla_test.dart test/salto_a_la_tele_2_test.dart
+  static const espera = Duration(seconds: 20);
+  static const espera = Duration(seconds: 0);
+---
+cada celular vuelve a su escuela (la de la Tele 2 pasa a la 1)
+lib/features/recepcion/central/salto_a_la_tele_2.dart
+test/salto_a_la_tele_2_regla_test.dart test/salto_a_la_tele_2_test.dart
+        2 => 1,
+        2 => 2,
+---
+el respaldo es solo una IPv4
+lib/features/recepcion/central/salto_a_la_tele_2.dart
+test/salto_a_la_tele_2_regla_test.dart
+      if (n == null || n < 0 || n > 255 || p.isEmpty || p.length > 3) return null;
+
+---
+en la Tele 2 el celular se conecta con su escuela
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+    final tele = SaltoALaTele2.esOtraTele(base, servidor) ? SaltoALaTele2.teleDespuesDelSalto(_tele) : _tele;
+    final tele = _tele;
+---
+no se recarga con algo por mandar
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+    if (_estado != EstadoDelPuesto.conectado || _pendientes.isNotEmpty) return;
+    if (_estado != EstadoDelPuesto.conectado) return;
+---
+con la lista de la Tele 2 se recarga desde ella
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+    _quizasIrseALaTele2();
+
+---
+la Tele 2 con otro código se dice
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+      _tele2ConOtroCodigo = true;
+
+---
+la Tele 2 con otro código no pide el código de la Tele 1
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+      codigoDeCierre = null;
+
+---
+el celular guarda dónde está la Tele 2
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
+
+---
+conectado de nuevo, deja de esperar a la Tele 2
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+      _salto.cortadaDesde = null;
+
+---
+en la Tele 2 sigue siendo el mismo puesto
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+      _celular = celularDelLink;
+
+---
+en la Tele 2 sigue con su nombre
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+      await _guardado.guardar(_kNombre, nombreDelLink);
+
+---
+el locutor se recarga desde la Tele 2
+lib/features/recepcion/central/cliente_locutor.dart
+test/salto_a_la_tele_2_test.dart
+    _quizasIrseALaTele2();
+
+---
+el locutor guarda dónde está la Tele 2
+lib/features/recepcion/central/cliente_locutor.dart
+test/salto_a_la_tele_2_test.dart
+        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
+
+---
+la Tele 2 guarda los códigos de la Tele 1
+lib/features/tele/cliente_de_la_tele.dart
+test/tele_segunda_provider_test.dart
+        if (_codigo != null) alRecibirLosCodigos?.call(_codigo!, _codigoLocutor);
+
+---
+al pasar a principal usa los códigos de la Tele 1
+lib/features/tele/tele_segunda_provider.dart
+test/tele_segunda_provider_test.dart
+    await CodigoCentral.usarLosDeLaTele1(CodigoCentral.claveDeLaNoche(ahora), ahora: ahora);
+
+---
+el código del locutor de la Tele 1 queda como el suyo
+lib/features/recepcion/central/codigo_central.dart
+test/codigos_de_la_tele1_test.dart
+        await prefs.setString(_clave('locutor_$noche'), '${partes[1]}|$hora');
+
+---
+la Tele 2 muestra el QR del locutor
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    final enlaceLocutor = principal ? central.enlaceLocutor : segunda?.enlaceParaElLocutor;
+    final enlaceLocutor = principal ? central.enlaceLocutor : null;
+---
+el celular dice que espera a la Tele 2
+lib/features/recepcion/central/pantalla_puesto.dart
+test/pantalla_puesto_test.dart
+              (_c.esperandoALaTele2 || _c.tele2ConOtroCodigo)) ...[
+              false) ...[
+---
+el locutor dice que llegó a la Tele 2
+lib/features/recepcion/central/pantalla_locutor.dart
+test/pantalla_locutor_test.dart
+            if (_llegada)
+            if (false)
+---
+en la Tele 2, "otra pestaña" sigue siendo otra pestaña
+lib/features/recepcion/central/cliente_central.dart
+test/salto_a_la_tele_2_test.dart
+    if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigoDeCierre == 4001) {
+    if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigoDeCierre != 4029) {
+---

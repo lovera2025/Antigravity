@@ -52,6 +52,7 @@ class ClienteDeLaTele extends ChangeNotifier {
     this.tiemposAlConectar,
     this.alPedirEscuela,
     this.alGirar,
+    this.alRecibirLosCodigos,
     this.direccionAMano,
     WebSocketChannel Function(Uri)? abrir,
     BuscaCentral? busca,
@@ -104,6 +105,11 @@ class ClienteDeLaTele extends ChangeNotifier {
   /// Los segundos de la llegada de esta tele, cambiados desde un celular.
   final void Function(TiemposAMano t)? alRecibirTiempos;
 
+  /// **Los códigos de la Tele 1** (29-nov-2026, el salto a la Tele 2): el de los
+  /// celulares y el del locutor, cada vez que llegan. Esta tele los guarda: si la Tele
+  /// 1 se apaga y esta pasa a principal, prende su central con esos.
+  final void Function(String codigo, String? codigoLocutor)? alRecibirLosCodigos;
+
   /// Copia cómo lo nombran en la base de esta tele (28-nov-2026), en la misma
   /// fila que las filas de la puerta: así un ingreso que llega después ya
   /// saluda con lo nombrado.
@@ -133,6 +139,10 @@ class ClienteDeLaTele extends ChangeNotifier {
   /// conecta a la Tele 1 con "Tele 2" ya elegida.
   String? _codigo;
   String? get codigo => _codigo;
+
+  /// El código del locutor de la Tele 1 (29-nov-2026): esta tele muestra también su QR.
+  String? _codigoLocutor;
+  String? get codigoLocutor => _codigoLocutor;
 
   /// Quién maneja esta tele: los celulares que la eligieron.
   List<String> _manejan = const [];
@@ -167,6 +177,15 @@ class ClienteDeLaTele extends ChangeNotifier {
     final c = _codigo;
     if (d == null || c == null) return null;
     return 'http://${d.texto}/?c=$c&t=$numero';
+  }
+
+  /// El link del QR del locutor (29-nov-2026): lleva a la Tele 1, como el de los
+  /// celulares; el locutor escanea en la tele que tenga más cerca. Null sin él.
+  String? get enlaceParaElLocutor {
+    final d = _donde;
+    final c = _codigoLocutor;
+    if (d == null || c == null) return null;
+    return 'http://${d.texto}/?locutor=$c';
   }
 
   void arrancar() {
@@ -290,6 +309,9 @@ class ClienteDeLaTele extends ChangeNotifier {
       case 'central':
         final c = json['codigo'];
         _codigo = c is String ? c : null;
+        final cl = json['codigoLocutor'];
+        _codigoLocutor = cl is String && RegExp(r'^\d{4}$').hasMatch(cl) ? cl : null;
+        if (_codigo != null) alRecibirLosCodigos?.call(_codigo!, _codigoLocutor);
         final e = json['evento'];
         _escuelaDeLaTele1 = e is String && e.length == 36 ? e : null;
         _leerEscuelas(json['escuelas']);

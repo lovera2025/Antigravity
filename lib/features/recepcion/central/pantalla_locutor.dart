@@ -41,10 +41,20 @@ class _PantallaLocutorState extends State<PantallaLocutor> with WidgetsBindingOb
   List<FamiliaDelLocutor>? _aviso;
   Timer? _sacarAviso;
 
+  /// El cartel de "Ahora estás en la Tele 2" (29-nov-2026): un rato, o hasta tocarlo.
+  var _llegada = false;
+  Timer? _sacarLlegada;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (_c.llegoDeLaTele1) {
+      _llegada = true;
+      _sacarLlegada = Timer(const Duration(seconds: 20), () {
+        if (mounted) setState(() => _llegada = false);
+      });
+    }
     _escucha = _c.cambios.listen((f) {
       if (!mounted) return;
       _sacarAviso?.cancel();
@@ -65,6 +75,7 @@ class _PantallaLocutorState extends State<PantallaLocutor> with WidgetsBindingOb
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_escucha?.cancel());
     _sacarAviso?.cancel();
+    _sacarLlegada?.cancel();
     _buscar.dispose();
     _codigo.dispose();
     _scroll.dispose();
@@ -95,6 +106,21 @@ class _PantallaLocutorState extends State<PantallaLocutor> with WidgetsBindingOb
           children: [
             _arriba(),
             if (_c.estado != EstadoDelLocutor.conectado) _franja(),
+            if (_llegada)
+              Material(
+                key: const Key('locutor_llegada'),
+                color: _verde.withValues(alpha: 0.14),
+                child: InkWell(
+                  onTap: () => setState(() => _llegada = false),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text(
+                      'Ahora estás en la Tele 2: no hace falta escanear.',
+                      style: _outfit(13, color: _verde),
+                    ),
+                  ),
+                ),
+              ),
             // El chat de la puerta (29-nov): debajo del encabezado, sin tapar la lista
             // ni el "Cambió: …" de abajo.
             if (_c.hayChat) AvisoDelChat(chat: _c.chat),
@@ -221,7 +247,14 @@ class _PantallaLocutorState extends State<PantallaLocutor> with WidgetsBindingOb
   }
 
   Widget _franja() {
-    final texto = switch (_c.estado) {
+    // El salto a la Tele 2 (29-nov-2026): sin la Tele 1 no hace falta escanear.
+    final salto = _c.tele2ConOtroCodigo
+        ? 'La Tele 2 ya está, pero con otro código: escaneá su QR del locutor.'
+        : _c.esperandoALaTele2 && _c.estado == EstadoDelLocutor.sinConexion
+            ? 'Sin la Tele 1${_desde()} · esperando a la Tele 2. No hace falta escanear: cuando '
+                'la pasen a principal, la lista vuelve sola. Mientras tanto se ve lo último que llegó.'
+            : null;
+    final texto = salto ?? switch (_c.estado) {
       EstadoDelLocutor.otraPestana => 'La lista se abrió en otra pestaña: seguí allá.',
       EstadoDelLocutor.frenado => 'Demasiados códigos equivocados: esperá un minuto.',
       EstadoDelLocutor.codigoMal => 'Cambiaron el código del locutor: escaneá el QR nuevo de Recepción.',

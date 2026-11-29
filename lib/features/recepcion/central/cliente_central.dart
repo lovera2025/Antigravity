@@ -14,7 +14,9 @@ import '../chat/mensaje_de_puesto.dart';
 import '../services/como_lo_nombran.dart';
 import '../services/plano_de_la_puerta.dart';
 import '../services/puerta_del_evento.dart';
+import 'ir_a_otra_pagina.dart';
 import 'pedidos_de_la_puerta.dart';
+import 'salto_a_la_tele_2.dart';
 
 /// El celular de la puerta, del lado del celular: se conecta a la central
 /// (`CentralPuerta`) por el wifi del router, recibe la lista y le manda lo que
@@ -39,12 +41,54 @@ class ClienteCentral extends ChangeNotifier {
     this.latido = const Duration(seconds: 5),
     this.silencioMaximo = const Duration(seconds: 12),
     this.pausa = const Duration(seconds: 1),
+    List<int> Function()? puertosDeLaTele2,
+    void Function(Uri)? irA,
   })  : _guardado = guardado,
         _ahora = ahora ?? DateTime.now,
-        _abrir = abrir ?? WebSocketChannel.connect;
+        _abrir = abrir ?? WebSocketChannel.connect,
+        _salto = SaltoALaTele2(puertos: puertosDeLaTele2),
+        _irA = irA ?? irAOtraPagina;
 
   /// La dirección de la central: la misma de la que se bajó la página.
   final Uri servidor;
+
+  // ── El salto a la Tele 2 (29-nov-2026) ─────────────────────────────────────
+
+  final SaltoALaTele2 _salto;
+  final void Function(Uri) _irA;
+
+  /// A dónde se conecta ahora: null es [servidor] (la Tele 1, o la notebook).
+  Uri? _destino;
+  var _seFue = false;
+
+  /// La página vino de la Tele 1, que se apagó: el cartel de "Ahora estás en la Tele 2".
+  bool llegoDeLaTele1 = false;
+
+  /// Sin la Tele 1 hace más de 20 s y con una Tele 2 esa noche: la página la está
+  /// buscando, sin que nadie escanee.
+  bool get esperandoALaTele2 => _salto.esperandoALaTele2(_ahora());
+
+  /// La Tele 2 contestó, pero con otro código (nunca se conectó a la Tele 1 esa
+  /// noche): ahí sí hay que escanear su QR.
+  bool get tele2ConOtroCodigo => _tele2ConOtroCodigo;
+  var _tele2ConOtroCodigo = false;
+
+  /// Desde cuándo está sin conexión, o null.
+  DateTime? get cortadaDesde => _salto.cortadaDesde;
+
+  /// Ya conectado a la Tele 2 y sin nada por mandar: la página se recarga desde ella
+  /// (con el nombre, el código, el id y su escuela en el link), así una recarga
+  /// después no busca a la Tele 1. Lo marcado sin conexión se manda antes.
+  void _quizasIrseALaTele2() {
+    final d = _destino;
+    if (d == null || _seFue || !SaltoALaTele2.esOtraTele(d, servidor)) return;
+    if (_estado != EstadoDelPuesto.conectado || _pendientes.isNotEmpty) return;
+    final codigo = _codigo;
+    final nombre = _nombre;
+    if (codigo == null || nombre == null) return;
+    _seFue = true;
+    _irA(SaltoALaTele2.paginaDelCelular(d, codigo: codigo, nombre: nombre, celular: _celular, tele: _tele));
+  }
   final GuardadoDelCelular _guardado;
   final DateTime Function() _ahora;
   final WebSocketChannel Function(Uri) _abrir;
@@ -262,12 +306,33 @@ class ClienteCentral extends ChangeNotifier {
   /// Lee lo guardado y, si ya se sabe el nombre, se conecta. [codigoDelEnlace]
   /// es el que trae el QR (`?c=4821`); [teleDelEnlace], la tele del QR que se
   /// escaneó (`&t=2`).
-  Future<void> iniciar({String? codigoDelEnlace, String? teleDelEnlace}) async {
-    _celular = await _guardado.leer(_kCelular) ?? '';
+  ///
+  /// Desde la Tele 2 (29-nov-2026, el salto): [celularDelEnlace] y [nombreDelEnlace] traen
+  /// el mismo puesto que estaba en la Tele 1 (lo guardado en el navegador es de cada
+  /// dirección), y [deLaTele1] prende el cartel de llegada.
+  Future<void> iniciar({
+    String? codigoDelEnlace,
+    String? teleDelEnlace,
+    String? celularDelEnlace,
+    String? nombreDelEnlace,
+    bool deLaTele1 = false,
+  }) async {
+    final celularDelLink = celularDelEnlace?.trim() ?? '';
+    if (celularDelLink.isNotEmpty && celularDelLink.length <= 64) {
+      _celular = celularDelLink;
+      await _guardado.guardar(_kCelular, _celular);
+    } else {
+      _celular = await _guardado.leer(_kCelular) ?? '';
+    }
     if (_celular.isEmpty) {
       _celular = const Uuid().v4();
       await _guardado.guardar(_kCelular, _celular);
     }
+    final nombreDelLink = nombreDelEnlace?.trim() ?? '';
+    if (nombreDelLink.isNotEmpty && nombreDelLink.length <= 40) {
+      await _guardado.guardar(_kNombre, nombreDelLink);
+    }
+    llegoDeLaTele1 = deLaTele1;
     _nombre = await _guardado.leer(_kNombre);
     final teleDelQr = int.tryParse(teleDelEnlace ?? '');
     if (teleDelQr != null && esTeleValida(teleDelQr)) {
@@ -506,6 +571,10 @@ class ClienteCentral extends ChangeNotifier {
 
   void _poner(EstadoDelPuesto nuevo) {
     _estado = nuevo;
+    if (nuevo == EstadoDelPuesto.conectado) {
+      _salto.cortadaDesde = null;
+      _tele2ConOtroCodigo = false;
+    }
     _chat?.puedeMandar = nuevo == EstadoDelPuesto.conectado;
     _sucia = true;
     if (!_cerrado) notifyListeners();
@@ -555,15 +624,18 @@ class ClienteCentral extends ChangeNotifier {
         _estado != EstadoDelPuesto.sinConexion) {
       _poner(EstadoDelPuesto.conectando);
     }
-    final esSeguro = servidor.scheme == 'https';
-    final uri = servidor.replace(
+    final base = _destino ?? servidor;
+    // En la Tele 2 (el salto), la escuela de este celular va con el otro número.
+    final tele = SaltoALaTele2.esOtraTele(base, servidor) ? SaltoALaTele2.teleDespuesDelSalto(_tele) : _tele;
+    final esSeguro = base.scheme == 'https';
+    final uri = base.replace(
       scheme: esSeguro ? 'wss' : 'ws',
       path: '/vivo',
       queryParameters: {
         'c': _codigo!,
         'id': _celular,
         'p': _nombre!,
-        if (_tele != null) 't': '$_tele',
+        if (tele != null) 't': '$tele',
       },
     );
     final WebSocketChannel canal;
@@ -610,6 +682,14 @@ class ClienteCentral extends ChangeNotifier {
     for (final c in _nombrar.values) {
       if (!c.isCompleted) c.complete(null);
     }
+    // Probando la Tele 2: con otro código (una Tele 2 que nunca se enganchó) se sigue
+    // buscando (la Tele 1 puede volver) y se dice que hay que escanear su QR. Lo demás,
+    // como siempre: "otra pestaña" (4003) es otra pestaña.
+    final d = _destino;
+    if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigoDeCierre == 4001) {
+      _tele2ConOtroCodigo = true;
+      codigoDeCierre = null;
+    }
     switch (codigoDeCierre) {
       case 4001:
         _poner(EstadoDelPuesto.codigoMal);
@@ -626,6 +706,8 @@ class ClienteCentral extends ChangeNotifier {
         return;
     }
     // Con la lista ya bajada se sigue trabajando; sin ella, se espera.
+    _salto.cortadaDesde ??= _ahora();
+    _destino = _salto.destino(servidor, _ahora());
     _poner(_lista == null ? EstadoDelPuesto.conectando : EstadoDelPuesto.sinConexion);
     _intentos++;
     _reintento = Timer(pausa * (_intentos < 5 ? _intentos : 5), _conectar);
@@ -675,6 +757,9 @@ class ClienteCentral extends ChangeNotifier {
         _recibirPuestos(json);
       case 'teles':
         _recibirTeles(json);
+      case 'respaldo':
+        // Dónde está la Tele 2 (29-nov-2026): si la Tele 1 se apaga, se la busca ahí.
+        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
       case 'aviso':
         // "Caro pasó la Tele 1 a ESCUELA B" (25-nov-2026).
         final texto = json['texto'];
@@ -735,6 +820,7 @@ class ClienteCentral extends ChangeNotifier {
     _poner(EstadoDelPuesto.conectado);
     if (volvio && _pendientes.isNotEmpty) _alVolverHay = _pendientes.length;
     _mandarPendientes();
+    _quizasIrseALaTele2();
   }
 
   /// Cuántos había para mandar cuando volvió la conexión.
@@ -778,6 +864,7 @@ class ClienteCentral extends ChangeNotifier {
     if (m['hizo'] != 'nada') _confirmados.add((hecho, _version));
     _sucia = true;
     await _guardarPendientes();
+    _quizasIrseALaTele2();
     final aviso = m['aviso'];
     final esSilla = hecho.pedido.que == QuePide.sumarSilla ||
         hecho.pedido.que == QuePide.quitarSilla;

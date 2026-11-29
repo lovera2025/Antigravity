@@ -53,11 +53,71 @@ TextStyle _titulo({double size = 16, Color? color}) => TextStyle(
 class _PantallaPuestoState extends State<PantallaPuesto> {
   ClienteCentral get _c => widget.cliente;
 
+  /// El cartel de "Ahora estás en la Tele 2" (29-nov-2026): un rato, o hasta tocarlo.
+  var _llegada = false;
+  Timer? _sacarLlegada;
+
+  /// Cuánto queda a la vista el cartel de llegada a la Tele 2.
+  static const duraLaLlegada = Duration(seconds: 20);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_c.llegoDeLaTele1) {
+      _llegada = true;
+      _sacarLlegada = Timer(duraLaLlegada, () {
+        if (mounted) setState(() => _llegada = false);
+      });
+    }
+  }
+
   @override
   void dispose() {
     _borrarAviso?.cancel();
+    _sacarLlegada?.cancel();
     super.dispose();
   }
+
+  /// El salto a la Tele 2 (29-nov-2026): sin la Tele 1, se espera a la Tele 2 sin
+  /// escanear; si la Tele 2 tiene otro código, ahí sí.
+  Widget _franjaDelSalto() {
+    String dos(int n) => n.toString().padLeft(2, '0');
+    final d = _c.cortadaDesde?.toLocal();
+    final desde = d == null ? '' : ' desde las ${dos(d.hour)}:${dos(d.minute)}';
+    return Container(
+      key: const ValueKey('celular_salto'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF3A2E0B),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        _c.tele2ConOtroCodigo
+            ? 'La Tele 2 ya está, pero con otro código: escaneá su QR (SUMAR UN CELULAR).'
+            : 'Sin la Tele 1$desde · esperando a la Tele 2. No hace falta escanear: '
+                'cuando la pasen a principal, vuelve sola. Lo que marques se manda al volver.',
+        style: _letra(size: 13, color: _ambar),
+      ),
+    );
+  }
+
+  Widget _cartelDeLlegada() => Material(
+        key: const ValueKey('celular_llegada'),
+        color: _verde.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => setState(() => _llegada = false),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(
+              'Ahora estás en la Tele 2, con tu escuela. El chat empezó de nuevo: '
+              'lo de antes estaba en la Tele 1.',
+              style: _letra(size: 13, color: _verde),
+            ),
+          ),
+        ),
+      );
 
   /// Lo que se dice un rato arriba: que la respuesta a la pregunta no salió
   /// (los avisos de la central los muestra la lista, `PanelPuerta`).
@@ -153,6 +213,17 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           if (conLista) ...[
             const SizedBox(height: 8),
             _pastilla(),
+          ],
+          // El salto a la Tele 2 (29-nov-2026).
+          if (conLista &&
+              _c.estado != EstadoDelPuesto.conectado &&
+              (_c.esperandoALaTele2 || _c.tele2ConOtroCodigo)) ...[
+            const SizedBox(height: 8),
+            _franjaDelSalto(),
+          ],
+          if (conLista && _llegada) ...[
+            const SizedBox(height: 8),
+            _cartelDeLlegada(),
           ],
           // La central es una tele (24-nov-2026): cada recepcionista elige su
           // tele, y lo que marca se saluda en esa.

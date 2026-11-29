@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../barra/central/buscar_central.dart';
+import '../recepcion/central/central_provider.dart' show relojDeLaCentralProvider;
+import '../recepcion/central/codigo_central.dart';
 import '../recepcion/central/pedidos_de_la_puerta.dart';
 import '../recepcion/providers/recepcion_provider.dart' show eventosActivosProvider;
 import '../recepcion/repositories/como_lo_nombran_repository.dart';
@@ -99,6 +101,14 @@ class TeleSegunda extends Notifier<ClienteDeLaTele?> {
           await ref.read(comoLoNombranRepositoryProvider).guardarDeOtraTele(e.key, e.value);
         }
       },
+      // El salto a la Tele 2 (29-nov-2026): los códigos de la Tele 1 quedan guardados
+      // en esta tele, para prender su central con esos si pasa a principal.
+      alRecibirLosCodigos: (codigo, codigoLocutor) => unawaited(CodigoCentral.guardarLosDeLaTele1(
+        CodigoCentral.claveDeLaNoche(ref.read(relojDeLaCentralProvider)()),
+        codigo: codigo,
+        codigoLocutor: codigoLocutor,
+        ahora: ref.read(relojDeLaCentralProvider)(),
+      )),
       alRecibirTiempos: (t) => unawaited(
         ref.read(tiemposAManoProvider(_eventoId ?? eventoId).notifier).ponerDeOtraTele(t),
       ),
@@ -170,6 +180,10 @@ class TeleSegunda extends Notifier<ClienteDeLaTele?> {
     };
     _escuelaDeLaTele1 = cliente?.escuelaDeLaTele1;
     soltar();
+    // El salto a la Tele 2 (29-nov-2026): la central de esta tele se prende con los
+    // códigos de la Tele 1, así los celulares y el locutor vuelven solos.
+    final ahora = ref.read(relojDeLaCentralProvider)();
+    await CodigoCentral.usarLosDeLaTele1(CodigoCentral.claveDeLaNoche(ahora), ahora: ahora);
     if (porEscuela.isEmpty && eventoId != null && copiadas.isNotEmpty) {
       porEscuela[eventoId] = copiadas;
     }

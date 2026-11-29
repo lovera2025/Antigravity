@@ -83,6 +83,55 @@ class CodigoCentral {
     return null;
   }
 
+  // ── El salto a la Tele 2 (29-nov-2026) ─────────────────────────────────────
+
+  static const _prefijoTele1 = 'central_puerta_codigos_de_la_tele1_v1_';
+
+  /// La Tele 2 guarda **los códigos de la Tele 1** de la noche [noche] (el de los
+  /// celulares y el del locutor), aparte de los suyos: si la Tele 1 se apaga y esta
+  /// pasa a principal, prende su central con esos ([usarLosDeLaTele1]) y nadie
+  /// vuelve a escanear. Guardados en la tele: aunque se reinicie, los tiene.
+  static Future<void> guardarLosDeLaTele1(
+    String noche, {
+    required String codigo,
+    String? codigoLocutor,
+    DateTime? ahora,
+  }) async {
+    if (!RegExp(r'^\d{4}$').hasMatch(codigo)) return;
+    final cuando = (ahora ?? DateTime.now()).toUtc().toIso8601String();
+    final locutor = codigoLocutor != null && RegExp(r'^\d{4}$').hasMatch(codigoLocutor) ? codigoLocutor : '';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('$_prefijoTele1$noche', '$codigo|$locutor|$cuando');
+    } catch (e) {
+      debugPrint('CodigoCentral.guardarLosDeLaTele1: $e');
+    }
+  }
+
+  /// Al pasar a principal: los códigos de la Tele 1 de la noche [noche] pasan a ser los
+  /// de esta tele (el de los celulares con la clave de la noche, el del locutor con
+  /// `locutor_` adelante, como los lee la central). Devuelve si había.
+  static Future<bool> usarLosDeLaTele1(String noche, {DateTime? ahora}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final partes = prefs.getString('$_prefijoTele1$noche')?.split('|');
+      if (partes == null || partes.length != 3) return false;
+      final creado = DateTime.tryParse(partes[2]);
+      final cuando = ahora ?? DateTime.now();
+      if (creado == null || !codigoVigente(creado, cuando)) return false;
+      if (!RegExp(r'^\d{4}$').hasMatch(partes[0])) return false;
+      final hora = cuando.toUtc().toIso8601String();
+      await prefs.setString(_clave(noche), '${partes[0]}|$hora');
+      if (RegExp(r'^\d{4}$').hasMatch(partes[1]) && partes[1] != partes[0]) {
+        await prefs.setString(_clave('locutor_$noche'), '${partes[1]}|$hora');
+      }
+      return true;
+    } catch (e) {
+      debugPrint('CodigoCentral.usarLosDeLaTele1: $e');
+      return false;
+    }
+  }
+
   /// Saca uno nuevo para [eventoId], distinto de [anterior]: los celulares que
   /// estaban conectados tienen que volver a escanear.
   static Future<String> cambiar(

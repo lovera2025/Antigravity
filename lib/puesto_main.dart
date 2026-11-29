@@ -6,6 +6,7 @@ import 'features/recepcion/central/cliente_central.dart';
 import 'features/recepcion/central/cliente_locutor.dart';
 import 'features/recepcion/central/pantalla_locutor.dart';
 import 'features/recepcion/central/pantalla_puesto.dart';
+import 'features/recepcion/central/salto_a_la_tele_2.dart';
 
 /// La página del celular de la puerta. No es la web de siempre: la sirve la
 /// notebook central del salón (`CentralPuerta`) por el wifi del router, y anda
@@ -22,9 +23,12 @@ void main() {
   // **El locutor** (28-nov-2026): la misma página, solo para mirar. Se elige antes de
   // crear el cliente de la puerta: si no, este celular se conectaría además como un
   // puesto y se sacaría a sí mismo.
-  if (Uri.base.queryParameters.containsKey('locutor')) {
+  final q = Uri.base.queryParameters;
+  // Vino de la Tele 1, que se apagó (el salto a la Tele 2, 29-nov-2026).
+  final deLaTele1 = q.containsKey(SaltoALaTele2.marcaDelLink);
+  if (q.containsKey('locutor')) {
     final locutor = ClienteLocutor(servidor: Uri.base, guardado: GuardadoEnElNavegador());
-    locutor.iniciar(codigoDelEnlace: Uri.base.queryParameters['locutor']);
+    locutor.iniciar(codigoDelEnlace: q['locutor'], celularDelEnlace: q['id'], deLaTele1: deLaTele1);
     runApp(LocutorApp(cliente: locutor));
     return;
   }
@@ -35,8 +39,11 @@ void main() {
   // `&t=2`: el QR de la Tele 2 (la tele es el tótem, 24-nov-2026) deja este
   // celular con "Tu tele: Tele 2".
   cliente.iniciar(
-    codigoDelEnlace: Uri.base.queryParameters['c'],
-    teleDelEnlace: Uri.base.queryParameters['t'],
+    codigoDelEnlace: q['c'],
+    teleDelEnlace: q['t'],
+    celularDelEnlace: q['id'],
+    nombreDelEnlace: q['p'],
+    deLaTele1: deLaTele1,
   );
   runApp(PuestoApp(cliente: cliente));
 }

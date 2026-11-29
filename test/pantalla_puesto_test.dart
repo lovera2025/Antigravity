@@ -215,6 +215,56 @@ void main() {
       expect(cliente.ingresados, hasLength(1));
     });
 
+    // ── El salto a la Tele 2 (29-nov-2026) ──
+
+    testWidgets('sin la Tele 1: espera a la Tele 2 sin escanear, y lo dice', (tester) async {
+      cliente
+        ..e = EstadoDelPuesto.sinConexion
+        ..esperandoT2 = true
+        ..cortada = DateTime(2026, 12, 5, 0, 30);
+      await abrir(tester);
+      expect(find.byKey(const ValueKey('celular_salto')), findsOneWidget);
+      expect(find.textContaining('Sin la Tele 1 desde las 00:30 · esperando a la Tele 2'), findsOneWidget);
+      expect(find.textContaining('No hace falta escanear'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('la Tele 2 con otro código: ahí sí, escanear su QR', (tester) async {
+      cliente
+        ..e = EstadoDelPuesto.sinConexion
+        ..otroCodigoT2 = true;
+      await abrir(tester);
+      expect(find.textContaining('otro código: escaneá su QR'), findsOneWidget);
+    });
+
+    testWidgets('conectado o recién cortado, nada del salto', (tester) async {
+      cliente.esperandoT2 = true;
+      await abrir(tester);
+      expect(find.byKey(const ValueKey('celular_salto')), findsNothing, reason: 'conectado');
+      cliente
+        ..e = EstadoDelPuesto.sinConexion
+        ..esperandoT2 = false
+        ..cambio();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('celular_salto')), findsNothing, reason: 'un corte corto');
+    });
+
+    testWidgets('llegó desde la Tele 1: "Ahora estás en la Tele 2", que se va al tocarlo o solo', (tester) async {
+      cliente.llegoDeLaTele1 = true;
+      await abrir(tester);
+      expect(find.byKey(const ValueKey('celular_llegada')), findsOneWidget);
+      expect(find.textContaining('Ahora estás en la Tele 2, con tu escuela'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('celular_llegada')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('celular_llegada')), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await abrir(tester);
+      expect(find.byKey(const ValueKey('celular_llegada')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 21));
+      expect(find.byKey(const ValueKey('celular_llegada')), findsNothing, reason: 'se va solo');
+    });
+
     testWidgets('al volver, cuántos se mandaron', (tester) async {
       cliente.mandados = 3;
       await abrir(tester);

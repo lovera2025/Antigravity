@@ -6,6 +6,7 @@
 import 'dart:io';
 
 import 'package:arguello_events/features/recepcion/central/central_puerta.dart';
+import 'package:arguello_events/features/recepcion/central/codigo_central.dart';
 import 'package:arguello_events/features/recepcion/providers/recepcion_provider.dart';
 import 'package:arguello_events/features/recepcion/repositories/invitados_repository.dart';
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
@@ -145,5 +146,23 @@ void main() {
     await container.read(teleSegundaProvider.notifier).soltarParaSerPrincipal();
     expect(puerta.invitados.subidasPorEscuela.keys, [_a]);
     expect(puerta.invitados.subidasPorEscuela[_a], {'de-$_a'});
+  });
+
+  test('el salto (29-nov): guarda los códigos de la Tele 1, muestra el QR del locutor, y al pasar '
+      'a principal quedan como los suyos', () async {
+    await central.cambiarCodigoLocutor('7391');
+    await conectar(_a);
+    await _hasta(() => container.read(teleSegundaProvider)?.codigoLocutor == '7391', 'el código del locutor');
+    expect(container.read(teleSegundaProvider)!.enlaceParaElLocutor, 'http://127.0.0.1:$puerto/?locutor=7391');
+    final noche = CodigoCentral.claveDeLaNoche(DateTime.now());
+    final prefs = await SharedPreferences.getInstance();
+    await _hasta(
+      () => prefs.getKeys().any((k) => k.contains('tele1') && k.endsWith(noche)),
+      'los códigos guardados',
+    );
+    expect(await CodigoCentral.vigente(noche), isNull, reason: 'siendo la Tele 2 no tiene central propia');
+    await container.read(teleSegundaProvider.notifier).soltarParaSerPrincipal();
+    expect(await CodigoCentral.vigente(noche), '4821');
+    expect(await CodigoCentral.vigente('locutor_$noche'), '7391');
   });
 }

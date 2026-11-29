@@ -711,6 +711,9 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
         : segunda?.enlaceParaCelulares;
     final direccion = principal ? central.direccion : segunda?.donde?.texto;
     final codigo = principal ? central.codigo : segunda?.codigo;
+    // El locutor: su QR también en la Tele 2 (29-nov-2026), que lleva a la Tele 1.
+    final enlaceLocutor = principal ? central.enlaceLocutor : segunda?.enlaceParaElLocutor;
+    final codigoLocutor = principal ? central.codigoLocutor : segunda?.codigoLocutor;
     final sinPagina = principal && ref.read(paginaDelCelularProvider) == null;
     // Pasó a principal con la Tele 1 apagada: atiende también la escuela que
     // mostraba aquella, sin tele que la salude. Sus celulares escanean este
@@ -775,18 +778,19 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
             style: _letra(17),
           ),
         ],
-        // El locutor (28-nov-2026): su propio QR, solo para mirar la lista.
-        if (principal && central.enlaceLocutor != null) ...[
+        // El locutor (28-nov-2026): su propio QR, para mirar la lista y chatear con la
+        // recepción. Desde el 29-nov también en la Tele 2.
+        if (enlaceLocutor != null) ...[
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _qr(const ValueKey('tele_qr_locutor'), central.enlaceLocutor!, 120),
+              _qr(const ValueKey('tele_qr_locutor'), enlaceLocutor, 120),
               const SizedBox(width: 18),
               Flexible(
                 child: Text(
-                  'EL LOCUTOR: este QR abre la lista con cómo nombrar a cada uno. Solo mira: '
-                  'no ingresa a nadie. Código ${central.codigoLocutor}.',
+                  'EL LOCUTOR: este QR abre la lista con cómo nombrar a cada uno y el chat '
+                  'con la recepción. No ingresa a nadie. Código $codigoLocutor.',
                   key: const ValueKey('tele_locutor'),
                   style: _letra(16),
                 ),

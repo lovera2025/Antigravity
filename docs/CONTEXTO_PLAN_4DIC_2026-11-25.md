@@ -2,7 +2,56 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO: 28-nov (22:00 a 23:00), la noche simulada con el mouse, en esta PC
+### LO ÚLTIMO: 29-nov, la 6.9.5: el locutor en el chat y el salto solo a la Tele 2 (EN CURSO)
+
+El usuario preguntó "¿podemos publicar?": lo del 4-dic estaba programado y probado, pero antes pidió dos cosas.
+Plan aprobado: `C:\Users\lover\.claude\plans\estamos-hablando-que-todo-memoized-dawn-of-1dc7400e-e6a7-46fe-b863-942a7d469abf.md`
+(etapas A a F). **La versión se llama 6.9.5** (la eligió él). **La 6.9.4 está instalada en las tres PCs** (lo dijo el
+29-nov): antes de "antes de 6.9.5" va la foto "después de 6.9.4". Maqueta aprobada:
+`docs/maqueta_locutor_chat_2026-11-29.html`.
+
+**A y B, hechas (`6f9c581`): el locutor en el chat de la puerta.** Su id en el chat es `idDelLocutorEnElChat(celular)`
+(`locutor:` adelante; lo arman igual la central y su página), se llama `kNombreDelLocutor` y viaja marcado (`PuestoDelChat.locutor`,
+una versión vieja lo ve como un puesto más). La central lo suma a `puestosDelChat` (conectado o no, `_locutoresDelChat`), le reparte
+lo que le toca (`_repartir` y `_mandarPuestos` recorren también `_locutores`), le manda la historia y la lista al entrar, y acepta
+su `chat` armado con la conexión. **Todo lo demás que mande sigue sin hacer nada.** Su página: `ClienteLocutor.chat` (solo con
+`hayChat`), `BotonChat` arriba y `AvisoDelChat` debajo del encabezado; la pastilla se acorta en 360. Roturas:
+`tool/roturas_locutor_chat.txt` (16 de 16; una rompía la compilación y se cambió).
+
+**C, programada (sin commit al escribir esto): el salto solo a la Tele 2.** La regla, sin red: `SaltoALaTele2`
+(`recepcion/central/salto_a_la_tele_2.dart`).
+- La Tele 1 anota la dirección desde la que se conectó la Tele 2 (`_ponerRespaldo`, solo una IPv4) y se la manda a los
+  celulares y al locutor (`{'t':'respaldo','dir'}`), también al que llega después. El mensaje `central` a la Tele 2 lleva
+  `codigoLocutor` (`_textoCentral`), y cambiar el código del locutor se lo vuelve a mandar.
+- La Tele 2 guarda los dos códigos (`CodigoCentral.guardarLosDeLaTele1`, aparte de los suyos) y, en `soltarParaSerPrincipal`,
+  los pone como los suyos (`usarLosDeLaTele1`): su central se prende con esos. Muestra también el QR del locutor
+  (`enlaceParaElLocutor`, que lleva a la Tele 1).
+- La página (`ClienteCentral` y `ClienteLocutor`): con respaldo y más de `SaltoALaTele2.espera` (20 s) sin la Tele 1, prueba
+  una vez la Tele 1 y otra la Tele 2 (puertos 8787 a 8796). En la Tele 2 se conecta con su escuela (`teleDespuesDelSalto`:
+  la 1 pasa a 2, la 2 a 1, "las dos" igual), manda lo pendiente y recién ahí **se recarga desde la Tele 2**
+  (`irAOtraPagina`, `paginaDelCelular`/`paginaDelLocutor`: código, nombre, id y `de_la_tele1` en el link; lo guardado en el
+  navegador es por dirección). Con otro código (una Tele 2 que nunca se enganchó) lo dice y sigue buscando, sin pedir el código.
+- Carteles: `celular_salto` ("Sin la Tele 1 desde las … · esperando a la Tele 2"), `celular_llegada` y `locutor_llegada`
+  ("Ahora estás en la Tele 2"), y la franja del locutor.
+- Pruebas: `test/salto_a_la_tele_2_test.dart` (dos centrales de verdad en puertos distintos), `…_regla_test.dart`,
+  `test/codigos_de_la_tele1_test.dart`, y en `tele_segunda_provider_test`, `pantalla_tele_test` (con `_CanalDeLaTele1`),
+  `pantalla_puesto_test` y `pantalla_locutor_test`. Roturas: `tool/roturas_salto_tele2.txt` (25).
+- **La ventana de prueba de las teles abre la central de la Tele 2 en el 8788** (`tool/tele_prueba.dart`): con el mismo
+  puerto, los celulares "volvían solos" sin probar el salto. En una sola ventana las dos teles comparten las preferencias:
+  ahí no se ve que la Tele 2 adopte los códigos (eso lo prueban `codigos_de_la_tele1_test` y `tele_segunda_provider_test`).
+- No entra: el chat de antes del salto (vivía en la Tele 1) y el locutor sin la página del navegador.
+
+**Ojo, lo que pasó con las roturas (29-nov):** frenar una corrida de `tool/romper_una_regla.sh` lanzada en segundo plano
+**no la frena en Windows**: el bash y su `flutter test` siguen vivos. Se largó otra corrida encima, y las dos se pisaron
+los respaldos: tres archivos quedaron con la rotura puesta (se encontraron con un script que busca, caso por caso, si el
+texto de la rotura sigue en el archivo; ya están bien, y la suite de lo tocado pasó entera). **Antes de volver a correr
+roturas, mirar que no quede ninguna** (`Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match
+'romper_una_regla|flutter_tester' }`) y, si se frena una, matar esos procesos a mano y revisar los archivos.
+
+**Lo que sigue:** D (el sandbox con el mouse y las capturas, con la web del celular recompilada **sin pruebas corriendo**), E
+(la suite, las roturas, una revisión independiente) y F (publicar con él). La lista de F está en el plan.
+
+### ANTES: 28-nov (22:00 a 23:00), la noche simulada con el mouse, en esta PC
 
 El usuario cedió la PC ("probemos de vuelta… como una noche simulada"). Plan:
 `C:\Users\lover\.claude\plans\escucha-probemos-devuelta-te-frolicking-crab-of-ce0aa374-2489-4a78-851f-29d4a8d4ddcd.md`.

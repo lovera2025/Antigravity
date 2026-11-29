@@ -216,4 +216,25 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'nada se sale del encabezado');
     await cerrar(tester, c);
   });
+
+  testWidgets('el salto a la Tele 2: llegó desde la Tele 1, lo dice un rato', (tester) async {
+    central.ponerPuerta(lista());
+    late int puerto;
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      puerto = await central.arrancar(desde: 0, en: InternetAddress.loopbackIPv4);
+    });
+    final c = ClienteLocutor(servidor: Uri.parse('http://127.0.0.1:$puerto/'), guardado: _Navegador());
+    await tester.runAsync(() => c.iniciar(codigoDelEnlace: '7391', deLaTele1: true));
+    await tester.pumpWidget(MaterialApp(home: PantallaLocutor(cliente: c)));
+    await tester.pump();
+    expect(find.byKey(const Key('locutor_llegada')), findsOneWidget);
+    expect(find.text('Ahora estás en la Tele 2: no hace falta escanear.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('locutor_llegada')));
+    await tester.pump();
+    expect(find.byKey(const Key('locutor_llegada')), findsNothing);
+    await cerrar(tester, c);
+  });
 }

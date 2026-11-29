@@ -51,6 +51,18 @@ class ClienteDePrueba extends ClienteCentral {
 
   void cambio() => notifyListeners();
 
+  /// El salto a la Tele 2 (29-nov-2026).
+  bool esperandoT2 = false;
+  bool otroCodigoT2 = false;
+  DateTime? cortada;
+
+  @override
+  bool get esperandoALaTele2 => esperandoT2;
+  @override
+  bool get tele2ConOtroCodigo => otroCodigoT2;
+  @override
+  DateTime? get cortadaDesde => cortada;
+
   @override
   EstadoDelPuesto get estado => e;
   @override

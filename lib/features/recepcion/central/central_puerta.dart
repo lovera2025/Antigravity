@@ -13,6 +13,7 @@ import '../services/lista_del_locutor.dart';
 import '../services/puerta_del_evento.dart';
 import 'pedidos_de_la_puerta.dart';
 import 'resolvedor_de_pedidos.dart';
+import 'salto_a_la_tele_2.dart';
 
 export 'resolvedor_de_pedidos.dart' show PuertaDeEstaPc, ResolvedorDePedidos;
 
@@ -343,6 +344,9 @@ class CentralPuerta {
     }));
     _avisarPuestos(salvo: c);
     c.mandar(_textoDePuestos());
+    final respaldo = _textoRespaldo();
+    if (respaldo != null) c.mandar(respaldo);
+
     ws.listen(
       (m) => _mensajeDelLocutor(c, m),
       onDone: () => _seFueLocutor(c),
@@ -400,6 +404,10 @@ class CentralPuerta {
     _avisarLocutores();
     _locutoresDelChat.clear();
     _avisarPuestos();
+    // La Tele 2 guarda el código del locutor para el salto: el nuevo.
+    for (final t in _teles.values) {
+      t.mandar(_textoCentral());
+    }
   }
 
   /// Las marcas de la escuela de la central (en la notebook, las de la
@@ -904,7 +912,7 @@ class CentralPuerta {
     _codigo = nuevo;
     // La Tele 2 muestra el QR con el código: el nuevo (revisión del 26-nov).
     for (final t in _teles.values) {
-      t.mandar(jsonEncode({'t': 'central', 'codigo': nuevo, 'evento': eventoId, 'escuelas': atiende}));
+      t.mandar(_textoCentral());
     }
     final viejas = _conexiones.toList();
     _conexiones.clear();
@@ -1058,6 +1066,8 @@ class CentralPuerta {
     // Al que llega, siempre (aunque la lista no haya cambiado: vuelve el
     // mismo celular).
     conexion.mandar(_textoDePuestos());
+    final respaldo = _textoRespaldo();
+    if (respaldo != null) conexion.mandar(respaldo);
     // Con la central en una tele: qué teles hay y quién maneja cada una.
     if (esTele) {
       if (tele == kLasDosTeles && conexion.tele != kLasDosTeles) {
@@ -1224,6 +1234,35 @@ class CentralPuerta {
 
   // ── La Tele 2 (24-nov-2026) ───────────────────────────────────────────────
 
+  /// Lo que la Tele 2 sabe de la central: el código de los celulares (para su QR), el
+  /// del locutor (29-nov: para su QR y para el salto) y las escuelas.
+  String _textoCentral() => jsonEncode({
+        't': 'central',
+        'codigo': _codigo,
+        'codigoLocutor': ?_codigoLocutor,
+        'evento': eventoId,
+        'escuelas': atiende,
+      });
+
+  /// **Dónde está la Tele 2** (29-nov-2026, el salto a la Tele 2): la dirección desde la
+  /// que se conectó. Queda aunque la Tele 2 se corte un rato: si la Tele 1 se apaga, los
+  /// celulares y el locutor la buscan ahí ([SaltoALaTele2]).
+  String? get respaldo => _respaldo;
+  String? _respaldo;
+
+  String? _textoRespaldo() =>
+      _respaldo == null ? null : jsonEncode({'t': 'respaldo', 'dir': _respaldo});
+
+  void _ponerRespaldo(String? ip) {
+    final dir = SaltoALaTele2.direccionValida(ip);
+    if (dir == null || dir == _respaldo) return;
+    _respaldo = dir;
+    final texto = _textoRespaldo()!;
+    for (final c in [..._conexiones, ..._locutores]) {
+      c.mandar(texto);
+    }
+  }
+
   /// La Tele 2 se conecta con el número del evento, como las cajas de la barra:
   /// es la misma app, con la misma fiesta bajada en la oficina. Desde el
   /// 25-nov-2026 puede tener otra escuela: la Tele 1 la atiende también.
@@ -1234,6 +1273,7 @@ class CentralPuerta {
       return;
     }
     final datos = pedido.uri.queryParameters;
+    final ipDeLaTele = pedido.connectionInfo?.remoteAddress.address;
     final ws = await WebSocketTransformer.upgrade(pedido);
     final numero = int.tryParse(datos['n'] ?? '');
     final evento = datos['evento'] ?? '';
@@ -1254,12 +1294,9 @@ class CentralPuerta {
     final t = _ConexionTele(ws, numero, evento);
     _teles[numero] = t;
     _deLaTele[numero] = evento;
-    t.mandar(jsonEncode({
-      't': 'central',
-      'codigo': _codigo,
-      'evento': eventoId,
-      'escuelas': atiende,
-    }));
+    t.mandar(_textoCentral());
+    // El salto a la Tele 2 (29-nov): los celulares y el locutor saben dónde está.
+    if (numero == 2) _ponerRespaldo(ipDeLaTele);
     final tiempos = _tiemposDeTele[numero];
     if (tiempos != null) {
       t.mandar(jsonEncode({'t': 'tiempos', 'tiempos': tiempos.toJson()}));

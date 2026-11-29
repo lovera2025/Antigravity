@@ -351,7 +351,7 @@ class _VentanaSumarCelularState extends ConsumerState<VentanaSumarCelular> {
                 children: [
                   Text(
                     'Ve la lista de la noche con cómo nombrar a cada uno, y lo que cambien en '
-                    'CÓMO LO NOMBRAN le llega solo. No puede ingresar a nadie ni cambiar nada.',
+                    'CÓMO LO NOMBRAN le llega solo, y chatea con la recepción. No puede ingresar a nadie ni cambiar nada.',
                     key: const Key('locutor_solo_mira'),
                     style: _letra(size: 13),
                   ),

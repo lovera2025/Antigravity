@@ -340,9 +340,13 @@ Widget _tele(PapelDeLaTele papel, _SalonDePrueba elegido, _SalonDePrueba salonB)
       enAndroid ? PaginaDelCelularEnAndroid.carpeta : carpetaEnBuild('puesto');
   // La central: en el wifi en una tele de verdad (o con `red=si`); en esta PC,
   // solo acá, en el puerto de siempre.
+  // En esta PC la Tele 2, si pasa a principal, abre su central en otro puerto (8788): en
+  // el salón cada tele tiene su dirección, y así se ve el salto a la Tele 2 (29-nov-2026)
+  // de verdad. Con el mismo puerto, los celulares volvían "solos" sin probar nada.
   mundo
     ..escuchaCentral = enAndroid || _red ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4
-    ..puertoCentral = kPuertoCentral;
+    ..puertoCentral =
+        !enAndroid && !_red && papel == PapelDeLaTele.segunda ? kPuertoCentral + 1 : kPuertoCentral;
   if (enAndroid || _red) {
     mundo.leerDirecciones = direccionesDeEstaPc;
   } else {
