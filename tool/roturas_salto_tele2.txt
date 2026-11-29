@@ -79,8 +79,8 @@ test/salto_a_la_tele_2_test.dart
 el celular guarda dónde está la Tele 2
 lib/features/recepcion/central/cliente_central.dart
 test/salto_a_la_tele_2_test.dart
-        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
-
+        if (dir != null && dir != _salto.respaldo) {
+        if (false) {
 ---
 conectado de nuevo, deja de esperar a la Tele 2
 lib/features/recepcion/central/cliente_central.dart
@@ -109,8 +109,8 @@ test/salto_a_la_tele_2_test.dart
 el locutor guarda dónde está la Tele 2
 lib/features/recepcion/central/cliente_locutor.dart
 test/salto_a_la_tele_2_test.dart
-        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
-
+        if (dir != null && dir != _salto.respaldo) {
+        if (false) {
 ---
 la Tele 2 guarda los códigos de la Tele 1
 lib/features/tele/cliente_de_la_tele.dart

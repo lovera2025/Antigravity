@@ -297,6 +297,7 @@ class ClienteLocutor extends ChangeNotifier {
     final d = _destino;
     if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigo == 4001) {
       tele2ConOtroCodigo = true;
+      _salto.tele2Descartada = true;
       codigo = null;
     }
     switch (codigo) {
@@ -360,7 +361,12 @@ class ClienteLocutor extends ChangeNotifier {
         }
       case 'respaldo':
         // Dónde está la Tele 2 (29-nov-2026): si la Tele 1 se apaga, se la busca ahí.
-        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
+        final dir = SaltoALaTele2.direccionValida(json['dir']);
+        if (dir != null && dir != _salto.respaldo) {
+          _salto
+            ..respaldo = dir
+            ..tele2Descartada = false;
+        }
       case 'puestos':
         final lista = json['lista'];
         if (lista is List) {

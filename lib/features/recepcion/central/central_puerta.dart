@@ -851,6 +851,7 @@ class CentralPuerta {
     atender(evento);
     _deLaTele[2] = evento;
     _escuelaSinTele = evento;
+    _tomoDe.add(evento);
     for (final c in _conexiones) {
       if (c.tele == 2) _mandarEscuelaA(c);
     }
@@ -859,14 +860,37 @@ class CentralPuerta {
   }
 
   /// La escuela que esta tele tomó de una Tele 1 que se apagó ([atenderSinTele]),
-  /// mientras ninguna tele la muestre (29-nov-2026).
+  /// mientras ninguna tele la muestre (29-nov-2026): la de los celulares "Sin tele".
   String? _escuelaSinTele;
 
+  /// Las escuelas cuya lista tomó esta tele (29-nov-2026): otra, o la misma que muestra si
+  /// las dos teles tenían la misma escuela.
+  final _tomoDe = <String>{};
+
   /// **Si esta tele tomó la lista de [evento]** de una Tele 1 que se apagó (29-nov-2026).
-  /// Lo contesta por el wifi (`RespondeLaTele1`): la Tele 1 que vuelve lo ve y se pone
-  /// sola como Tele 2, así nunca quedan dos listas.
-  bool tomoLaListaDe(String evento) =>
-      esTele && _escuelaSinTele == evento && !_teles.containsKey(2);
+  /// Lo contesta por el wifi (`RespondeLaTele1`): la Tele 1 que se vuelve a prender lo ve
+  /// antes de abrir su lista y entra como Tele 2, así nunca quedan dos listas.
+  bool tomoLaListaDe(String evento) => esTele && _tomoDe.contains(evento) && !_teles.containsKey(2);
+
+  /// **Esta tele tomó la lista de [evento]** (29-nov-2026). Si es otra escuela la atiende sin
+  /// tele ([atenderSinTele]); si es la misma que muestra (las dos teles con la misma escuela),
+  /// solo lo anota: la Tele 1 que vuelve lo ve igual.
+  void anotarQueTomoLaLista(String evento) {
+    if (!esTele || !conoce(evento)) return;
+    if (evento != eventoId) {
+      atenderSinTele(evento);
+    } else {
+      _tomoDe.add(evento);
+    }
+  }
+
+  /// **La Tele 1 de verdad estaba viva** (se le había cortado el wifi a esta tele, 29-nov-2026):
+  /// esta tele le devuelve la lista. A sus celulares y al locutor les dice dónde está la Tele
+  /// 1 (el mismo aviso que el salto), así se pasan solos cuando esta central se apaga.
+  void devolverLaListaA(String direccion) {
+    _tomoDe.clear();
+    _ponerRespaldo(direccion);
+  }
 
   // ── "La Tele 1 cambió a ESCUELA B · MANTENER · CAMBIAR" ───────────────────
 
@@ -1043,6 +1067,12 @@ class CentralPuerta {
       _conectarLocutor(ws, celular);
       return;
     }
+    // Un celular de la puerta no se hace pasar por el locutor (29-nov-2026): leería su chat.
+    if (celular.startsWith(idDelLocutorEnElChat(''))) {
+      ws.add(jsonEncode({'t': 'nombre'}));
+      await ws.close(4002, 'nombre');
+      return;
+    }
 
     // Si el mismo celular vuelve (se cortó el wifi y se reconectó), la conexión
     // vieja puede seguir colgada un rato: se cierra.
@@ -1064,6 +1094,11 @@ class CentralPuerta {
     );
     // "Las dos" va solo con la misma escuela en las dos teles.
     if (conexion.tele == kLasDosTeles && !_mismaEscuela) conexion.tele = 1;
+    // Esta tele tomó la lista de una Tele 1 con su misma escuela (29-nov-2026): no hay otra
+    // tele, así que el celular que llega con "Tele 2" es de esta (si no, nadie lo saludaba).
+    if (conexion.tele == 2 && _tomoDe.contains(eventoId) && !_teles.containsKey(2) && _deLaTele[2] == null) {
+      conexion.tele = 1;
+    }
     _conexiones.add(conexion);
     _anotarPuesto(conexion, conectado: true, salvo: conexion);
     final escuela = _escuelas[_escuelaDe(conexion)];
@@ -1084,7 +1119,8 @@ class CentralPuerta {
     if (respaldo != null) conexion.mandar(respaldo);
     // Con la central en una tele: qué teles hay y quién maneja cada una.
     if (esTele) {
-      if (tele == kLasDosTeles && conexion.tele != kLasDosTeles) {
+      // La central le cambió la tele: se lo dice ("Las dos" con otra escuela, o la toma).
+      if (tele != null && conexion.tele != null && conexion.tele != tele) {
         conexion.mandar(jsonEncode({'t': 'tu_tele', 'n': conexion.tele}));
       }
       _mandarManejan();
@@ -1303,8 +1339,11 @@ class CentralPuerta {
     final vieja = _teles.remove(numero);
     if (vieja != null) unawaited(vieja.cerrar(4003, 'reemplazada'));
     // Una tele que vuelve como Tele 2 (la Tele 1 que se había apagado, 29-nov): su
-    // escuela ya no está "sin tele".
-    if (numero == 2) _escuelaSinTele = null;
+    // escuela ya no está "sin tele", y la toma terminó.
+    if (numero == 2) {
+      _escuelaSinTele = null;
+      _tomoDe.remove(evento);
+    }
     ws.pingInterval = const Duration(seconds: 5);
     atender(evento);
     final antes = _deLaTele[numero];

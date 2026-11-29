@@ -689,6 +689,7 @@ class ClienteCentral extends ChangeNotifier {
     final d = _destino;
     if (d != null && SaltoALaTele2.esOtraTele(d, servidor) && codigoDeCierre == 4001) {
       _tele2ConOtroCodigo = true;
+      _salto.tele2Descartada = true;
       codigoDeCierre = null;
     }
     switch (codigoDeCierre) {
@@ -760,7 +761,12 @@ class ClienteCentral extends ChangeNotifier {
         _recibirTeles(json);
       case 'respaldo':
         // Dónde está la Tele 2 (29-nov-2026): si la Tele 1 se apaga, se la busca ahí.
-        _salto.respaldo = SaltoALaTele2.direccionValida(json['dir']) ?? _salto.respaldo;
+        final dir = SaltoALaTele2.direccionValida(json['dir']);
+        if (dir != null && dir != _salto.respaldo) {
+          _salto
+            ..respaldo = dir
+            ..tele2Descartada = false;
+        }
       case 'aviso':
         // "Caro pasó la Tele 1 a ESCUELA B" (25-nov-2026).
         final texto = json['texto'];

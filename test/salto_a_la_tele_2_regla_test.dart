@@ -28,13 +28,13 @@ void main() {
     expect(s.esperandoALaTele2(t0.add(const Duration(hours: 1))), isFalse, reason: 'conectado');
   });
 
-  test('pasados 20 s: una vez la Tele 1 y otra la Tele 2, de puerto en puerto', () {
-    final s = SaltoALaTele2(puertos: () => [8787, 8788])
+  test('pasados 20 s: una vez la Tele 1 y otra la Tele 2; el 8787 en cada otra vuelta', () {
+    final s = SaltoALaTele2(puertos: () => [8787, 8788, 8789])
       ..respaldo = '192.168.0.11'
       ..cortadaDesde = t0;
     final luego = t0.add(SaltoALaTele2.espera);
     expect(s.esperandoALaTele2(luego), isTrue);
-    final vueltas = [for (var i = 0; i < 6; i++) s.destino(servidor, luego).toString()];
+    final vueltas = [for (var i = 0; i < 10; i++) s.destino(servidor, luego).toString()];
     expect(vueltas, [
       'http://192.168.0.10:8787/',
       'http://192.168.0.11:8787/',
@@ -42,7 +42,14 @@ void main() {
       'http://192.168.0.11:8788/',
       'http://192.168.0.10:8787/',
       'http://192.168.0.11:8787/',
+      'http://192.168.0.10:8787/',
+      'http://192.168.0.11:8789/',
+      'http://192.168.0.10:8787/',
+      'http://192.168.0.11:8787/',
     ]);
+    // Con otro código en la Tele 2 no se la prueba más: solo la Tele 1.
+    s.tele2Descartada = true;
+    expect({for (var i = 0; i < 4; i++) s.destino(servidor, luego).host}, {'192.168.0.10'});
     expect(SaltoALaTele2.esOtraTele(Uri.parse(vueltas[1]), servidor), isTrue);
     expect(SaltoALaTele2.esOtraTele(Uri.parse(vueltas[0]), servidor), isFalse);
   });

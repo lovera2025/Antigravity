@@ -132,8 +132,13 @@ final direccionesDeEstaPcProvider =
     Provider<Future<List<String>> Function()>((ref) => direccionesDeEstaPc);
 
 /// El código del evento, guardado en esta PC (`CodigoCentral`).
-/// **Cómo busca la Tele 1 a otra tele que tomó la lista de su escuela** (29-nov-2026): la
-/// misma pregunta por el wifi que hace la Tele 2. Las pruebas la reemplazan.
+/// Cuánto mira la Tele 1, al arrancar, si otra tele ya tomó la lista de su escuela
+/// (29-nov-2026). Las pruebas la reemplazan (cero: no mira).
+final esperaParaVerLaOtraTele1Provider = Provider<Duration>((ref) => const Duration(seconds: 6));
+
+/// **Cómo busca una tele a otra por el wifi** (29-nov-2026): la Tele 1 que arranca, a la que
+/// tomó su lista; la que la tomó, a la Tele 1 viva. La misma pregunta que hace la Tele 2. Las
+/// pruebas la reemplazan.
 final buscaLaOtraTele1Provider = Provider<BuscaCentral Function(String eventoId)>(
   (ref) => (eventoId) => BuscaCentral(
     eventoId: eventoId,
@@ -403,8 +408,8 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
   VigiaDeLaRed? _vigia;
   StreamSubscription<void>? _cambiosDeRed;
 
-  /// La Tele 1 busca por el wifi si otra tele ya tomó la lista de su escuela (29-nov-2026).
-  BuscaCentral? _otraTele1;
+  /// La tele que tomó la lista mira por el wifi si la Tele 1 de verdad está viva (29-nov-2026).
+  BuscaCentral? _vigiaDeLaTele1;
 
   /// En la tele, la noche del código ([CodigoCentral.claveDeLaNoche]).
   String? _noche;
@@ -516,6 +521,20 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     }
     final vuelta = ++_vuelta;
     await _soltar();
+
+    // **La Tele 1 que se vuelve a prender** (29-nov-2026): antes de abrir su lista mira por
+    // el wifi si otra tele ya la tomó. Si sí, no la abre: la pantalla la pasa a Tele 2. Solo
+    // al arrancar: una Tele 1 que viene andando no cede nunca (si a la Tele 2 se le cortó el
+    // wifi y tomó la lista, es esa la que devuelve, `tomeLaListaDe`).
+    if (comoTele && prendida == null) {
+      ref.read(otraTeleTomoLaListaProvider.notifier).olvidar();
+      final tomada = await _otraTomoLaLista(eventoId);
+      if (vuelta != _vuelta) return;
+      if (tomada) {
+        ref.read(otraTeleTomoLaListaProvider.notifier).vio();
+        return;
+      }
+    }
 
     // En la tele, un código por noche: cambiar de escuela no obliga a volver
     // a escanear.
@@ -639,16 +658,6 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
         conoce: central.conoce,
         tomoLaListaDe: central.tomoLaListaDe,
       );
-      // La Tele 1 que se volvió a prender (29-nov-2026): si otra tele ya tomó la lista de
-      // esta escuela, la pantalla de la tele pasa esta a Tele 2 (nunca dos listas).
-      ref.read(otraTeleTomoLaListaProvider.notifier).olvidar();
-      final otra = ref.read(buscaLaOtraTele1Provider)(eventoId);
-      _otraTele1 = otra;
-      unawaited(otra.buscar((d) {
-        if (!identical(_otraTele1, otra) || !d.tomoLaLista) return;
-        otra.parar();
-        ref.read(otraTeleTomoLaListaProvider.notifier).vio();
-      }));
       _responde = responde;
       // Android oye la pregunta de la Tele 2 solo con el permiso del
       // multicast prendido (`RedDeLaTele`).
@@ -689,6 +698,44 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
   /// Tele 1 con el control lo hace por [prender]).
   void cambiarEscuelaDeTele(int n, String eventoId, {String? por}) =>
       _central?.cambiarEscuelaDeTele(n, eventoId, por: por);
+
+  /// Antes de abrir la lista: si otra tele la tomó (contesta con `tomo`), en el tiempo de
+  /// [esperaParaVerLaOtraTele1Provider].
+  Future<bool> _otraTomoLaLista(String eventoId) async {
+    final espera = ref.read(esperaParaVerLaOtraTele1Provider);
+    if (espera <= Duration.zero) return false;
+    final busca = ref.read(buscaLaOtraTele1Provider)(eventoId);
+    final vio = Completer<bool>();
+    unawaited(busca.buscar((d) {
+      if (d.tomoLaLista && !vio.isCompleted) vio.complete(true);
+    }));
+    final r = await vio.future.timeout(espera, onTimeout: () => false);
+    busca.parar();
+    return r;
+  }
+
+  /// **Esta tele (la que era la Tele 2) tomó la lista de [escuela]** (29-nov-2026). Desde ahí
+  /// mira por el wifi si la Tele 1 de verdad sigue viva (a esta se le había cortado el wifi:
+  /// la otra nunca se apagó). Si la ve (contesta por esa escuela sin `tomo`), le devuelve la
+  /// lista: les dice a los celulares dónde está y la pantalla pasa esta a Tele 2.
+  void tomeLaListaDe(String escuela) {
+    final central = _central;
+    if (central == null || !central.esTele) return;
+    central.anotarQueTomoLaLista(escuela);
+    state = state._con(atiende: central.atiende);
+    ref.read(laTele1EstaVivaProvider.notifier).olvidar();
+    _vigiaDeLaTele1?.parar();
+    final vigia = ref.read(buscaLaOtraTele1Provider)(escuela);
+    _vigiaDeLaTele1 = vigia;
+    unawaited(vigia.buscar((d) {
+      if (!identical(_vigiaDeLaTele1, vigia) || d.tomoLaLista) return;
+      // Con una tele conectada como Tele 2 ya está todo en una sola lista.
+      if (central.teles.any((t) => t.conectada)) return;
+      vigia.parar();
+      central.devolverLaListaA(d.direccion);
+      ref.read(laTele1EstaVivaProvider.notifier).vio();
+    }));
+  }
 
   /// Que atienda también la escuela [eventoId] (la Tele 2 que pasó a
   /// principal atiende la de la Tele 1 que se apagó).
@@ -772,8 +819,9 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     _cambiosDeRed = null;
     await _vigia?.cerrar();
     _vigia = null;
-    _otraTele1?.parar();
-    _otraTele1 = null;
+    final vigia = _vigiaDeLaTele1;
+    _vigiaDeLaTele1 = null;
+    vigia?.parar();
     final responde = _responde;
     _responde = null;
     if (responde != null) {

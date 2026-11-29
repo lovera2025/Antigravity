@@ -425,4 +425,36 @@ void main() {
     expect(juli.estado, isNot(EstadoDelPuesto.codigoMal), reason: 'su código sigue siendo el de la Tele 1');
     expect(irJuli, isEmpty);
   });
+
+  test('la Tele 2 que tomó la lista ve a la Tele 1 viva y se la devuelve: sus celulares vuelven solos '
+      'a la Tele 1 (29-nov)', () async {
+    // La página del celular ya servida por la Tele 2 (después del salto), con su respaldo.
+    final (central2, p2) = await _prender(base2, escuela: _b, codigo: _codigo, codigoLocutor: _codigoLocutor);
+    tele2 = central2;
+    central2.anotarQueTomoLaLista(_a);
+    final irJuli = <Uri>[];
+    final juli = ClienteCentral(
+      servidor: Uri.parse('http://127.0.0.1:$p2/'),
+      guardado: _Navegador(),
+      ahora: reloj,
+      latido: const Duration(milliseconds: 40),
+      silencioMaximo: const Duration(seconds: 2),
+      pausa: const Duration(milliseconds: 40),
+      puertosDeLaTele2: () => [puerto1],
+      irA: irJuli.add,
+    );
+    clientes.add(juli);
+    await juli.iniciar(codigoDelEnlace: _codigo, teleDelEnlace: '2', nombreDelEnlace: 'Juli');
+    await _hasta(() => juli.eventoId == _a, que: 'en la Tele 2, con su escuela');
+    // La Tele 1 nunca se apagó: la Tele 2 se la devuelve y apaga su central.
+    central2.devolverLaListaA('127.0.0.1');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await central2.cerrar();
+    tele2 = null;
+    await _hasta(() => juli.estado != EstadoDelPuesto.conectado, que: 'el corte');
+    corrida = SaltoALaTele2.espera + const Duration(seconds: 1);
+    await _hasta(() => irJuli.isNotEmpty, que: 'de vuelta a la Tele 1');
+    expect(irJuli.single.port, puerto1);
+    expect(irJuli.single.queryParameters['c'], _codigo);
+  });
 }

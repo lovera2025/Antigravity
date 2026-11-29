@@ -93,6 +93,7 @@ void main() {
       ..._de(tele1, eventos),
       escuchaCentralProvider.overrideWithValue(InternetAddress.loopbackIPv4),
       puertoCentralProvider.overrideWithValue(0),
+      esperaParaVerLaOtraTele1Provider.overrideWithValue(Duration.zero),
       direccionesDeEstaPcProvider.overrideWithValue(() async => ['127.0.0.1']),
       codigoCentralProvider.overrideWithValue((id) async => '4821'),
       codigoLocutorProvider.overrideWithValue((_, _) async => '7391'),

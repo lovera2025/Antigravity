@@ -50,6 +50,8 @@ void main() {
     }
   });
 
+  // Tomar la lista (antes "pasar a principal") lo pide solo si la Tele 2 nunca se conectó a la
+  // Tele 1 esa noche (29-nov-2026): sola, a los 3 minutos, va sin PIN.
   test('salir del modo tele y pasar a principal piden el PIN del jefe', () {
     final pantalla = archivos.entries
         .firstWhere((e) => e.key.endsWith('pantalla_tele.dart'))

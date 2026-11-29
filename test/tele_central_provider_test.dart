@@ -31,12 +31,19 @@ import 'helpers/puerta_en_memoria.dart';
 /// PC.
 /// La búsqueda de otra Tele 1 (29-nov-2026), sin red: la prueba dice qué encuentra.
 class _BuscaDePrueba extends BuscaCentral {
-  _BuscaDePrueba(String eventoId) : super(eventoId: eventoId);
+  _BuscaDePrueba(String eventoId, {this.alBuscarVe}) : super(eventoId: eventoId);
   void Function(DondeEstaLaCentral)? encontrada;
   var parada = false;
 
+  /// Lo que contesta enseguida, si algo.
+  final DondeEstaLaCentral? alBuscarVe;
+
   @override
-  Future<void> buscar(void Function(DondeEstaLaCentral) encontrada) async => this.encontrada = encontrada;
+  Future<void> buscar(void Function(DondeEstaLaCentral) encontrada) async {
+    this.encontrada = encontrada;
+    final ve = alBuscarVe;
+    if (ve != null) encontrada(ve);
+  }
 
   @override
   void parar() => parada = true;
@@ -46,6 +53,9 @@ void main() {
   late PuertaEnMemoria puerta;
   late ProviderContainer container;
   final buscas = <_BuscaDePrueba>[];
+  // Lo que ve por el wifi la Tele 1 al arrancar, y cuánto mira (29-nov-2026).
+  DondeEstaLaCentral? alArrancarVe;
+  var esperaAlArrancar = Duration.zero;
   final pedidos = <String>[];
   final celulares = <CelularDePrueba>[];
   var ahora = DateTime(2026, 11, 25, 22);
@@ -57,6 +67,8 @@ void main() {
     await ModoTeleGuardado.cargar();
     pedidos.clear();
     ahora = DateTime(2026, 11, 25, 22);
+    alArrancarVe = null;
+    esperaAlArrancar = Duration.zero;
     eventos = [
       eventoDePrueba(eventoMasivo, 'masivo'),
       eventoDePrueba(eventoParticular, 'particular'),
@@ -85,10 +97,11 @@ void main() {
       paginaDelCelularProvider.overrideWithValue(null),
       relojDeLaCentralProvider.overrideWithValue(() => ahora),
       buscaLaOtraTele1Provider.overrideWithValue((e) {
-        final b = _BuscaDePrueba(e);
+        final b = _BuscaDePrueba(e, alBuscarVe: alArrancarVe);
         buscas.add(b);
         return b;
       }),
+      esperaParaVerLaOtraTele1Provider.overrideWith((ref) => esperaAlArrancar),
     ]);
   });
 
@@ -245,23 +258,58 @@ void main() {
 
   // ── La Tele 1 que vuelve (29-nov-2026) ──
 
-  test('la Tele 1 busca si otra tele tomó la lista de su escuela; si la ve, la pantalla lo sabe', () async {
+  test('al arrancar, la Tele 1 mira si otra tele tomó su lista: si sí, no abre la suya y pasa a Tele 2',
+      () async {
     buscas.clear();
+    esperaAlArrancar = const Duration(seconds: 2);
+    alArrancarVe = const DondeEstaLaCentral('192.168.0.11', 8787, tomoLaLista: true);
     await central().prender(eventoMasivo, comoTele: true);
-    final b = buscas.single;
-    expect(b.eventoId, eventoMasivo);
-    // Una Tele 1 que contesta por su escuela, sin haberla tomado (otra tele mal puesta): nada.
-    b.encontrada!(const DondeEstaLaCentral('192.168.0.11', 8787));
-    expect(container.read(otraTeleTomoLaListaProvider), isFalse);
-    // Una Tele 2 que tomó la lista de esta escuela: esta tiene que pasar a Tele 2.
-    b.encontrada!(const DondeEstaLaCentral('192.168.0.11', 8787, tomoLaLista: true));
+    expect(estado().prendida, isFalse, reason: 'no abre otra lista');
     expect(container.read(otraTeleTomoLaListaProvider), isTrue);
-    expect(b.parada, isTrue, reason: 'ya no hace falta seguir buscando');
+    expect(buscas.single.eventoId, eventoMasivo);
+    expect(buscas.single.parada, isTrue);
   });
 
-  test('al apagar la central deja de buscar', () async {
+  test('al arrancar, si nadie la tomó (o una Tele 1 mal puesta contesta sin tomarla), abre la suya',
+      () async {
+    buscas.clear();
+    esperaAlArrancar = const Duration(milliseconds: 300);
+    alArrancarVe = const DondeEstaLaCentral('192.168.0.11', 8787);
+    await central().prender(eventoMasivo, comoTele: true);
+    expect(estado().prendida, isTrue);
+    expect(container.read(otraTeleTomoLaListaProvider), isFalse);
+    expect(buscas.single.parada, isTrue, reason: 'mira solo al arrancar');
+  });
+
+  test('una Tele 1 que viene andando no cede: no mira mientras anda', () async {
     buscas.clear();
     await central().prender(eventoMasivo, comoTele: true);
+    expect(buscas, isEmpty, reason: 'sin espera (la de las pruebas) no mira, y andando no busca nada');
+  });
+
+  test('la que tomó la lista ve a la Tele 1 viva y se la devuelve: sus celulares saben dónde está',
+      () async {
+    buscas.clear();
+    await central().prender(eventoParticular, comoTele: true);
+    central().tomeLaListaDe(eventoMasivo);
+    final vigia = buscas.single;
+    expect(vigia.eventoId, eventoMasivo);
+    final juli = await celular('Juli', tele: 2);
+    await juli.espera('puerta');
+    // Su propia respuesta (con `tomo`): nada.
+    vigia.encontrada!(DondeEstaLaCentral('127.0.0.1', estado().puerto!, tomoLaLista: true));
+    expect(container.read(laTele1EstaVivaProvider), isFalse);
+    // La Tele 1 de verdad, viva: le devuelve la lista.
+    vigia.encontrada!(const DondeEstaLaCentral('192.168.0.10', 8787));
+    expect(container.read(laTele1EstaVivaProvider), isTrue);
+    expect((await juli.espera('respaldo'))['dir'], '192.168.0.10');
+    expect(vigia.parada, isTrue);
+  });
+
+  test('al apagar la central deja de mirar a la Tele 1', () async {
+    buscas.clear();
+    await central().prender(eventoParticular, comoTele: true);
+    central().tomeLaListaDe(eventoMasivo);
     await central().apagar();
     expect(buscas.single.parada, isTrue);
   });

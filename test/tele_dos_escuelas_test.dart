@@ -458,6 +458,40 @@ void main() {
       expect(central.tomoLaListaDe(_b), isFalse);
     });
 
+    test('con la misma escuela en las dos teles: queda anotado que tomó la lista, y el celular que '
+        'llega con "Tele 2" es de esta (29-nov)', () async {
+      central.anotarQueTomoLaLista(_a);
+      expect(central.tomoLaListaDe(_a), isTrue);
+      final juli = await celular('Juli', tele: 2);
+      expect((await juli.espera('tu_tele'))['n'], 1);
+      expect((await juli.espera('puerta'))['evento'], _a);
+      // Una escuela que no conoce, no.
+      central.anotarQueTomoLaLista('e0000000-0000-4000-8000-0000000000ff');
+      expect(central.tomoLaListaDe('e0000000-0000-4000-8000-0000000000ff'), isFalse);
+    });
+
+    test('sin haber tomado nada, el celular con "Tele 2" sigue con la Tele 2', () async {
+      final caro = await celular('Caro', tele: 2);
+      await caro.espera('puerta');
+      expect(caro.tiposLlegados, isNot(contains('tu_tele')));
+    });
+
+    test('un celular de la puerta no entra con el id del locutor (leería su chat)', () async {
+      final c = await CelularDePrueba.conectar(puerto, codigo: _codigo, id: 'locutor:loc-1', nombre: 'Juli');
+      abiertos.add(c);
+      expect(await c.cerro(), 4002);
+    });
+
+    test('al devolver la lista, sus celulares saben dónde está la Tele 1 y deja de decir que la tomó',
+        () async {
+      central.atenderSinTele(_b);
+      final caro = await celular('Caro', tele: 2);
+      await caro.espera('puerta');
+      central.devolverLaListaA('192.168.0.10');
+      expect((await caro.espera('respaldo'))['dir'], '192.168.0.10');
+      expect(central.tomoLaListaDe(_b), isFalse);
+    });
+
     test('por el wifi de verdad (en esta PC): la Tele 1 que busca su escuela ve que otra la tomó',
         () async {
       central.atenderSinTele(_b);

@@ -92,6 +92,20 @@ void main() {
       expect(suya.nombre, 'Locutor');
     });
 
+    test('el id del locutor (con "locutor:" adelante de un id de 64) no se corta', () {
+      final largo = idDelLocutorEnElChat('x' * 64);
+      final m = MensajeDePuesto.fromJson({
+        'id': 'm1',
+        'de': largo,
+        'deNombre': 'Locutor',
+        'para': largo,
+        'texto': 'hola',
+        'hora': DateTime(2026, 12, 4).toIso8601String(),
+      })!;
+      expect(m.de, largo);
+      expect(m.para, largo);
+    });
+
     test('lo que manda va a la central y queda en su conversación', () {
       final m = chat.mandar('  ¿la 12 llegó?  ', kPuestoDeLaPc)!;
       expect(mandados.single.texto, '¿la 12 llegó?');

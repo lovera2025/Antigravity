@@ -33,6 +33,10 @@ class SaltoALaTele2 {
   /// Desde cuándo no hay conexión, o null si está conectado.
   DateTime? cortadaDesde;
 
+  /// La Tele 2 contestó con otro código (nunca se enganchó a la Tele 1): no se la prueba
+  /// más (cada intento contaba como un código equivocado y la central frenaba al celular).
+  bool tele2Descartada = false;
+
   var _vuelta = 0;
 
   /// Si [dir] sirve como dirección de la Tele 2: una IPv4 del wifi del salón. La
@@ -61,14 +65,21 @@ class SaltoALaTele2 {
   /// página) o, esperando a la Tele 2, una vez cada una.
   Uri destino(Uri servidor, DateTime ahora) {
     final r = respaldo;
-    if (r == null || !esperandoALaTele2(ahora)) {
+    if (r == null || tele2Descartada || !esperandoALaTele2(ahora)) {
       _vuelta = 0;
       return servidor;
     }
     final v = _vuelta++;
     if (v.isEven) return servidor;
+    // El primero (8787, donde abre casi siempre una tele) en cada otra vuelta; los demás, de a
+    // uno en las que quedan.
     final puertos = _puertos();
-    final puerto = puertos.isEmpty ? servidor.port : puertos[(v ~/ 2) % puertos.length];
+    final k = v ~/ 2;
+    final puerto = puertos.isEmpty
+        ? servidor.port
+        : (k.isEven || puertos.length == 1)
+            ? puertos.first
+            : puertos[1 + (k ~/ 2) % (puertos.length - 1)];
     return Uri(scheme: servidor.scheme, host: r, port: puerto, path: '/');
   }
 

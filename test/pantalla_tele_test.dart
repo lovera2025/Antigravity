@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/features/recepcion/central/central_provider.dart';
+import 'package:arguello_events/features/recepcion/central/codigo_central.dart';
 import 'package:arguello_events/features/tele/calidad_de_la_tele.dart';
 import 'package:arguello_events/features/tele/giro_de_la_tele.dart';
 import 'package:arguello_events/features/tele/modo_tele.dart';
@@ -636,6 +637,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(modo.puestos.last?.papel, PapelDeLaTele.principal, reason: 'a los 3 minutos, sola');
     expect(find.text('PIN del jefe'), findsNothing);
+    expect(find.text('SUMAR UN CELULAR'), findsNothing, reason: 'sola no abre nada encima del tótem');
+    final guardada = await TomaGuardada.leer();
+    expect(guardada?.escuela, eventoMasivo, reason: 'si se reinicia esa noche, la vuelve a tomar');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
@@ -648,6 +652,45 @@ void main() {
     expect(modo.puestos.last?.papel, PapelDeLaTele.segunda);
     expect(find.textContaining('esta pasó a ser la Tele 2'), findsOneWidget);
     expect(contenedor.read(otraTeleTomoLaListaProvider), isFalse);
+  });
+
+  testWidgets('la que tomó la lista ve a la Tele 1 viva: se la devuelve y vuelve a ser la Tele 2 (29-nov)',
+      (tester) async {
+    await abrir(tester);
+    final contenedor = ProviderScope.containerOf(tester.element(find.byType(PantallaTele)));
+    contenedor.read(laTele1EstaVivaProvider.notifier).vio();
+    await tester.pump(const Duration(seconds: 3));
+    expect(modo.puestos.last?.papel, PapelDeLaTele.segunda);
+    expect(find.textContaining('le devolvió la lista'), findsOneWidget);
+  });
+
+  testWidgets('la noche siguiente, la tele que había tomado la lista vuelve a ser la Tele 2 (29-nov)',
+      (tester) async {
+    await abrir(tester, preferencias: {TomaGuardada.clave: 'tele-2026-12-04|$eventoMasivo'});
+    await tester.pump(const Duration(seconds: 1));
+    expect(modo.puestos.last?.papel, PapelDeLaTele.segunda);
+    expect(await TomaGuardada.leer(), isNull);
+  });
+
+  testWidgets('la misma noche, reiniciada, sigue de principal y vuelve a tomar la escuela (29-nov)',
+      (tester) async {
+    final noche = CodigoCentral.claveDeLaNoche(_hoy);
+    await abrir(tester, preferencias: {TomaGuardada.clave: '$noche|$eventoMasivo'});
+    await tester.pump(const Duration(seconds: 1));
+    expect(modo.puestos, isEmpty, reason: 'sigue como estaba');
+    expect((await TomaGuardada.leer())?.escuela, eventoMasivo);
+  });
+
+  testWidgets('tomar la lista a mano pide el PIN si la Tele 2 nunca encontró a la Tele 1 (29-nov)',
+      (tester) async {
+    await abrir(tester, papel: PapelDeLaTele.segunda);
+    await tecla(tester, LogicalKeyboardKey.select);
+    await tester.ensureVisible(find.byKey(const ValueKey('tele_pasar_a_principal')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('tele_pasar_a_principal')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('PIN del jefe'), findsOneWidget);
+    expect(modo.puestos, isEmpty);
   });
 
   testWidgets('sin fiesta que venga, lo dice', (tester) async {

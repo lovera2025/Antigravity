@@ -71,8 +71,9 @@ class MensajeDePuesto {
       return t.length > largo ? t.substring(0, largo) : t;
     }
 
-    final id = texto('id', 64);
-    final de = texto('de', 64);
+    // 80: el id del locutor lleva `locutor:` adelante del de su celular (29-nov-2026).
+    final id = texto('id', 80);
+    final de = texto('de', 80);
     final deNombre = texto('deNombre', 40);
     final cuerpo = texto('texto', kLargoDelMensaje);
     final hora = DateTime.tryParse('${json['hora'] ?? ''}');
@@ -83,7 +84,7 @@ class MensajeDePuesto {
       id: id,
       de: de,
       deNombre: deNombre,
-      para: texto('para', 64),
+      para: texto('para', 80),
       texto: cuerpo,
       hora: hora ?? DateTime.now(),
     );

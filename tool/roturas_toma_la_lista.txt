@@ -43,7 +43,7 @@ test/tele_dos_escuelas_test.dart
 una Tele 2 que vuelve con esa escuela la saca de "sin tele"
 lib/features/recepcion/central/central_puerta.dart
 test/tele_dos_escuelas_test.dart
-    if (numero == 2) _escuelaSinTele = null;
+      _tomoDe.remove(evento);
 
 ---
 los celulares saben que su escuela quedó sin tele
@@ -64,17 +64,107 @@ test/tele_dos_escuelas_test.dart
                 tomoLaLista: json['tomo'] == true,
 
 ---
-la Tele 1 solo cede si la otra tomó su lista
+la Tele 1 solo cede, al arrancar, si la otra tomó su lista
 lib/features/recepcion/central/central_provider.dart
 test/tele_central_provider_test.dart
-        if (!identical(_otraTele1, otra) || !d.tomoLaLista) return;
-        if (!identical(_otraTele1, otra)) return;
+      if (d.tomoLaLista && !vio.isCompleted) vio.complete(true);
+      if (!vio.isCompleted) vio.complete(true);
 ---
-al apagar la central deja de buscar a la otra Tele 1
+la Tele 1 mira al arrancar si otra tomó su lista
 lib/features/recepcion/central/central_provider.dart
 test/tele_central_provider_test.dart
-    _otraTele1?.parar();
+    if (comoTele && prendida == null) {
+    if (false) {
+---
+al apagar la central deja de mirar a la Tele 1
+lib/features/recepcion/central/central_provider.dart
+test/tele_central_provider_test.dart
+    vigia?.parar();
 
+---
+la que tomó la lista solo cede a una Tele 1 viva (no a su propia respuesta)
+lib/features/recepcion/central/central_provider.dart
+test/tele_central_provider_test.dart
+      if (!identical(_vigiaDeLaTele1, vigia) || d.tomoLaLista) return;
+      if (!identical(_vigiaDeLaTele1, vigia)) return;
+---
+al devolver la lista, los celulares saben dónde está la Tele 1
+lib/features/recepcion/central/central_provider.dart
+test/tele_central_provider_test.dart
+      central.devolverLaListaA(d.direccion);
+
+---
+con la misma escuela queda anotado que tomó la lista
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+      _tomoDe.add(evento);
+
+---
+con la misma escuela, el celular de "Tele 2" es de esta
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    if (conexion.tele == 2 && _tomoDe.contains(eventoId) && !_teles.containsKey(2) && _deLaTele[2] == null) {
+    if (false) {
+---
+un celular de la puerta no entra con el id del locutor
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    if (celular.startsWith(idDelLocutorEnElChat(''))) {
+    if (false) {
+---
+al devolver la lista deja de decir que la tomó
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    _tomoDe.clear();
+
+---
+la toma queda guardada para esa noche
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+      await TomaGuardada.anotar(CodigoCentral.claveDeLaNoche(widget.ahora()), escuela);
+
+---
+la noche siguiente vuelve a ser la Tele 2
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    if (t.noche != CodigoCentral.claveDeLaNoche(widget.ahora())) {
+    if (false) {
+---
+sola no abre nada encima del tótem
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+      unawaited(_pasarAPrincipal(modo, mostrarCelulares: false).whenComplete(() => _tomando = false));
+      unawaited(_pasarAPrincipal(modo).whenComplete(() => _tomando = false));
+---
+a mano pide el PIN si nunca encontró a la Tele 1
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+              alElegir: () => _pasarAPrincipal(modo, conPin: segunda?.codigo == null),
+              alElegir: () => _pasarAPrincipal(modo),
+---
+la que tomó la lista y ve a la Tele 1 viva vuelve a ser la Tele 2
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+      if (vio) unawaited(_devolverLaLista());
+
+---
+el celular prueba el 8787 de la Tele 2 en cada otra vuelta
+lib/features/recepcion/central/salto_a_la_tele_2.dart
+test/salto_a_la_tele_2_regla_test.dart
+            ? puertos.first
+            ? puertos.last
+---
+con otro código en la Tele 2 no se la prueba más
+lib/features/recepcion/central/salto_a_la_tele_2.dart
+test/salto_a_la_tele_2_regla_test.dart
+    if (r == null || tele2Descartada || !esperandoALaTele2(ahora)) {
+    if (r == null || !esperandoALaTele2(ahora)) {
+---
+el id del locutor en el chat no se corta
+lib/features/recepcion/chat/mensaje_de_puesto.dart
+test/chat_de_la_noche_test.dart
+    final de = texto('de', 80);
+    final de = texto('de', 64);
 ---
 el celular dice Sin tele
 lib/features/recepcion/central/pantalla_puesto.dart
