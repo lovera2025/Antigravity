@@ -183,17 +183,25 @@ void main() {
   Future<void> aLaLista(WidgetTester tester) => tocar(tester, 'vender_cambiar_familia');
 
   /// ENTREGAR de [parte], quién retira y CONFIRMAR, en la tarjeta de VENDER.
-  /// **Sin números** desde el 30-nov-2026: lo sin cargo no lleva talonario.
+  /// [numero]: el primero de las generales, si vienen numeradas.
   Future<void> entregarParte(
     WidgetTester tester,
     ParteEntrega parte, {
     String quien = 'Madre',
     required String nombre,
+    String? numero,
   }) async {
     await tocar(tester, 'vender_entregar_${parte.clave}');
     final formulario = find.byKey(Key('vender_formulario_${parte.clave}'));
     Finder adentro(Finder f) => find.descendant(of: formulario, matching: f);
-    expect(adentro(find.text('Vienen con número')), findsNothing);
+    if (numero != null) {
+      await tester.ensureVisible(adentro(find.text('Vienen con número')));
+      await tester.pump();
+      await tester.tap(adentro(find.text('Vienen con número')));
+      await asentar(tester);
+      await tester.enterText(adentro(find.widgetWithText(TextField, 'Del')), numero);
+      await asentar(tester);
+    }
     await tester.ensureVisible(adentro(find.text(quien)));
     await tester.pump();
     await tester.tap(adentro(find.text(quien)));
@@ -715,11 +723,11 @@ void main() {
       expect(enElJefe('Pulseras ✓ Madre MARTA ACOSTA'), findsOneWidget);
       expect(enElJefe('Pulseras VIP: 17 (entregadas 4)'), findsOneWidget);
 
-      // Otro día llegaron las generales: sin talonario (30-nov-2026).
-      await entregarParte(tester, ParteEntrega.generales, nombre: 'Marta Acosta');
+      // Otro día llegaron las generales, numeradas: del 5001 al 5005.
+      await entregarParte(tester, ParteEntrega.generales, nombre: 'Marta Acosta', numero: '5001');
       final estado = lados.entrega.estadoDe(_acosta);
       expect(estado.todoEntregado, isTrue);
-      expect(estado.generales.tramos, isEmpty);
+      expect(estado.generales.tramos, const [TramoTalonario(5001, 5005)]);
       expect(find.byKey(const Key('vender_todo_entregado')), findsOneWidget);
       expect(chip(tester, 'vender_familia_estado'), '✓ Retiró');
       expect(lados.entrega.entregas.filas[_acosta]?.entregado, isTrue,

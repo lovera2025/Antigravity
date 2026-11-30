@@ -2,6 +2,37 @@
 
 ## Para retomar en otro chat
 
+### EMPEZAR POR ACÁ (30-nov, ~12:45): la 6.9.8 ya está instalada en la Técnica, y lo que quedó abierto
+
+**La lista con nombres está en `build/generales_tecnica_30nov.md` (fuera de git: el repositorio es público).**
+
+1. **La 6.9.8 sacó el tilde "Vienen con número" de ENTREGAR, y en la Técnica las generales se numeraban.** El usuario
+   (30-nov): "claro, el tema es que ya entregó… y quiero que no cause problema"; aceptó que vuelva **como 6.9.9**.
+   - **Programado, SIN PROBAR, en el commit de esta nota:** `formulario_entrega_parte.dart`,
+     `test/entrega_entradas_dialog_test.dart` y `test/retiro_entradas_screen_test.dart` iguales a `cc35315` (la 6.9.7);
+     en `test/vender_entradas_pantalla_test.dart`, `test/venta_entradas_prueba_test.dart` y
+     `tool/venta_entradas_muestra_test.dart`, lo de la entrega con números como en `cc35315` y lo de los talonarios como en
+     la 6.9.8. Los comentarios de `numeros_de_entradas.dart` ya lo dicen. **CLAUDE.md todavía dice "ENTREGAR ya no pide
+     números" en el bloque de la 6.9.8: corregirlo con la 6.9.9.**
+   - Falta: las pruebas de la entrega y de VENDER (se cortaron a pedido), la suite entera, la versión `6.9.9+84`, el
+     armado (Windows, las dos páginas, ISCC, los dos APK), el tag, el release, la web. Sin SQL.
+2. **Los números de las generales de la Técnica de hoy** (la lista, en `build/`): la que entregaba **empezó en el 100**,
+   así que lo anotado en ENTREGAR quedó corrido 100 (el 6 es el 106, el 76 es el 176); desde las 10:48, con la 6.9.8,
+   quedaron sin número. Con el corrimiento, las 143 generales van del 101 al 243 (lo que no se anotó, calculado por el
+   orden de las horas: la primera del 101 al 105; una del medio, los 6 sueltos, 136-140 y 147). **No cierra del todo**:
+   el papel dice que el próximo es el **249** y la cuenta da 244: faltan 5. **Nada está corregido ni cargado.** El
+   usuario no eligió todavía si lo corrijo yo en la nube (solo el campo de los números de esas entregas, con la lista a la
+   vista y su OK) o lo carga ella (con la 6.9.8 no puede; desde la pantalla, el jefe anula y vuelve a entregar).
+3. **Las adicionales de la Técnica** (talonario de la entrada bonificada): tres que se vendieron en papel no están cargadas
+   como venta (del 1 al 12); dos ventas de familia sí (del 13 al 28). Falta saber si esas tres pagaron y si el talonario
+   sigue del 12 al 13. Con la 6.9.8 se cargan desde VENDER → la familia → A PAGAR, con el número de la bonificada.
+4. **Pedido del usuario para el cierre de caja de entradas** (plan y maqueta antes de programar): en el cierre, separar
+   las adicionales (bonificadas, con descuento) de lo vendido afuera (anticipadas); y que **cada sesión muestre lo vendido
+   ese día y la siguiente arranque limpia, como el cierre de caja de cobros**. En la Técnica hay cajas de entradas del
+   26-nov y del 27-nov que siguen abiertas, además de la de hoy.
+5. Lo de la 6.9.8 que sigue: la foto de la mora "después de 6.9.8" (contra `97469a37…`) con las PCs abiertas, y volver a
+   correr la sección 3 del SQL de `lugares_vistos` cuando todos los equipos tengan la versión (con su OK).
+
 ### LO ÚLTIMO (30-nov, 10:35): LA 6.9.8 ESTÁ PUBLICADA — los dos talonarios y "lo sacado después del sorteo"
 
 **Publicada el 30-nov a las ~10:35** (él: "cuando termine publica por favor"; el SQL y la foto, con su OK en el momento).

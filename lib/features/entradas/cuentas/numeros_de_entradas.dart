@@ -139,10 +139,12 @@ enum TalonarioDeEntradas {
 /// antes y los papeles. **Un número de un talonario no frena el otro**: que no
 /// vuelva una cuenta que los junte.
 ///
-/// **Las pulseras VIP y las generales sin cargo de la mesa principal no llevan
-/// talonario** (30-nov): ENTREGAR ya no pide números. Lo que se entregó antes
-/// con números se sigue mirando consigo mismo ([ocupadosDeLaEntrega],
-/// [repetidosDeLaEntrega]) y no frena lo vendido.
+/// **Las generales sin cargo de la mesa principal no comparten talonario con
+/// lo vendido**: ENTREGAR deja anotar sus números si vienen numeradas ("Vienen
+/// con número", opcional; en la Técnica se usó), y se miran solo consigo mismos
+/// ([ocupadosDeLaEntrega], [repetidosDeLaEntrega]). No frenan lo vendido ni lo
+/// vendido las frena. (La 6.9.8 había sacado el tilde; la 6.9.9 lo volvió a
+/// poner, pedido del usuario el 30-nov.)
 ///
 /// **Las entradas para rendir son del talonario de las anticipadas** (21-nov):
 /// los números de un bloque que alguien se llevó para vender por su cuenta
@@ -389,9 +391,8 @@ class NumerosDeEntradas {
   /// `RetiroEntradas.tramosDeOtros` sin el alumno que se está entregando.
   ///
   /// **Es el `deOtros` de la entrega**: no mira lo vendido (las anticipadas y
-  /// la entrada bonificada). Desde el 30-nov-2026 ENTREGAR no pide números: lo
-  /// único que queda acá es lo que se entregó antes con número. Devuelve una
-  /// copia, sin los nombres que no tienen números.
+  /// la entrada bonificada). Devuelve una copia, sin los nombres que no tienen
+  /// números.
   static Map<String, List<TramoTalonario>> ocupadosDeLaEntrega(
     Map<String, List<TramoTalonario>> entregados,
   ) =>

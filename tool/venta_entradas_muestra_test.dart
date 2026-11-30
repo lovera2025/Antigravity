@@ -1275,14 +1275,22 @@ void main() {
   }, sorteoEl: NocheDeLaVenta.sorteoEl);
 
   /// En la tarjeta: ENTREGAR de [parte], quién retira y la planilla, sin
-  /// confirmar. Sin números: lo sin cargo no lleva talonario (30-nov-2026).
-  Future<void> llenarParte(WidgetTester tester, ParteEntrega parte) async {
+  /// confirmar. [numero]: las generales vienen numeradas desde ese.
+  Future<void> llenarParte(WidgetTester tester, ParteEntrega parte, {String? numero}) async {
     await tester.ensureVisible(find.byKey(Key('vender_entregar_${parte.clave}')));
     await tester.pumpAndSettle();
     await tocar(tester, 'vender_entregar_${parte.clave}');
     await tester.pumpAndSettle();
     final formulario = find.byKey(Key('vender_formulario_${parte.clave}'));
     Finder adentro(Finder f) => find.descendant(of: formulario, matching: f);
+    if (numero != null) {
+      await tester.ensureVisible(adentro(find.text('Vienen con número')));
+      await tester.pumpAndSettle();
+      await tester.tap(adentro(find.text('Vienen con número')));
+      await tester.pumpAndSettle();
+      await tester.enterText(adentro(find.widgetWithText(TextField, 'Del')), numero);
+      await tester.pump();
+    }
     await tester.ensureVisible(adentro(find.text('Madre')));
     await tester.pumpAndSettle();
     await tester.tap(adentro(find.text('Madre')));
@@ -1401,7 +1409,10 @@ void main() {
     }
   }
 
-  for (final parte in [ParteEntrega.pulseras, ParteEntrega.generales]) {
+  for (final (parte, numero) in [
+    (ParteEntrega.pulseras, null),
+    (ParteEntrega.generales, '5001'),
+  ]) {
     for (final (sufijo, tamano) in [
       ('', const Size(1100, 1500)),
       ('_celular', const Size(390, 2600)),
@@ -1415,7 +1426,7 @@ void main() {
           pantalla: VenderEntradasScreen(evento: fiestaDeLaEntrega),
         );
         await elegir(tester, NocheDeLaVenta.acosta);
-        await llenarParte(tester, parte);
+        await llenarParte(tester, parte, numero: numero);
         await alPrincipio(tester);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'nada se desborda');
@@ -1439,7 +1450,7 @@ void main() {
       await elegir(tester, NocheDeLaVenta.acosta);
       await llenarParte(tester, ParteEntrega.pulseras);
       await confirmarParte(tester, ParteEntrega.pulseras);
-      await llenarParte(tester, ParteEntrega.generales);
+      await llenarParte(tester, ParteEntrega.generales, numero: '5001');
       await confirmarParte(tester, ParteEntrega.generales);
       expect(e.estadoDe(NocheDeLaVenta.acosta).todoEntregado, isTrue);
       // El aviso verde se va: queda lo que se ve en la tarjeta.

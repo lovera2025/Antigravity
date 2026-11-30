@@ -312,20 +312,25 @@ Future<void> _confirmarElCobro(WidgetTester tester) async {
 }
 
 /// En la tarjeta: ENTREGAR de [parte], quién retira y CONFIRMAR, por el
-/// formulario de la entrega (el mismo de ENTRADAS de la fiesta). **Sin
-/// números** desde el 30-nov-2026: lo sin cargo no lleva talonario.
+/// formulario de la entrega (el mismo de ENTRADAS de la fiesta). [numero]: el
+/// primero de las generales, si vienen numeradas.
 Future<void> _entregarParte(
   WidgetTester tester,
   ParteEntrega parte, {
   String quien = 'Padre',
   String nombre = 'Hugo López',
+  String? numero,
 }) async {
   await _tocar(tester, 'vender_entregar_${parte.clave}');
   await tester.pumpAndSettle();
   final formulario = find.byKey(Key('vender_formulario_${parte.clave}'));
   Finder adentro(Finder f) => find.descendant(of: formulario, matching: f);
-  expect(adentro(find.text('Vienen con número')), findsNothing);
-  expect(adentro(find.widgetWithText(TextField, 'Del')), findsNothing);
+  if (numero != null) {
+    await tester.ensureVisible(adentro(find.text('Vienen con número')));
+    await tester.tap(adentro(find.text('Vienen con número')));
+    await tester.pump();
+    await tester.enterText(adentro(find.widgetWithText(TextField, 'Del')), numero);
+  }
   await tester.ensureVisible(adentro(find.text(quien)));
   await tester.tap(adentro(find.text(quien)));
   await tester.enterText(
@@ -662,7 +667,7 @@ void main() {
   });
 
   group('GRATIS: entregar en dos partes', () {
-    testWidgets('las pulseras un día y las generales otro', (tester) async {
+    testWidgets('las pulseras un día y las generales otro, con números', (tester) async {
       final m = await _montar(tester);
       await _elegir(tester, _lopez);
       expect(_texto(tester, 'vender_gratis_titulo'), 'GRATIS · SE ENTREGA');
@@ -685,10 +690,10 @@ void main() {
         '(entregadas 7)',
       );
 
-      await _entregarParte(tester, ParteEntrega.generales);
+      await _entregarParte(tester, ParteEntrega.generales, numero: '5001');
       final e = m.e.estadoDe(_lopez);
       expect(e.todoEntregado, isTrue);
-      expect(e.generales.tramos, isEmpty);
+      expect(e.generales.tramos, const [TramoTalonario(5001, 5007)]);
       expect(find.byKey(const Key('vender_todo_entregado')), findsOneWidget);
       expect(_chip(tester, 'vender_familia_estado'), '✓ Retiró');
       expect(m.e.filasEscritas, 1, reason: 'con las dos partes, la fila completa');
@@ -707,9 +712,20 @@ void main() {
       expect(_chip(tester, 'vender_familia_estado'), 'Pagó todo · ✓ generales');
     });
 
-    // Desde el 30-nov-2026 lo sin cargo no lleva talonario: lo entregado antes
-    // con números o lo vendido no frena la entrega.
-    testWidgets('las generales se entregan aunque haya números vendidos o entregados de antes',
+    testWidgets('un número de las generales ya dado a otra familia no se repite',
+        (tester) async {
+      final m = await _montar(tester);
+      await _elegir(tester, _lopez);
+      // GÓMEZ, ANA se llevó del 1001 al 1007.
+      await _entregarParte(tester, ParteEntrega.generales, numero: '1005');
+      expect(find.textContaining('ya se le dio a GÓMEZ, ANA'), findsOneWidget);
+      expect(m.e.estadoDe(_lopez).generales.entregada, isFalse);
+    });
+
+    // Roturas a propósito del 20-nov-2026: si GRATIS miraba también lo vendido,
+    // ningún test de VENDER fallaba (sí el de la entrega de ENTRADAS de la
+    // fiesta). Las generales de los alumnos y las anticipadas son dos talonarios.
+    testWidgets('las generales pueden llevar un número ya vendido: es otro talonario',
         (tester) async {
       final m = await _montar(
         tester,
@@ -728,11 +744,11 @@ void main() {
         },
       );
       await _elegir(tester, _lopez);
-      await _entregarParte(tester, ParteEntrega.generales);
+      await _entregarParte(tester, ParteEntrega.generales, numero: '5001');
       expect(find.textContaining('ya se'), findsNothing);
       final e = m.e.estadoDe(_lopez);
       expect(e.generales.entregada, isTrue);
-      expect(e.generales.tramos, isEmpty);
+      expect(e.generales.tramos, const [TramoTalonario(5001, 5007)]);
     });
 
     testWidgets('sin internet pregunta antes; con CANCELAR no guarda nada', (tester) async {

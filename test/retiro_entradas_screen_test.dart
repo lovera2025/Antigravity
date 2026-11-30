@@ -57,12 +57,15 @@ Future<void> _entregarParte(
   ParteEntrega parte, {
   String quien = 'Padre',
   String nombre = 'Hugo López',
+  String? numero,
 }) async {
   await tester.tap(find.byKey(Key('entrega_entregar_${parte.clave}')));
   await _pasar(tester);
-  // Sin talonario (30-nov-2026): la entrega no pide números.
-  expect(find.text('Vienen con número'), findsNothing);
-  expect(find.widgetWithText(TextField, 'Del'), findsNothing);
+  if (numero != null) {
+    await tester.tap(find.text('Vienen con número'));
+    await tester.pump();
+    await tester.enterText(find.widgetWithText(TextField, 'Del'), numero);
+  }
   await tester.tap(find.text(quien));
   await tester.enterText(
     find.widgetWithText(TextField, 'Nombre y apellido de quien retira'),
@@ -818,21 +821,65 @@ void main() {
       expect(find.byType(VenderEntradasScreen), findsNothing);
     });
 
-    // Desde el 30-nov-2026 (regla del usuario) las pulseras VIP y las generales
-    // sin cargo de la mesa principal no llevan talonario: la entrega no pide
-    // números, y lo entregado antes con números (o lo vendido) no frena nada.
-    testWidgets('las generales se entregan sin números, aunque haya números de antes',
+    // Revisión del 15-nov: los números de un alumno que pasó a baja temporal
+    // después de retirar siguen teniendo dueño.
+    testWidgets('un número entregado a un alumno que después pasó a baja no se vuelve a dar',
         (tester) async {
+      await _montar(
+        tester,
+        mostrador: false,
+        jefe: true,
+        entradas: EntradasEnMemoria()..conPrecio(idFiestaEntrega),
+        preparar: (e) {
+          final baja = alumnoDeLaEntrega(
+            id: 'a0000000-0000-4000-8000-000000000199',
+            nombre: '[BAJA] RÍOS, PEDRO',
+            mesas: const [16],
+          );
+          e.contratos.alumnos.add(baja);
+          e.entregas.filas[baja.id] = RetiroEntradas.nuevaEntrega(
+            alumno: baja,
+            entradas: RetiroEntradas.entradasDe(baja),
+            tramos: const [TramoTalonario(5001, 5007)],
+            menores10: 0,
+            parentesco: ParentescoRetiro.padre,
+            nombre: 'Pedro Ríos',
+            quien: 'Jefe',
+            ahora: DateTime.utc(2026, 11, 7, 18),
+          );
+        },
+      );
+      expect(find.textContaining('RÍOS'), findsNothing, reason: 'la baja no se lista');
+      await _abrir(tester, 'LÓPEZ, SOFÍA');
+      await _entregarParte(tester, ParteEntrega.generales, numero: '5001');
+      expect(find.textContaining('El 5001 ya se le dio a [BAJA] RÍOS, PEDRO'), findsOneWidget);
+    });
+
+    // Hasta la 6.9.2 este número no se entregaba ("El 3001 ya se le dio a
+    // GOMEZ, LUIS"). Cambió a propósito el 20-nov: lo vendido sale del
+    // talonario de las anticipadas, y las generales de los alumnos son otro.
+    testWidgets('un número ya vendido se entrega igual: es otro talonario', (tester) async {
       final e = EntradasEnMemoria()..conPrecio(idFiestaEntrega);
       await vender(e, familia: null, comprador: 'GOMEZ, LUIS', lugar: 0, sueltas: 2,
           numeros: '3001-3002');
       final m = await _montar(tester, mostrador: false, jefe: true, entradas: e);
       await _abrir(tester, 'LÓPEZ, SOFÍA');
-      await _entregarParte(tester, ParteEntrega.generales);
+      await _entregarParte(tester, ParteEntrega.generales, numero: '3001');
       expect(find.textContaining('ya se le dio'), findsNothing);
       final r = m.e.renglonesDe(_lopez).single;
       expect(r.parte, ParteEntrega.generales);
-      expect(r.tramos, isEmpty);
+      expect(r.tramos, const [TramoTalonario(3001, 3007)]);
+    });
+
+    testWidgets('un número ya entregado a otra familia sigue sin volver a darse',
+        (tester) async {
+      await _montar(tester, mostrador: false, jefe: true,
+          entradas: EntradasEnMemoria()..conPrecio(idFiestaEntrega));
+      await _abrir(tester, 'LÓPEZ, SOFÍA');
+      await _entregarParte(tester, ParteEntrega.generales, numero: '1005');
+      expect(find.textContaining('El 1005 ya se le dio a GÓMEZ, ANA'), findsOneWidget);
+      expect(find.byKey(const Key('entrega_confirmar_generales')), findsOneWidget,
+          reason: 'no se entregó');
     });
   });
 
