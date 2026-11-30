@@ -378,6 +378,8 @@ abstract final class ModeloTicket {
         RenglonTicket(cuentas.rotuloDelCambio, masOMenos(cuentas.cambioAgregado)),
       if (centavos(cuentas.retirado) != 0) RenglonTicket(cuentas.rotuloDeLoSacado, masOMenos(-cuentas.retirado)),
       RenglonTicket('Efectivo esperado', pesos(cuentas.efectivoEsperado), negrita: true),
+      if (cuentas.porQueDaNegativo case final porQue?)
+        for (final r in partirPorPalabras(porQue, letrasPorRenglon)) TextoTicket(r, centrado: false),
       if (cerrada && caja.efectivoContado != null) ...[
         RenglonTicket('Efectivo contado', pesos(caja.efectivoContado!), negrita: true),
         ..._centrado(diferenciaEnPalabras(caja.diferencia ?? 0), negrita: true),

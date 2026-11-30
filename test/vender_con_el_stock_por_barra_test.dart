@@ -388,6 +388,25 @@ void main() {
       expect(find.byKey(Key('vender_repuesto_${ajena.id}')), findsNothing);
     });
 
+    // 29-nov-2026: el usuario practica la barra el 30-nov; la fiesta tiene que arrancar limpia.
+    testWidgets('una reposición de otra noche (una práctica) no se avisa ni suma', (tester) async {
+      final c = await abrir(tester);
+      expect(quedan(tester, speed), 3);
+      final practica = await b().anotarMovimientoDeStock(
+        MovimientoDeStock.reposicion(
+          eventoId: fiesta.id,
+          productoId: speed.id,
+          barra: 'Barra 1',
+          cantidad: 12,
+          ahora: ahora().subtract(const Duration(days: 4)),
+        ),
+        quien: 'Nico',
+      );
+      await llego(tester, c);
+      expect(find.byKey(Key('vender_repuesto_${practica.id}')), findsNothing);
+      expect(quedan(tester, speed), 3, reason: 'cada noche arranca con lo que cargó el jefe');
+    });
+
     testWidgets('lo vendido sin stock se descuenta de lo repuesto: 24 − 5 = quedan 19', (tester) async {
       conSenial = false;
       await vender(caja, speed, 8); // 3 había: 5 de más

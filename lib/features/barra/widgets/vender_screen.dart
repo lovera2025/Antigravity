@@ -166,7 +166,8 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
     final deLaNoche = CajasPorDia.de([widget.caja, ...cajas.where((c) => c.id != widget.caja.id)]);
     final dia = DiaDeOperacion.deLaCaja(widget.caja);
     final miBarra = barraDe(widget.caja.sede);
-    final llegadas = StockParaVender.llegadasA(miBarra, movimientos);
+    // "Se repusieron…", solo lo de esta noche: lo de una práctica de otro día no se avisa.
+    final llegadas = StockParaVender.llegadasA(miBarra, StockPorBarra.movimientosDeLaNoche(movimientos, dia));
     final vistas = _llegadasVistas ??= {for (final m in llegadas) m.id};
     setState(() {
       _productos = productosParaVender(productos, precios, eventoId: widget.fiesta.id);

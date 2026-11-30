@@ -959,6 +959,89 @@ void main() {
       expect(s.ventasSinCaja, 0);
     });
 
+    // 29-nov-2026: el usuario practica la barra el 30-nov con un repositor, y la Técnica
+    // del 4-dic tiene que arrancar limpia, "como el cierre de caja de cobros".
+    group('lo que anota el repositor también es de su noche', () {
+      final practica = DateTime.utc(2026, 11, 30, 23); // 20 hs del 30-nov
+      const elCuatro = DiaDeOperacion(2026, 12, 4);
+      const elTreinta = DiaDeOperacion(2026, 11, 30);
+
+      StockPorBarra deLaNoche(DiaDeOperacion dia, List<MovimientoDeStock> movimientos) =>
+          StockPorBarra.deLaNoche(
+            eventoId: _evento,
+            precios: [precio(_cerveza, 240), precio(_speed, 96)],
+            repartos: repartoDeSiempre,
+            movimientos: movimientos,
+            ventas: const [],
+            anulaciones: const [],
+            cajas: CajasPorDia.de(const []),
+            dia: dia,
+          );
+
+      final dePractica = [
+        reponer(_cerveza, _b1, 12, cuando: practica),
+        MovimientoDeStock.faltante(
+                eventoId: _evento,
+                productoId: _cerveza,
+                lugar: _b2,
+                cantidad: 3,
+                motivo: 'Rotas',
+                ahora: practica)
+            .conEquipo(_celu),
+        MovimientoDeStock.entrada(
+                eventoId: _evento, productoId: _speed, cantidad: 50, deDonde: 'Compra', ahora: practica)
+            .conEquipo(_celu),
+      ];
+
+      test('la práctica de otro día no toca la noche de la fiesta: arranca con lo que cargó el jefe', () {
+        final s = deLaNoche(elCuatro, dePractica);
+        expect(s.en(_b1, _cerveza)!.queda, 60);
+        expect(s.en(_b2, _cerveza)!.queda, 60);
+        expect(s.en(kDeposito, _cerveza)!.queda, 120, reason: '240 del jefe menos los 120 repartidos');
+        expect(s.en(kDeposito, _speed)!.queda, 48, reason: 'la mercadería de la práctica no entra');
+      });
+
+      test('en la noche de la práctica sí cuenta', () {
+        final s = deLaNoche(elTreinta, dePractica);
+        expect(s.en(_b1, _cerveza)!.queda, 72);
+        expect(s.en(_b2, _cerveza)!.queda, 57);
+        expect(s.en(kDeposito, _cerveza)!.queda, 108);
+        expect(s.en(kDeposito, _speed)!.queda, 98);
+      });
+
+      test('un "voy en camino" de la práctica no aparece en la fiesta', () {
+        final aviso = MovimientoDeStock.enCamino(
+                eventoId: _evento, productoId: _speed, barra: _b2, avisosPrevios: 0, ahora: practica)
+            .conEquipo(_celu);
+        expect(deLaNoche(elTreinta, [aviso]).enCaminoDe(_b2, _speed), isNotNull);
+        expect(deLaNoche(elCuatro, [aviso]).enCaminoDe(_b2, _speed), isNull);
+      });
+
+      test('un "voy en camino" de la fiesta se cumple aunque el mismo equipo haya repuesto en la práctica', () {
+        final antes = reponer(_speed, _b2, 6, cuando: practica);
+        // Como lo anota la app: avisos_previos cuenta las reposiciones de toda la fiesta.
+        final aviso = MovimientoDeStock.enCamino(
+          eventoId: _evento,
+          productoId: _speed,
+          barra: _b2,
+          avisosPrevios: StockPorBarra.llegadasDesde([antes], _evento, _b2, _speed, _celu),
+          ahora: ahora,
+        ).conEquipo(_celu);
+        expect(aviso.avisosPrevios, 1);
+        expect(deLaNoche(elCuatro, [antes, aviso]).enCaminoDe(_b2, _speed), isNotNull);
+        final repuso = reponer(_speed, _b2, 6, cuando: ahora.add(const Duration(minutes: 5)));
+        expect(deLaNoche(elCuatro, [antes, aviso, repuso]).enCaminoDe(_b2, _speed), isNull);
+      });
+
+      test('el corte es al mediodía, como las cajas', () {
+        final manianaDelCuatro = reponer(_cerveza, _b1, 1, cuando: DateTime.utc(2026, 12, 4, 14)); // 11 hs
+        final madrugadaDelCinco = reponer(_cerveza, _b1, 1, cuando: DateTime.utc(2026, 12, 5, 6)); // 3 hs
+        final todos = [manianaDelCuatro, madrugadaDelCinco];
+        expect(StockPorBarra.movimientosDeLaNoche(todos, elCuatro), [madrugadaDelCinco]);
+        expect(StockPorBarra.movimientosDeLaNoche(todos, const DiaDeOperacion(2026, 12, 3)), [manianaDelCuatro]);
+      });
+    });
+
     test('la barra de cada caja sale de la lista del salón: " BARRA 1 " es la Barra 1; otro texto, ninguna', () {
       final bien = caja(1, '  BARRA 1 ');
       final vieja = caja(2, 'Barra del fondo');

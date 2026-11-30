@@ -408,6 +408,18 @@ void main() {
           tester.getTopLeft(find.byKey(Key(clave))).dy,
       ];
       expect(arriba, orderedEquals([...arriba]..sort()));
+      expect(find.byKey(const Key('ok_cierre_negativo')), findsNothing, reason: 'en positivo no explica nada');
+      expect(tester.takeException(), isNull);
+
+      // 29-nov-2026: sacaron más de lo que entró, y el esperado da negativo: lo explica.
+      await mostrar([_retiro(caja, 20000).sellado(hechoPor: 'Romi', ahora: ahora)]);
+      expect(texto('ok_cierre_esperado'), r'$ -5.000');
+      expect(texto('ok_cierre_negativo'), 'Da negativo porque se sacó más plata de la que entró a la caja.');
+      expect(
+        tester.getTopLeft(find.byKey(const Key('ok_cierre_negativo'))).dy,
+        greaterThan(tester.getTopLeft(find.byKey(const Key('ok_cierre_esperado'))).dy),
+        reason: 'debajo del esperado',
+      );
       expect(tester.takeException(), isNull);
     });
   });

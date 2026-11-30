@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/features/barra/cuentas/cierre_de_barra.dart';
 import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
+import 'package:arguello_events/features/barra/impresion/modelo_ticket.dart';
+import 'package:arguello_events/features/barra/impresion/ticket_esc_pos.dart';
 
 /// Los retiros y el cambio de la encargada (v84, plan del 4-dic): entran en el efectivo
 /// que tiene que haber al cerrar. Retirar resta; dar cambio suma; el ajuste del cambio
@@ -102,6 +104,79 @@ void main() {
   test('va y vuelve de la base igual', () {
     final m = mov(TipoMovimientoDeCaja.ajusteCambio, -3000);
     expect(MovimientoDeCaja.fromMap(m.toMap()).toMap(), m.toMap());
+  });
+
+  // 29-nov-2026, pedido del usuario: en la noche simulada Romi sacó $10.000 y después se
+  // anuló una venta en efectivo de $13.000, y "Efectivo esperado −$5.000" confundía.
+  group('por qué el efectivo esperado da negativo', () {
+    final sinCambio = CajaBarra.abrir(eventoId: _fiesta, numeroCaja: 3, sede: 'Barra 1', ahora: noche);
+    VentaBarra deSinCambio(int n, double efectivo) => VentaBarra.nueva(
+          cajaBarraId: sinCambio.id,
+          eventoId: _fiesta,
+          numero: n,
+          renglones: [RenglonVenta(productoId: 'p1', nombre: 'Speed', precio: efectivo, cantidad: 1)],
+          medio: MedioBarra.efectivo,
+          efectivo: efectivo,
+          ahora: noche,
+        );
+    MovimientoDeCaja sacar(double monto) => mov(TipoMovimientoDeCaja.retiro, monto, de: sinCambio);
+
+    test('se anuló una venta en efectivo después de sacar plata: lo explica', () {
+      final grande = deSinCambio(1, 13000);
+      final c = CierreDeBarra.de(
+        sinCambio,
+        [grande, deSinCambio(2, 2000)],
+        [AnulacionBarra.de(grande, motivo: 'se cobró mal', ahora: noche)],
+        movimientos: [sacar(10000)],
+      );
+      expect(c.efectivoEsperado, -8000, reason: 'la cuenta no cambia: la anulada deja de contar');
+      expect(c.porQueDaNegativo, contains('se anuló una venta en efectivo después de sacar plata'));
+    });
+
+    test('se sacó más de lo que entró, sin anular nada: lo dice distinto', () {
+      final c = CierreDeBarra.de(sinCambio, [deSinCambio(1, 2000)], const [], movimientos: [sacar(5000)]);
+      expect(c.efectivoEsperado, -3000);
+      expect(c.porQueDaNegativo, 'Da negativo porque se sacó más plata de la que entró a la caja.');
+    });
+
+    test('en cero o positivo no dice nada', () {
+      expect(CierreDeBarra.de(caja, ventas, const []).porQueDaNegativo, isNull);
+      final justo = CierreDeBarra.de(sinCambio, [deSinCambio(1, 2000)], const [], movimientos: [sacar(2000)]);
+      expect(justo.efectivoEsperado, 0);
+      expect(justo.porQueDaNegativo, isNull);
+    });
+
+    test('el papel del cierre lo dice debajo del efectivo esperado', () {
+      final grande = deSinCambio(1, 13000);
+      final cuentas = CierreDeBarra.de(
+        sinCambio,
+        [grande],
+        [AnulacionBarra.de(grande, motivo: 'se cobró mal', ahora: noche)],
+        movimientos: [sacar(10000)],
+      );
+      final papel = [
+        for (final l in ModeloTicket.deCierre(sinCambio, cuentas, fiesta: 'Puerto Viejo'))
+          if (l is TextoTicket) l.texto else if (l is RenglonTicket) l.izquierda,
+      ];
+      final i = papel.indexOf('Efectivo esperado');
+      expect(i, greaterThanOrEqualTo(0));
+      expect(papel[i + 1], startsWith('Da negativo porque se anuló'));
+    });
+  });
+
+  test('toda pantalla o papel de la barra que dice el efectivo esperado dice por qué da negativo', () {
+    final sinLaLinea = <String>[];
+    for (final f in Directory('lib/features/barra').listSync(recursive: true).whereType<File>()) {
+      final ruta = f.path.replaceAll('\\', '/');
+      if (!ruta.endsWith('.dart') || ruta.endsWith('cuentas/cierre_de_barra.dart')) continue;
+      // Sin los comentarios: nombrarlo en uno no es mostrarlo.
+      final codigo = [
+        for (final l in f.readAsLinesSync())
+          if (!l.trimLeft().startsWith('//')) l,
+      ].join('\n');
+      if (codigo.contains('.efectivoEsperado') && !codigo.contains('.porQueDaNegativo')) sinLaLinea.add(ruta);
+    }
+    expect(sinLaLinea, isEmpty);
   });
 
   test(

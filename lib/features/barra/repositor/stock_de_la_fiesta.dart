@@ -116,7 +116,9 @@ final stockDeLaFiestaProvider = FutureProvider.family<StockDeLaFiesta, String>((
     nombres: {for (final p in productos) p.id: p.nombre},
     precios: precios,
     repartos: repartos,
-    movimientos: movimientos.reversed.toList(),
+    // Los de esta noche, como la cuenta (29-nov-2026, OK del usuario): lo de una práctica
+    // de otro día no se lista.
+    movimientos: StockPorBarra.movimientosDeLaNoche(movimientos, dia).reversed.toList(),
     leidoEl: ahora,
   );
 });

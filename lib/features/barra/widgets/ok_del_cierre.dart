@@ -133,6 +133,8 @@ class OkDelCierreDialog extends StatelessWidget {
               if (centavos(cuentas.retirado) != 0)
                 renglon(cuentas.rotuloDeLoSacado, masOMenos(-cuentas.retirado), clave: 'ok_cierre_retirado'),
               renglon('Efectivo esperado', pesos(cuentas.efectivoEsperado), clave: 'ok_cierre_esperado'),
+              if (cuentas.porQueDaNegativo case final porQue?)
+                Text(porQue, key: const Key('ok_cierre_negativo'), style: tema.textTheme.bodySmall),
               renglon('Contó', pesos(contado), clave: 'ok_cierre_conto'),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),

@@ -340,6 +340,20 @@ class CierreDeBarra {
   /// Lo contado menos lo esperado: positivo sobra, negativo falta.
   double diferenciaCon(double contado) =>
       deCentavos(centavos(contado) - centavos(efectivoEsperado));
+
+  /// **Por qué el efectivo esperado da negativo** (29-nov-2026, pedido del usuario: en la
+  /// noche simulada Romi sacó $10.000 y después se anuló una venta en efectivo de $13.000,
+  /// y "Efectivo esperado −$5.000" confundía). La cuenta está bien: la venta anulada deja
+  /// de contar y su plata se devolvió de lo que ya se había sacado. Null si no da
+  /// negativo. **Toda pantalla o papel que diga el efectivo esperado lo muestra debajo.**
+  String? get porQueDaNegativo {
+    if (centavos(efectivoEsperado) >= 0) return null;
+    if (centavos(efectivoAnulado) > 0 && centavos(retirado) > 0) {
+      return 'Da negativo porque se anuló una venta en efectivo después de sacar plata: '
+          'lo que se devolvió salió de lo que se había sacado.';
+    }
+    return 'Da negativo porque se sacó más plata de la que entró a la caja.';
+  }
 }
 
 /// La diferencia en palabras, para la pantalla y el papel.

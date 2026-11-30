@@ -440,6 +440,25 @@ void main() {
       final primero = find.descendant(of: find.byKey(const Key('movimiento_0')), matching: find.byType(Text));
       expect(tester.widget<Text>(primero.first).data, contains('Congelada'));
     });
+
+    // 29-nov-2026, OK del usuario: la práctica del 30-nov no se ve la noche de la fiesta.
+    testWidgets('lo anotado en una práctica de otro día no se lista ni descuenta', (tester) async {
+      await b().anotarMovimientoDeStock(
+        MovimientoDeStock.faltante(
+          eventoId: fiesta.id,
+          productoId: cerveza.id,
+          lugar: 'Barra 1',
+          cantidad: 5,
+          motivo: 'Rota',
+          ahora: ahora.subtract(const Duration(days: 4)),
+        ),
+        quien: 'Nico',
+      );
+      await abrir(tester);
+      expect(loQueSeLee(tester).join('\n'), isNot(contains('55')), reason: 'la Barra 1 arranca con las 60 del jefe');
+      await tocar(tester, 'stock_movimientos');
+      expect(find.byKey(const Key('movimientos_vacio')), findsOneWidget);
+    });
   });
 
   group('quién anota', () {

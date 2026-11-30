@@ -257,6 +257,15 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                   ),
                 ],
               ),
+              if (cuentas.porQueDaNegativo case final porQue?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    porQue,
+                    key: Key('jefe_caja_negativo_${caja.id}'),
+                    style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoMedio),
+                  ),
+                ),
               const SizedBox(height: 6),
               renglon('Cambio con que abrió', pesos(cuentas.cambioInicial)),
               renglon('Efectivo vendido', pesos(cuentas.efectivo)),

@@ -1,0 +1,54 @@
+lo que anota el repositor cuenta solo en su noche
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+        movimientos: movimientosDeLaNoche(movimientos, dia),
+        movimientos: movimientos,
+---
+el voy en camino se cumple contando las reposiciones de toda la fiesta
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+      final hechas = todos.where((m) => _esLlegada(m, a.eventoId, c, a.productoId, a.deviceId)).length;
+      final hechas = movimientos.where((m) => _esLlegada(m, a.eventoId, c, a.productoId, a.deviceId)).length;
+---
+la noche de un movimiento tiene el corte al mediodía
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+          if ((DiaDeOperacion.deIso(m.createdAt) ?? DiaDeOperacion.sinFecha) == dia) m,
+          if (DiaDeOperacion.delCalendario(DateTime.parse(m.createdAt).toUtc()) == dia) m,
+---
+VENDER no avisa una reposición de otra noche
+lib/features/barra/widgets/vender_screen.dart
+test/vender_con_el_stock_por_barra_test.dart
+    final llegadas = StockParaVender.llegadasA(miBarra, StockPorBarra.movimientosDeLaNoche(movimientos, dia));
+    final llegadas = StockParaVender.llegadasA(miBarra, movimientos);
+---
+el papel del cierre dice por qué el esperado da negativo
+lib/features/barra/impresion/modelo_ticket.dart
+test/cierre_con_retiros_test.dart
+        for (final r in partirPorPalabras(porQue, letrasPorRenglon)) TextoTicket(r, centrado: false),
+        for (final r in partirPorPalabras(porQue, letrasPorRenglon)) if (r.isEmpty) TextoTicket(r, centrado: false),
+---
+el OK del cierre dice por qué el esperado da negativo
+lib/features/barra/widgets/ok_del_cierre.dart
+test/retiros_de_la_encargada_test.dart
+                Text(porQue, key: const Key('ok_cierre_negativo'), style: tema.textTheme.bodySmall),
+                Text(porQue, style: tema.textTheme.bodySmall),
+---
+la explicación sale solo cuando da negativo
+lib/features/barra/cuentas/cierre_de_barra.dart
+test/cierre_con_retiros_test.dart
+    if (centavos(efectivoEsperado) >= 0) return null;
+    if (centavos(efectivoEsperado) > 0) return null;
+---
+la explicación distingue la venta anulada después de sacar
+lib/features/barra/cuentas/cierre_de_barra.dart
+test/cierre_con_retiros_test.dart
+    if (centavos(efectivoAnulado) > 0 && centavos(retirado) > 0) {
+    if (centavos(retirado) > 0) {
+---
+la lista de STOCK muestra solo lo de la noche
+lib/features/barra/repositor/stock_de_la_fiesta.dart
+test/stock_de_las_barras_pantalla_test.dart
+    movimientos: StockPorBarra.movimientosDeLaNoche(movimientos, dia).reversed.toList(),
+    movimientos: movimientos.reversed.toList(),
+---

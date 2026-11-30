@@ -802,6 +802,8 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
                   'Tenía que haber ${pesos(_cuentas.efectivoEsperado)}',
                   key: const Key('cierre_esperado'),
                 ),
+                if (_cuentas.porQueDaNegativo case final porQue?)
+                  Text(porQue, key: const Key('cierre_negativo'), style: Theme.of(context).textTheme.bodySmall),
                 Text('Contaste ${pesos(caja.efectivoContado ?? 0)}'),
                 const SizedBox(height: 6),
                 Text(

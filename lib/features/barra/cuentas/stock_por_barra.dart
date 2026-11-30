@@ -149,6 +149,10 @@ class StockPorBarra {
 
   /// [ventas]: las de las cajas de esa noche (el día de operación); [cajas] dice la barra
   /// de cada caja (`sede`). Lo que no es de [eventoId] se ignora.
+  ///
+  /// [todosLosMovimientos]: los de la fiesta entera, solo para saber si un "voy en camino"
+  /// ya se cumplió: `avisos_previos` se anota contando las reposiciones de toda la fiesta
+  /// ([llegadasDesde]), así que lo hecho después se cuenta igual. Null: [movimientos].
   factory StockPorBarra.de({
     required String eventoId,
     required Iterable<PrecioBarra> precios,
@@ -157,6 +161,7 @@ class StockPorBarra {
     required Iterable<VentaBarra> ventas,
     required Iterable<CajaBarra> cajas,
     required Iterable<AnulacionBarra> anulaciones,
+    Iterable<MovimientoDeStock>? todosLosMovimientos,
   }) {
     final general = <String, int?>{
       for (final p in precios)
@@ -235,7 +240,15 @@ class StockPorBarra {
       barras: barras,
       nombres: nombres,
       reparto: reparto,
-      enCamino: _avisosEnPie(losMovimientos, reparto, nombres),
+      enCamino: _avisosEnPie(
+        losMovimientos,
+        [
+          for (final m in todosLosMovimientos ?? movimientos)
+            if (m.eventoId == eventoId && m.tipo != null) m,
+        ],
+        reparto,
+        nombres,
+      ),
       datos: datos,
       faltaElStockGeneral: falta,
       vendidoSinBarra: sinBarra,
@@ -245,8 +258,11 @@ class StockPorBarra {
 
   /// **El stock de una noche** (26-nov-2026, junto con la barra por noche): las cajas y
   /// las ventas de esa noche ([CajasPorDia.delDia] y [CajasPorDia.ventasDelDia]); una caja
-  /// de prueba de otro día no descuenta. Los movimientos del repositor y el reparto del
-  /// jefe son de la fiesta entera. **Las pantallas usan esta, no [de].**
+  /// de prueba de otro día no descuenta. **Lo que anota el repositor también es de esa
+  /// noche** ([movimientosDeLaNoche], 29-nov-2026: el usuario practica la barra el 30-nov
+  /// y la Técnica del 4-dic tiene que arrancar limpia, "como el cierre de caja de cobros").
+  /// El stock general y el reparto del jefe (PRECIOS) son de la fiesta entera: **cada
+  /// noche arranca con lo que cargó el jefe**. **Las pantallas usan esta, no [de].**
   factory StockPorBarra.deLaNoche({
     required String eventoId,
     required Iterable<PrecioBarra> precios,
@@ -261,11 +277,26 @@ class StockPorBarra {
         eventoId: eventoId,
         precios: precios,
         repartos: repartos,
-        movimientos: movimientos,
+        movimientos: movimientosDeLaNoche(movimientos, dia),
+        todosLosMovimientos: movimientos,
         ventas: cajas.ventasDelDia(ventas, dia),
         cajas: cajas.delDia(dia),
         anulaciones: anulaciones,
       );
+
+  /// Lo que anotó el repositor (reponer, faltante, entró mercadería, conteos, voy en
+  /// camino) en la noche [dia]: el día de operación de cuando se anotó, con la misma
+  /// cuenta que las cajas ([DiaDeOperacion.de], corte al mediodía). Lo de otra noche (una
+  /// práctica) no cuenta ni se muestra. Uno sin hora que se entienda va aparte
+  /// ([DiaDeOperacion.sinFecha]), como una caja.
+  static List<MovimientoDeStock> movimientosDeLaNoche(
+    Iterable<MovimientoDeStock> movimientos,
+    DiaDeOperacion dia,
+  ) =>
+      [
+        for (final m in movimientos)
+          if ((DiaDeOperacion.deIso(m.createdAt) ?? DiaDeOperacion.sinFecha) == dia) m,
+      ];
 
   static String? _clave(String lugar) {
     final t = lugar.trim();
@@ -481,13 +512,17 @@ class StockPorBarra {
   ///
   /// **`avisos_previos` lo cuenta el repositorio con el equipo que va a guardar**: si se
   /// contara con otro, el aviso nacería ya cumplido.
+  ///
+  /// [movimientos]: los de la noche (los avisos que se miran); [todos]: los de la fiesta
+  /// entera, para ver si alguien lo contestó o ya repuso (`avisos_previos` se cuenta así).
   static List<EnCamino> _avisosEnPie(
     List<MovimientoDeStock> movimientos,
+    List<MovimientoDeStock> todos,
     Map<String, Map<String, StockEnLaBarra>> reparto,
     Map<String, String> nombres,
   ) {
     final contestados = {
-      for (final m in movimientos)
+      for (final m in todos)
         if (m.respondeA != null) m.respondeA!,
     };
     final enPie = <String, EnCamino>{};
@@ -502,7 +537,7 @@ class StockPorBarra {
       final c = claveDeBarra(a.hacia!);
       if (reparto[c]?.containsKey(a.productoId) != true) continue;
       if (contestados.contains(a.id)) continue;
-      final hechas = movimientos.where((m) => _esLlegada(m, a.eventoId, c, a.productoId, a.deviceId)).length;
+      final hechas = todos.where((m) => _esLlegada(m, a.eventoId, c, a.productoId, a.deviceId)).length;
       if (hechas > (a.avisosPrevios ?? 0)) continue;
       enPie.putIfAbsent('$c|${a.productoId}', () => EnCamino(aviso: a, barra: nombres[c]!));
     }
