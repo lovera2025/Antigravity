@@ -1,0 +1,90 @@
+1. el estado no toma los números corregidos
+lib/features/eventos/services/entrega_por_partes.dart
+test/numeros_de_las_generales_test.dart
+          tramos: corregidos[r.id] ?? r.tramos,
+          tramos: r.tramos,
+---
+2. la caja de entregas muestra los números de antes
+lib/features/eventos/services/caja_de_entregas.dart
+test/numeros_de_las_generales_test.dart
+            tramos: corregidos[r.id] ?? r.tramos,
+            tramos: r.tramos,
+---
+3. vale la primera corrección y no la última
+lib/models/entrega_entradas.dart
+test/numeros_de_las_generales_test.dart
+    ]..sort(enOrden);
+    ]..sort((a, b) => enOrden(b, a));
+---
+4. corregir sin modo jefe
+lib/features/eventos/services/entregar_parte.dart
+test/numeros_de_las_generales_test.dart
+    if (!esJefe) {
+    if (false) {
+---
+5. guarda aunque otro equipo haya entregado mientras se miraba
+lib/features/eventos/services/entregar_parte.dart
+test/numeros_de_las_generales_test.dart
+    if (firma(hoy) != firma(vistas)) {
+    if (false) {
+---
+6. guarda dos entregas con el mismo número
+lib/features/eventos/services/entregar_parte.dart
+test/numeros_de_las_generales_test.dart
+        return NoSeCorrigieron('${e.familia}: $error No se guardó nada.');
+
+---
+7. la fila de entradas_retiro no se reescribe
+lib/features/eventos/services/entregar_parte.dart
+test/numeros_de_las_generales_test.dart
+          ? _filaConNumeros(f, tramos, ahora)
+          ? null
+---
+8. la fila cambia su hora de entrega
+lib/features/eventos/services/entregar_parte.dart
+test/retiro_entradas_screen_test.dart
+        entregadoAt: f.entregadoAt ?? f.updatedAt,
+        entregadoAt: ahora,
+---
+9. el "Del" no viene escrito con el próximo número
+lib/features/eventos/widgets/formulario_entrega_parte.dart
+test/entrega_entradas_dialog_test.dart
+    if (_esGenerales && proximo != null) _desde1.text = '$proximo';
+
+---
+10. NÚMEROS DE LAS GENERALES sin modo jefe
+lib/features/eventos/retiro_entradas_screen.dart
+test/retiro_entradas_screen_test.dart
+        onPressed: esJefe && enElEquipo ? _abrirNumeros : null,
+        onPressed: enElEquipo ? _abrirNumeros : null,
+---
+11. NÚMEROS DE LAS GENERALES en el mostrador
+lib/features/eventos/retiro_entradas_screen.dart
+test/retiro_entradas_screen_test.dart
+              if (!widget.enElMostrador) _botonNumeros(),
+              _botonNumeros(),
+---
+12. después de un salto, las que siguen no continúan desde ahí
+lib/features/eventos/services/numeros_de_las_generales.dart
+test/numeros_de_las_generales_test.dart
+      n = estos.last.hasta + 1;
+      n = n + e.cantidad;
+---
+13. no avisa de dos entregas con el mismo número
+lib/features/eventos/services/numeros_de_las_generales.dart
+test/numeros_de_las_generales_test.dart
+    error ??= repetidos(orden, tramos);
+
+---
+14. contar desde el papel deja un número de más
+lib/features/eventos/services/numeros_de_las_generales.dart
+test/numeros_de_las_generales_test.dart
+      proximoDelPapel - total(orden);
+      proximoDelPapel - total(orden) - 1;
+---
+15. la lista no va de la primera a la última
+lib/features/eventos/services/numeros_de_las_generales.dart
+test/numeros_de_las_generales_test.dart
+      return c != 0 ? c : x.familia.compareTo(y.familia);
+      return c != 0 ? -c : x.familia.compareTo(y.familia);
+---

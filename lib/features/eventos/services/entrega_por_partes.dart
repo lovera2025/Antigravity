@@ -21,8 +21,15 @@ class EstadoDeUnaParte {
   /// Lo que se llevó (0 si no está entregada).
   final int cantidad;
 
-  /// Los números de las generales que se llevó, si se anotaron.
+  /// Los números de las generales que se llevó, si se anotaron. **Con la
+  /// última corrección del jefe** (`EntregaEntradas.numerosCorregidos`), si
+  /// tiene una.
   final List<TramoTalonario> tramos;
+
+  /// El id del renglón de la entrega vigente; null si la entrega es la fila de
+  /// `entradas_retiro` (o la parte no está entregada). Es lo que corrige NÚMEROS
+  /// DE LAS GENERALES.
+  final String? renglonId;
 
   final int menores10;
   final ParentescoRetiro? parentesco;
@@ -52,6 +59,7 @@ class EstadoDeUnaParte {
     this.entregada = false,
     this.cantidad = 0,
     this.tramos = const [],
+    this.renglonId,
     this.menores10 = 0,
     this.parentesco,
     this.retiroNombre,
@@ -133,6 +141,9 @@ class EstadoDeLaEntrega {
   }) {
     final validos = _validos(renglones);
     final deLaFila = _NovedadesDeLaFila.de(retiro, validos);
+    // Las correcciones de números no son novedades (no están en `validos`):
+    // solo cambian los números de la entrega que nombran.
+    final corregidos = EntregaEntradas.numerosCorregidos(renglones);
     return EstadoDeLaEntrega(
       pulseras: _parte(
         ParteEntrega.pulseras,
@@ -140,6 +151,7 @@ class EstadoDeLaEntrega {
         validos,
         deLaFila,
         retiro,
+        const {},
       ),
       generales: _parte(
         ParteEntrega.generales,
@@ -147,6 +159,7 @@ class EstadoDeLaEntrega {
         validos,
         deLaFila,
         retiro,
+        corregidos,
       ),
     );
   }
@@ -189,6 +202,7 @@ class EstadoDeLaEntrega {
     List<EntregaEntradas> renglones,
     List<_Novedad> deLaFila,
     EntradasRetiro? retiro,
+    Map<String, List<TramoTalonario>> corregidos,
   ) {
     final novedades = _novedadesDe(p, renglones, deLaFila);
     if (novedades.isEmpty) return EstadoDeUnaParte(parte: p, leToca: leToca);
@@ -201,7 +215,8 @@ class EstadoDeLaEntrega {
           leToca: leToca,
           entregada: true,
           cantidad: r.cantidad,
-          tramos: r.tramos,
+          tramos: corregidos[r.id] ?? r.tramos,
+          renglonId: r.id,
           menores10: r.menores10,
           parentesco: r.parentesco,
           retiroNombre: r.retiroNombre,

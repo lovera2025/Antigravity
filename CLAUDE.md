@@ -945,7 +945,8 @@ los equipos en la versión, volver a correr la sección 3 del SQL.** El detalle,
   descuento (afuera, para rendir, lo que una familia agregó después del sorteo: el renglón `suelta`); **entrada
   bonificada** = lo que una familia compra con descuento (el renglón `lugar`; "los de afuera no tienen descuento").
   El talonario sale del tipo del renglón, nunca de un descuento a mano. **Las pulseras VIP y las generales sin cargo no
-  llevan talonario**: ENTREGAR ya no pide números (`formulario_entrega_parte.dart`).
+  comparten talonario con lo vendido.** (La 6.9.8 sacó el tilde de los números de ENTREGAR; **la 6.9.9 lo volvió a
+  poner**: ver abajo.)
   - Cada renglón de la venta lleva sus números (`RenglonEntradas.numeros`, en el JSON de `renglones`, sin SQL);
     `VentaEntradas.numeros` sigue con todos juntos (para las versiones de antes y los papeles). **La única cuenta de
     qué números son de cada talonario: `NumerosDeEntradas.deLaVenta(v, TalonarioDeEntradas)`.** Una venta de antes
@@ -963,6 +964,29 @@ los equipos en la versión, volver a correr la sección 3 del SQL.** El detalle,
   3 se vuelve a correr cuando todas las PCs tengan la versión.
 - Hasta que todos los equipos tengan la 6.9.8, los de antes siguen con un solo talonario para lo vendido, piden números
   al entregar y dan el descuento a lo vuelto a poner.
+
+**La 6.9.9: los números de las generales — programada el 30-nov a la tarde, SIN PUBLICAR** (versión `6.9.9+84`, sin
+SQL ni migración; el detalle y lo que falta, en "EMPEZAR POR ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). En la
+Técnica las generales sin cargo se numeraban: la 6.9.8 había sacado el tilde, y la que entregaba empezó en el 100 y
+anotó "6" por "106".
+- **ENTREGAR vuelve a tener "Vienen con número"** (opcional, como en la 6.9.7), y **el "Del" viene escrito con el
+  próximo número** (el más alto entregado a otra familia + 1; `FormularioEntregaParte._proximoDelTalonario`).
+- **NÚMEROS DE LAS GENERALES** (ENTRADAS de la fiesta, al lado del total de las partes; **solo en modo jefe**, con
+  internet; `eventos/widgets/numeros_de_las_generales_screen.dart`): la primera y la última entrega, "Empezó en el",
+  "El próximo del papel" (avisa si faltan o sobran, y CONTAR DESDE EL PAPEL PARA ATRÁS), y **todas se recalculan
+  solas** en el orden de la hora. Tocar una entrega marca dónde saltó el talonario (las que siguen continúan desde
+  ahí, también con dos tramos), y ▲▼ la pone en el orden en que se cortaron los papeles. La cuenta, pura:
+  `NumerosDeLasGenerales` (`eventos/services/numeros_de_las_generales.dart`). **La lista de las entregas no está
+  siempre a la vista** (el usuario: "parece una lista infinita"): se abre con VER Y ACOMODAR, o sola cuando no
+  coincide con el papel o hay un error (`_hayQueMirar`).
+- **Se guarda con un renglón nuevo** de `entradas_entregas`, `accion = 'numeros'` (`EntregaEntradas.correccionDeNumeros`),
+  que en `motivo` lleva **el id de la entrega que corrige**: va atada por el id, no por la hora. **No es una novedad
+  de la parte** (`accion` da null: la 6.9.8 lo ignora). Los números que valen los dice
+  `EntregaEntradas.numerosCorregidos` (la última corrección de cada entrega), y los leen `EstadoDeLaEntrega` (también
+  `EstadoDeUnaParte.renglonId`) y `CajaDeEntregas`. La fila de `entradas_retiro` entregada con esas generales se
+  reescribe con los números nuevos **sin cambiar su hora de entrega** (una entrega de las 8 juntas de una 6.9.x se
+  corrige solo así). **El único camino: `EntregarParte.corregirNumeros`** (mira la nube de cada familia; si algo
+  cambió mientras se miraba, no guarda; no deja dos con el mismo número; relee).
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica

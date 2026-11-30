@@ -132,6 +132,21 @@ class EntregaEntradas {
   /// antes de reescribir esa fila: si no, se perdería (`EntregaPorPartes`).
   static const kCopiaDeLaFila = 'Copia de la entrega de una sola vez';
 
+  /// La acción de un renglón que **corrige los números** de unas generales ya
+  /// entregadas (6.9.9, NÚMEROS DE LAS GENERALES): lleva los números nuevos y,
+  /// en [motivo], el id del renglón de la entrega que corrige. **No es una
+  /// novedad de la parte** (no entrega ni anula: [accion] da null y quien
+  /// decide el estado lo ignora, como la 6.9.8), así lo anotado antes queda en
+  /// el historial y solo se agregan renglones.
+  static const kAccionNumeros = 'numeros';
+
+  /// Es la corrección de los números de una entrega de generales.
+  bool get esCorreccionDeNumeros =>
+      accionClave == kAccionNumeros && parteClave == ParteEntrega.generales.clave;
+
+  /// El id de la entrega que corrige, si es una corrección.
+  String? get corrigeA => esCorreccionDeNumeros ? motivo : null;
+
   ParteEntrega? get parte => ParteEntrega.deClave(parteClave);
   QueSeHizo? get accion => QueSeHizo.deClave(accionClave);
 
@@ -214,6 +229,49 @@ class EntregaEntradas {
       createdAt: ahora,
       updatedAt: ahora,
     );
+  }
+
+  /// La corrección de los números de la entrega de generales [corrige] (su
+  /// id): los números que valen desde ahora. **Solo el jefe**, desde NÚMEROS
+  /// DE LAS GENERALES.
+  factory EntregaEntradas.correccionDeNumeros({
+    String? id,
+    required String contratoAlumnoId,
+    required String? eventoId,
+    required String corrige,
+    required int cantidad,
+    required List<TramoTalonario> tramos,
+    required String? hechoPor,
+    required String? deviceId,
+    required DateTime ahora,
+  }) =>
+      EntregaEntradas(
+        id: id ?? UuidUtils.generate(),
+        contratoAlumnoId: contratoAlumnoId,
+        eventoId: eventoId,
+        parteClave: ParteEntrega.generales.clave,
+        accionClave: kAccionNumeros,
+        cantidad: cantidad < 0 ? 0 : cantidad,
+        tramos: List.unmodifiable(tramos),
+        motivo: corrige,
+        hechoPor: hechoPor,
+        deviceId: deviceId,
+        createdAt: ahora,
+        updatedAt: ahora,
+      );
+
+  /// Los números que valen para cada entrega de generales corregida, por el id
+  /// de la entrega: los de **su última corrección** ([enOrden]). Una entrega
+  /// sin corrección no está. La corrección va atada a la entrega por su id, no
+  /// por la hora: no depende de que dos equipos tengan la misma.
+  static Map<String, List<TramoTalonario>> numerosCorregidos(
+    Iterable<EntregaEntradas> renglones,
+  ) {
+    final correcciones = [
+      for (final r in renglones)
+        if (r.esCorreccionDeNumeros && (r.corrigeA ?? '').isNotEmpty) r,
+    ]..sort(enOrden);
+    return {for (final c in correcciones) c.corrigeA!: c.tramos};
   }
 
   /// "PÉREZ, ANA": como lo guarda `RetiroEntradas.nuevaEntrega`.

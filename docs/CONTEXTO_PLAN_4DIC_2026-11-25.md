@@ -2,7 +2,47 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR POR ACÁ (30-nov, ~12:45): la 6.9.8 ya está instalada en la Técnica, y lo que quedó abierto
+### EMPEZAR POR ACÁ (30-nov, tarde): la 6.9.9 programada y probada, SIN PUBLICAR; el cierre por día, en maqueta
+
+Plan aprobado por el usuario el 30-nov (en el chat que retomó esto): la 6.9.9 primero, y el cierre de caja de
+entradas por día después, con maqueta.
+
+**La 6.9.9 (versión `6.9.9+84`, sin SQL ni migración):**
+- "Vienen con número" de vuelta en ENTREGAR (`df4713a`), y **el "Del" viene escrito con el próximo número**.
+- **NÚMEROS DE LAS GENERALES** (ENTRADAS de la fiesta, al lado del total de las partes, solo en modo jefe): la primera
+  y la última, "Empezó en el", "El próximo del papel" (faltan/sobran y CONTAR DESDE EL PAPEL PARA ATRÁS), todas
+  recalculadas solas; tocar una entrega marca un salto, ▲▼ la mueve. La lista de las entregas se abre con VER Y
+  ACOMODAR, o sola si no coincide con el papel (el usuario no quería "una lista infinita"). Se guarda con un renglón `accion = 'numeros'`
+  atado a la entrega por su id (la 6.9.8 lo ignora) y la fila de `entradas_retiro` con los números nuevos y la misma
+  hora. El detalle, en el bloque de la 6.9.9 de CLAUDE.md.
+- Probado: `test/numeros_de_las_generales_test.dart` (19), las de la pantalla en `test/retiro_entradas_screen_test.dart`
+  y el "Del" en `test/entrega_entradas_dialog_test.dart`; **la suite entera, 7.266 en verde**; las roturas de
+  `tool/roturas_numeros_generales.txt`; las muestras de `tool/numeros_generales_muestra_test.dart` (la Técnica con
+  nombres inventados: con 101, faltan 5; con la cargada tarde puesta después de la de las 11:34, coincide con el 249).
+- **Falta:** el armado por pasos (como `build/armado_698/`), el tag, el release con el Setup y los dos APK, la web, y
+  que la instale. **Sin publicar hasta que él lo diga.**
+
+**Los números de la Técnica (resuelto con el usuario):** los 5 que faltaban son de **una familia que recibió 3
+pulseras a las 11:36 y no tiene generales cargadas** (le tocaban 5; el usuario confirmó que se las llevó). Con la 6.9.9:
+cargarle sus 5 generales en ENTREGAR (sin número o con cualquiera), y en NÚMEROS DE LAS GENERALES poner 101 y subirla
+hasta después de la de las 11:34: esa familia 227-231 y la última (11:58) 243-248, el próximo 249 como el papel. **Nada
+a mano en la nube.** Los nombres, en `build/generales_tecnica_30nov.md`.
+
+**Las adicionales en papel ya estaban cargadas** (ventas 5, 6 y 7: bonificada 1-2, 3-10 y 11-12). La venta 9 (7
+bonificadas, toda en efectivo en la caja de quien vendía, aunque 5 se le habían pagado antes al jefe) **queda como está**:
+lo decidió el usuario.
+
+**El cierre de caja de entradas por día (etapa 2, sin programar):** la maqueta
+`docs/maqueta_cierre_entradas_por_dia_2026-11-30.html` (se le mandó). Una caja por día como en cobros (al otro día,
+CERRARLA PRIMERO); al aceptar el cierre, el cartel con **cuatro bloques** (sin cargo · bonificadas · adicionales a
+precio entero · de afuera), cuánto tenía que haber y de dónde sale; IMPRIMIR deja elegir qué va en el papel; VENTAS
+con el mismo filtro y ANULAR/CORREGIR del jefe; el cierre del jefe por día. **El papel del cierre: hoja A4 entera,
+bien detallada** (lo pidió así, después de un "al 50 %" que corrigió), **y que se adapte a cuánto hay**: la hoja 1
+siempre entera con el resumen y el efectivo; el detalle después, en tablas compactas, siguiendo en hojas numeradas
+sin cortar una línea; al imprimir, "Solo el resumen" o "Con el detalle", y el filtro por bloque. **Se programa recién
+con su OK a la maqueta.** Hoy la caja de la Técnica abierta el 26-nov tiene las ventas del 27, 28 y 30-nov.
+
+### ANTES (30-nov, ~12:45): la 6.9.8 ya está instalada en la Técnica, y lo que quedó abierto
 
 **La lista con nombres está en `build/generales_tecnica_30nov.md` (fuera de git: el repositorio es público).**
 

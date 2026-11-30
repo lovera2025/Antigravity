@@ -45,6 +45,7 @@ import 'services/salon_mesas.dart';
 import 'widgets/carteles_de_la_entrega.dart';
 import 'widgets/entrega_entradas_dialog.dart';
 import 'widgets/lugares_al_sorteo_dialog.dart';
+import 'widgets/numeros_de_las_generales_screen.dart';
 
 /// La sección "Retiro de entradas" de una institución: quién ya retiró, quién
 /// falta y quién no puede retirar todavía, y el diálogo del mostrador para
@@ -988,6 +989,39 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
     );
   }
 
+  /// NÚMEROS DE LAS GENERALES (6.9.9): la primera y la última entrega, en qué
+  /// número empezó el talonario y todas recalculadas. **Solo en modo jefe**:
+  /// sin él se ve apagado, con el motivo.
+  Widget _botonNumeros() {
+    final esJefe = ref.watch(esRolJefeProvider);
+    final enElEquipo = ref.watch(entradasEnEsteEquipoProvider);
+    final motivo = !enElEquipo
+        ? kEntradasDesdeLaPc
+        : (esJefe
+            ? 'Corregir los números de las generales entregadas'
+            : kSoloEnModoJefe);
+    return Tooltip(
+      message: motivo,
+      child: TextButton.icon(
+        key: const Key('entradas_numeros_generales'),
+        onPressed: esJefe && enElEquipo ? _abrirNumeros : null,
+        icon: const Icon(Icons.format_list_numbered, size: 18),
+        label: const Text('NÚMEROS DE LAS GENERALES'),
+      ),
+    );
+  }
+
+  Future<void> _abrirNumeros() async {
+    // Doble llave: el botón ya está apagado sin modo jefe.
+    if (!ref.read(esRolJefeProvider)) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NumerosDeLasGeneralesScreen(evento: widget.evento),
+      ),
+    );
+    if (mounted) await _cargar(silencioso: true);
+  }
+
   /// VENTAS: el historial de todas las cajas de entradas de esta fiesta. Desde
   /// acá es del jefe; quien vende llega al de su caja por VENDER.
   Widget _botonVentas() {
@@ -1284,15 +1318,20 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
           ),
         ),
         // Para saber cuántas pulseras y cuántas generales tienen que llegar.
+        // Al lado, en la oficina, NÚMEROS DE LAS GENERALES (6.9.9).
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              partes.texto,
-              key: const Key('entrega_total_partes'),
-              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
-            ),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                partes.texto,
+                key: const Key('entrega_total_partes'),
+                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+              ),
+              if (!widget.enElMostrador) _botonNumeros(),
+            ],
           ),
         ),
         Padding(

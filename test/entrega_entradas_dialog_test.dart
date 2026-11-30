@@ -311,6 +311,27 @@ void main() {
       expect(accion(), isNull);
     });
 
+    testWidgets('el "Del" viene escrito con el próximo número del talonario (6.9.9)',
+        (tester) async {
+      final accion = await _abrir(
+        tester,
+        deOtros: {
+          'PÉREZ, JUAN': const [TramoTalonario(101, 105)],
+          'GÓMEZ, ANA': const [TramoTalonario(106, 111)],
+        },
+      );
+      await _entregarCon(tester, ParteEntrega.generales);
+      // Sin tildar no se guarda ningún número.
+      await tester.tap(find.text('Vienen con número'));
+      await tester.pump();
+      expect(find.widgetWithText(TextField, '112'), findsOneWidget);
+      expect(find.text('al 116'), findsOneWidget);
+      await _quienRetira(tester);
+      await _confirmar(tester, ParteEntrega.generales);
+      final e = accion()! as EntregarUnaParte;
+      expect(e.datos.tramos, const [TramoTalonario(112, 116)]);
+    });
+
     testWidgets('otra persona pide motivo y autorización', (tester) async {
       await _abrir(tester);
       await _entregarCon(tester, ParteEntrega.pulseras);

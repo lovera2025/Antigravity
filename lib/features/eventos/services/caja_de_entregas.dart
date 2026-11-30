@@ -417,6 +417,9 @@ class CajaDeEntregas {
     required Iterable<EntregaEntradas> renglones,
   }) {
     final cuentanArriba = {for (final a in alumnos) a.id};
+    // Los números que corrigió el jefe (NÚMEROS DE LAS GENERALES): cada entrega
+    // se muestra con los que valen.
+    final corregidos = EntregaEntradas.numerosCorregidos(renglones);
     final porAlumno = EntregaEntradas.porAlumno([
       for (final r in renglones)
         if (r.parte != null && r.accion != null) r,
@@ -471,7 +474,7 @@ class CajaDeEntregas {
             parte: p,
             pulseras: p == ParteEntrega.pulseras ? r.cantidad : 0,
             generales: p == ParteEntrega.generales ? r.cantidad : 0,
-            tramos: r.tramos,
+            tramos: corregidos[r.id] ?? r.tramos,
             parentesco: r.parentesco,
             retiroNombre: r.retiroNombre,
             otraPersonaMotivo: r.otraPersonaMotivo,

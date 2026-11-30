@@ -152,6 +152,73 @@ Future<void> _abrir(WidgetTester tester, String nombre) async {
 }
 
 void main() {
+  group('NÚMEROS DE LAS GENERALES, en ENTRADAS de la fiesta (6.9.9)', () {
+    TextButton boton(WidgetTester tester) =>
+        tester.widget<TextButton>(find.byKey(const Key('entradas_numeros_generales')));
+
+    testWidgets('sin modo jefe se ve, apagado y con el motivo', (tester) async {
+      await _montar(tester, mostrador: false, entradas: EntradasEnMemoria());
+      expect(find.text('NÚMEROS DE LAS GENERALES'), findsOneWidget);
+      expect(boton(tester).onPressed, isNull);
+    });
+
+    testWidgets('en el mostrador no está', (tester) async {
+      await _montar(tester, entradas: EntradasEnMemoria());
+      expect(find.text('NÚMEROS DE LAS GENERALES'), findsNothing);
+    });
+
+    testWidgets(
+        'en modo jefe: la primera y la última, el número en que empezó, todas '
+        'recalculadas, contra el papel, y GUARDAR', (tester) async {
+      final m = await _montar(
+        tester,
+        mostrador: false,
+        jefe: true,
+        entradas: EntradasEnMemoria(),
+        tamano: const Size(1300, 1400),
+      );
+      await tester.tap(find.byKey(const Key('entradas_numeros_generales')));
+      await _pasar(tester);
+      expect(find.text('Números de las generales'), findsOneWidget);
+      // GÓMEZ retiró las 8 juntas (la fila), del 1001 al 1007: es la primera
+      // y la última.
+      expect(
+        find.descendant(of: find.byKey(const Key('numeros_primera')), matching: find.text('GÓMEZ, ANA')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('el próximo número es el 1008'), findsOneWidget);
+      // GUARDAR apagado: no cambió nada.
+      expect(
+        tester.widget<FilledButton>(find.byKey(const Key('numeros_guardar'))).onPressed,
+        isNull,
+      );
+
+      await tester.enterText(find.byKey(const Key('numeros_inicio')), '2001');
+      await tester.enterText(find.byKey(const Key('numeros_papel')), '2010');
+      await _pasar(tester);
+      expect(find.textContaining('el próximo número es el 2008'), findsOneWidget);
+      expect(find.textContaining('faltan 2 números'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('numeros_desde_el_papel')));
+      await _pasar(tester);
+      expect(find.textContaining('Coincide con el papel'), findsOneWidget);
+      // Coincide: la lista de las entregas se cierra sola; se abre a mano.
+      expect(find.byKey(const Key('numeros_ahora_0')), findsNothing);
+      await tester.tap(find.byKey(const Key('numeros_ver_lista')));
+      await _pasar(tester);
+      expect(find.text('2003 al 2009'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('numeros_guardar')));
+      await _pasar(tester);
+      await tester.tap(find.byKey(const Key('numeros_confirmar')));
+      await _pasar(tester);
+      expect(find.textContaining('quedó corregida 1 entrega'), findsOneWidget);
+      // La entrega de las 8 juntas es la fila: se reescribe, con su misma hora.
+      final fila = m.e.entregas.filas[_gomez]!;
+      expect(fila.tramos, const [TramoTalonario(2003, 2009)]);
+      expect(fila.entregadoAt, DateTime.utc(2026, 11, 7, 18));
+    });
+  });
+
   group('PRECIOS, en ENTRADAS de la fiesta (6.9.0)', () {
     TextButton boton(WidgetTester tester) =>
         tester.widget<TextButton>(find.byKey(const Key('entradas_precios')));

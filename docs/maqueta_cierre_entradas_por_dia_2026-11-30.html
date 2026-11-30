@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · El cierre de caja de entradas, por día (30-nov-2026)</title>
+<style>
+  :root { --tinta:#1f2328; --gris:#5f6368; --suave:#f3f4f6; --borde:#d9dce1; --azul:#1a5fb4;
+          --verde:#1e7a3c; --verdeF:#e8f5ec; --ambar:#8a5300; --ambarF:#fff4e0; --rojo:#b3261e; --rojoF:#fdecea;
+          --violeta:#5b3fa8; --violetaF:#f0ecfb; --teal:#0f6e66; --tealF:#e3f4f2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", Roboto, Arial, sans-serif; color:var(--tinta); background:#e9ebef; }
+  header { background:#fff; border-bottom:1px solid var(--borde); padding:18px 24px; }
+  header h1 { margin:0 0 4px; font-size:20px; }
+  header p { margin:0; color:var(--gris); font-size:14px; }
+  main { max-width:1180px; margin:0 auto; padding:20px; display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:20px; }
+  section.paso { background:#fff; border-radius:14px; border:1px solid var(--borde); overflow:hidden; }
+  .paso > h2 { margin:0; padding:12px 16px; font-size:14px; background:var(--suave); border-bottom:1px solid var(--borde); }
+  .paso > h2 b { color:var(--azul); }
+  .paso .nota { font-size:12.5px; color:var(--gris); padding:10px 16px 0; }
+  .pantalla { padding:14px 16px 16px; }
+  .barra { display:flex; align-items:center; gap:10px; background:#263238; color:#fff; padding:10px 14px; font-size:15px; font-weight:600; }
+  .barra small { font-weight:400; opacity:.8; display:block; font-size:12px; }
+  .btn { display:inline-block; padding:8px 14px; border-radius:8px; border:1px solid var(--borde); background:#fff; font-size:13px; font-weight:600; color:var(--tinta); }
+  .btn.prim { background:var(--azul); border-color:var(--azul); color:#fff; }
+  .btn.peligro { color:var(--rojo); border-color:#f0b8b3; }
+  .btn.apagado { opacity:.45; }
+  .fila { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .aviso { border-radius:10px; padding:12px; font-size:13.5px; margin-bottom:10px; }
+  .aviso.ambar { background:var(--ambarF); color:var(--ambar); border:1px solid #f1c98a; }
+  .aviso.verde { background:var(--verdeF); color:var(--verde); border:1px solid #a7d7b5; }
+  .bloque { border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:grid; grid-template-columns:28px 1fr auto; gap:2px 8px; align-items:center; }
+  .bloque .ic { grid-row:span 2; width:28px; height:28px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; }
+  .bloque .t { font-weight:700; font-size:14px; }
+  .bloque .m { font-weight:700; font-size:15px; text-align:right; grid-row:span 2; }
+  .bloque .s { font-size:12px; color:var(--gris); }
+  .sc .ic { background:var(--suave); color:var(--gris); }
+  .bo .ic { background:var(--violetaF); color:var(--violeta); }
+  .pe .ic { background:var(--tealF); color:var(--teal); }
+  .af .ic { background:#e7f0fb; color:var(--azul); }
+  .efectivo { background:var(--suave); border-radius:10px; padding:12px; margin:10px 0; }
+  .efectivo .grande { display:flex; justify-content:space-between; align-items:baseline; }
+  .efectivo .grande b { font-size:24px; }
+  .efectivo table { width:100%; font-size:13px; border-collapse:collapse; margin-top:6px; }
+  .efectivo td { padding:3px 0; }
+  .efectivo td:last-child { text-align:right; }
+  .efectivo tr.total td { border-top:1px solid var(--borde); font-weight:700; padding-top:6px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 10px; }
+  .chip { font-size:12px; padding:5px 10px; border-radius:999px; border:1px solid var(--borde); background:#fff; }
+  .chip.on { background:#e7f0fb; border-color:#9cc0ea; color:var(--azul); font-weight:700; }
+  .venta { border-bottom:1px solid var(--borde); padding:8px 0; display:grid; grid-template-columns:22px 1fr auto; gap:2px 8px; font-size:13px; }
+  .venta .tag { font-size:11px; padding:1px 7px; border-radius:6px; font-weight:700; }
+  .tag.bo { background:var(--violetaF); color:var(--violeta); }
+  .tag.pe { background:var(--tealF); color:var(--teal); }
+  .tag.af { background:#e7f0fb; color:var(--azul); }
+  .tag.sc { background:var(--suave); color:var(--gris); }
+  .venta .acc { grid-column:2 / 4; display:flex; gap:6px; margin-top:4px; }
+  .venta .acc .btn { padding:4px 9px; font-size:11.5px; }
+  .modal { background:rgba(0,0,0,.35); padding:22px 14px; }
+  .modal .caja { background:#fff; border-radius:14px; padding:16px; }
+  .modal h3 { margin:0 0 6px; font-size:16px; }
+  .opc { display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px solid var(--borde); font-size:14px; }
+  .opc input { width:18px; height:18px; }
+  .papel { font-family: "Courier New", monospace; font-size:12px; border:1px dashed #9aa0a6; padding:12px; background:#fffef8; line-height:1.5; }
+  .papel h4 { margin:0; text-align:center; font-size:13px; }
+  .papel .r { display:flex; justify-content:space-between; }
+  .papel hr { border:none; border-top:1px dashed #9aa0a6; margin:6px 0; }
+  .dia { display:flex; align-items:center; justify-content:space-between; background:var(--suave); border-radius:10px; padding:8px 10px; margin-bottom:10px; font-weight:700; }
+  .cajita { border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-bottom:8px; }
+  .cajita .cab { display:flex; justify-content:space-between; font-size:13.5px; font-weight:700; margin-bottom:6px; }
+  .mini { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; font-size:12.5px; }
+  .mini div { background:var(--suave); border-radius:8px; padding:6px 8px; }
+  .mini b { display:block; font-size:14px; }
+  .leyenda { font-size:12.5px; color:var(--gris); padding:0 20px 24px; max-width:1180px; margin:0 auto; }
+  .leyenda span { display:inline-block; margin-right:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>El cierre de caja de entradas, por día — maqueta para mirar antes de programar</h1>
+  <p>Datos inventados. Cada caja es de un día, como en cobros; al cerrarla, el cartel dice lo vendido desde que se abrió, en cuatro bloques, y cuánto efectivo tiene que haber.</p>
+</header>
+
+<main>
+
+  <section class="paso">
+    <h2><b>1.</b> Al otro día, VENDER pide cerrar la caja de ayer</h2>
+    <div class="barra">VENDER <small>Técnica · Caja de Carla</small></div>
+    <div class="pantalla">
+      <div class="aviso ambar"><b>La caja del jueves 26/11 sigue abierta.</b><br>Antes de vender hoy, cerrala: así cada día queda con lo suyo y la de hoy arranca limpia.</div>
+      <div class="fila"><span class="btn prim">CERRARLA PRIMERO</span><span class="btn">VOLVER</span></div>
+      <p class="nota" style="padding:10px 0 0">No se vende en la caja de otro día. Lo que ya se vendió ahí queda en esa caja, separado por día.</p>
+    </div>
+  </section>
+
+  <section class="paso">
+    <h2><b>2.</b> Cerrar la caja: se cuenta a ciegas, como hoy</h2>
+    <div class="barra">CERRAR LA CAJA <small>Caja de Carla · abierta el lunes 30/11, 9:05</small></div>
+    <div class="pantalla">
+      <p style="margin:0 0 8px;font-size:14px">Contá todo el efectivo de la caja, con el cambio.</p>
+      <div style="border:1px solid var(--borde);border-radius:8px;padding:10px;font-size:18px;font-weight:700;margin-bottom:10px">$ 275.000</div>
+      <div class="fila"><span class="btn">VOLVER A VENDER</span><span class="btn prim">CERRAR LA CAJA</span></div>
+      <p class="nota" style="padding:10px 0 0">Quien vende no ve cuánto tendría que haber hasta que acepta: después salta el cartel (paso 3).</p>
+    </div>
+  </section>
+
+  <section class="paso">
+    <h2><b>3.</b> El cartel del cierre: lo de esta sesión, entero</h2>
+    <div class="modal"><div class="caja">
+      <h3>Lunes 30/11 · Caja de Carla <span style="font-weight:400;color:var(--gris);font-size:13px">· de 9:05 a 13:40</span></h3>
+      <div class="bloque sc"><div class="ic">0</div><div class="t">Sin cargo</div><div class="m">$ 0</div><div class="s">60 pulseras VIP · 148 generales (101 al 248)</div></div>
+      <div class="bloque bo"><div class="ic">%</div><div class="t">Bonificadas</div><div class="m">$ 235.000</div><div class="s">47 entradas · 8 familias · bonificada 1 al 47</div></div>
+      <div class="bloque pe"><div class="ic">+</div><div class="t">Adicionales a precio entero</div><div class="m">$ 20.000</div><div class="s">2 entradas · 1 familia · anticipadas 7 y 8</div></div>
+      <div class="bloque af"><div class="ic">A</div><div class="t">De afuera</div><div class="m">$ 40.000</div><div class="s">4 anticipadas · anticipadas 3 al 6</div></div>
+      <div class="efectivo">
+        <div class="grande"><span>Tenía que haber de efectivo</span><b>$ 285.000</b></div>
+        <table>
+          <tr><td>Cambio con que abrió</td><td>$ 10.000</td></tr>
+          <tr><td>Bonificadas, en efectivo</td><td>$ 215.000</td></tr>
+          <tr><td>Precio entero, en efectivo</td><td>$ 20.000</td></tr>
+          <tr><td>De afuera, en efectivo</td><td>$ 40.000</td></tr>
+          <tr><td>Anuladas (devueltas)</td><td>− $ 0</td></tr>
+          <tr class="total"><td>Contaste</td><td>$ 275.000 · <span style="color:var(--rojo)">faltan $ 10.000</span></td></tr>
+        </table>
+        <div style="font-size:12.5px;color:var(--gris);margin-top:6px">Por transferencia (aparte, no está en la caja): $ 20.000 · 1 venta de bonificadas.</div>
+      </div>
+      <div class="fila"><span class="btn prim">IMPRIMIR EL CIERRE</span><span class="btn">LISTO</span></div>
+    </div></div>
+  </section>
+
+  <section class="paso">
+    <h2><b>4.</b> IMPRIMIR: elegís qué va en el papel</h2>
+    <div class="modal"><div class="caja">
+      <h3>¿Qué va en el papel?</h3>
+      <div class="fila" style="margin:4px 0 8px"><span class="chip on">Solo el resumen · 1 hoja</span><span class="chip">Con el detalle · 3 hojas</span></div>
+      <div class="opc"><input type="radio" checked> Todo (los cuatro bloques y el efectivo)</div>
+      <div class="opc"><input type="radio"> Solo sin cargo (pulseras y generales)</div>
+      <div class="opc"><input type="radio"> Solo bonificadas</div>
+      <div class="opc"><input type="radio"> Solo adicionales a precio entero</div>
+      <div class="opc"><input type="radio"> Solo de afuera</div>
+      <div class="fila" style="margin-top:10px"><span class="btn">CANCELAR</span><span class="btn prim">IMPRIMIR</span></div>
+    </div></div>
+    <p class="nota" style="padding-bottom:14px">Lo mismo en VENTAS → IMPRIMIR (el historial) y en el cierre del jefe.</p>
+  </section>
+
+  <section class="paso">
+    <h2><b>5.</b> El papel del cierre: hoja A4 entera, bien detallada</h2>
+    <div class="pantalla">
+      <div style="aspect-ratio:210/297;border:1px solid #b9bec6;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:14px 16px;font-size:9px;line-height:1.4;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #263238;padding-bottom:5px">
+          <div><b style="font-size:12px">JUNIOR EVENTOS</b><br><span style="color:var(--gris)">Cierre de caja de entradas</span></div>
+          <div style="text-align:right"><b>Técnica</b> · Lunes 30/11/2026<br>Caja de Carla · abrió 9:05 · cerró 13:40</div>
+        </div>
+        <div><b>RESUMEN</b>
+          <table style="width:100%;border-collapse:collapse">
+            <tr style="background:var(--suave)"><th style="text-align:left">Qué</th><th style="text-align:right">Cuántas</th><th style="text-align:left;padding-left:6px">Números</th><th style="text-align:right">Efectivo</th><th style="text-align:right">Transf.</th><th style="text-align:right">Total</th></tr>
+            <tr><td>Sin cargo</td><td style="text-align:right">208</td><td style="padding-left:6px">60 VIP · generales 101 al 248</td><td style="text-align:right">—</td><td style="text-align:right">—</td><td style="text-align:right">—</td></tr>
+            <tr><td>Bonificadas</td><td style="text-align:right">47</td><td style="padding-left:6px">bonificada 1 al 47</td><td style="text-align:right">$ 215.000</td><td style="text-align:right">$ 20.000</td><td style="text-align:right">$ 235.000</td></tr>
+            <tr><td>Precio entero</td><td style="text-align:right">2</td><td style="padding-left:6px">anticipadas 7 y 8</td><td style="text-align:right">$ 20.000</td><td style="text-align:right">—</td><td style="text-align:right">$ 20.000</td></tr>
+            <tr><td>De afuera</td><td style="text-align:right">4</td><td style="padding-left:6px">anticipadas 3 al 6</td><td style="text-align:right">$ 40.000</td><td style="text-align:right">—</td><td style="text-align:right">$ 40.000</td></tr>
+            <tr style="border-top:1px solid #263238;font-weight:700"><td>Total</td><td style="text-align:right">53</td><td></td><td style="text-align:right">$ 275.000</td><td style="text-align:right">$ 20.000</td><td style="text-align:right">$ 295.000</td></tr>
+          </table>
+        </div>
+        <div><b>BONIFICADAS</b> (familias, con descuento)
+          <table style="width:100%;border-collapse:collapse;color:#333">
+            <tr><td>09:52</td><td>N° 1</td><td>CEIBO, ANA</td><td>8 · 13 al 20</td><td>Efectivo</td><td style="text-align:right">$ 40.000</td></tr>
+            <tr><td>10:15</td><td>N° 2</td><td>ULMO, CELIA</td><td>8 · 21 al 28</td><td>Transf.</td><td style="text-align:right">$ 40.000</td></tr>
+            <tr><td>10:40</td><td>N° 3</td><td>TALA, ROSA</td><td>2 · 1 y 2</td><td>Efectivo</td><td style="text-align:right">$ 10.000</td></tr>
+            <tr><td colspan="6" style="color:var(--gris)">… una línea por venta (8 en el día)</td></tr>
+          </table>
+        </div>
+        <div><b>ADICIONALES A PRECIO ENTERO</b> (familias, agregado después del sorteo)
+          <table style="width:100%;border-collapse:collapse;color:#333">
+            <tr><td>12:10</td><td>N° 9</td><td>LAPACHO, JUAN</td><td>2 · 7 y 8</td><td>Efectivo</td><td style="text-align:right">$ 20.000</td></tr>
+          </table>
+        </div>
+        <div><b>DE AFUERA</b> (ajenos al contrato)
+          <table style="width:100%;border-collapse:collapse;color:#333">
+            <tr><td>11:47</td><td>N° 11</td><td>PÉREZ, LUIS</td><td>4 · 3 al 6</td><td>Efectivo</td><td style="text-align:right">$ 40.000</td></tr>
+          </table>
+        </div>
+        <div><b>SIN CARGO</b> (pulseras VIP y generales de la mesa del contrato)
+          <table style="width:100%;border-collapse:collapse;color:#333">
+            <tr><td>09:41</td><td>CEIBO, ANA</td><td>3 VIP · 5 generales 101 al 105</td><td>Retiró: Madre</td></tr>
+            <tr><td>09:47</td><td>ULMO, CELIA</td><td>2 VIP · 6 generales 106 al 111</td><td>Retiró: Padre</td></tr>
+            <tr><td colspan="4" style="color:var(--gris)">… una línea por entrega (26 en el día)</td></tr>
+          </table>
+        </div>
+        <div><b>ANULADAS</b> <span style="color:var(--gris)">Ninguna.</span></div>
+        <div style="border:1px solid #263238;border-radius:4px;padding:6px 8px;margin-top:auto">
+          <b>EL EFECTIVO</b>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:1px 12px">
+            <span>Cambio con que abrió</span><span style="text-align:right">$ 10.000</span>
+            <span>+ Bonificadas en efectivo</span><span style="text-align:right">$ 215.000</span>
+            <span>+ Precio entero en efectivo</span><span style="text-align:right">$ 20.000</span>
+            <span>+ De afuera en efectivo</span><span style="text-align:right">$ 40.000</span>
+            <span>− Anuladas devueltas</span><span style="text-align:right">$ 0</span>
+            <b>Tenía que haber</b><b style="text-align:right">$ 285.000</b>
+            <span>Contado</span><span style="text-align:right">$ 275.000</span>
+            <b>Diferencia</b><b style="text-align:right;color:var(--rojo)">faltan $ 10.000</b>
+          </div>
+          <div style="color:var(--gris);margin-top:3px">Transferencias (en la cuenta, no en la caja): $ 20.000 · 1 venta.</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;color:var(--gris)"><span>Firma de quien cerró: ______________</span><span>Firma del jefe: ______________</span></div>
+        <div style="text-align:right;color:var(--gris)">Emitido: 30/11/2026 13:41 hs · hoja 1 de 1</div>
+      </div>
+      <p class="nota" style="padding:10px 0 0"><b>Se adapta a cuánto hay:</b> la hoja 1 siempre entra entera (el resumen de los cuatro bloques y el efectivo). El detalle va después, en tablas compactas; si es largo sigue en otra hoja numerada ("hoja 2 de 3"), nunca se corta una línea. Las entregas sin cargo van en dos columnas. Al imprimir se elige "Solo el resumen" (1 hoja) o "Con el detalle", y el filtro (paso 4) deja el resumen y solo ese bloque.</p>
+    </div>
+  </section>
+
+  <section class="paso">
+    <h2><b>6.</b> VENTAS: separado por tipo, con lo que se puede hacer</h2>
+    <div class="barra">VENTAS <small>Caja de Carla · lunes 30/11</small></div>
+    <div class="pantalla">
+      <div class="chips"><span class="chip on">Todo</span><span class="chip">Sin cargo</span><span class="chip">Bonificadas</span><span class="chip">Precio entero</span><span class="chip">De afuera</span></div>
+      <div class="venta"><span>%</span><span><b>11:44</b> · CEIBO, ANA <span class="tag bo">Bonificada</span><br><span style="color:var(--gris)">7 entradas · 31 al 37</span></span><b>$ 35.000</b>
+        <div class="acc"><span class="btn">REIMPRIMIR</span><span class="btn">CORREGIR</span><span class="btn peligro">ANULAR</span></div></div>
+      <div class="venta"><span>+</span><span><b>12:10</b> · TALA, ROSA <span class="tag pe">Precio entero</span><br><span style="color:var(--gris)">2 entradas · anticipadas 7 y 8</span></span><b>$ 20.000</b>
+        <div class="acc"><span class="btn">REIMPRIMIR</span><span class="btn">CORREGIR</span><span class="btn peligro">ANULAR</span></div></div>
+      <div class="venta"><span>A</span><span><b>11:47</b> · De afuera: PÉREZ <span class="tag af">De afuera</span><br><span style="color:var(--gris)">4 anticipadas · 3 al 6</span></span><b>$ 40.000</b>
+        <div class="acc"><span class="btn">REIMPRIMIR</span><span class="btn">CORREGIR</span><span class="btn peligro">ANULAR</span></div></div>
+      <div class="venta"><span>0</span><span><b>11:58</b> · ULMO, CELIA <span class="tag sc">Sin cargo</span><br><span style="color:var(--gris)">6 generales · 243 al 248</span></span><b>—</b>
+        <div class="acc"><span class="btn">CORREGIR NÚMEROS</span><span class="btn peligro">ANULAR</span></div></div>
+      <p class="nota" style="padding:10px 0 0">ANULAR y CORREGIR, solo el jefe, con motivo. Una venta no se edita: CORREGIR la anula y abre VENDER con lo mismo escrito, para cambiar lo que estaba mal. Quien vende sigue sin ver plata en VENTAS.</p>
+    </div>
+  </section>
+
+  <section class="paso">
+    <h2><b>7.</b> Cierre de caja del jefe → ENTRADAS, por día como COBROS</h2>
+    <div class="barra">CIERRE DE CAJA <small>COBROS · BARRA · <u>ENTRADAS</u></small></div>
+    <div class="pantalla">
+      <div class="dia"><span>◂</span><span>Lunes 30/11/2026 · hoy</span><span>▸</span></div>
+      <div class="cajita">
+        <div class="cab"><span>Caja de Carla · Técnica · cerrada 13:40</span><span style="color:var(--rojo)">faltan $ 10.000</span></div>
+        <div class="mini">
+          <div>Sin cargo<b>208</b></div><div>Bonificadas<b>$ 235.000</b></div>
+          <div>Precio entero<b>$ 20.000</b></div><div>De afuera<b>$ 40.000</b></div>
+        </div>
+      </div>
+      <div class="cajita">
+        <div class="cab"><span>Caja del jefe · Escuela Normal · abierta</span><span style="color:var(--gris)">sin cerrar</span></div>
+        <div class="mini">
+          <div>Sin cargo<b>0</b></div><div>Bonificadas<b>$ 25.000</b></div>
+          <div>Precio entero<b>$ 0</b></div><div>De afuera<b>$ 0</b></div>
+        </div>
+      </div>
+      <div class="efectivo"><div class="grande"><span>Total del día</span><b>$ 320.000</b></div></div>
+      <div class="fila"><span class="btn">VER LAS VENTAS</span><span class="btn">IMPRIMIR…</span></div>
+    </div>
+  </section>
+
+</main>
+<div class="leyenda">
+  <span><b>0</b> Sin cargo: pulseras VIP y generales de la mesa del contrato.</span>
+  <span><b>%</b> Bonificadas: familia, con descuento (su talonario).</span>
+  <span><b>+</b> Precio entero: familia, sin descuento (talonario de anticipadas).</span>
+  <span><b>A</b> De afuera: ajenos al contrato y para rendir (talonario de anticipadas).</span>
+</div>
+</body>
+</html>

@@ -141,6 +141,11 @@ class _FormularioEntregaParteState extends State<FormularioEntregaParte> {
   @override
   void initState() {
     super.initState();
+    // El "Del" viene escrito con el próximo número del talonario de las
+    // generales (6.9.9): en la Técnica se anotó "6" por "106" y quedó todo
+    // corrido. Se puede cambiar; sin tildar, no se guarda ningún número.
+    final proximo = _proximoDelTalonario(widget.deOtros);
+    if (_esGenerales && proximo != null) _desde1.text = '$proximo';
     final a = widget.antes;
     if (a == null) return;
     _parentesco = a.parentesco;
@@ -158,6 +163,18 @@ class _FormularioEntregaParteState extends State<FormularioEntregaParte> {
         _desde2.text = '${a.tramos[1].desde}';
       }
     }
+  }
+
+  /// El número que sigue al más alto ya entregado a otra familia, o null si
+  /// nadie tiene números.
+  static int? _proximoDelTalonario(Map<String, List<TramoTalonario>> deOtros) {
+    int? alto;
+    for (final tramos in deOtros.values) {
+      for (final t in tramos) {
+        if (alto == null || t.hasta > alto) alto = t.hasta;
+      }
+    }
+    return alto == null ? null : alto + 1;
   }
 
   @override

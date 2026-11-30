@@ -3,6 +3,7 @@ import '../../../models/contrato_alumno.dart';
 import '../../../models/entradas_retiro.dart';
 import '../../../models/entrega_entradas.dart';
 import 'entrega_por_partes.dart';
+import 'numeros_de_las_generales.dart';
 import 'retiro_entradas.dart';
 
 /// Lo que quien atiende eligió entregar de **una parte**: lo que vio en el
@@ -104,6 +105,25 @@ class Anulada extends ResultadoDeAnular {
 class NoSeAnulo extends ResultadoDeAnular {
   final String motivo;
   const NoSeAnulo(this.motivo);
+}
+
+/// Cómo terminó [EntregarParte.corregirNumeros].
+sealed class ResultadoDeLosNumeros {
+  const ResultadoDeLosNumeros();
+}
+
+/// Quedaron guardados. [cambiadas]: cuántas entregas cambiaron de números.
+/// [subio]: llegó todo a la nube.
+class NumerosGuardados extends ResultadoDeLosNumeros {
+  final int cambiadas;
+  final bool subio;
+  const NumerosGuardados({required this.cambiadas, required this.subio});
+}
+
+/// No se guardó nada (o no quedó como se pidió), y por qué.
+class NoSeCorrigieron extends ResultadoDeLosNumeros {
+  final String motivo;
+  const NoSeCorrigieron(this.motivo);
 }
 
 /// Cómo terminó [EntregarParte.completarLaFila].
@@ -689,4 +709,194 @@ class EntregarParte {
     }
     return Anulada(subio: subio, partes: aAnular.toSet());
   }
+
+  /// Las entregas de generales en pie de la fiesta, de la primera a la última,
+  /// con lo que tiene este equipo (NÚMEROS DE LAS GENERALES).
+  Future<List<GeneralesEntregadas>> generalesEntregadas(String eventoId) async {
+    final f = await _puertos.leer(eventoId);
+    return NumerosDeLasGenerales.entregas(
+      alumnos: f.alumnos,
+      retiros: f.retiros,
+      renglones: f.renglones,
+    );
+  }
+
+  /// Guarda los números nuevos de las generales ya entregadas (NÚMEROS DE LAS
+  /// GENERALES, 6.9.9): [nuevos] van en el orden de [vistas], que es la lista
+  /// que mostró la pantalla. **Solo el jefe** ([esJefe]) **y con internet**:
+  /// primero mira en la nube lo de cada familia, y si mientras se miraba la
+  /// lista se entregó, se anuló o se corrigió algo, no guarda nada.
+  ///
+  /// Una entrega por renglón se corrige con **un renglón nuevo**
+  /// (`EntregaEntradas.correccionDeNumeros`: solo se agregan renglones, y lo
+  /// anotado antes queda). La fila de `entradas_retiro` entregada con esas
+  /// mismas generales se reescribe con los números nuevos, sin cambiar su
+  /// hora de entrega: la leen el plano, la planilla vieja y una 6.9.x.
+  Future<ResultadoDeLosNumeros> corregirNumeros({
+    required String eventoId,
+    required List<GeneralesEntregadas> vistas,
+    required List<List<TramoTalonario>> nuevos,
+    required String quien,
+    required bool esJefe,
+  }) async {
+    // Doble llave: la pantalla ya es del jefe en modo jefe.
+    if (!esJefe) {
+      return const NoSeCorrigieron('Corregir los números es solo del jefe.');
+    }
+    if (vistas.length != nuevos.length) {
+      return const NoSeCorrigieron(_volverAAbrir);
+    }
+    if (!_puertos.hayInternet) {
+      return const NoSeCorrigieron(
+        'Hace falta internet: primero se mira lo que anotaron los otros '
+        'equipos. No se guardó nada.',
+      );
+    }
+    var fiesta = await _puertos.leer(eventoId);
+    try {
+      final ids = [for (final a in fiesta.alumnos) a.id];
+      for (var i = 0; i < ids.length; i += 8) {
+        final tanda = ids.sublist(i, i + 8 > ids.length ? ids.length : i + 8);
+        final nubes = await Future.wait(tanda.map(_puertos.deLaNube));
+        for (var j = 0; j < tanda.length; j++) {
+          fiesta = fiesta.conLaNube(tanda[j], nubes[j]);
+        }
+      }
+    } catch (_) {
+      return const NoSeCorrigieron(
+        'No se pudo mirar la nube. No se guardó nada: probá de nuevo con '
+        'internet.',
+      );
+    }
+
+    final hoy = NumerosDeLasGenerales.entregas(
+      alumnos: fiesta.alumnos,
+      retiros: fiesta.retiros,
+      renglones: fiesta.renglones,
+    );
+    String firma(Iterable<GeneralesEntregadas> l) => (l
+            .map((e) => '${e.clave}:${e.cantidad}:${TramoTalonario.aTexto(e.tramos)}')
+            .toList()
+          ..sort())
+        .join('|');
+    if (firma(hoy) != firma(vistas)) {
+      return const NoSeCorrigieron(
+        'Mientras mirabas la lista se entregaron, se anularon o se corrigieron '
+        'generales. No se guardó nada: volvé a abrirla.',
+      );
+    }
+
+    final cambios = NumerosDeLasGenerales.cambios(vistas, nuevos);
+    if (cambios.isEmpty) return const NumerosGuardados(cambiadas: 0, subio: true);
+
+    // Cómo queda toda la fiesta: nadie repite un número, y cada una lleva
+    // tantos números como generales.
+    final finales = {
+      for (final e in hoy) e.clave: cambios[e.clave] ?? e.tramos,
+    };
+    for (final e in hoy) {
+      final tramos = finales[e.clave]!;
+      if (tramos.isEmpty) continue;
+      final deOtros = <String, List<TramoTalonario>>{};
+      for (final o in hoy) {
+        if (o.clave == e.clave) continue;
+        deOtros.putIfAbsent(o.familia, () => []).addAll(finales[o.clave]!);
+      }
+      final error = NumerosDeLasGenerales.errorDe(e, tramos, deOtros);
+      if (error != null) {
+        return NoSeCorrigieron('${e.familia}: $error No se guardó nada.');
+      }
+    }
+
+    final desde = DateTime.now().toUtc();
+    final equipo = await _puertos.equipo();
+    final ids = <String>[];
+    String? unaFila;
+    for (final e in hoy) {
+      final tramos = cambios[e.clave];
+      if (tramos == null) continue;
+      final a = fiesta.alumno(e.alumnoId);
+      if (a == null) continue;
+      final propios = fiesta.renglonesDe(a.id);
+      // Después de todo lo de esta familia que este equipo ya vio: la última
+      // corrección es la que vale.
+      var ahora = _puertos.ahora().toUtc();
+      for (final r in propios) {
+        if (!ahora.isAfter(r.createdAt)) {
+          ahora = r.createdAt.toUtc().add(const Duration(milliseconds: 1));
+        }
+      }
+      final renglones = [
+        if (e.renglonId != null)
+          EntregaEntradas.correccionDeNumeros(
+            contratoAlumnoId: a.id,
+            eventoId: a.eventoId,
+            corrige: e.renglonId!,
+            cantidad: e.cantidad,
+            tramos: tramos,
+            hechoPor: quien,
+            deviceId: equipo,
+            ahora: ahora,
+          ),
+      ];
+      final f = fiesta.retiros[a.id];
+      final fila = f != null &&
+              f.entregado &&
+              f.generales == e.cantidad &&
+              TramoTalonario.aTexto(f.tramos) != TramoTalonario.aTexto(tramos)
+          ? _filaConNumeros(f, tramos, ahora)
+          : null;
+      if (renglones.isEmpty && fila == null) continue;
+      await _puertos.guardar(renglones, retiro: fila);
+      ids.addAll(renglones.map((r) => r.id));
+      unaFila ??= fila?.id;
+    }
+    final subio = await _puertos.subir(renglones: ids, retiro: unaFila, desde: desde);
+
+    // Se relee: cada una tiene que haber quedado con sus números nuevos.
+    final quedo = await generalesEntregadas(eventoId);
+    final porClave = {for (final e in quedo) e.clave: e};
+    for (final c in cambios.entries) {
+      final e = porClave[c.key];
+      if (e == null ||
+          TramoTalonario.aTexto(e.tramos) != TramoTalonario.aTexto(c.value)) {
+        return NoSeCorrigieron(
+          'Se anotaron los números, pero ${e?.familia ?? 'una entrega'} no quedó '
+          'como se pidió: otro equipo anotó algo al mismo tiempo. Volvé a abrir '
+          'la lista para ver cómo quedó.',
+        );
+      }
+    }
+    return NumerosGuardados(cambiadas: cambios.length, subio: subio);
+  }
+
+  /// La fila de `entradas_retiro` con otros números de generales. **La hora de
+  /// la entrega no cambia** (si la fila no la tenía, queda la que contaba: su
+  /// `updated_at`): de esa hora depende cómo se ordena con los renglones.
+  static EntradasRetiro _filaConNumeros(
+    EntradasRetiro f,
+    List<TramoTalonario> tramos,
+    DateTime ahora,
+  ) =>
+      EntradasRetiro(
+        id: f.id,
+        contratoAlumnoId: f.contratoAlumnoId,
+        estado: f.estado,
+        vip: f.vip,
+        generales: f.generales,
+        tramos: List.unmodifiable(tramos),
+        menores10: f.menores10,
+        parentesco: f.parentesco,
+        retiroNombre: f.retiroNombre,
+        otraPersonaMotivo: f.otraPersonaMotivo,
+        autorizacionFirmada: f.autorizacionFirmada,
+        escribioEnPlanilla: f.escribioEnPlanilla,
+        entregadoPor: f.entregadoPor,
+        entregadoAt: f.entregadoAt ?? f.updatedAt,
+        anuladoPor: f.anuladoPor,
+        anuladoAt: f.anuladoAt,
+        anuladoMotivo: f.anuladoMotivo,
+        createdAt: f.createdAt,
+        updatedAt: ahora,
+      );
 }
