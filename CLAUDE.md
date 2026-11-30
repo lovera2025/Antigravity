@@ -911,7 +911,11 @@ mora "antes de 6.9.6" (`d64bda68…`, 656) contra "antes de 6.9.5": nada sospech
 instalarla: se instala directo la 6.9.6. Falta que la instale (PCs, notebooks, tablets y teles) y avise, y la foto de la
 mora "después de 6.9.6"**, que cubre también la 6.9.5. Lo que lleva: ver "Acostada, el plano completo" en El tótem y
 "LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`. **Para que salgan las flechas en la Técnica, el jefe tiene que
-agregar el Ingreso en su PLANO** (no lo tenía; anda también con la 6.9.5).
+agregar el Ingreso en su PLANO** (no lo tenía; anda también con la 6.9.5). Y **una Pista**, para que lo de la espera vaya adentro del
+salón y el plano ocupe toda la tele, como Rotonda (sin Pista va al costado; probado con una de prueba). **La tele Quint
+es de 32 bits**: el release lleva también `Junior.Eventos.v6.9.6.32.bits.apk` (sumado el 30-nov con su OK); el aviso de
+versión nueva le ofrece el de 64 (no anda) y el instalador no arma el de 32 a `installer\dist`: **al publicar, sumarlo a
+mano** (`app-armeabi-v7a-release.apk`, con `apksigner`).
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica

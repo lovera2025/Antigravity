@@ -16,6 +16,14 @@
 - **La web**: `build\web` (151 archivos) a `.vercel\output\static` con el `config.json` de siempre y `npx vercel deploy
   --prebuilt --prod`; `version.json` en `arguello-events.vercel.app` dice 6.9.6 / 81.
 
+- **La tele Quint es de 32 bits** (30-nov, 0:35): el APK publicado (arm64) le dijo "Esta app no es compatible con la TV".
+  El mismo armado había sacado el de 32 bits (`app-armeabi-v7a-release.apk`, 87.230.562 bytes, código de versión 1081,
+  CN=Junior Eventos, con la página del celular entera): se le dejó en `installer\dist\Junior Eventos v6.9.6 32 bits.apk`
+  y, con su OK, **se sumó al release** como `Junior.Eventos.v6.9.6.32.bits.apk`. La app sigue ofreciendo el de 64 bits
+  (`apkAssetUrl` busca el nombre exacto), así que las tablets no cambian. **Pendiente:** el aviso de versión nueva en una
+  tele de 32 bits ofrece el de 64 (no anda: se instala a mano), y `installeruild_installer.ps1` no copia el de 32 bits
+  (el punto 2 de "Lo que falta" de `docs/CONTEXTO_TELE_COMO_TOTEM_2026-11-24.md`). Al publicar la próxima, sumarlo a mano.
+
 **Lo que falta, en orden:**
 1. **Que instale la 6.9.6** (la 6.9.5 no hace falta: se salta) en las PCs, las notebooks, las tablets y las teles, y avise.
 2. **La foto de la mora "después de 6.9.6"** con las PCs abiertas, comparada con `d64bda68…`.
