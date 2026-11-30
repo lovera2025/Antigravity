@@ -25,8 +25,8 @@
 - Lo del cartel al costado en la Técnica es porque no tiene Pista: **lo carga el jefe** (decidido por el usuario).
 
 **Lo que falta:**
-1. **Que la tele (con el APK de prueba 6.9.6, que ya trae INSTALAR) muestre "Versión nueva 6.9.7 · INSTALAR" en el menú
-   del tótem** y que se instale. Lo prueba él.
+1. **Hecho (30-nov, lo confirmó él): la Quint mostró "Versión nueva 6.9.7 · INSTALAR" en el menú del tótem y se
+   instaló sola**, con el APK de 32 bits. La actualización desde la tele anda de punta a punta.
 2. **Que instale la 6.9.7 en las PCs, las tablets y la otra tele**, y la foto de la mora "después de 6.9.7", contra
    `8c46fd24…`.
 3. Probar una llegada en la tele: la flecha.

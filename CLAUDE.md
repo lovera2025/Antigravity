@@ -922,7 +922,8 @@ mano** (`app-armeabi-v7a-release.apk`, con `apksigner`).
 - foto de la mora "antes de 6.9.7": `8c46fd24…`, sin nada sospechoso;
 - **en la tele salen los números de las mesas**: `zoom` de la `VistaPlano` del tótem = los píxeles por punto, y en la PC
   no cambia nada;
-- **falta:** que la tele muestre e instale la 6.9.7 sola desde el menú; que instale en lo demás; y la foto "después".
+- **la Quint la instaló sola desde el menú del tótem** (lo confirmó él el 30-nov);
+- **falta:** que instale en lo demás y la foto "después".
 
 **30-nov (de madrugada): la tele con el control — salió en la 6.9.7** (el detalle en
 "LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`).
