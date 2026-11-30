@@ -27,6 +27,7 @@ import 'fluidez.dart';
 import 'giro_de_la_tele.dart';
 import 'modo_tele.dart';
 import 'preparar_las_fiestas.dart';
+import 'puntero_de_la_tele.dart';
 import 'red_de_la_tele.dart';
 import 'teclado_de_la_tele.dart';
 import 'tele_segunda_provider.dart';
@@ -475,7 +476,10 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
         : (segunda?.manejan ?? const <String>[]);
     _avisarSiCambianLosQueManejan(manejan);
 
-    return PopScope(
+    // El puntero de la tele no va acá: el menú del tótem se maneja con las flechas y
+    // OK (30-nov-2026, lo eligió el usuario).
+    return SinPuntero(
+      child: PopScope(
       canPop: false,
       onPopInvokedWithResult: (_, _) => _atras(),
       child: Focus(
@@ -557,6 +561,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -47,6 +47,7 @@ import 'features/asesor/asesor_home_screen.dart';
 import 'features/tele/giro_de_la_tele.dart';
 import 'features/tele/modo_tele.dart';
 import 'features/tele/pantalla_tele.dart';
+import 'features/tele/puntero_de_la_tele.dart';
 import 'features/common/providers/user_role_provider.dart';
 import 'features/common/widgets/operational_sync_coordinator.dart';
 import 'services/supabase_service.dart';
@@ -398,9 +399,10 @@ class JuniorEventsApp extends ConsumerWidget {
       title: 'Junior Eventos',
       debugShowCheckedModeBanner: false,
       // En modo tele, todo girado como la tele (25-nov-2026); en la PC, el
-      // hijo tal cual.
+      // hijo tal cual. En una tele, fuera del tótem, el puntero que mueven las
+      // flechas del control (30-nov-2026); en la PC y las tablets, nada.
       builder: (context, child) => OperationalSyncCoordinator(
-        child: GiroDeLaApp(child: child ?? const SizedBox.shrink()),
+        child: GiroDeLaApp(child: PunteroDeLaTele(child: child ?? const SizedBox.shrink())),
       ),
       theme: _buildTheme(Brightness.light),
       darkTheme: _buildTheme(Brightness.dark),

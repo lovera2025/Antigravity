@@ -1,6 +1,7 @@
 package com.example.arguello_events
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.view.WindowManager
@@ -75,6 +76,12 @@ class MainActivity : FlutterActivity() {
                         datos["dibuja"] = conQueDibuja()
                         runOnUiThread { result.success(datos) }
                     }.start()
+                    // Si el aparato es una tele (30-nov-2026, `PunteroDeLaTele`): una Google TV
+                    // (leanback) o cualquier aparato sin pantalla táctil. En una tablet, no.
+                    "esTele" -> result.success(
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+                    )
                     // Solo la app de prueba los trae (Gradle los copia con
                     // JUNIOR_APK_DE_PRUEBA=1): los salones de verdad, sin nombres.
                     "salonesDePrueba" -> Thread {

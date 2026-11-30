@@ -31,6 +31,18 @@ class AparatoDeLaTele {
     }
   }
 
+  /// Si el aparato es una tele (una Google TV, o sin pantalla táctil): ahí va el
+  /// puntero (`PunteroDeLaTele`). Falso fuera de Android, en una tablet o si no
+  /// contesta: nunca prende el puntero por las dudas.
+  static Future<bool> esTele() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _canal.invokeMethod<bool>('esTele') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// "64 bits · Vulkan · Quint QT1-50".
   String get texto => [
         if (bits != null) '$bits bits',
