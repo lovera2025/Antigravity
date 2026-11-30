@@ -2,9 +2,38 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO (30-nov, mediodía): para la 6.9.8, EN CURSO — los dos talonarios y "lo sacado después del sorteo"
+### LO ÚLTIMO (30-nov, 10:35): LA 6.9.8 ESTÁ PUBLICADA — los dos talonarios y "lo sacado después del sorteo"
 
-Dos pedidos del usuario del 30-nov, aprobados juntos, **programados sin probar del todo, sin commit, sin publicar**:
+**Publicada el 30-nov a las ~10:35** (él: "cuando termine publica por favor"; el SQL y la foto, con su OK en el momento).
+- **Versión y tag:** `6.9.8+83`, tag `v6.9.8` en `7ad4c9b` (el cambio, `067856d`).
+- **Release** "Junior Eventos 6.9.8" (el último): `Setup.Junior.Eventos.v6.9.8.exe` (42.607.270 bytes, `ISCC` con 433
+  archivos), `Junior.Eventos.v6.9.8.apk` (87.879.002) y `Junior.Eventos.v6.9.8.32.bits.apk` (87.263.978), los dos con
+  CN=Junior Eventos. Novedades: **"Entradas: el talonario de la entrada bonificada, y lo agregado después del sorteo sin
+  descuento"**.
+- **La web** dice 6.9.8 / 83. Registros del armado en `build/armado_698/`; `build\puesto` y `buildarra_pagina` de
+  cero, 151 archivos cada una, con los cinco de control.
+- **La foto de la mora** "antes de 6.9.8" (`97469a37…`, 656) contra "antes de 6.9.7" (`8c46fd24…`): **0 sospechosos**,
+  8 fichas tocadas por la operación del día.
+- **El SQL `20261130120000_lugares_vistos.sql`, corrido** (secciones 1 y 2, la revisión "QUÉ VA A CARGAR" y la 3):
+  conteos iguales (656 contratos, 6.012 pagos, 76 sorteos, 2 `lugares_cambios`), RLS, su policy y los dos disparadores.
+  Cargó 4 filas: la familia del caso (lo más bajo, 3 sillas: la cuarta pasa a sin descuento al instalar) y otra que
+  sumó 2 sillas a las 9:35 (no le cambia nada: ya figuraba como "agregó después").
+- **Antes:** la suite entera (7.231; las 2 que esperaban el talonario viejo en `lugares_pagos_test.dart`, corregidas),
+  17 de 17 roturas (`tool/roturas_talonarios.txt`), el SQL en el Postgres de prueba (`node
+  tool/lugares_vistos_sandbox.mjs`, 10 de 10), la migración sobre copias de la base desde la 85 y desde la 82
+  (`tool/verificar_migracion_v86_test.dart`, todo igual) y la huella de la base de esta PC, IGUAL.
+
+**Lo que falta, en orden:**
+1. **Que instale la 6.9.8** (las PCs, las notebooks, las tablets y las teles; la Quint, con el de 32 bits desde el menú
+   del tótem) y avise. **Hasta entonces, los equipos de antes** siguen con un solo talonario para lo vendido (el 1 de
+   afuera frena el 1 de una mesa adicional: usar otro número), piden números al entregar y dan el descuento a lo vuelto
+   a poner.
+2. **La foto de la mora "después de 6.9.8"** con las PCs abiertas, comparada con `97469a37…`.
+3. **Cuando todas las PCs tengan la versión, volver a correr la sección 3 del SQL** (con "QUÉ VA A CARGAR" antes y su
+   OK): toma lo que hayan bajado mientras tanto los equipos de antes.
+4. Sin probar en un aparato: VENDER con los dos casilleros en una tablet de verdad (en el sandbox, sí).
+
+Lo programado (para buscarlo):
 
 1. **Los talonarios** (el caso: VENDER no dejaba anotar el 1 de una mesa adicional porque "ya se vendió a alguien
    de afuera"). Regla del usuario: **anticipadas** = todo lo sin descuento (afuera, para rendir y lo que una familia
@@ -27,11 +56,10 @@ Dos pedidos del usuario del 30-nov, aprobados juntos, **programados sin probar d
      `guardarEdicionDeAlumno` (`LugaresAlSorteo.vistoSiBajo`, parámetro `vistos:` obligatorio); la cuenta
      `LugaresAlSorteo.vigente(registros, vistos:)` deja de lo anotado al sorteo lo más bajo que tuvo después.
      `fotoDeLosLugaresProvider` y la planilla del sorteo la leen; VENDER la escucha.
-   - SQL `supabase/migrations/20261130120000_lugares_vistos.sql` **sin correr**: la tabla, y la sección 3 carga lo ya
-     registrado en `lugares_cambios` (probada su consulta de revisión, solo lectura: sale solo SÁNCHEZ, 4 → 3). Correrla
-     otra vez cuando todas las PCs tengan la versión.
-   - **Falta:** tests nuevos (talonarios, ENTREGAR sin números, `vigente` con vistos, v86 y su sync), ajustar los que
-     cambian, la suite entera, roturas a propósito, la huella de la base, commit, CLAUDE.md y memoria.
+   - SQL `supabase/migrations/20261130120000_lugares_vistos.sql`: la tabla, y la sección 3 carga lo ya registrado en
+     `lugares_cambios`. Corrido el 30-nov (arriba).
+   - **Toda prueba o ventana que monte la entrega, VENDER o el plano reemplaza `lugaresVistosRepositoryProvider`**
+     (`LugaresVistosEnMemoria`, `test/helpers/`): si no, la pantalla va a la base y se queda esperando.
 
 ### LO ANTERIOR (30-nov, 7:55): LA 6.9.7 ESTÁ PUBLICADA — la tele: el control, los números y las actualizaciones
 

@@ -539,7 +539,7 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v86 (30-nov: `lugares_vistos`, lo sacado después del sorteo), sin publicar.**
+- **La base del equipo va por la v86 (30-nov: `lugares_vistos`, lo sacado después del sorteo; sale en la 6.9.8).**
 - **La v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
   recetas de los tragos y los retiros y el cambio de la encargada): no correr la app desde esta carpeta contra la base
   de verdad** hasta que esta PC tenga instalada la versión con la v85. Los arneses que no abren la base sí.
@@ -936,8 +936,11 @@ mano** (`app-armeabi-v7a-release.apk`, con `apksigner`).
   (`actualizar_la_tele.dart`, `apkAssetUrl(bits:)`). **El instalador ya deja el APK de 32 bits**: al publicar, subir
   los dos.
 
-**Para la 6.9.8 (30-nov, programado, SIN PUBLICAR): los dos talonarios y "lo sacado después del sorteo"** (el
-detalle, en "LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). Sale solo cuando él lo diga.
+**La 6.9.8: los dos talonarios y "lo sacado después del sorteo" — PUBLICADA el 30-nov a las ~10:35, con el usuario**
+(tag `v6.9.8`, release con el Setup y los dos APK, la web y el SQL de `lugares_vistos` con su OK; foto de la mora
+"antes de 6.9.8" `97469a37…`, 0 sospechosos). **Falta que la instale y avise, la foto "después de 6.9.8" y, con todos
+los equipos en la versión, volver a correr la sección 3 del SQL.** El detalle, en "LO ÚLTIMO" de
+`docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`.
 - **Lo vendido son dos talonarios, y uno no frena al otro** (regla del usuario): **anticipadas** = todo lo sin
   descuento (afuera, para rendir, lo que una familia agregó después del sorteo: el renglón `suelta`); **entrada
   bonificada** = lo que una familia compra con descuento (el renglón `lugar`; "los de afuera no tienen descuento").
@@ -955,9 +958,9 @@ detalle, en "LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). Sale solo 
   (`LugaresAlSorteo.vistoSiBajo`) y la cuenta `LugaresAlSorteo.vigente(registros, vistos:)` deja de lo anotado al
   sorteo lo más bajo desde entonces. **Toda prueba o ventana que monte la entrega, VENDER o el plano reemplaza
   `lugaresVistosRepositoryProvider`** (`LugaresVistosEnMemoria`): si no, la pantalla va a la base y se queda esperando.
-  SQL `supabase/migrations/20261130120000_lugares_vistos.sql` **sin correr**: su sección 3 carga lo ya registrado en
-  `lugares_cambios` (con lo de hoy, solo esa familia). **El usuario pidió que reconcilie al instalar, sin tocar la nube a
-  mano**; la sección 3 se vuelve a correr cuando todas las PCs tengan la versión.
+  SQL `supabase/migrations/20261130120000_lugares_vistos.sql` **corrido el 30-nov**: su sección 3 cargó lo ya
+  registrado en `lugares_cambios`. **El usuario pidió que reconcilie al instalar, sin tocar la nube a mano**; la sección
+  3 se vuelve a correr cuando todas las PCs tengan la versión.
 - Hasta que todos los equipos tengan la 6.9.8, los de antes siguen con un solo talonario para lo vendido, piden números
   al entregar y dan el descuento a lo vuelto a poner.
 
