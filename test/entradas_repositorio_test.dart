@@ -112,6 +112,36 @@ void main() {
       expect(await entradas.cerrarCajasDeOtroDia(), isEmpty);
     });
 
+    // La noche de la fiesta sigue hasta el mediodía siguiente (revisión del
+    // 30-nov): la fecha sale de la fiesta guardada en el equipo.
+    test('la de la noche de la fiesta no se cierra a la medianoche: sigue hasta el mediodía',
+        () async {
+      final db = await LocalDatabase.instance;
+      await db.execute('PRAGMA foreign_keys = OFF');
+      await db.insert('eventos', {
+        'id': _fiesta,
+        'cliente_id': 'c',
+        'tipo': 'Fiesta',
+        'fecha_evento': '2026-11-20',
+        'modalidad': 'masivo',
+      });
+      await db.execute('PRAGMA foreign_keys = ON');
+      // Abre el 20 a las 12 (AR) y vende a las 23:50 (AR).
+      final caja = await entradas.abrirCaja(eventoId: _fiesta, operadorNombre: 'F1');
+      ahora = DateTime.utc(2026, 11, 21, 2, 50);
+      await vender(caja);
+      // 00:10 y 11:59 del 21: la fiesta sigue.
+      ahora = DateTime.utc(2026, 11, 21, 3, 10);
+      expect(await entradas.cerrarCajasDeOtroDia(), isEmpty);
+      ahora = DateTime.utc(2026, 11, 21, 14, 59);
+      expect(await entradas.cerrarCajasDeOtroDia(), isEmpty);
+      // Mediodía del 21: se cierra sola, sellada a las 23:59:59 del 20.
+      ahora = DateTime.utc(2026, 11, 21, 15, 1);
+      final sola = (await entradas.cerrarCajasDeOtroDia()).single;
+      expect(sola.seCerroSola, isTrue);
+      expect(DateTime.parse(sola.cerradaAt!), DateTime.utc(2026, 11, 21, 2, 59, 59));
+    });
+
     test('la de otro equipo no se toca: la cierra el suyo', () async {
       final otra = EntradasLocal(
         equipo: () async => 'tablet-2',

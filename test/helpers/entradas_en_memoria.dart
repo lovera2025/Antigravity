@@ -6,7 +6,7 @@
 // guarda todo o nada, y un bloque se anula solo sin movimientos en pie.
 import 'dart:math' show max;
 
-import 'package:arguello_events/core/utils/ar_time.dart';
+import 'package:arguello_events/features/entradas/cuentas/caja_de_otro_dia.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/models/entradas_retiro.dart' show TramoTalonario;
@@ -25,6 +25,10 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
 
   /// Para saltar en el tiempo (anular "al otro día").
   void adelantar(Duration d) => _ahora = _ahora.add(d);
+
+  /// El día de cada fiesta (id → fecha), para la caja de la noche de la fiesta,
+  /// que no se cierra sola hasta el mediodía siguiente (`CajaDeOtroDia`).
+  final fechasDeLasFiestas = <String, DateTime>{};
 
   final configs = <String, ConfigEntradas>{};
   final listaCajas = <CajaEntradas>[];
@@ -266,12 +270,6 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
   @override
   Future<List<CajaEntradas>> cerrarCajasDeOtroDia() async {
     miradasDeOtroDia++;
-    DateTime dia(DateTime m) {
-      final ar = ArTime.toAr(m);
-      return DateTime.utc(ar.year, ar.month, ar.day);
-    }
-
-    final hoy = dia(_ahora);
     final cerradas = <CajaEntradas>[];
     for (var i = 0; i < listaCajas.length; i++) {
       final c = listaCajas[i];
@@ -282,10 +280,17 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
         final m = DateTime.tryParse(v.createdAt)?.toUtc();
         if (m != null && (ultima == null || m.isAfter(ultima))) ultima = m;
       }
-      if (ultima == null || !dia(ultima).isBefore(hoy)) continue;
+      if (ultima == null) continue;
+      // La misma regla que `EntradasLocal`.
+      final sello = CajaDeOtroDia.sello(
+        ultima: ultima,
+        ahora: _ahora,
+        noche: fechasDeLasFiestas[c.eventoId],
+      );
+      if (sello == null) continue;
       _escribir();
       listaCajas[i] = c
-          .cerradaSola(sello: ArTime.finDeDiaArUtc(ultima))
+          .cerradaSola(sello: sello)
           .sellada(hechoPor: 'Se cerró sola', deviceId: equipo, ahora: reloj());
       cerradas.add(listaCajas[i]);
     }

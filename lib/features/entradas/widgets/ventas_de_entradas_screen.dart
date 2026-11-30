@@ -292,11 +292,21 @@ class _VentasDeEntradasScreenState
     return anulada;
   }
 
+  /// CORREGIR solo para una venta de la caja abierta con la que se vende acá: la
+  /// venta nueva entra en esa misma caja, donde está la plata. De otra caja (la
+  /// de Carla, mirada desde la oficina) iba a la caja del jefe, que esperaba un
+  /// efectivo que no tenía, y a la de Carla le sobraba (revisión del 30-nov).
+  bool _seCorrigeAca(VentaEntradas venta) {
+    final caja = widget.caja;
+    return caja != null && caja.abierta && venta.cajaEntradasId == caja.id;
+  }
+
   /// CORREGIR (6.9.10, solo el jefe): **una venta nunca se edita**. Se anula con
   /// su motivo (con las entradas devueltas se liberan los números) y se abre
   /// VENDER en esa familia (o para alguien de afuera) para cargarla bien.
   Future<void> _corregir(VentaDelHistorial v) async {
     if (_frenaSinModoJefe()) return;
+    if (!_seCorrigeAca(v.venta)) return;
     final anulada = await _anular(v);
     if (!anulada || !mounted) return;
     await Navigator.of(context).push(
@@ -338,7 +348,19 @@ class _VentasDeEntradasScreenState
     // Otra vez la llave, después del cartel.
     if (_frenaSinModoJefe()) return;
     setState(() => _ocupado = true);
-    final partes = e.parte == null ? ParteEntrega.values.toSet() : {e.parte!};
+    // Las 8 juntas: solo las partes de ESTA entrega que siguen. Si una se volvió
+    // a entregar aparte, anular esta tarjeta no anula la entrega nueva
+    // (`anularParte` anula lo de hoy de cada parte; revisión del 30-nov).
+    final partes = e.parte != null
+        ? {e.parte!}
+        : {
+            if (e.pulserasVigentes) ParteEntrega.pulseras,
+            if (e.generalesVigentes) ParteEntrega.generales,
+          };
+    if (partes.isEmpty) {
+      if (mounted) setState(() => _ocupado = false);
+      return;
+    }
     final r = await ref.read(entregarParteProvider).anularParte(
           eventoId: widget.evento.id,
           contratoAlumnoId: e.alumnoId,
@@ -684,11 +706,14 @@ class _VentasDeEntradasScreenState
                         ].join(' · '),
                         style: TextStyle(fontSize: 12.5, color: gris),
                       ),
-                      if ((e.lasPulseras?.anulada ?? false) || (e.lasGenerales?.anulada ?? false))
+                      if (e.loQueNoCuenta case final noCuenta?)
                         Text(
-                          'ANULADA',
-                          key: Key('entrega_anulada_$i'),
-                          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.red.shade700),
+                          noCuenta,
+                          key: Key(e.algoAnulado ? 'entrega_anulada_$i' : 'entrega_no_cuenta_$i'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: e.algoAnulado ? Colors.red.shade700 : Colors.orange.shade800,
+                          ),
                         ),
                     ],
                   ),
@@ -852,12 +877,15 @@ class _VentasDeEntradasScreenState
                 ),
                 if (!v.anulada && rendicion == null)
                   Tooltip(
-                    message: esJefe
-                        ? 'Anularla y volver a cargarla bien'
-                        : kSoloEnModoJefe,
+                    message: !esJefe
+                        ? kSoloEnModoJefe
+                        : _seCorrigeAca(venta)
+                            ? 'Anularla y volver a cargarla bien'
+                            : 'Es de otra caja: anulala y que la vuelva a cargar quien la '
+                                'vendió, en su caja (ahí está la plata)',
                     child: TextButton(
                       key: Key('corregir_${venta.id}'),
-                      onPressed: puedeTocar ? () => _corregir(v) : null,
+                      onPressed: puedeTocar && _seCorrigeAca(venta) ? () => _corregir(v) : null,
                       child: const Text('CORREGIR'),
                     ),
                   ),

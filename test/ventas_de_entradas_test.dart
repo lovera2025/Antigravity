@@ -855,6 +855,21 @@ void main() {
       final b = tester.widget<ButtonStyleButton>(find.byKey(Key('corregir_${m.v1.id}')));
       expect(b.onPressed, isNull);
     });
+
+    // Revisión del 30-nov: la venta nueva entra en la caja con la que se vende
+    // acá. La de otra caja (la de Maxi) va apagada, con el porqué.
+    testWidgets('una venta de otra caja no se corrige acá: apagada, con el motivo', (tester) async {
+      final m = await _montar(tester, jefe: true);
+      final b = tester.widget<ButtonStyleButton>(find.byKey(Key('corregir_${m.v3.id}')));
+      expect(b.onPressed, isNull);
+      final motivo = tester
+          .widget<Tooltip>(find.ancestor(
+            of: find.byKey(Key('corregir_${m.v3.id}')),
+            matching: find.byType(Tooltip),
+          ))
+          .message;
+      expect(motivo, startsWith('Es de otra caja'));
+    });
   });
 
   group('lo sin cargo en VENTAS (6.9.10)', () {
@@ -888,6 +903,29 @@ void main() {
           reason: 'anula solo esa parte');
       expect(find.byKey(const Key('entrega_anulada_0')), findsOneWidget);
       expect(find.byKey(const Key('entrega_anular_0')), findsNothing);
+    });
+
+    // Revisión del 30-nov: GÓMEZ retiró las 8 juntas (7-nov) y después se le
+    // volvieron a entregar las generales aparte. ANULAR la tarjeta vieja anula
+    // solo sus pulseras: las generales nuevas siguen.
+    testWidgets('ANULAR una entrega vieja de las 8 juntas anula solo lo suyo que sigue',
+        (tester) async {
+      late EntregaEnMemoria entrega;
+      await _montar(tester, jefe: true, preparar: (e) {
+        entrega = e;
+        e.entregadaEnOtroEquipo(EntregaEnMemoria.idGomez, ParteEntrega.generales,
+            DateTime.utc(2026, 11, 20, 14));
+      });
+      await _tocar(tester, 'ventas_tipo_sinCargo');
+      // La más nueva arriba (las generales de nuevo); la de las 8 juntas, abajo.
+      expect(_texto(tester, 'entrega_no_cuenta_1'), 'Generales NO CUENTAN (se volvieron a entregar)');
+      await _tocar(tester, 'entrega_anular_1');
+      await tester.enterText(find.byKey(const Key('motivo_texto')), 'error de carga');
+      await tester.pump();
+      await _tocar(tester, 'entrega_anular_ok');
+      final estado = entrega.estadoDe(EntregaEnMemoria.idGomez);
+      expect(estado.pulseras.entregada, isFalse, reason: 'las pulseras de esa tarjeta se anularon');
+      expect(estado.generales.entregada, isTrue, reason: 'las generales nuevas siguen');
     });
 
     testWidgets('sin motivo no anula nada', (tester) async {

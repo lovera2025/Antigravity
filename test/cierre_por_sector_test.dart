@@ -277,6 +277,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Revisión del 30-nov: lo escrito en este equipo no baja de ningún lado;
+    // quien vende avisa (`avisarQueCambioLaVenta`) y ENTRADAS se relee.
+    testWidgets('una venta hecha en este equipo aparece al avisar, sin esperar una bajada',
+        (tester) async {
+      final e = EntradasEnMemoria();
+      final (carla, _) = await dosCajas(e);
+      await abrirEntradas(tester, e);
+      expect(texto(tester, 'cierre_entradas_vendido'), r'$ 55.000');
+      await e.vender(
+          caja: carla, compradorNombre: 'F', renglones: [sueltas(1)],
+          medio: MedioBarra.efectivo, efectivo: 10000, quien: 'Carla');
+      final ref = ProviderScope.containerOf(tester.element(find.byType(SectorEntradasDelCierre)));
+      ref.invalidate(cajasDeEntradasDeLaFiestaProvider(pinaroli.id));
+      await tester.pumpAndSettle();
+      expect(texto(tester, 'cierre_entradas_vendido'), r'$ 65.000');
+    });
+
     testWidgets('otro día: esas cajas no aparecen', (tester) async {
       final e = EntradasEnMemoria();
       await dosCajas(e);

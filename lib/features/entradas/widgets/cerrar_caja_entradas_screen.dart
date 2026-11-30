@@ -186,11 +186,25 @@ class _CerrarCajaEntradasScreenState
     }
     avisarQueCambioLaVenta(ref, widget.evento.id);
     if (!mounted) return;
+    // La caja ya estaba cerrada (se cerró sola al cambiar el día): una caja
+    // cerrada no se vuelve a cerrar, así que lo contado no quedó. Se dice, en
+    // rojo: antes decía "Caja cerrada." y el arqueo se perdía sin aviso
+    // (revisión del 30-nov).
+    final yaEstabaCerrada =
+        cerrada.seCerroSola || (contado != null && cerrada.efectivoContado != contado);
     setState(() {
       _cerrada = cerrada;
       _ocupado = false;
     });
-    _decir('Caja cerrada.');
+    _decir(
+      !yaEstabaCerrada
+          ? 'Caja cerrada.'
+          : contado == null
+              ? 'La caja ya estaba cerrada: se cerró sola al cambiar el día.'
+              : 'La caja ya estaba cerrada (se cerró sola al cambiar el día): lo que '
+                  'contaste no quedó guardado. Anotalo en la nota.',
+      error: yaEstabaCerrada,
+    );
     // Como la hoja de cierre de cobros: se abre sola, para imprimirla.
     await _abrirLaHoja(conDetalle: true, filtro: FiltroDelCierre.todo);
   }

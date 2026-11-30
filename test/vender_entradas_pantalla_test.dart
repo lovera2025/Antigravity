@@ -483,6 +483,11 @@ void main() {
       expect(find.byKey(const Key('vender_historial')), findsNothing);
     });
 
+    testWidgets('en un celular, sin el permiso, no está el ícono', (tester) async {
+      await _montar(tester, vende: false, tamano: const Size(360, 900));
+      expect(find.byKey(const Key('vender_historial')), findsNothing);
+    });
+
     testWidgets('en un celular HISTORIAL es un ícono al lado de la planilla, sin desbordarse',
         (tester) async {
       await _montar(tester, tamano: const Size(360, 900));
@@ -495,6 +500,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HistorialDeLasFamiliasScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    // Revisión del 30-nov: la noche de la fiesta sigue hasta el mediodía, y con
+    // VENDER abierto la caja no se cierra sola al releer.
+    testWidgets('a las 00:10 de la noche de la fiesta la caja sigue abierta', (tester) async {
+      final m = await _montar(
+        tester,
+        ventasDeAntes: (entradas) async {
+          entradas.fechasDeLasFiestas[idFiestaEntrega] = DateTime(2026, 11, 20);
+          await entradas.vender(
+            caja: entradas.listaCajas.single,
+            compradorNombre: 'SOSA DIEGO',
+            renglones: [
+              RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 1),
+            ],
+            medio: MedioBarra.efectivo,
+            efectivo: 10000,
+            quien: 'Carla',
+          );
+          // De las 12 (AR) a las 00:10 del día siguiente.
+          entradas.adelantar(const Duration(hours: 12, minutes: 10));
+        },
+      );
+      expect(m.entradas.listaCajas.single.abierta, isTrue);
+      expect(find.text('Abrir la caja de entradas'), findsNothing);
+    });
+
+    testWidgets('con VENDER abierto, releer no cierra la caja aunque cambie el día', (tester) async {
+      final m = await _montar(tester);
+      m.entradas.adelantar(const Duration(days: 1));
+      m.e.motor.bajo.add({'entradas_ventas'});
+      await tester.pumpAndSettle();
+      expect(m.entradas.listaCajas.single.abierta, isTrue);
+      expect(m.entradas.miradasDeOtroDia, 1, reason: 'solo al entrar');
     });
 
     testWidgets('la caja de hoy no se cierra sola aunque se vuelva a entrar', (tester) async {

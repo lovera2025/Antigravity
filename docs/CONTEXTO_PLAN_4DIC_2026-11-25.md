@@ -2,7 +2,53 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR POR ACÁ (30-nov, noche, ~85 %): LA 6.9.10 EN CURSO — el cierre de entradas por día, como cobros
+### EMPEZAR POR ACÁ (30-nov, noche tarde, ~97 %): LA 6.9.10 TERMINADA, PUBLICÁNDOSE
+
+Eligió que yo eligiera la forma del historial (se hizo la A, "lo que pasó, en orden").
+
+**Hecho en este chat (commit `7731eb4` y el siguiente):**
+- **Las 5 pruebas de la ventana que fallaban**: no era el programa. En `tool/venta_entradas_prueba.dart` el lado del jefe
+  no tenía `fiestasDeEntradasDelDiaProvider` (iba a la base cerrada y quedaba cargando), y la venta usaba la hora de
+  verdad (30-nov) mientras el cierre miraba el 20-nov: ahora el reloj de la ventana es el 20-nov a las 10 (AR) más lo
+  que pasa de verdad (`EntradasDeUnEquipo.reloj`).
+- **HISTORIAL de las familias (forma A)**: `entradas/cuentas/historial_de_las_familias.dart` (`HistorialDeLasFamilias`:
+  fichas, `buscar` por nombre o por quien retiró, `delNumero` por talonario: generales, bonificadas, anticipadas y los
+  bloques para rendir) y `entradas/widgets/historial_de_las_familias_screen.dart` (dos columnas desde 900 px; en el
+  celular la ficha aparte y, con `familiaId`, se abre sola). Botón HISTORIAL en ENTRADAS de la fiesta y en VENDER (en el
+  celular, ícono al lado de la planilla: en la barra se desbordaba), **para el jefe o quien tiene "Vende entradas"**.
+  Solo se mira; las sumas de plata solo el jefe. Maqueta: `docs/maqueta_historial_de_las_familias_2026-11-30.html`.
+- **VENTAS**: con un tipo elegido, la línea de totales suma solo ese tipo (`TotalDelTipo`, en `cierre_por_bloques.dart`).
+- Pruebas que faltaban: VENTAS por tipo, CORREGIR, anular una entrega, `EntradasDelDia.armar`, la caja que se cierra sola
+  en VENDER. Una del cierre fallaba al azar (dos entregas de la misma familia en el mismo segundo). Las muestras de
+  `tool/venta_entradas_muestra_test.dart` corren y suman las del historial (70 a 74).
+- **La revisión independiente (12 hallazgos) y sus arreglos:**
+  1. **La caja de entradas se cerraba sola a la medianoche con la fiesta en marcha.** Ahora `CajaDeOtroDia.sello`
+     (`entradas/cuentas/caja_de_otro_dia.dart`): como cobros, **salvo la noche de su fiesta, que sigue hasta el mediodía
+     siguiente** (la fecha sale de `eventos.fecha_evento`; si se vendió pasada la medianoche, se sella a las 11:59:59). Y
+     VENDER la cierra **solo al entrar** (`_yaMiroLaDeOtroDia`), nunca con una venta o un cierre a medio hacer.
+  2. Si la caja ya se había cerrado sola, CERRAR CAJA lo dice en rojo ("lo que contaste no quedó guardado").
+  3. La hoja A4 reimpresa: "Tenía que haber" es lo del momento de cerrar (`esperadoAlCerrar`), con el renglón "+ Anulado
+     después de cerrar (estaba al contar)".
+  4. **CORREGIR solo para una venta de la caja abierta con que se vende acá** (`_seCorrigeAca`): de otra caja iba a la
+     del jefe y descuadraba las dos. Apagado, con el porqué.
+  5. ANULAR una entrega vieja de las 8 juntas anula solo sus partes que siguen.
+  6. El historial: el número de una rendición anulada "vuelve a quedar a cargo de quien la llevó".
+  7. ENTRADAS del cierre se relee al escribir en este equipo y con Recargar (`entradasDelDiaProvider` mira
+     `cajasDeEntradasDeLaFiestaProvider`).
+  8. Una nota en una caja cerrada sola no le saca la marca (`conNota`, `seCerroSola` con `startsWith`).
+  9. Lo sin cargo dice qué parte no cuenta (`EntregaDeLaCaja.loQueNoCuenta`), en VENTAS y en la hoja.
+  10. La caja de entregas del cierre dice "TODOS LOS DÍAS" (arriba, EL DÍA cuenta solo ese día).
+  11. HISTORIAL pide el permiso en ENTRADAS y en el celular; en el celular abre la familia elegida.
+  12. **Sin arreglar, muy raro:** la misma persona con dos cajas abiertas a la vez en la misma fiesta ve lo sin cargo en las
+      dos (`entregasDeLaCaja` busca por nombre y horario).
+- **La suite entera: 7.308 en verde** antes de los arreglos de la revisión. Roturas: `tool/roturas_cierre_por_dia.txt` (28).
+- **Foto de la mora "antes de 6.9.10"**: `e60ab327…` (656), contra "antes de 6.9.9": 0 sospechosos, 0 fichas tocadas.
+
+**Lo que falta, en orden:** las roturas y las pruebas que vigilan las reglas; commit; CLAUDE.md; el armado de cero
+(`installer/build_installer.ps1` en segundo plano), tag `v6.9.10`, release con el Setup y los dos APK, la web; las
+capturas para él (`build/capturas_6.9.10/`, la hoja en `cierre_a4/`). Después: que instale y la foto "después de 6.9.10".
+
+### ANTES (30-nov, noche, ~85 %): LA 6.9.10 EN CURSO — el cierre de entradas por día, como cobros
 
 **Se retoma en un chat nuevo** (lo pidió el usuario). Todo lo de abajo está en el commit "en curso" de esta rama, **SIN
 PUBLICAR**. Plan aprobado en `C:\Users\lover\.claude\plans\system-reminder-linked-sessio-ticklish-neumann-of-6ea88e30-e626-4046-a2c8-edc78ac2a89a.md`.

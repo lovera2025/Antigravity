@@ -429,9 +429,15 @@ void main() {
         (tester) async {
       await _montar(tester, mostrador: false, entradas: EntradasEnMemoria());
       expect(boton(tester).onPressed, isNull);
+      // El de VENDER (HISTORIAL, al lado, tiene el mismo motivo desde la 6.9.10).
       expect(
-        find.byTooltip('Con el permiso "Vende entradas" o en modo jefe'),
-        findsOneWidget,
+        tester
+            .widget<Tooltip>(find.ancestor(
+              of: find.byKey(const Key('entradas_vender')),
+              matching: find.byType(Tooltip),
+            ))
+            .message,
+        'Con el permiso "Vende entradas" o en modo jefe',
       );
     });
 
@@ -578,11 +584,25 @@ void main() {
     });
   });
 
-  // 6.9.10: HISTORIAL, al lado de PARA RENDIR. Solo se mira: se ve también sin
-  // modo jefe (sin las sumas de plata, que decide la pantalla del historial).
+  // 6.9.10: HISTORIAL, al lado de PARA RENDIR. Solo se mira, y es del jefe o
+  // de quien tiene "Vende entradas", como VENDER (revisión del 30-nov).
   group('HISTORIAL, en ENTRADAS de la fiesta (6.9.10)', () {
-    testWidgets('sin modo jefe está prendido y abre el historial de la fiesta', (tester) async {
+    testWidgets('sin modo jefe ni el permiso se ve, apagado y con el motivo', (tester) async {
       await _montar(tester, mostrador: false, entradas: EntradasEnMemoria());
+      expect(tester.takeException(), isNull);
+      final boton = tester.widget<TextButton>(find.byKey(const Key('entradas_historial')));
+      expect(boton.onPressed, isNull);
+      final motivo = tester
+          .widget<Tooltip>(find.ancestor(
+            of: find.byKey(const Key('entradas_historial')),
+            matching: find.byType(Tooltip),
+          ))
+          .message;
+      expect(motivo, 'Con el permiso "Vende entradas" o en modo jefe');
+    });
+
+    testWidgets('en modo jefe abre el historial de la fiesta', (tester) async {
+      await _montar(tester, mostrador: false, jefe: true, entradas: EntradasEnMemoria());
       expect(tester.takeException(), isNull);
       final boton = tester.widget<TextButton>(find.byKey(const Key('entradas_historial')));
       expect(boton.onPressed, isNotNull);
@@ -602,6 +622,7 @@ void main() {
       await _montar(
         tester,
         mostrador: false,
+        jefe: true,
         entradas: EntradasEnMemoria(),
         tamano: const Size(390, 900),
       );

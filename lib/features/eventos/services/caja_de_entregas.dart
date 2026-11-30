@@ -172,6 +172,28 @@ class EntregaDeLaCaja {
   bool get algoReemplazado =>
       (lasPulseras?.reemplazada ?? false) || (lasGenerales?.reemplazada ?? false);
 
+  /// Lo que ya no cuenta de esta entrega, en palabras, para la pantalla y el
+  /// papel: null si todo sigue. Con una sola parte anulada (de las 8 juntas),
+  /// dice cuál: antes decía "ANULADA" entera aunque la otra parte siguiera, y
+  /// una reemplazada salía como si contara (revisión del 30-nov).
+  String? get loQueNoCuenta {
+    String? de(String que, ComoQuedoLaParte? q) => q == null || q.vigente
+        ? null
+        : q.anulada
+            ? '$que ANULADAS'
+            : '$que NO CUENTAN (se volvieron a entregar)';
+    if (!partida) {
+      if (anulada) return 'ANULADA';
+      if (reemplazada) return 'NO CUENTA: se volvió a entregar';
+      return null;
+    }
+    final partes = [
+      if (pulseras > 0) de('Pulseras', lasPulseras),
+      if (generales > 0) de('Generales', lasGenerales),
+    ].whereType<String>();
+    return partes.isEmpty ? null : partes.join(' · ');
+  }
+
   /// Los números van apagados: lleva generales y ya no cuentan.
   bool get numerosApagados => generales > 0 && !generalesVigentes;
 

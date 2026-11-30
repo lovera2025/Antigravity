@@ -1098,20 +1098,30 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
   }
 
   /// HISTORIAL (6.9.10): buscar una familia o un número y ver todo lo que
-  /// retiró y compró. Solo se mira; las sumas de plata, solo el jefe.
+  /// retiró y compró. Solo se mira; las sumas de plata, solo el jefe. **Para el
+  /// jefe o quien tiene "Vende entradas"**, como VENDER: muestra cada venta con
+  /// su monto y quién la vendió (revisión del 30-nov: lo veía cualquiera).
   Widget _botonHistorial() {
+    final puede = ref.watch(puedeVenderEntradasProvider);
     final enElEquipo = ref.watch(entradasEnEsteEquipoProvider);
+    final motivo = !enElEquipo
+        ? kEntradasDesdeLaPc
+        : (puede
+            ? 'Lo que retiró y compró cada familia'
+            : 'Con el permiso "Vende entradas" o en modo jefe');
     return Tooltip(
-      message: enElEquipo ? 'Lo que retiró y compró cada familia' : kEntradasDesdeLaPc,
+      message: motivo,
       child: TextButton(
         key: const Key('entradas_historial'),
-        onPressed: enElEquipo ? _abrirHistorial : null,
+        onPressed: puede && enElEquipo ? _abrirHistorial : null,
         child: const Text('HISTORIAL'),
       ),
     );
   }
 
   Future<void> _abrirHistorial() async {
+    // Doble llave: el botón ya está apagado sin el permiso.
+    if (!ref.read(puedeVenderEntradasProvider)) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => HistorialDeLasFamiliasScreen(evento: widget.evento),

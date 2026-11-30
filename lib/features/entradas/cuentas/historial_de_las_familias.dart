@@ -178,6 +178,9 @@ class HistorialDeLasFamilias {
   final Map<String, String> _claveDeLaVenta;
   final Map<String, String> _claveDelBloque;
 
+  /// Las ventas que son la plata de una rendición (para rendir).
+  final Set<String> _rendiciones;
+
   HistorialDeLasFamilias._(
     this.fichas,
     this._entregas,
@@ -186,6 +189,7 @@ class HistorialDeLasFamilias {
     this._bloques,
     this._claveDeLaVenta,
     this._claveDelBloque,
+    this._rendiciones,
   );
 
   FichaDeEntradas? ficha(String clave) {
@@ -269,6 +273,7 @@ class HistorialDeLasFamilias {
     // ── Para rendir: de quién es cada bloque y cada rendición ──
     final claveDelBloque = <String, String>{};
     final claveDeLaVenta = <String, String>{};
+    final rendiciones = <String>{};
     for (final b in bloques) {
       final a = b.contratoAlumnoId == null ? null : porId[b.contratoAlumnoId];
       final f = a != null ? deLaFamilia(a) : deAfuera(b.persona);
@@ -333,6 +338,7 @@ class HistorialDeLasFamilias {
           : (operadorDeLaCaja[v.cajaEntradasId] ?? '').trim();
       final esRendicion = deOtro != null &&
           v.renglones.any((r) => r.nombre.endsWith(MovimientoParaRendir.sufijoDelRenglon));
+      if (esRendicion) rendiciones.add(v.id);
       for (final l in CierrePorBloques.lineasDeLaVenta(v)) {
         final clase = esRendicion
             ? ClaseDeMovimiento.paraRendir
@@ -398,6 +404,7 @@ class HistorialDeLasFamilias {
       bloques,
       claveDeLaVenta,
       claveDelBloque,
+      rendiciones,
     );
   }
 
@@ -457,7 +464,7 @@ class HistorialDeLasFamilias {
                 clave: _claveDeLaVenta[v.id],
                 quien: nombreDe[_claveDeLaVenta[v.id]] ?? v.compradorNombre,
                 detalle: 'Venta ${_numeroDeVenta(v)} · ${_cuando(DateTime.tryParse(v.createdAt)?.toUtc() ?? DateTime.utc(1970))}'
-                    '${_anuladas[v.id] == null ? '' : (_anuladas[v.id]!.devueltas ? ' · anulada: el número quedó libre' : ' · anulada: el número quedó anulado')}',
+                    '${_anuladas[v.id] == null ? '' : _rendiciones.contains(v.id) ? ' · anulada: vuelve a quedar a cargo de quien la llevó' : (_anuladas[v.id]!.devueltas ? ' · anulada: el número quedó libre' : ' · anulada: el número quedó anulado')}',
                 antes: _anuladas[v.id] != null,
               ),
         ];

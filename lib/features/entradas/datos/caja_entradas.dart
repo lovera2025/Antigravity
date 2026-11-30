@@ -57,8 +57,9 @@ class CajaEntradas {
   /// Cerrada sin contar el efectivo (sola, o porque no se escribió lo contado).
   bool get sinContar => !abierta && efectivoContado == null;
 
-  /// Se cerró sola al cambiar el día.
-  bool get seCerroSola => sinContar && notaCierre == kNotaSeCerroSola;
+  /// Se cerró sola al cambiar el día. La nota puede seguir con lo que se le
+  /// agregó después ([conNota] no le saca la marca).
+  bool get seCerroSola => sinContar && (notaCierre ?? '').startsWith(kNotaSeCerroSola);
 
   /// Una caja recién abierta. El cambio puede ser 0, no negativo.
   factory CajaEntradas.abrir({
@@ -153,9 +154,16 @@ class CajaEntradas {
       );
 
   /// La misma caja con otra nota de cierre: lo único que se puede agregar
-  /// después de cerrar.
-  CajaEntradas conNota(String? nota) =>
-      _con(notaCierre: comoTextoONull(nota), cambiaNota: true);
+  /// después de cerrar. **A una caja que se cerró sola no le saca la marca**: la
+  /// nota va después de "Se cerró sola al cambiar el día" (si no, la hoja y el
+  /// cierre del jefe la daban por cerrada a mano; revisión del 30-nov).
+  CajaEntradas conNota(String? nota) {
+    var texto = comoTextoONull(nota);
+    if (seCerroSola && (texto == null || !texto.startsWith(kNotaSeCerroSola))) {
+      texto = texto == null ? kNotaSeCerroSola : '$kNotaSeCerroSola · $texto';
+    }
+    return _con(notaCierre: texto, cambiaNota: true);
+  }
 
   /// Con quién la tocó por última vez, desde qué equipo y cuándo: lo pone el
   /// repositorio.

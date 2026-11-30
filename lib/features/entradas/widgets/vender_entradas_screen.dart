@@ -196,6 +196,9 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   /// La pantalla de cerrar la caja está abierta encima: no se pide caja.
   bool _cerrandoCaja = false;
 
+  /// Si ya se miró, al entrar, si había una caja de otro día para cerrar.
+  bool _yaMiroLaDeOtroDia = false;
+
   /// La última venta guardada: su aviso queda arriba hasta la siguiente.
   VentaEntradas? _ultima;
 
@@ -366,10 +369,16 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         anulaciones: anulaciones,
       );
       // La caja de otro día se cierra sola, como en cobros (6.9.10): hoy se
-      // abre la de hoy. Si no se puede, se sigue como siempre.
-      try {
-        await entradas.cerrarCajasDeOtroDia();
-      } catch (_) {}
+      // abre la de hoy (la noche de la fiesta sigue hasta el mediodía:
+      // `CajaDeOtroDia`). **Solo al entrar**: nunca con VENDER en uso, ni con
+      // una venta o un cierre a medio hacer (lo contado se perdía). Si no se
+      // puede, se sigue como siempre.
+      if (!_yaMiroLaDeOtroDia && !_cerrandoCaja && !_ocupado) {
+        _yaMiroLaDeOtroDia = true;
+        try {
+          await entradas.cerrarCajasDeOtroDia();
+        } catch (_) {}
+      }
       final caja = await entradas.cajaAbierta(
         eventoId: id,
         operadorId: _quienVende.id,
@@ -1506,7 +1515,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
               style: TextStyle(fontSize: 12.5, color: Colors.grey.shade800),
             ),
           ),
-          if (_esCelular)
+          if (_esCelular && ref.watch(puedeVenderEntradasProvider))
             IconButton(
               key: const Key('vender_historial'),
               tooltip: 'Historial de las familias',

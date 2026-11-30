@@ -29,6 +29,10 @@ final entradasDelDiaProvider =
   final (desde, hasta) = CierrePorBloques.ventanaDelDia(dia);
   final fiestas = <FiestaDelDia>[];
   for (final e in eventos) {
+    // Para enterarse de lo escrito en este equipo: quien vende, anula o cierra
+    // invalida esto (`avisarQueCambioLaVenta`), y "Recargar" también. Sin esto,
+    // ENTRADAS seguía con lo viejo hasta que bajara algo (revisión del 30-nov).
+    await ref.watch(cajasDeEntradasDeLaFiestaProvider(e.id).future);
     final cajas = await entradas.cajas(e.id);
     // Lo sin cargo se entrega antes de la fiesta (o esa noche): una fiesta que
     // ya pasó hace más de unos días y no tiene cajas no tiene nada de ese día.

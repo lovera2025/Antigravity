@@ -21,6 +21,8 @@ import 'models/medio_pago_caja.dart';
 import 'models/resumen_sesion_pdf.dart';
 import 'models/turno_caja.dart';
 import 'providers/cierre_caja_provider.dart';
+import 'providers/caja_de_entregas_provider.dart' show cajaDeEntregasDeLaFiestaProvider;
+import 'providers/entradas_del_dia_provider.dart' show fiestasDeEntradasDelDiaProvider;
 import 'services/aviso_cambios_caja.dart';
 import 'services/cobro_agrupado.dart';
 import 'services/datos_cierre_sesion.dart';
@@ -418,8 +420,11 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
                     onPressed: state.cargando
                         ? null
                         : () {
-                            // ENTRADAS lee su propia cuenta: también vuelve a leer.
+                            // ENTRADAS lee su propia cuenta: también vuelve a leer
+                            // (las cajas, las fiestas del día y lo sin cargo).
                             ref.invalidate(cajasDeEntradasDeLaFiestaProvider);
+                            ref.invalidate(fiestasDeEntradasDelDiaProvider);
+                            ref.invalidate(cajaDeEntregasDeLaFiestaProvider);
                             ref.read(cierreCajaProvider.notifier).refrescarManual();
                           },
                   ),

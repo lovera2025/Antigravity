@@ -1,0 +1,168 @@
+1. una caja de otro equipo se cierra sola en este
+lib/features/entradas/datos/entradas_local.dart
+test/entradas_repositorio_test.dart
+    ].where((c) => c.deviceId == equipo).toList();
+    ].toList();
+---
+2. la caja de hoy se cierra sola
+lib/features/entradas/cuentas/caja_de_otro_dia.dart
+test/caja_de_otro_dia_test.dart test/entradas_repositorio_test.dart
+    if (!_diaAr(ultima).isBefore(_diaAr(ahora))) return null;
+
+---
+3. la caja se sella cuando se cerró, no al final de su último día
+lib/features/entradas/datos/entradas_local.dart
+test/entradas_repositorio_test.dart
+            .cerradaSola(sello: sello)
+            .cerradaSola(sello: _reloj())
+---
+4. lo sin cargo de otra persona entra en la caja
+lib/features/entradas/cuentas/cierre_por_bloques.dart
+test/cerrar_caja_entradas_test.dart
+        if (normal(e.quien) == quien &&
+        if (true &&
+---
+5. el cierre del jefe suma las cajas que no tuvieron nada ese día
+lib/features/entradas/cuentas/entradas_del_dia.dart
+test/cierre_por_bloques_test.dart
+        if (!tuvoAlgo) continue;
+
+---
+6. VENTAS: con un tipo elegido los totales suman todo
+lib/features/entradas/widgets/ventas_de_entradas_screen.dart
+test/ventas_de_entradas_test.dart
+        : TotalDelTipo.de([for (final v in delTipo) (venta: v.venta, anulada: v.anulada)], _tipo);
+        : null;
+---
+7. los totales de un tipo suman la anulada
+lib/features/entradas/cuentas/cierre_por_bloques.dart
+test/cierre_por_bloques_test.dart test/ventas_de_entradas_test.dart
+      if (v.anulada) {
+      if (false) {
+---
+8. los totales de un tipo suman los otros tipos de la venta mixta
+lib/features/entradas/cuentas/cierre_por_bloques.dart
+test/cierre_por_bloques_test.dart test/ventas_de_entradas_test.dart
+          if (tipo.incluye(l.bloque)) l,
+          l,
+---
+9. CORREGIR abre VENDER sin anular la venta
+lib/features/entradas/widgets/ventas_de_entradas_screen.dart
+test/ventas_de_entradas_test.dart
+    final anulada = await _anular(v);
+    final anulada = true;
+---
+10. el historial cuenta lo comprado anulado
+lib/features/entradas/cuentas/historial_de_las_familias.dart
+test/historial_de_las_familias_test.dart
+        if (anulacion == null) {
+        if (true) {
+---
+11. el historial da por vigente un número de una venta anulada
+lib/features/entradas/cuentas/historial_de_las_familias.dart
+test/historial_de_las_familias_test.dart
+                antes: _anuladas[v.id] != null,
+                antes: false,
+---
+12. el historial no encuentra por quien retiró
+lib/features/entradas/cuentas/historial_de_las_familias.dart
+test/historial_de_las_familias_test.dart
+        if (normalizarTextoBusqueda(e.retiroNombre).contains(q)) e.alumnoId,
+        if (false) e.alumnoId,
+---
+13. el historial toma una rendición como una venta de afuera
+lib/features/entradas/cuentas/historial_de_las_familias.dart
+test/historial_de_las_familias_test.dart
+        if (m.movimiento.esVendio && ventaId != null) claveDeLaVenta[ventaId] = f.clave;
+
+---
+14. quien vende ve la suma de la plata en el historial
+lib/features/entradas/widgets/historial_de_las_familias_screen.dart
+test/historial_de_las_familias_test.dart
+        if (conPlata && f.total > 0) ...[
+        if (f.total > 0) ...[
+---
+15. en el celular HISTORIAL va en la barra de VENDER (se desborda)
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+          if (puede && !_esCelular)
+          if (puede)
+---
+16. el puntero de la tele contra el borde no busca la lista
+lib/features/tele/puntero_de_la_tele.dart
+test/puntero_de_la_tele_test.dart
+    final p = dondeDesplazar(borde, delta, _hayListaEn);
+    final p = borde;
+---
+17. la caja de la noche de la fiesta se cierra a la medianoche
+lib/features/entradas/cuentas/caja_de_otro_dia.dart
+test/caja_de_otro_dia_test.dart test/entradas_repositorio_test.dart
+        if (ahora.isBefore(finDeLaNoche)) return null;
+
+---
+18. VENDER cierra la caja de otro día al releer, con VENDER en uso
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+      if (!_yaMiroLaDeOtroDia && !_cerrandoCaja && !_ocupado) {
+      if (true) {
+---
+19. con la caja ya cerrada sola dice "Caja cerrada." y lo contado se pierde sin aviso
+lib/features/entradas/widgets/cerrar_caja_entradas_screen.dart
+test/cerrar_caja_entradas_test.dart
+        cerrada.seCerroSola || (contado != null && cerrada.efectivoContado != contado);
+        false;
+---
+20. una nota le saca la marca "se cerró sola"
+lib/features/entradas/datos/caja_entradas.dart
+test/cerrar_caja_entradas_test.dart
+    if (seCerroSola && (texto == null || !texto.startsWith(kNotaSeCerroSola))) {
+    if (false) {
+---
+21. la hoja reimpresa dice lo que habría que tener hoy, no al cerrar
+lib/features/entradas/pdf/cierre_caja_entradas_pdf.dart
+test/cerrar_caja_entradas_test.dart
+    final teniaQueHaber = alCerrar ?? b.tieneQueHaber;
+    final teniaQueHaber = b.tieneQueHaber;
+---
+22. CORREGIR una venta de otra caja (la nueva va a la caja equivocada)
+lib/features/entradas/widgets/ventas_de_entradas_screen.dart
+test/ventas_de_entradas_test.dart
+    return caja != null && caja.abierta && venta.cajaEntradasId == caja.id;
+    return true;
+---
+23. ANULAR una entrega vieja de las 8 juntas anula también la entrega nueva
+lib/features/entradas/widgets/ventas_de_entradas_screen.dart
+test/ventas_de_entradas_test.dart
+            if (e.generalesVigentes) ParteEntrega.generales,
+            ParteEntrega.generales,
+---
+24. el historial da por anulado el número de una rendición anulada
+lib/features/entradas/cuentas/historial_de_las_familias.dart
+test/historial_de_las_familias_test.dart
+_rendiciones.contains(v.id) ?
+false ?
+---
+25. HISTORIAL en ENTRADAS para cualquiera
+lib/features/eventos/retiro_entradas_screen.dart
+test/retiro_entradas_screen_test.dart
+        onPressed: puede && enElEquipo ? _abrirHistorial : null,
+        onPressed: enElEquipo ? _abrirHistorial : null,
+---
+26. el ícono de HISTORIAL en el celular de VENDER sin el permiso
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+          if (_esCelular && ref.watch(puedeVenderEntradasProvider))
+          if (_esCelular)
+---
+27. en el celular el historial no abre la familia elegida
+lib/features/entradas/widgets/historial_de_las_familias_screen.dart
+test/historial_de_las_familias_test.dart
+      _abrirLaPedida();
+
+---
+28. ENTRADAS del cierre no se relee al escribir en este equipo
+lib/features/cierre_caja/providers/entradas_del_dia_provider.dart
+test/cierre_por_sector_test.dart
+    await ref.watch(cajasDeEntradasDeLaFiestaProvider(e.id).future);
+
+---

@@ -120,6 +120,7 @@ class _HistorialState extends ConsumerState<HistorialDeLasFamiliasScreen> {
         _cargando = false;
         _error = null;
       });
+      _abrirLaPedida();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -127,6 +128,21 @@ class _HistorialState extends ConsumerState<HistorialDeLasFamiliasScreen> {
         if (!silencioso) _error = 'No se pudo leer el historial. Volvé a entrar.';
       });
     }
+  }
+
+  /// En una pantalla angosta, la familia con que se abrió ([familiaId], la
+  /// elegida en VENDER) se abre aparte, una sola vez. Con dos columnas ya se ve
+  /// a la derecha.
+  bool _abrioLaPedida = false;
+  void _abrirLaPedida() {
+    final id = widget.familiaId;
+    if (_abrioLaPedida || id == null || _historial?.ficha(id) == null) return;
+    _abrioLaPedida = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (MediaQuery.sizeOf(context).width >= _anchoDeDosColumnas) return;
+      _abrir(id, dosColumnas: false);
+    });
   }
 
   void _abrir(String clave, {required bool dosColumnas}) {

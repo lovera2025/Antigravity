@@ -390,6 +390,36 @@ void main() {
     });
   });
 
+  // Revisión del 30-nov: si la caja se cerró sola (al cambiar el día) mientras
+  // se contaba, lo contado no quedó: se dice en rojo, no "Caja cerrada.".
+  testWidgets('si la caja ya se había cerrado sola, avisa que lo contado no quedó', (tester) async {
+    final m = await _montar(tester);
+    await tester.tap(find.byKey(const Key('cierre_si_cerrar')));
+    await tester.pumpAndSettle();
+    // Mientras cuenta, se cierra sola (otro VENDER, otra pestaña).
+    m.entradas.listaCajas[0] = m.entradas.listaCajas[0].cerradaSola(sello: DateTime.utc(2026, 11, 21, 2, 59, 59));
+    await tester.enterText(find.byKey(const Key('cierre_contado')), '26000');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('cierre_confirmar')));
+    await tester.tap(find.byKey(const Key('cierre_confirmar')));
+    await tester.pumpAndSettle();
+    final aviso = tester.widget<Text>(find.byKey(const Key('cierre_aviso'))).data!;
+    expect(aviso, contains('ya estaba cerrada'));
+    expect(aviso, contains('no quedó guardado'));
+    expect(m.guardada.efectivoContado, isNull);
+  });
+
+  test('una nota en una caja que se cerró sola no le saca la marca', () {
+    final sola = CajaEntradas.abrir(eventoId: idFiestaEntrega, ahora: DateTime.utc(2026, 11, 20, 15))
+        .cerradaSola(sello: DateTime.utc(2026, 11, 21, 2, 59, 59));
+    final conNota = sola.conNota('faltaban 500');
+    expect(conNota.seCerroSola, isTrue);
+    expect(conNota.notaCierre, '${CajaEntradas.kNotaSeCerroSola} · faltaban 500');
+    expect(conNota.conNota(conNota.notaCierre).notaCierre, conNota.notaCierre,
+        reason: 'no la repite');
+    expect(sola.conNota(null).seCerroSola, isTrue);
+  });
+
   group('la caja cerrada', () {
     testWidgets('solo se le agrega la nota: lo contado y la diferencia no cambian',
         (tester) async {
@@ -551,6 +581,10 @@ void main() {
       expect(d.caja.diferencia, -500);
       final t = palabras(await CierreCajaEntradasPdf.armar(d));
       expect(t, containsAll(['después', 'corrige)']));
+      // "Tenía que haber" es lo del momento de cerrar ($ 25.000, como la
+      // pantalla), con el renglón de lo anulado después para que la cuenta
+      // cierre (revisión del 30-nov: decía $ 5.000 y "Justo" se contradecía).
+      expect(t, containsAll(['25.000', 'contar)', '20.000']));
     });
 
     test('con las letras de la app y el logo se arma sin error', () async {

@@ -101,10 +101,14 @@ class _EntregasDelCierreState extends ConsumerState<EntregasDelCierre> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'ENTREGAS SIN CARGO',
-                style: TextStyle(
+                // En el cierre por día (6.9.10) se aclara que es de toda la
+                // fiesta: arriba, EL DÍA cuenta solo lo de ese día (revisión
+                // del 30-nov: parecían dos números distintos de lo mismo).
+                'ENTREGAS SIN CARGO · ${EventoPresentacion.tituloPrincipal(widget.fiesta)} · '
+                'TODOS LOS DÍAS',
+                style: const TextStyle(
                   fontSize: 13.5,
                   letterSpacing: 1.2,
                   fontWeight: FontWeight.w800,

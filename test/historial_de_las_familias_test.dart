@@ -1,6 +1,8 @@
 // HISTORIAL de las familias (6.9.10): la cuenta (`HistorialDeLasFamilias`) y la
 // pantalla, montada con la entrega y la venta en memoria. Solo se mira: las
 // sumas de plata, solo el jefe; el monto de cada venta, todos.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +175,33 @@ void main() {
       expect(h.delNumero(999).map((d) => d.libre), [true, true, true]);
     });
 
+    // Revisión del 30-nov: una rendición anulada le devuelve el número a quien
+    // se lo llevó (no queda "anulado").
+    test('el número de una rendición anulada vuelve a quien la llevó', () async {
+      final n = await _laNoche();
+      final dio = n.entradas.listaParaRendir.firstWhere((m) => m.esDio);
+      await n.entradas.rendir(
+        caja: n.carla,
+        bloque: dio,
+        vendidas: 1,
+        efectivo: 8000,
+        quien: 'Carla',
+      );
+      final rendicion = n.entradas.listaVentas.last;
+      // La rendición con un número (como si se hubiera anotado) y anulada.
+      n.entradas.listaVentas[n.entradas.listaVentas.length - 1] = VentaEntradas.fromMap({
+        ...rendicion.toMap(),
+        'renglones': jsonEncode([for (final r in rendicion.renglones) r.conNumeros('60').toJson()]),
+      });
+      await n.entradas.anular(n.entradas.listaVentas.last,
+          motivo: 'se cargó dos veces', devueltas: false, quien: 'Jefe');
+      final h = _armar(n.e, n.entradas);
+      final sesenta = h.delNumero(60).where((d) => d.talonario == TalonarioDelHistorial.anticipadas);
+      final deLaVenta = sesenta.firstWhere((d) => d.detalle.startsWith('Venta'));
+      expect(deLaVenta.quien, 'TALA, MARTÍN');
+      expect(deLaVenta.detalle, contains('vuelve a quedar a cargo de quien la llevó'));
+    });
+
     test('se busca por el nombre o por quien retiró, sin acentos', () async {
       final n = await _laNoche();
       final h = _armar(n.e, n.entradas);
@@ -262,6 +291,14 @@ void main() {
       expect(find.byKey(const Key('historial_ficha')), findsOneWidget);
       expect(find.descendant(of: find.byKey(const Key('historial_ficha')), matching: find.text('GÓMEZ, ANA')),
           findsOneWidget);
+    });
+
+    testWidgets('en un celular, abierto en una familia (desde VENDER), muestra su ficha',
+        (tester) async {
+      await montar(tester, jefe: false, tamano: const Size(390, 900), familiaId: _perez);
+      expect(find.byKey(const Key('historial_ficha')), findsOneWidget);
+      expect(texto(tester, 'historial_bonificadas'), '2');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('en un celular la ficha se abre aparte, y nada se desborda', (tester) async {

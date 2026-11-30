@@ -5,10 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../../core/database/local_database.dart';
-import '../../../core/utils/ar_time.dart';
 import '../../../core/database/sync_queue.dart';
 import '../../../core/services/instalacion_id.dart';
 import '../../../models/entradas_retiro.dart' show TramoTalonario;
+import '../cuentas/caja_de_otro_dia.dart';
 import 'entradas_repositorio.dart';
 
 /// La venta de entradas en este equipo — la base de la PC o de la tablet, y la
@@ -265,7 +265,7 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
   @override
   Future<List<CajaEntradas>> cerrarCajasDeOtroDia() async {
     final equipo = await _equipo();
-    final hoy = _diaAr(_reloj());
+    final ahora = _reloj();
     final abiertas = [
       for (final f in await _leer(tablaCajas, where: 'cerrada_at IS NULL'))
         CajaEntradas.fromMap(f),
@@ -275,12 +275,20 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
     final cerradas = <CajaEntradas>[];
     for (final caja in abiertas) {
       final ultima = await _ultimaActividad(db, caja);
-      if (ultima == null || !_diaAr(ultima).isBefore(hoy)) continue;
+      if (ultima == null) continue;
+      // Como cobros, salvo la noche de su fiesta: esa sigue hasta el mediodía
+      // siguiente (`CajaDeOtroDia`).
+      final sello = CajaDeOtroDia.sello(
+        ultima: ultima,
+        ahora: ahora,
+        noche: await _diaDeLaFiesta(db, caja.eventoId),
+      );
+      if (sello == null) continue;
       final hecha = await db.transaction((txn) async {
         final enLaBase = await _laDeEsteEquipoONull(txn, caja);
         if (enLaBase == null || !enLaBase.abierta) return null;
         final sola = enLaBase
-            .cerradaSola(sello: ArTime.finDeDiaArUtc(ultima))
+            .cerradaSola(sello: sello)
             .sellada(hechoPor: 'Se cerró sola', deviceId: equipo, ahora: _reloj());
         await _guardar(txn, tablaCajas, sola.id, sola.toMap());
         return sola;
@@ -303,10 +311,18 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
     return ultima;
   }
 
-  /// El día calendario de Argentina de [momento].
-  static DateTime _diaAr(DateTime momento) {
-    final ar = ArTime.toAr(momento);
-    return DateTime.utc(ar.year, ar.month, ar.day);
+  /// El día de la fiesta [eventoId] (la fecha, sin la hora), o null si no está
+  /// en este equipo.
+  Future<DateTime?> _diaDeLaFiesta(DatabaseExecutor db, String eventoId) async {
+    final filas = await db.query(
+      'eventos',
+      columns: ['fecha_evento'],
+      where: 'id = ?',
+      whereArgs: [eventoId],
+      limit: 1,
+    );
+    if (filas.isEmpty) return null;
+    return DateTime.tryParse('${filas.first['fecha_evento'] ?? ''}');
   }
 
   @override

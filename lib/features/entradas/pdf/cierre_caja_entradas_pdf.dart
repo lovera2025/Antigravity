@@ -212,6 +212,14 @@ class CierreCajaEntradasPdf {
         );
     final contado = b.contado;
     final diferencia = b.diferencia;
+    // De una caja cerrada y contada, "Tenía que haber" es lo de ese momento,
+    // como en la pantalla (`esperadoAlCerrar`): el cierre no se corrige. Si
+    // después se anuló algo en efectivo, va su renglón y la cuenta cierra (la
+    // hoja reimpresa se contradecía; revisión del 30-nov). Solo la caja entera.
+    final alCerrar = c.abierta || b.dia != null ? null : CierreDeEntradas.esperadoAlCerrar(c);
+    final teniaQueHaber = alCerrar ?? b.tieneQueHaber;
+    final anuladoDespuesDeContar =
+        deCentavos(centavos(teniaQueHaber) - centavos(b.tieneQueHaber));
     final efectivo = pw.Container(
       padding: const pw.EdgeInsets.all(8),
       decoration: pw.BoxDecoration(
@@ -228,7 +236,9 @@ class CierreCajaEntradasPdf {
             if (centavos(t.efectivo) != 0) renglon('+ ${t.bloque.titulo} en efectivo', pesos(t.efectivo)),
           if (b.anuladas.isNotEmpty)
             renglon('Anuladas (no cuentan: se devolvió la plata)', '${b.anuladas.length}'),
-          renglon('Tenía que haber', pesos(b.tieneQueHaber), negrita: true),
+          if (centavos(anuladoDespuesDeContar) != 0)
+            renglon('+ Anulado después de cerrar (estaba al contar)', pesos(anuladoDespuesDeContar)),
+          renglon('Tenía que haber', pesos(teniaQueHaber), negrita: true),
           if (!c.abierta)
             renglon('Contado', contado == null ? 'Sin contar' : pesos(contado)),
           if (diferencia != null)
@@ -322,12 +332,8 @@ class CierreCajaEntradasPdf {
                       '${e.generales} generales${e.tramos.isEmpty ? '' : ' ${_numeros(e.tramos)}'}',
                   ].join(' · ')),
                   celda(
-                    (e.lasPulseras?.anulada ?? false) || (e.lasGenerales?.anulada ?? false)
-                        ? 'ANULADA'
-                        : (e.retiroNombre ?? '—'),
-                    color: (e.lasPulseras?.anulada ?? false) || (e.lasGenerales?.anulada ?? false)
-                        ? _rojo
-                        : null,
+                    e.loQueNoCuenta ?? (e.retiroNombre ?? '—'),
+                    color: e.loQueNoCuenta != null ? _rojo : null,
                   ),
                 ]),
             ],
