@@ -2,6 +2,31 @@
 
 ## Para retomar en otro chat
 
+### EN CURSO (30-nov, de madrugada): la tele con el control — SIN PUBLICAR
+
+Plan aprobado: `C:\Users\lover\.claude\plans\fluttering-gliding-rose-of-bfdf7122-ccf6-4af3-8903-b2e731e1ec78.md`. El
+usuario instaló la 6.9.6 de 32 bits en la Quint. **Solo esto, sin tocar lo demás.**
+
+1. **Hecho (`69746bd`): Atrás vuelve un paso.** Se atendía dos veces: la tecla `goBack` en `_tecla` y el "volver" del
+   sistema en el `PopScope`. Con el menú abierto, se cerraba y se volvía a abrir. Ahora `_vuelven` es solo `escape`.
+   - La prueba "Atrás como en la Quint" (`test/pantalla_tele_test.dart`) manda la tecla con `platform: 'android'` y
+     además `handlePopRoute`.
+   - La rotura T1 (`tool/roturas_tele_control.txt`) vuelve a poner `goBack` y la prueba falla, con el error de antes.
+2. **Falta:**
+   - **El puntero en la tele, salvo en el tótem.** `esTele` por el canal `junior_eventos/aparato`;
+     `puntero_de_la_tele.dart` en el `builder` del `MaterialApp`; apagado mientras `PantallaTele` está a la vista.
+   - **La tele se actualiza sola.**
+     - En el menú del tótem, un renglón "Versión nueva · INSTALAR", con el PIN del jefe.
+     - El APK de los bits del aparato.
+     - Bajarlo e instalarlo desde la app, con `FileProvider` y `REQUEST_INSTALL_PACKAGES`.
+     - Que el instalador copie el de 32 bits.
+   - **Comprobar el cierre:**
+     - pruebas de que en la PC y las tablets no cambia nada;
+     - la suite y las roturas;
+     - la ventana de prueba con capturas;
+     - el APK de prueba suelto.
+   - **La próxima versión la instala con el pendrive; las siguientes le aparecen solas en el menú del tótem.**
+
 ### LO ÚLTIMO (29-nov, ~23:30 a 00:30): la tele acostada muestra el plano completo — LA 6.9.6 ESTÁ PUBLICADA
 
 **Cómo se publicó (30-nov, de 23:58 a 0:20, con su "publica cuando todo esté"):**
