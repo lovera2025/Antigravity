@@ -855,8 +855,8 @@ la v81 el 20-nov, la v82 el 22-nov, de la 80 a la 82 de una y en dos pasos, `too
   pantallas necesita una letra que venga con la app (sin internet no hay respaldo; la página usa Outfit).
 
 **La 6.9.4: la planilla del sorteo por número de mesa y DAR MESA — PUBLICADA el 26-nov a las 6:55** (lo pidió él:
-foto de la mora "antes de 6.9.4" sin nada sospechoso, tag `v6.9.4`, release con el Setup y el APK, y la web; **falta
-que la instale, primero la PC que sortea, y la foto "después de 6.9.4"**; `docs/CONTEXTO_v6.9.4_2026-11-25.md`, que
+foto de la mora "antes de 6.9.4" sin nada sospechoso, tag `v6.9.4`, release con el Setup y el APK, y la web;
+**instalada en las tres PCs (29-nov) y cerrada: la foto "después de 6.9.4" (`46b1ca16…`) no mostró nada sospechoso**; `docs/CONTEXTO_v6.9.4_2026-11-25.md`, que
 empieza con "Para retomar en otro chat"; los nombres del caso, en `build/nombres_6.9.4.md`, fuera de git). Sale de la rama **`release/6.9.x`**
 (desde el tag `v6.9.3`, carpeta `..\arguello_events_6.9.x`): la feature tiene la v83 y lo del 4-dic a medio hacer y
 **no se publica de ahí**. Versión `6.9.4+79`, sin SQL ni migración. Lo de esa rama está también acá con `cherry-pick`.
@@ -875,11 +875,20 @@ empieza con "Para retomar en otro chat"; los nombres del caso, en `build/nombres
 - **No usar DAR MESA hasta que todas las PCs y la notebook de la puerta tengan la 6.9.4**: una 6.9.3 lee "107, 106"
   con la principal en la 106.
 
-**La 6.9.5: todo lo del 4-dic, más el locutor en el chat y el salto solo a la Tele 2 — EN CURSO, se publica apenas
-termine** (29-nov; el usuario: "terminamos y cuando terminás ya publicamos"). **Entrada: "EMPEZAR POR ACÁ" de
-`docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`**, con lo que falta en orden. Sale de la rama feature (base v85; las PCs están
-en la v82 con la 6.9.4, instalada en las tres). Plan del chat:
+**La 6.9.5: todo lo del 4-dic, más el locutor en el chat y el salto solo a la Tele 2 — PUBLICADA el 29-nov a la
+noche, con el usuario** (los 4 SQL corridos con los conteos iguales, las 4 correcciones de lugares, tag `v6.9.5`, release
+con el Setup y el APK, y la web; novedades "La tele como tótem, la barra por noche con encargada y repositor, y el
+locutor"). **Falta que la instale (PCs, notebooks, tablets y teles) y la foto de la mora "después de 6.9.5"** (la de
+antes es `5fe1f099…`). **Entrada: "EMPEZAR POR ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`** ("Cómo se publicó" y lo
+que falta). Sale de la rama feature (base v85; las PCs van de la v82 a la v85). Plan del chat:
 `C:\Users\lover\.claude\plans\estamos-hablando-que-todo-memoized-dawn-of-1dc7400e-e6a7-46fe-b863-942a7d469abf.md`.
+- **Lo que anota el repositor también va por noche, como las cajas** (29-nov, pedido del usuario para practicar el 30-nov
+  y que la Técnica arranque limpia): `StockPorBarra.deLaNoche` pasa solo `movimientosDeLaNoche`; **cada noche arranca con
+  el stock y el reparto del jefe** (PRECIOS, de la fiesta). El "voy en camino" se cumple contando las reposiciones de toda
+  la fiesta (`avisos_previos` se anota así). **Toda pantalla nueva que liste o cuente movimientos del stock usa la noche.**
+- **El efectivo esperado negativo se explica** (`CierreDeBarra.porQueDaNegativo`): toda pantalla o papel de la barra que
+  diga el esperado la muestra debajo (`test/cierre_con_retiros_test.dart` lo vigila).
+- El APK pesa 88 MB porque lleva la página del celular para la tele (`assets/puesto`).
 - **El locutor está en el chat de la puerta** (`6f9c581`): su id en el chat es `idDelLocutorEnElChat` (`locutor:` + su
   celular), viaja marcado (`PuestoDelChat.locutor`), y fuera del chat **sigue sin poder hacer nada**. Un celular de la
   puerta no entra con un id `locutor:`.

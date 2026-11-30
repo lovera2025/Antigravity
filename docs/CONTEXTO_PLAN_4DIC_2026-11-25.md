@@ -2,12 +2,57 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR POR ACÁ (29-nov, ~23 hs; el usuario pidió seguir en otro chat)
+### EMPEZAR POR ACÁ (29-nov, noche): LA 6.9.5 ESTÁ PUBLICADA
 
-**La versión es la 6.9.5** (la eligió él) y **se publica apenas esté lo de abajo**: "terminamos y cuando terminás ya
-publicamos". Nada publicado. **La 6.9.4 está instalada en las tres PCs.** ~98 %. Todo guardado y subido (ver el último
-commit). La suite entera dio 7.142 en verde antes de la toma sola y 7.151 con una sola falla esperada después (una prueba
-que vigilaba el PIN de "pasar a principal"; ya está al día).
+**Publicada el 29-nov a la noche, con el usuario** (cada paso de la nube con su OK en el momento): tag `v6.9.5` (en
+`52a9556`), release **"Junior Eventos 6.9.5"** (el último) con `Setup.Junior.Eventos.v6.9.5.exe` (42.591.000 bytes) y
+`Junior.Eventos.v6.9.5.apk` (87.812.758, arm64), novedades **"La tele como tótem, la barra por noche con encargada y
+repositor, y el locutor"**, y la web (`version.json` 6.9.5 / 80, comprobado en `arguello-events.vercel.app`).
+
+**Lo que pidió esa noche, antes de publicar** (practica la barra el 30-nov con la notebook, dos cajeras y un repositor, y
+quiere que **el 4-dic arranque limpio**, "como el cierre de caja de cobros"), programado, probado y guardado en `c239e76`:
+- **Lo que anota el repositor también va por noche, como las cajas** (`StockPorBarra.deLaNoche` pasa solo
+  `movimientosDeLaNoche`; la lista de STOCK y el "Se repusieron…" de VENDER, igual). **Cada noche arranca con el stock y el
+  reparto que cargó el jefe en PRECIOS** (eso es de la fiesta). El "voy en camino" se da por cumplido contando las
+  reposiciones de toda la fiesta, porque `avisos_previos` se anota así (si no, un aviso del 4-dic no se cumpliría nunca).
+  Ojo: lo que el repositor anote **antes del mediodía del 4-dic** es de la noche anterior.
+- **Cuando el efectivo esperado da negativo, se explica** (`CierreDeBarra.porQueDaNegativo`, debajo del esperado en el OK
+  del cierre, el cierre de la caja, LAS CAJAS y el papel): "se anuló una venta en efectivo después de sacar plata" o "se
+  sacó más plata de la que entró". `test/cierre_con_retiros_test.dart` falla si una pantalla de la barra con el esperado no
+  la muestra.
+- **REPONER queda como está** (decidido por él). Pruebas nuevas, 9 de 9 roturas (`tool/roturas_repositor_por_noche.txt`) y
+  **la suite entera: 7.177 en verde** (`build/suite_29nov_d/`).
+
+**Cómo se publicó, en orden:**
+- La migración 82 → 85 sobre una copia nueva (todo igual), ningún nombre real desde `v6.9.4`.
+- **Fotos de la mora:** "después de 6.9.4" (`46b1ca16…`, 656 alumnos) contra "antes de 6.9.4": **nada revivió** (13
+  alumnos nuevos y un perdón del 26-nov que bajó una mora de $21.000 a 0, ficha después saldada). "Antes de 6.9.5":
+  `5fe1f099…` (656).
+- **Los 4 SQL de la nube** (stock por barra, precio de lista/recetas/retiros, cómo lo nombran, `lugares_cambios`): conteos
+  iguales antes y después (656 contratos, 5.995 pagos, 34 eventos, 1.330 invitados, 239 mora_cambios), las 6 tablas de la
+  app con RLS, su policy y sus dos disparadores, ninguna en Realtime; `lugares_cambios` sin policy (solo el rol de
+  servicio) y su disparador prendido; probado en un bloque que se deshace solo (anota la silla agregada, no anota otro
+  cambio, no toca `mora_cambios`).
+- **Lugares al sorteo: las 4 listas ya estaban anotadas** (28-nov, 11:15 a 11:44); se aplicaron las 4 correcciones de
+  `build/lugares_29nov/corregir_lugares.sql` (3 familias con descuento, el dudoso de la Técnica sin), con las huellas
+  esperadas. Las 10 fiestas sorteadas que vienen tienen su lista.
+- **El armado, por pasos, sin pruebas corriendo** (registros en `build/armado_695/`): Windows; `build\puesto` y
+  `build\barra_pagina` de cero (151 archivos cada una, los cinco de control); `ISCC` (434 archivos: 146 de cada página, los
+  `.symbols` afuera); el APK con `apksigner` y "CN=Junior Eventos". **El APK pesa 88 MB (la 6.9.4, 55): lleva adentro la
+  página del celular** (`assets/puesto`, la sirve la tele), entera.
+
+**Lo que falta, en orden:**
+1. **Que instale** (las tres PCs, la notebook de la barra y la de la puerta; las tablets y las teles con el APK) y avise.
+2. **La foto de la mora "después de 6.9.5"** con las PCs abiertas, comparada con `5fe1f099…`.
+3. **La práctica del 30-nov** (él, con la barra de verdad): al terminar, **cerrar todas las cajas de la práctica**; antes del
+   4-dic, **cargar en PRECIOS de la Técnica el stock y el reparto de verdad** (lo de hoy es de prueba).
+4. Con los aparatos: las tablets y el iPhone en los routers Mercusys sin internet, y las dos teles en el router del salón.
+5. **Su idea, para después (maqueta primero):** al cargar el stock de una fiesta nueva, ofrecer arrancar con lo que quedó
+   de la última fiesta, hacer un ajuste o cargarlo de cero.
+6. Se le dijo al publicar: en el televisor, el protector de pantalla en "Nunca" y el apagado automático desactivado; lo de
+   la Tele 1 que se apaga funciona solo.
+
+### ANTES: lo que faltaba el 29-nov a las ~23 hs (hecho; para la historia)
 
 **Lo que falta, en orden:**
 1. ~~Las roturas de `tool/roturas_toma_la_lista.txt`~~: **hechas, 30 de 30** (y las tres que habían quedado viejas en las
