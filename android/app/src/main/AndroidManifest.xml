@@ -16,6 +16,8 @@
          wifi, y la app aparece entre las de una Google TV. La tablet y el celular siguen
          igual: ni el control de la tele ni la pantalla táctil son obligatorios. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- La tele instala sola su versión nueva (30-nov-2026, `actualizar_la_tele.dart`). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application
@@ -53,6 +55,16 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Le pasa al instalador de Android el APK que bajó la tele (30-nov-2026). -->
+        <provider
+            android:name=".ProveedorDeArchivos"
+            android:authorities="${applicationId}.instalar"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_para_instalar" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

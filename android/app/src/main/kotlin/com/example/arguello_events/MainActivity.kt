@@ -1,6 +1,9 @@
 package com.example.arguello_events
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -59,6 +62,50 @@ class MainActivity : FlutterActivity() {
                                 }
                                 runOnUiThread { result.success(ok) }
                             }.start()
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // La tele instala sola su versión nueva (30-nov-2026, `actualizar_la_tele.dart`): el
+        // APK que bajó, al instalador de Android. Si Android todavía no deja instalar desde
+        // Junior Eventos, abre ese ajuste y contesta "permiso".
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "junior_eventos/instalar")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "instalar" -> {
+                        val ruta = call.argument<String>("ruta")
+                        if (ruta == null) {
+                            result.error("instalar", "Sin el archivo", null)
+                        } else {
+                            try {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                                    !packageManager.canRequestPackageInstalls()
+                                ) {
+                                    startActivity(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                            Uri.parse("package:$packageName")
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                    result.success("permiso")
+                                } else {
+                                    val uri = ProveedorDeArchivos.getUriForFile(
+                                        this, "$packageName.instalar", File(ruta)
+                                    )
+                                    startActivity(
+                                        Intent(Intent.ACTION_VIEW)
+                                            .setDataAndType(uri, "application/vnd.android.package-archive")
+                                            .addFlags(
+                                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                                    Intent.FLAG_ACTIVITY_NEW_TASK
+                                            )
+                                    )
+                                    result.success("instalador")
+                                }
+                            } catch (e: Exception) {
+                                result.error("instalar", e.message, null)
+                            }
                         }
                     }
                     else -> result.notImplemented()

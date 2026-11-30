@@ -123,3 +123,15 @@ if ($LASTEXITCODE -ne 0 -or $firma -notmatch "CN=Junior Eventos") {
 $apk = Join-Path $root "installer\dist\Junior Eventos v$semver.apk"
 Copy-Item $apkArmado $apk -Force
 Write-Host "OK: $apk" -ForegroundColor Green
+
+# El de 32 bits, para la tele Quint y cualquier aparato de 32 bits (30-nov-2026: con el
+# de 64 dijo "Esta app no es compatible con la TV"). Va al release como
+# Junior.Eventos.vX.32.bits.apk: la tele lo busca por ese nombre (`apkAssetUrl`).
+$apk32Armado = Join-Path $root "build\app\outputs\flutter-apk\app-armeabi-v7a-release.apk"
+$firma32 = & $apksigner verify --print-certs "$apk32Armado" | Out-String
+if ($LASTEXITCODE -ne 0 -or $firma32 -notmatch "CN=Junior Eventos") {
+    Write-Error "El APK de 32 bits no salió firmado con la clave de Junior Eventos:`n$firma32"
+}
+$apk32 = Join-Path $root "installer\dist\Junior Eventos v$semver 32 bits.apk"
+Copy-Item $apk32Armado $apk32 -Force
+Write-Host "OK: $apk32" -ForegroundColor Green

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo único que se le pasa al instalador de Android: el APK que baja la tele, en la
+     carpeta temporal de la app (`actualizar_la_tele.dart`). -->
+<paths>
+    <cache-path name="actualizacion" path="." />
+</paths>

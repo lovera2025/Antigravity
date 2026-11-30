@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../core/services/app_update_checker.dart';
 import '../../core/services/sync_engine.dart';
 import '../../models/evento.dart';
 import '../barra/services/pantalla_despierta.dart';
@@ -26,6 +27,7 @@ import 'cliente_de_la_tele.dart';
 import 'fluidez.dart';
 import 'giro_de_la_tele.dart';
 import 'modo_tele.dart';
+import 'actualizar_la_tele.dart';
 import 'preparar_las_fiestas.dart';
 import 'puntero_de_la_tele.dart';
 import 'red_de_la_tele.dart';
@@ -806,6 +808,9 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
             child: _LineaDeLaFiesta(eventoId: evento.id),
           ),
         const SizedBox(height: 10),
+        // La versión nueva, con el APK de esta tele (30-nov-2026). Solo mientras el menú está
+        // abierto se le pregunta a GitHub; sin internet o al día, no aparece.
+        ..._versionNueva(),
         _Opcion(
           key: const ValueKey('tele_salir'),
           icono: Icons.logout_rounded,
@@ -1229,6 +1234,65 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
         ),
       ],
     );
+  }
+
+  // ── La versión nueva (30-nov-2026) ───────────────────────────────────────
+
+  /// Cuánto se bajó del APK nuevo, de 0 a 1; null si no se está bajando.
+  double? _bajando;
+
+  /// Lo que pasó al tocar INSTALAR, si hay algo que decir.
+  String? _avisoDeInstalar;
+
+  List<Widget> _versionNueva() {
+    final nueva = ref.watch(versionNuevaEnLaTeleProvider).value;
+    if (nueva == null) return const [];
+    final bajando = _bajando;
+    return [
+      _Opcion(
+        key: const ValueKey('tele_instalar'),
+        icono: Icons.system_update_alt_rounded,
+        texto: bajando == null
+            ? 'Versión nueva ${nueva.latestVersion} · INSTALAR (PIN del jefe)'
+            : 'Bajando la versión ${nueva.latestVersion}… ${(bajando * 100).round()} %',
+        alElegir: () => _instalarVersionNueva(nueva),
+      ),
+      if (_avisoDeInstalar != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(_avisoDeInstalar!, style: _letra(16, color: Colors.white70)),
+        ),
+    ];
+  }
+
+  /// INSTALAR: con el PIN del jefe (instalar corta el tótem), baja el APK de esta tele y
+  /// abre el instalador de Android.
+  Future<void> _instalarVersionNueva(AppUpdateInfo nueva) async {
+    final url = nueva.apkDownloadUrl;
+    if (_bajando != null || url == null) return;
+    if (!await _pinDelJefe('Instalar la versión ${nueva.latestVersion}')) return;
+    if (!mounted) return;
+    setState(() {
+      _bajando = 0;
+      _avisoDeInstalar = null;
+    });
+    String? aviso;
+    try {
+      final contesto = await ref.read(instalarEnLaTeleProvider)(url, (avance) {
+        if (mounted) setState(() => _bajando = avance);
+      });
+      aviso = contesto == InstalarEnLaTele.faltaElPermiso
+          ? 'Permití instalar desde Junior Eventos y volvé a tocar INSTALAR.'
+          : 'Se abrió el instalador: apretá INSTALAR.';
+    } catch (e) {
+      debugPrint('No se pudo instalar la versión nueva: $e');
+      aviso = 'No se pudo bajar la versión nueva. Probá de nuevo con internet.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _bajando = null;
+      _avisoDeInstalar = aviso;
+    });
   }
 
   Future<void> _salirDelModoTele() async {

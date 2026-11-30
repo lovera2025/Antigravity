@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/features/recepcion/central/central_provider.dart';
 import 'package:arguello_events/features/recepcion/central/codigo_central.dart';
+import 'package:arguello_events/core/services/app_update_checker.dart';
+import 'package:arguello_events/features/tele/actualizar_la_tele.dart';
 import 'package:arguello_events/features/tele/calidad_de_la_tele.dart';
 import 'package:arguello_events/features/tele/giro_de_la_tele.dart';
 import 'package:arguello_events/features/tele/modo_tele.dart';
@@ -285,6 +287,75 @@ void main() {
     await escribir(tester, '2026');
     await listo(tester);
     expect(modo.puestos, [null]);
+  });
+
+  // La versión nueva en la tele (30-nov-2026): un renglón en el menú, con el PIN del jefe.
+  const nueva = AppUpdateInfo(
+    currentVersion: '6.9.6',
+    latestVersion: '6.9.7',
+    releaseUrl: 'https://x/r',
+    apkDownloadUrl: 'https://x/Junior.Eventos.v6.9.7.32.bits.apk',
+    hayNueva: true,
+    notes: '',
+  );
+
+  Future<List<String>> abrirConVersionNueva(WidgetTester tester, {String contesta = InstalarEnLaTele.instalador}) async {
+    final pedidos = <String>[];
+    await abrir(tester, otros: [
+      versionNuevaEnLaTeleProvider.overrideWith((ref) async => nueva),
+      instalarEnLaTeleProvider.overrideWithValue((url, avance) async {
+        pedidos.add(url);
+        avance(1);
+        return contesta;
+      }),
+    ]);
+    await tecla(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 300));
+    return pedidos;
+  }
+
+  Future<void> tocarInstalar(WidgetTester tester) async {
+    await tester.ensureVisible(find.byKey(const ValueKey('tele_instalar')));
+    await tester.tap(find.byKey(const ValueKey('tele_instalar')));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  testWidgets('sin versión nueva, el menú no tiene el renglón de instalar', (tester) async {
+    await abrir(tester);
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(find.text('TELE 1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tele_instalar')), findsNothing);
+  });
+
+  testWidgets('INSTALAR pide el PIN del jefe: con otro, no se baja nada', (tester) async {
+    final pedidos = await abrirConVersionNueva(tester);
+    expect(find.text('Versión nueva 6.9.7 · INSTALAR (PIN del jefe)'), findsOneWidget);
+    await tocarInstalar(tester);
+    expect(find.text('PIN del jefe'), findsOneWidget);
+    await escribir(tester, '1111');
+    await listo(tester);
+    expect(find.text('Ese no es el PIN del jefe.'), findsOneWidget);
+    expect(pedidos, isEmpty);
+  });
+
+  testWidgets('con el PIN del jefe baja el APK de la tele y abre el instalador', (tester) async {
+    final pedidos = await abrirConVersionNueva(tester);
+    await tocarInstalar(tester);
+    await escribir(tester, '2026');
+    await listo(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(pedidos, ['https://x/Junior.Eventos.v6.9.7.32.bits.apk']);
+    expect(find.text('Se abrió el instalador: apretá INSTALAR.'), findsOneWidget);
+  });
+
+  testWidgets('sin el permiso de Android, dice cómo seguir', (tester) async {
+    final pedidos = await abrirConVersionNueva(tester, contesta: InstalarEnLaTele.faltaElPermiso);
+    await tocarInstalar(tester);
+    await escribir(tester, '2026');
+    await listo(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(pedidos, hasLength(1));
+    expect(find.text('Permití instalar desde Junior Eventos y volvé a tocar INSTALAR.'), findsOneWidget);
   });
 
   testWidgets('el PIN se escribe también con las flechas y OK del control', (tester) async {

@@ -93,6 +93,12 @@ flutter {
     source = "../.."
 }
 
+// `ProveedorDeArchivos` (la tele instala sola su versión nueva, 30-nov-2026) usa el
+// `FileProvider` de androidx; ya venía con los plugins, acá queda a la vista.
+dependencies {
+    implementation("androidx.core:core:1.16.0")
+}
+
 // Copia `build/puesto` (sin los `.symbols`, que solo sirven para depurar) a
 // `generated/puesto/puesto`: en el APK queda como `assets/puesto/...`. Sin la carpeta,
 // el APK sale sin la página y la tele lo dice en su menú.

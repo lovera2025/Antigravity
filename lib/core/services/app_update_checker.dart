@@ -140,8 +140,23 @@ class AppUpdateChecker {
   /// El APK del release (`Junior Eventos v6.4.0.apk`, que GitHub sube como
   /// `Junior.Eventos.v6.4.0.apk`). Con otro `.apk` solo, ese; si no, ninguno: un
   /// release sin APK (los de antes de la 6.4.0) no tiene qué bajar.
-  static String? apkAssetUrl(List<dynamic>? assets, String latestVersion) {
+  ///
+  /// Con [bits] 32 (la tele Quint, 30-nov-2026), solo el de 32 bits
+  /// (`Junior.Eventos.v6.9.6.32.bits.apk`); si el release no lo trae, ninguno: el
+  /// de 64 ahí no se instala. Sin [bits] o con 64, lo de siempre.
+  static String? apkAssetUrl(List<dynamic>? assets, String latestVersion, {int? bits}) {
     if (assets == null) return null;
+    if (bits == 32) {
+      final de32 = normalizeSetupAssetName('junior eventos v$latestVersion 32 bits');
+      for (final raw in assets) {
+        if (raw is! Map) continue;
+        final name = raw['name']?.toString() ?? '';
+        final url = raw['browser_download_url']?.toString();
+        if (url == null || url.isEmpty || !name.toLowerCase().endsWith('.apk')) continue;
+        if (normalizeSetupAssetName(name.substring(0, name.length - 4)) == de32) return url;
+      }
+      return null;
+    }
     final needle = normalizeSetupAssetName('junior eventos v$latestVersion');
     String? onlyApkUrl;
     var apkCount = 0;
@@ -179,6 +194,7 @@ class AppUpdateChecker {
   static AppUpdateInfo? fromGithubRelease({
     required Map<String, dynamic> json,
     required String currentVersion,
+    int? bits,
   }) {
     final tag = (json['tag_name']?.toString() ?? '').trim();
     if (tag.isEmpty) return null;
@@ -198,7 +214,7 @@ class AppUpdateChecker {
             latest,
           ) ??
           constructedSetupUrl(latest),
-      apkDownloadUrl: apkAssetUrl(assets is List ? assets : null, latest),
+      apkDownloadUrl: apkAssetUrl(assets is List ? assets : null, latest, bits: bits),
       hayNueva: compareSemver(latest, currentVersion) > 0,
       notes: plainNotesFromGithubBody(json['body']?.toString(), latest),
     );
@@ -209,7 +225,9 @@ class AppUpdateChecker {
     return info.version.split('+').first.trim();
   }
 
-  Future<AppUpdateInfo?> consultar() async {
+  /// [bits]: los del aparato, para elegir su APK (la tele de 32 bits). Sin [bits], lo
+  /// de siempre.
+  Future<AppUpdateInfo?> consultar({int? bits}) async {
     if (!habilitado) return null;
     final current = await currentVersion();
     final uri = Uri.https(
@@ -231,7 +249,7 @@ class AppUpdateChecker {
       if (res.statusCode != 200) return null;
       final decoded = jsonDecode(res.body);
       if (decoded is! Map<String, dynamic>) return null;
-      return fromGithubRelease(json: decoded, currentVersion: current);
+      return fromGithubRelease(json: decoded, currentVersion: current, bits: bits);
     } catch (_) {
       return null;
     }
