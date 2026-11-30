@@ -12,14 +12,27 @@ que vigilaba el PIN de "pasar a principal"; ya está al día).
 **Lo que falta, en orden:**
 1. ~~Las roturas de `tool/roturas_toma_la_lista.txt`~~: **hechas, 30 de 30** (y las tres que habían quedado viejas en las
    listas, al día). Los arreglos de la revisión, guardados en `33f9336` con las 268 pruebas de lo tocado en verde.
-2. **La suite entera** (`bash tool/suite_por_tandas.sh build/suite_<fecha>`), sin escribir en `lib/` ni `test/` mientras corre.
-3. **Una pasada con el mouse por la toma sola**: `tool/tele_prueba.dart` (`flutter build windows --debug -t
-   tool/tele_prueba.dart --dart-define=escuelas=distintas`; la página del celular de `build/puesto`, compilada **sin pruebas
-   corriendo**): apagar la Tele 1 (Salir del modo tele, PIN 2026), ver la cuenta de 3:00 en la Tele 2 y que tome sola sin
-   abrir nada encima del tótem; los celulares se pasan solos y la escuela de la Tele 1 dice "Sin tele". **La vuelta de la
-   Tele 1 no se puede ver en una sola PC** (las dos teles comparten el puerto de la búsqueda, 8778, y las preferencias): la
-   cubren las pruebas (`tele_central_provider_test`, `tele_dos_escuelas_test` con UDP de verdad, `salto_a_la_tele_2_test`).
-   El permiso de pantalla es por `arguello_events.exe` (avisarle al celular y esperarlo). Huella de la base antes y después.
+2. ~~La suite entera~~: **hecha el 29-nov a la noche: 7.165 en verde, ninguna falla** (`build/suite_29nov_c/`).
+3. ~~Una pasada con el mouse por la toma sola~~: **hecha el 29-nov (21:12 a 21:20), huella de la base IGUAL**. Capturas en
+   `build/capturas_toma_sola_29nov/` (8). Juli (Escuela del Ceibo, Tele 1) y Caro (Colegio del Hornero, Tele 2) en el
+   navegador de la app; se apagó la Tele 1 (PIN 2026); la Tele 2 contó de 3:00 a 0 ("si prenden la Tele 1, todo vuelve
+   solo") y tomó la lista **sin abrir nada encima del tótem**; a los 20 s los celulares "esperando a la Tele 2"; los dos se
+   pasaron solos a `127.0.0.1:8788`: Caro con "Ahora estás en la Tele 2, con tu escuela" y el selector **Tele 1 · Sin tele
+   · Las dos**; Juli en **"Sin tele"** ("Tu tele se apagó: lo que marques se anota igual, pero ninguna tele lo saluda").
+   El ingreso que Caro marcó sin conexión llegó; la Tele 2 saludó a CARDENAL (mesa 46) y no al ingreso de la escuela sin
+   tele. **Visto:** con el panel del navegador escondido, los celulares tardaron 4 y 6 minutos en pasarse (el navegador
+   frena los relojes de una página que no se ve; con la página a la vista son segundos). **Y**: un ingreso marcado sin
+   conexión muestra la hora en que llegó a la central (21:17), no la de cuando se marcó (21:13): `marcarIngreso` usa la
+   hora de la central desde la 6.0.0; no se cambió. La vuelta de la Tele 1 no se puede ver en una sola PC (la cubren
+   `tele_central_provider_test`, `tele_dos_escuelas_test` y `salto_a_la_tele_2_test`).
+   **Preparado para publicar (29-nov, noche, sin tocar la nube):** copia nueva de la base (v82, esta PC bajó por última vez
+   el 27-nov) y **la migración 82 → 85 sobre la copia: todo igual** (108 tablas, la vuelta a la 82 y de a un paso);
+   ningún nombre real en lo agregado desde `v6.9.4` (836 nombres, los dos órdenes). **Lugares al sorteo: las 4 listas YA
+   ESTABAN ANOTADAS en la nube** (28-nov, 11:15 a 11:44, "los dudosos sin descuento"); comparadas alumno por alumno con lo
+   calculado con `tildar.json`, difieren solo en los 3 que la revisión del 28-nov a la noche encontró cargados antes del
+   sorteo (en la nube quedaron sin descuento). La corrección (esos 3 con descuento y el dudoso de la Técnica sin descuento,
+   ninguno con entradas vendidas, atada a la huella de cada renglón): `build/lugares_29nov/corregir_lugares.sql`, **sin
+   correr**. Los 4 SQL de la nube, sin correr (ninguna de sus tablas existe todavía).
 4. **Publicar la 6.9.5 con él** (cada SQL con su OK en el momento):
    - la migración: `flutter test tool/verificar_migracion_v85_test.dart --dart-define=base=<copia>` sobre una copia nueva
      (`python -I tool/copiar_base_solo_lectura.py <archivo fuera del repo>`, con el programa cerrado; la de este chat está
@@ -29,7 +42,8 @@ que vigilaba el PIN de "pasar a principal"; ya está al día).
    - los SQL en la nube, solo de agregar, con los conteos iguales: `20261125120000_barra_stock.sql`,
      `20261127120000_barra_costos.sql`, `20261128120000_como_lo_nombran.sql` y `supabase/lugares_cambios.sql` (este pone un
      trigger `after` en `contratos_alumnos` que solo anota y nunca frena; revisado el 29-nov);
-   - lugares al sorteo de las 4 fiestas sin anotar, con su OK (punto 5 de "Lo primero al retomar", más abajo);
+   - lugares al sorteo: **ya anotadas el 28-nov**; falta la corrección de 4 alumnos (`build/lugares_29nov/corregir_lugares.sql`,
+     arriba en el punto 3), con su OK;
    - la versión `6.9.5+80` en `pubspec.yaml` y `installer/junior_eventos_setup.iss`, las novedades, commit y push;
    - el instalador por pasos (sin pruebas corriendo): Windows, `build\puesto` **y `build\barra_pagina`** de cero (mirar
      `FontManifest.json`, `MaterialIcons-Regular.otf` y `Roboto-Regular.ttf` de las dos antes de `ISCC`), `ISCC` contando
