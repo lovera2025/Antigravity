@@ -4,3 +4,39 @@ test/pantalla_tele_test.dart
     LogicalKeyboardKey.escape,
     LogicalKeyboardKey.escape, LogicalKeyboardKey.goBack,
 ---
+T2 el puntero también en el tótem (su menú dejaría de andar con las flechas)
+lib/features/tele/pantalla_tele.dart
+test/puntero_de_la_tele_test.dart
+    return SinPuntero(
+    return KeyedSubtree(
+---
+T3 sin el freno de las teclas: OK aprieta el puntero y además el botón con el foco
+lib/features/tele/puntero_de_la_tele.dart
+test/puntero_de_la_tele_test.dart
+          ? PunteroDeLaTele._frenos
+          ? const <ShortcutActivator, Intent>{}
+---
+T4 el puntero prendido en la PC o una tablet
+lib/features/tele/puntero_de_la_tele.dart
+test/puntero_de_la_tele_test.dart
+    final esTele = ref.watch(esTeleProvider).value ?? false;
+    final esTele = true;
+---
+T5 SinPuntero no lo apaga
+lib/features/tele/puntero_de_la_tele.dart
+test/puntero_de_la_tele_test.dart
+    final activo = PunteroDeLaTele.apagados.value == 0;
+    final activo = true;
+---
+T6 a la tele de 32 bits se le ofrece el de 64
+lib/core/services/app_update_checker.dart
+test/actualizar_la_tele_test.dart
+    if (bits == 32) {
+    if (false) {
+---
+T7 INSTALAR sin el PIN del jefe
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    if (!await _pinDelJefe('Instalar la versión ${nueva.latestVersion}')) return;
+
+---

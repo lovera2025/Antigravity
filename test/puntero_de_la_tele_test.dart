@@ -2,6 +2,8 @@
 // un mouse para seleccionar"): las flechas lo mueven y OK hace clic. Solo en una tele y
 // fuera del tótem; en la PC y las tablets no cambia nada.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:arguello_events/features/tele/puntero_de_la_tele.dart';
 
 void main() {
+  test('va en la app entera y el tótem lo apaga', () {
+    final main = File('lib/main.dart').readAsStringSync();
+    expect(main, contains('PunteroDeLaTele(child:'), reason: 'el puntero va en el builder del MaterialApp');
+    final tele = File('lib/features/tele/pantalla_tele.dart').readAsStringSync();
+    expect(tele, contains('return SinPuntero('), reason: 'en el tótem no hay puntero: su menú va con las flechas');
+  });
+
   group('la cuenta del movimiento', () {
     test('arranca en el medio, se acelera mientras se mantiene la flecha y tiene tope', () {
       final m = MovimientoDelPuntero(const Size(800, 600));
