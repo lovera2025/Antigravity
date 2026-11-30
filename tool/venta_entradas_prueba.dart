@@ -85,6 +85,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'package:arguello_events/features/cierre_caja/providers/entradas_del_dia_provider.dart';
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/core/services/connectivity_service.dart';
 import 'package:arguello_events/core/services/sync_engine.dart';
@@ -262,8 +263,8 @@ class EntradasDeUnEquipo extends EntradasEnMemoria {
   @override
   Future<CajaEntradas> cerrarCaja(
     CajaEntradas caja, {
-    required double efectivoContado,
-    required double diferencia,
+    double? efectivoContado,
+    double? diferencia,
     String? nota,
     required String quien,
   }) =>
@@ -277,6 +278,10 @@ class EntradasDeUnEquipo extends EntradasEnMemoria {
           quien: quien,
         ),
       );
+
+  @override
+  Future<List<CajaEntradas>> cerrarCajasDeOtroDia() =>
+      _sube('entradas_cajas', () => super.cerrarCajasDeOtroDia());
 
   @override
   Future<CajaEntradas> anotarCierre(CajaEntradas caja, {String? nota, required String quien}) =>
@@ -875,6 +880,8 @@ Future<LadosDeLaVenta> armarLados({
   nube.tablet.c = ProviderContainer(overrides: [
     ...comunes(nube.tablet),
     userRoleProvider.overrideWith((ref) async => const UserRoleState(isLoading: false)),
+    // ENTRADAS del cierre, por día (6.9.10): la fiesta de la prueba.
+    fiestasDeEntradasDelDiaProvider.overrideWith((ref) async => [fiestaDeLaEntrega]),
     fiestasQueVienenProvider.overrideWith((ref) async {
       ref.watch(operationalSyncRevisionProvider);
       return fiestas;
@@ -891,7 +898,8 @@ Future<LadosDeLaVenta> armarLados({
     // VENTAS, anular, verificar, VENDER) y el cierre de caja también (sus pestañas).
     adminAuthProvider.overrideWith(() => ModoJefeDelCierre(true)),
     // COBROS con un día fijo: no lee la base ni sube nada.
-    cierreCajaProvider.overrideWith(CierreDePrueba.new),
+    // La venta en memoria vende el 20-nov: el cierre de caja, ese día (6.9.10).
+    cierreCajaProvider.overrideWith(() => CierreDePrueba.delDia(DateTime.utc(2026, 11, 20))),
     // BARRA, en memoria y sin cajas; y la fiesta para el cierre.
     ...barra.reemplazos,
     barraDelJefeProvider.overrideWithValue(barra.barra),
@@ -1124,9 +1132,11 @@ Future<CajaEntradas> _armarLaNoche({
   final precio = pc.conPrecio(idFiestaEntrega, anticipada: 8000, hasta: '2026-11-28');
   tablet.ponerDeOtroEquipo(precio);
 
+  // La noche de Maxi es el mismo día que la de Carla (el 20-nov, a la mañana):
+  // el cierre de caja de ENTRADAS va por día desde la 6.9.10.
   final maxi = EntradasEnMemoria(
     equipo: 'tablet-maxi',
-    ahora: DateTime.now().toUtc().subtract(const Duration(hours: 3)),
+    ahora: DateTime.utc(2026, 11, 20, 12),
   )..configs[idFiestaEntrega] = precio;
   final caja = await maxi.abrirCaja(
     eventoId: idFiestaEntrega,

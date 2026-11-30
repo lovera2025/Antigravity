@@ -1,9 +1,10 @@
-// Cerrar la caja de entradas (sección 9.1 del spec del 13-nov): CERRAR CAJA en
-// VENDER, contar a ciegas, cerrar con la diferencia anotada, el papel del
-// cierre (media A4, con la forma del recibo de las cuotas y sin la diferencia,
-// desde el 22-nov-2026) y la nota. Montada de verdad, con la venta en memoria.
+// Cerrar la caja de entradas como la caja de cobros (6.9.10, pedido del usuario
+// el 30-nov-2026: "como el cierre de cobros, tal cual"): CERRAR CAJA en VENDER,
+// el cartel con lo de la sesión en bloques, "tiene que haber" con lo contado
+// (opcional) y la nota, y la hoja A4 del cierre que se abre sola. Montada de
+// verdad, con la venta en memoria. Y la hoja A4: entera, detallada y que se
+// adapta a cuánto hay.
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,17 +14,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arguello_events/features/caja_sesiones/models/permisos_operador.dart';
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
+import 'package:arguello_events/features/cierre_caja/providers/caja_de_entregas_provider.dart';
 import 'package:arguello_events/features/common/services/pdf_service.dart';
-import 'package:arguello_events/features/entradas/cuentas/cierre_de_entradas.dart';
+import 'package:arguello_events/features/entradas/cuentas/cierre_por_bloques.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/pdf/cierre_caja_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/papeles_de_entradas.dart';
-import 'package:arguello_events/features/entradas/pdf/recibo_de_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/features/entradas/widgets/abrir_caja_entradas_dialog.dart';
 import 'package:arguello_events/features/entradas/widgets/cerrar_caja_entradas_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/vender_entradas_screen.dart';
+import 'package:arguello_events/features/eventos/services/caja_de_entregas.dart';
+import 'package:arguello_events/models/entradas_retiro.dart';
+import 'package:arguello_events/models/entrega_entradas.dart';
 
+import 'helpers/cierre_en_memoria.dart' show cajaDeEntregasVacia;
 import 'helpers/entradas_en_memoria.dart';
 import 'helpers/entrega_en_memoria.dart';
 import 'helpers/leer_pdf.dart';
@@ -46,8 +51,8 @@ class _CierreQueTarda extends EntradasEnMemoria {
   @override
   Future<CajaEntradas> cerrarCaja(
     CajaEntradas caja, {
-    required double efectivoContado,
-    required double diferencia,
+    double? efectivoContado,
+    double? diferencia,
     String? nota,
     required String quien,
   }) async {
@@ -62,8 +67,8 @@ class _CierreQueTarda extends EntradasEnMemoria {
   }
 }
 
-/// La caja de Carla, con $ 5.000 de cambio y tres ventas: 2 en efectivo
-/// ($ 20.000), 1 por transferencia ($ 10.000) y 1 en efectivo anulada
+/// La caja de Carla, con $ 5.000 de cambio y tres ventas de afuera: 2 en
+/// efectivo ($ 20.000), 1 por transferencia ($ 10.000) y 1 en efectivo anulada
 /// ($ 10.000). Tiene que haber $ 25.000 de efectivo.
 Future<CajaEntradas> _unaNoche(EntradasEnMemoria entradas, String operadorId) async {
   final caja = await entradas.abrirCaja(
@@ -80,6 +85,7 @@ Future<CajaEntradas> _unaNoche(EntradasEnMemoria entradas, String operadorId) as
     renglones: [sueltas(2)],
     medio: MedioBarra.efectivo,
     efectivo: 20000,
+    numeros: '301-302',
     quien: 'Carla',
   );
   await entradas.vender(
@@ -105,7 +111,7 @@ Future<CajaEntradas> _unaNoche(EntradasEnMemoria entradas, String operadorId) as
 
 /// Entra Carla con "Vende entradas" ([vende] false: sin el permiso). Con
 /// [directo] se monta la pantalla de cerrar sola, con [caja]; si no, VENDER, y
-/// se toca CERRAR CAJA.
+/// se toca CERRAR CAJA. [entregas]: lo sin cargo de la fiesta.
 Future<_Montada> _montar(
   WidgetTester tester, {
   bool vende = true,
@@ -114,17 +120,26 @@ Future<_Montada> _montar(
   EntradasEnMemoria? entradas,
   bool fallaElPapel = false,
   Completer<void>? papelQueTarda,
+  CajaDeEntregas Function(EntregaEnMemoria e, CajaEntradas caja)? entregas,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = const Size(1100, 1300);
+  tester.view.physicalSize = const Size(1100, 1500);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final e = EntregaEnMemoria();
   final memoria = (entradas ?? EntradasEnMemoria())..conPrecio(idFiestaEntrega);
   final papeles = <DatosDelCierreDeEntradas>[];
+  final carla = e.operador();
+  var laCaja = await _unaNoche(memoria, carla.id);
+  if (caja != null) {
+    laCaja = caja(laCaja);
+    memoria.listaCajas[0] = laCaja;
+  }
+  final sinCargo = entregas?.call(e, laCaja) ?? cajaDeEntregasVacia;
   final c = ProviderContainer(overrides: [
     ...e.reemplazos(jefe: false),
     ...memoria.reemplazos,
+    cajaDeEntregasDeLaFiestaProvider.overrideWith((ref, id) async => sinCargo),
     abrirCierreDeEntradasProvider.overrideWithValue((datos, {context}) async {
       if (fallaElPapel) throw StateError('sin impresora (prueba)');
       if (papelQueTarda != null) await papelQueTarda.future;
@@ -132,16 +147,10 @@ Future<_Montada> _montar(
     }),
   ]);
   addTearDown(c.dispose);
-  final carla = e.operador();
   await c.read(appRoleProvider.notifier).entrarComoEntradas(
         carla,
         PermisosEfectivos(entradas: true, vendeEntradas: vende),
       );
-  var laCaja = await _unaNoche(memoria, carla.id);
-  if (caja != null) {
-    laCaja = caja(laCaja);
-    memoria.listaCajas[0] = laCaja;
-  }
   await tester.pumpWidget(UncontrolledProviderScope(
     container: c,
     child: MaterialApp(
@@ -175,10 +184,20 @@ Future<_Montada> _montar(
 String _texto(WidgetTester tester, String clave) =>
     tester.widget<Text>(find.byKey(Key(clave))).data!;
 
-Future<void> _contar(WidgetTester tester, String monto) async {
-  await tester.enterText(find.byKey(const Key('cierre_contado')), monto);
-  await tester.pump();
-  await tester.tap(find.byKey(const Key('cierre_cerrar')));
+/// Del cartel al arqueo, con [monto] contado (null: sin contar), y CERRAR CAJA.
+Future<void> _cerrar(WidgetTester tester, {String? monto, String? nota}) async {
+  await tester.tap(find.byKey(const Key('cierre_si_cerrar')));
+  await tester.pumpAndSettle();
+  if (monto != null) {
+    await tester.enterText(find.byKey(const Key('cierre_contado')), monto);
+    await tester.pump();
+  }
+  if (nota != null) {
+    await tester.enterText(find.byKey(const Key('cierre_nota')), nota);
+    await tester.pump();
+  }
+  await tester.ensureVisible(find.byKey(const Key('cierre_confirmar')));
+  await tester.tap(find.byKey(const Key('cierre_confirmar')));
   await tester.pumpAndSettle();
 }
 
@@ -186,46 +205,31 @@ void main() {
   // Para leer las letras de la app (Outfit) y el logo de los assets.
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('contar a ciegas: antes de cerrar, la pantalla no muestra ninguna plata de la caja',
-      () {
-    final c = File('lib/features/entradas/widgets/cerrar_caja_entradas_screen.dart')
-        .readAsStringSync()
-        .replaceAll('\r\n', '\n');
-    final i = c.indexOf('Widget _contar() {');
-    expect(i, greaterThan(0));
-    final contar = c.substring(i, c.indexOf('\n  }\n', i));
-    for (final prohibido in [
-      'efectivoEsperado',
-      '_cuentas',
-      'pesos(',
-      '_ventas',
-      'CierreDeEntradas',
-      'efectivoContado',
-    ]) {
-      expect(contar, isNot(contains(prohibido)),
-          reason: 'el paso de contar muestra $prohibido');
-    }
-  });
-
-  group('CERRAR CAJA, desde VENDER', () {
-    testWidgets('está al lado de VENTAS, y al contar no se ve ninguna plata', (tester) async {
-      await _montar(tester);
+  group('CERRAR CAJA, desde VENDER, como cobros', () {
+    testWidgets('el cartel muestra lo de la sesión en bloques y sus totales antes de contar '
+        '(ya no a ciegas), y no cierra nada', (tester) async {
+      final m = await _montar(tester);
       expect(find.byType(CerrarCajaEntradasScreen), findsOneWidget);
-      expect(find.textContaining('Tenía que haber'), findsNothing);
-      expect(find.textContaining('25.000'), findsNothing);
-      expect(find.textContaining('20.000'), findsNothing);
-      expect(find.byKey(const Key('cierre_resultado')), findsNothing);
-      // Sin lo contado no se puede cerrar.
-      final cerrar = tester.widget<ButtonStyleButton>(find.byKey(const Key('cierre_cerrar')));
-      expect(cerrar.onPressed, isNull);
+      expect(find.text('Revisá los totales antes de confirmar.'), findsOneWidget);
+      expect(find.byKey(const Key('bloque_deAfuera')), findsOneWidget);
+      expect(find.byKey(const Key('bloque_sin_cargo')), findsOneWidget);
+      expect(_texto(tester, 'cierre_efectivo'), r'$ 20.000');
+      expect(_texto(tester, 'cierre_vendido'), r'$ 30.000');
+      expect(find.byKey(const Key('bloque_anuladas')), findsOneWidget);
+      expect(m.guardada.abierta, isTrue);
     });
 
-    testWidgets('confirma viendo el número, cierra con la diferencia anotada y recién '
-        'ahí muestra lo que tenía que haber; el papel, con su botón', (tester) async {
+    testWidgets('SÍ, CERRAR CAJA: "tiene que haber", lo contado con su diferencia, y al '
+        'cerrar se abre sola la hoja A4 entera', (tester) async {
       final m = await _montar(tester);
+      await tester.tap(find.byKey(const Key('cierre_si_cerrar')));
+      await tester.pumpAndSettle();
+      expect(_texto(tester, 'cierre_tiene_que_haber'), r'$ 25.000');
+      await tester.enterText(find.byKey(const Key('cierre_contado')), '24500');
+      await tester.pump();
+      expect(_texto(tester, 'cierre_diferencia_previa'), r'Faltan $ 500');
       await tester.enterText(find.byKey(const Key('cierre_nota')), 'un billete roto');
-      await _contar(tester, '24500');
-      expect(_texto(tester, 'cierre_contado_grande'), r'$ 24.500');
+      await tester.ensureVisible(find.byKey(const Key('cierre_confirmar')));
       await tester.tap(find.byKey(const Key('cierre_confirmar')));
       await tester.pumpAndSettle();
 
@@ -237,17 +241,13 @@ void main() {
       expect(_texto(tester, 'cierre_esperado'), r'$ 25.000');
       expect(_texto(tester, 'cierre_contaste'), r'$ 24.500');
       expect(_texto(tester, 'cierre_diferencia'), r'Faltan $ 500');
-      expect(_texto(tester, 'cierre_vendidas'), '3 (3 sueltas y 0 de lugares)');
-      expect(find.textContaining('Anuladas (no cuentan)'), findsOneWidget);
-      // El papel no sale solo (22-nov-2026): IMPRIMIR EL CIERRE lo saca, con
-      // la caja como quedó guardada.
-      expect(m.papeles, isEmpty, reason: 'ningún papel se abre solo');
-      expect(_texto(tester, 'cierre_aviso'), 'Caja cerrada.');
-      await tester.tap(find.byKey(const Key('cierre_imprimir')));
-      await tester.pumpAndSettle();
-      expect(m.papeles.single.caja.diferencia, -500);
-      expect(m.papeles.single.cuentas.efectivoEsperado, 25000);
-      expect(m.papeles.single.fiesta, 'PUERTO VIEJO');
+      // Como la hoja de cierre de cobros: se abre sola, entera.
+      final hoja = m.papeles.single;
+      expect(hoja.caja.diferencia, -500);
+      expect(hoja.conDetalle, isTrue);
+      expect(hoja.filtro, FiltroDelCierre.todo);
+      expect(hoja.bloques.tieneQueHaber, 25000);
+      expect(hoja.fiesta, 'PUERTO VIEJO');
 
       // LISTO: se va el cierre y también VENDER.
       await tester.tap(find.byKey(const Key('cierre_listo')));
@@ -257,18 +257,48 @@ void main() {
       expect(find.text('ir'), findsOneWidget);
     });
 
+    testWidgets('lo contado es opcional, como el arqueo de cobros: sin contar dice "Sin contar"',
+        (tester) async {
+      final m = await _montar(tester);
+      await _cerrar(tester);
+      expect(m.guardada.abierta, isFalse);
+      expect(m.guardada.efectivoContado, isNull);
+      expect(m.guardada.diferencia, isNull);
+      expect(_texto(tester, 'cierre_diferencia'), 'Sin contar');
+      expect(_texto(tester, 'cierre_contaste'), 'Sin contar');
+      expect(m.papeles, hasLength(1));
+    });
+
+    testWidgets('justo: lo dice así', (tester) async {
+      await _montar(tester);
+      await _cerrar(tester, monto: '25000');
+      expect(_texto(tester, 'cierre_diferencia'), 'Justo, sin diferencia');
+    });
+
+    testWidgets('VOLVER vuelve al cartel y VOLVER A VENDER vuelve a VENDER: no cierran nada',
+        (tester) async {
+      final m = await _montar(tester);
+      await tester.tap(find.byKey(const Key('cierre_si_cerrar')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cierre_atras')));
+      await tester.pumpAndSettle();
+      expect(find.text('Revisá los totales antes de confirmar.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cierre_volver')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CerrarCajaEntradasScreen), findsNothing);
+      expect(find.byType(VenderEntradasScreen), findsOneWidget);
+      expect(m.guardada.abierta, isTrue);
+      expect(m.entradas.escrituras, 0);
+    });
+
     // Revisión del 15-nov: Atrás no sale mientras se cierra la caja ni mientras
-    // sale el papel (la caja se cerraría igual sin que se vea el resultado);
-    // cerrada, Atrás es LISTO (VENDER se va). Desde el 22-nov el papel sale
-    // solo con IMPRIMIR EL CIERRE.
-    testWidgets('Atrás espera a que se cierre la caja y a que salga el papel pedido; '
-        'después es LISTO', (tester) async {
+    // sale la hoja; cerrada, Atrás es LISTO (VENDER se va).
+    testWidgets('Atrás espera a que se cierre la caja y a que se abra la hoja; después es LISTO',
+        (tester) async {
       final entradas = _CierreQueTarda();
       final papel = Completer<void>();
       final m = await _montar(tester, entradas: entradas, papelQueTarda: papel);
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
+      await _cerrar(tester, monto: '25000');
 
       // 1. Cerrando: Atrás no sale y la caja sigue abierta.
       await tester.pageBack();
@@ -276,19 +306,15 @@ void main() {
       expect(find.byType(CerrarCajaEntradasScreen), findsOneWidget);
       expect(m.guardada.abierta, isTrue);
 
-      // 2. Cerrada; mientras sale el papel pedido, Atrás tampoco sale.
+      // 2. Cerrada; mientras se abre la hoja, Atrás tampoco sale.
       entradas.freno.complete();
       await tester.pumpAndSettle();
       expect(m.guardada.abierta, isFalse);
-      expect(find.byKey(const Key('cierre_resultado')), findsOneWidget);
-      expect(m.papeles, isEmpty, reason: 'ningún papel se abre solo');
-      await tester.tap(find.byKey(const Key('cierre_imprimir')));
-      await tester.pump();
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byType(CerrarCajaEntradasScreen), findsOneWidget);
 
-      // 3. Salió el papel: Atrás es LISTO, y se van el cierre y VENDER.
+      // 3. Se abrió la hoja: Atrás es LISTO, y se van el cierre y VENDER.
       papel.complete();
       await tester.pumpAndSettle();
       expect(m.papeles, hasLength(1));
@@ -296,113 +322,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CerrarCajaEntradasScreen), findsNothing);
       expect(find.byType(VenderEntradasScreen), findsNothing);
-      expect(find.text('Abrir la caja de entradas'), findsNothing);
       expect(find.text('ir'), findsOneWidget);
     });
 
-    // Mientras está abierto el cierre, VENDER (debajo) relee si baja algo: sin
-    // caja abierta no tiene que pedir otra, o el cartel saldría encima.
-    testWidgets('si baja algo con la caja ya cerrada, VENDER no pide abrir otra',
-        (tester) async {
+    testWidgets('si la hoja no abre, la caja queda cerrada y lo dice', (tester) async {
+      final m = await _montar(tester, fallaElPapel: true);
+      await _cerrar(tester, monto: '25000');
+      expect(m.guardada.abierta, isFalse);
+      expect(_texto(tester, 'cierre_aviso'), contains('IMPRIMIR EL CIERRE'));
+    });
+
+    testWidgets('si la base no anda, lo dice y la caja queda abierta', (tester) async {
       final m = await _montar(tester);
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
+      m.entradas.falla = true;
+      await _cerrar(tester, monto: '25000');
+      expect(m.guardada.abierta, isTrue);
+      expect(_texto(tester, 'cierre_aviso'), 'No se pudo cerrar la caja. Probá de nuevo.');
+      expect(m.papeles, isEmpty);
+    });
+
+    testWidgets('si baja algo con la caja ya cerrada, VENDER no pide abrir otra', (tester) async {
+      final m = await _montar(tester);
+      await _cerrar(tester, monto: '25000');
       m.e.motor.bajo.add({'entradas_ventas'});
       await tester.pumpAndSettle();
       expect(find.text('Abrir la caja de entradas'), findsNothing);
       expect(find.byKey(const Key('cierre_diferencia')), findsOneWidget);
     });
 
-    // Revisión del 15-nov: ENTRADAS del cierre de caja seguía mostrando
-    // "abierta" una caja recién cerrada en la misma PC.
-    testWidgets('al cerrar, ENTRADAS del cierre de caja se entera', (tester) async {
-      final m = await _montar(tester);
-      final mirando = m.c.listen(
-        cajasDeEntradasDeLaFiestaProvider(idFiestaEntrega),
-        (_, _) {},
+    testWidgets('lo sin cargo que entregó quien abrió la caja, mientras estuvo abierta, entra '
+        'en el cartel; lo de otro, no', (tester) async {
+      await _montar(
+        tester,
+        entregas: (e, caja) {
+          final abrio = DateTime.parse(caja.abiertaAt);
+          EntregaEntradas entrega(String quien, int pulseras) => EntregaEntradas.entrega(
+                contratoAlumnoId: EntregaEnMemoria.idLopez,
+                eventoId: idFiestaEntrega,
+                parte: ParteEntrega.pulseras,
+                cantidad: pulseras,
+                parentesco: ParentescoRetiro.madre,
+                nombre: 'MADRE, UNA',
+                escribioEnPlanilla: true,
+                hechoPor: quien,
+                deviceId: 'pc-1',
+                ahora: abrio.add(const Duration(minutes: 5)),
+              );
+          return CajaDeEntregas.de(
+            alumnos: e.contratos.alumnos,
+            todos: e.contratos.alumnos,
+            retiros: const {},
+            renglones: [entrega('Carla', 3), entrega('Sofi', 2)],
+          );
+        },
       );
-      addTearDown(mirando.close);
-      await tester.runAsync(
-          () => m.c.read(cajasDeEntradasDeLaFiestaProvider(idFiestaEntrega).future));
-      expect(m.c.read(cajasDeEntradasDeLaFiestaProvider(idFiestaEntrega)).value!.abiertas, 1);
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
-      final ahora = await tester.runAsync(
-          () => m.c.read(cajasDeEntradasDeLaFiestaProvider(idFiestaEntrega).future));
-      expect(ahora!.abiertas, 0);
-      expect(ahora.cerradas, 1);
-    });
-
-    // 22-nov-2026: el papel es solo si se quiere. Si no se sacó, LISTO sale
-    // igual, sin preguntar (se saca después en Cierre de caja → ENTRADAS).
-    testWidgets('sin sacar el papel, LISTO sale sin preguntar', (tester) async {
-      final m = await _montar(tester);
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
-      expect(m.guardada.abierta, isFalse);
-      await tester.tap(find.byKey(const Key('cierre_listo')));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(m.papeles, isEmpty);
-      expect(find.byType(CerrarCajaEntradasScreen), findsNothing);
-      expect(find.byType(VenderEntradasScreen), findsNothing);
-    });
-
-    testWidgets('si el papel pedido no abre, la caja queda cerrada y lo dice',
-        (tester) async {
-      final m = await _montar(tester, fallaElPapel: true);
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('cierre_imprimir')));
-      await tester.pumpAndSettle();
-      expect(m.guardada.abierta, isFalse, reason: 'la caja quedó cerrada igual');
-      expect(_texto(tester, 'cierre_aviso'),
-          'No se pudo abrir el papel del cierre. Probá de nuevo.');
-    });
-
-    testWidgets('justo: lo dice así', (tester) async {
-      final m = await _montar(tester);
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
-      expect(m.guardada.diferencia, 0);
-      expect(_texto(tester, 'cierre_diferencia'), 'Justo, sin diferencia');
-    });
-
-    testWidgets('VOLVER A CONTAR no cierra nada', (tester) async {
-      final m = await _montar(tester);
-      await _contar(tester, '25000');
-      await tester.tap(find.text('VOLVER A CONTAR'));
-      await tester.pumpAndSettle();
-      expect(m.guardada.abierta, isTrue);
-      expect(m.entradas.escrituras, 0);
-      expect(find.byKey(const Key('cierre_contado')), findsOneWidget);
-    });
-
-    testWidgets('VOLVER A VENDER vuelve a VENDER sin cerrar', (tester) async {
-      final m = await _montar(tester);
-      await tester.tap(find.byKey(const Key('cierre_volver')));
-      await tester.pumpAndSettle();
-      expect(m.guardada.abierta, isTrue);
-      expect(find.byType(CerrarCajaEntradasScreen), findsNothing);
-      expect(find.byType(VenderEntradasScreen), findsOneWidget);
-      // Y no pidió abrir otra caja.
-      expect(find.text('Abrir la caja de entradas'), findsNothing);
-    });
-
-    testWidgets('si la base no anda, lo dice y la caja queda abierta', (tester) async {
-      final m = await _montar(tester);
-      m.entradas.falla = true;
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
-      expect(m.guardada.abierta, isTrue);
-      expect(_texto(tester, 'cierre_aviso'), 'No se pudo cerrar la caja. Probá de nuevo.');
-      expect(find.byKey(const Key('cierre_resultado')), findsNothing);
+      final sinCargo = tester.widget<Text>(find.descendant(
+        of: find.byKey(const Key('bloque_sin_cargo')),
+        matching: find.textContaining('pulseras VIP'),
+      ));
+      expect(sinCargo.data, startsWith('3 pulseras VIP'));
     });
   });
 
@@ -410,9 +388,7 @@ void main() {
     testWidgets('solo se le agrega la nota: lo contado y la diferencia no cambian',
         (tester) async {
       final m = await _montar(tester);
-      await _contar(tester, '26000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
-      await tester.pumpAndSettle();
+      await _cerrar(tester, monto: '26000');
       expect(_texto(tester, 'cierre_diferencia'), r'Sobran $ 1.000');
       await tester.tap(find.byKey(const Key('cierre_anotar')));
       await tester.pumpAndSettle();
@@ -424,7 +400,6 @@ void main() {
       expect(m.guardada.efectivoContado, 26000);
       expect(m.guardada.diferencia, 1000);
       expect(_texto(tester, 'cierre_nota_guardada'), 'Nota: sobró de un vuelto');
-      // No hay manera de volver a contar.
       expect(find.byKey(const Key('cierre_contado')), findsNothing);
     });
 
@@ -443,42 +418,67 @@ void main() {
       expect(_texto(tester, 'cierre_esperado'), r'$ 25.000');
     });
 
-    testWidgets('IMPRIMIR EL CIERRE lo saca las veces que haga falta', (tester) async {
+    testWidgets('una caja que se cerró sola lo dice', (tester) async {
+      await _montar(
+        tester,
+        directo: true,
+        caja: (c) => c.cerradaSola(sello: DateTime.utc(2026, 11, 21, 2, 59, 59)),
+      );
+      expect(_texto(tester, 'cierre_diferencia'), 'Se cerró sola al cambiar el día');
+      expect(_texto(tester, 'cierre_contaste'), 'Sin contar');
+    });
+
+    testWidgets('IMPRIMIR EL CIERRE deja elegir: solo el resumen, y un solo bloque',
+        (tester) async {
       final m = await _montar(tester);
-      await _contar(tester, '25000');
-      await tester.tap(find.byKey(const Key('cierre_confirmar')));
+      await _cerrar(tester, monto: '25000');
+      expect(m.papeles, hasLength(1));
+      await tester.tap(find.byKey(const Key('cierre_imprimir')));
       await tester.pumpAndSettle();
-      for (var i = 0; i < 2; i++) {
-        await tester.tap(find.byKey(const Key('cierre_imprimir')));
-        await tester.pumpAndSettle();
-      }
+      await tester.tap(find.byKey(const Key('papel_resumen')));
+      await tester.tap(find.byKey(const Key('papel_filtro_deAfuera')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('papel_imprimir')));
+      await tester.pumpAndSettle();
       expect(m.papeles, hasLength(2));
+      expect(m.papeles.last.conDetalle, isFalse);
+      expect(m.papeles.last.filtro, FiltroDelCierre.deAfuera);
     });
   });
 
   testWidgets('sin el permiso de vender la función frena igual: no cierra y lo dice',
       (tester) async {
     final m = await _montar(tester, vende: false, directo: true);
-    await _contar(tester, '25000');
-    await tester.tap(find.byKey(const Key('cierre_confirmar')));
-    await tester.pumpAndSettle();
+    await _cerrar(tester, monto: '25000');
     expect(m.guardada.abierta, isTrue);
     expect(m.entradas.escrituras, 0);
     expect(find.text(kSinPermisoParaVender), findsOneWidget);
   });
 
-  group('el papel del cierre', () {
-    Future<DatosDelCierreDeEntradas> datos({bool despues = false, bool larga = false}) async {
+  group('la hoja A4 del cierre', () {
+    Future<DatosDelCierreDeEntradas> datos({
+      bool despues = false,
+      int ventasDeMas = 0,
+      bool conDetalle = true,
+      FiltroDelCierre filtro = FiltroDelCierre.todo,
+    }) async {
       final entradas = EntradasEnMemoria();
       final caja = await _unaNoche(entradas, 'carla');
+      for (var i = 0; i < ventasDeMas; i++) {
+        await entradas.vender(
+          caja: caja,
+          compradorNombre: 'COMPRADOR $i',
+          renglones: [RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 1)],
+          medio: MedioBarra.efectivo,
+          efectivo: 10000,
+          quien: 'Carla',
+        );
+      }
       final cerrada = await entradas.cerrarCaja(
         caja,
-        efectivoContado: 24500,
+        efectivoContado: 24500 + 10000.0 * ventasDeMas,
         diferencia: -500,
-        nota: larga
-            ? 'faltó un billete de quinientos que se cayó detrás de la caja; lo '
-                'buscamos al terminar la noche y no apareció, lo avisamos al jefe'
-            : 'faltó un billete',
+        nota: 'faltó un billete',
         quien: 'Carla',
       );
       if (despues) {
@@ -488,123 +488,74 @@ void main() {
       }
       return DatosDelCierreDeEntradas(
         caja: cerrada,
-        cuentas: CierreDeEntradas.de(
-          cerrada,
-          entradas.listaVentas,
-          entradas.listaAnulaciones,
-        ),
+        bloques: CierrePorBloques.deLaCaja(cerrada, entradas.listaVentas, entradas.listaAnulaciones),
         fiesta: 'INSTITUTO SAN LORENZO',
         fechaFiesta: DateTime(2026, 12, 4),
+        conDetalle: conDetalle,
+        filtro: filtro,
       );
     }
 
-    test('media A4, una sola hoja, y nada se sale', () async {
-      final bytes = await CierreCajaEntradasPdf.armar(await datos(despues: true, larga: true));
-      expect(paginasDelPdf(bytes), 1);
-      final alto = altoDeLaHoja(bytes);
-      expect(alto, closeTo(ReciboDeEntradasPdf.mediaA4, 0.5));
-      final ancho = PdfPageFormat.a4.width;
-      const costado = ReciboDeEntradasPdf.costado;
-      for (final p in palabrasDelPdf(bytes)) {
-        expect(p.x, greaterThanOrEqualTo(costado - 0.5),
-            reason: '"${p.texto}" empieza antes del margen');
-        expect(p.x + p.ancho, lessThanOrEqualTo(ancho - costado + 0.5),
-            reason: '"${p.texto}" termina fuera de la hoja');
-        expect(p.y, greaterThanOrEqualTo(0), reason: '"${p.texto}" se sale por abajo');
-        expect(p.y, lessThanOrEqualTo(alto), reason: '"${p.texto}" se sale por arriba');
-      }
-    });
-
-    // Lo que se imprime sale con Outfit, que mide distinto que la letra de
-    // fábrica: el cierre tiene que entrar en media hoja con la letra de verdad.
-    test('con las letras de la app y el logo, entra justo en media hoja', () async {
-      final fuentes = (await PdfService.fuentesOutfit())!;
-      final logo = await isotipoDeLosPapeles();
-      final bytes = await CierreCajaEntradasPdf.armar(
-        await datos(despues: true, larga: true),
-        fuentes: fuentes,
-        logo: logo,
-      );
-      expect(paginasDelPdf(bytes), 1);
-      expect(altoDeLaHoja(bytes), closeTo(ReciboDeEntradasPdf.mediaA4, 0.5));
-    });
-
-    // 22-nov-2026 (el usuario: "hacelo como un recibo tal cual" y "que no diga
-    // 'Justo, sin diferencia'"): el papel es el recibo de lo que entrega quien
-    // cerró. La diferencia la ve el jefe en la pantalla, no en el papel.
-    test('es el recibo de lo que entrega quien cerró: de quién, el efectivo contado en '
-        'letras, lo cobrado y lo vendido', () async {
-      final bytes = await CierreCajaEntradasPdf.armar(await datos());
-      final palabras = palabrasDelPdf(bytes);
-      final textos = {for (final p in palabras) p.texto};
-      for (final esperada in [
-        'RECIBO', 'CAJA', 'INSTITUTO', 'Carla', 'CARLA', '04/12/2026', 'Abierta:',
-        'Cerrada:', '24.500', 'billete', 'anulada', 'Victor',
-      ]) {
-        expect(textos, contains(esperada), reason: 'falta "$esperada"');
-      }
-      final texto = palabras.map((p) => p.texto).join(' ');
-      for (final frase in [
-        'RECIBO DE CAJA',
-        'Entradas · Carla',
-        'Recibí de: CARLA',
-        'La suma de pesos: VEINTICUATRO MIL QUINIENTOS PESOS',
-        'Concepto: Caja de entradas · INSTITUTO SAN LORENZO · fiesta 04/12/2026',
-        r'Efectivo contado (con $ 5.000 de cambio) $ 24.500',
-        r'Transferencias (con los recargos) $ 10.000',
-        r'Entradas vendidas: 3 (3 sueltas y 0 de lugares adicionales) $ 30.000',
-        'Ventas: 2 · 1 anulada (no cuentan)',
-        r'TOTAL DE ESTE RECIBO $ 24.500',
-        r'Total cobrado en la caja: $ 30.000 (efectivo $ 20.000 + transferencia $ 10.000)',
-        'Nota: faltó un billete',
-      ]) {
-        expect(texto, contains(frase), reason: 'falta "$frase"');
-      }
-      // Cada monto en el renglón de su rótulo.
-      Set<String> renglonDe(String rotulo) {
-        final y = palabras.firstWhere((p) => p.texto == rotulo).y;
-        return {
-          for (final p in palabras)
-            if ((p.y - y).abs() < 2) p.texto,
+    Set<String> palabras(List<int> bytes) => {
+          for (final p in palabrasDelPdf(bytes as dynamic)) p.texto,
         };
-      }
 
-      expect(renglonDe('contado'), contains('24.500'));
-      expect(renglonDe('Transferencias'), contains('10.000'));
-      expect(renglonDe('vendidas:'), contains('30.000'));
-      expect(textos, isNot(contains('después')),
-          reason: 'sin anulado después del cierre no va esa línea');
+    test('A4 entera: el resumen, el detalle, las anuladas y el efectivo paso a paso', () async {
+      final bytes = await CierreCajaEntradasPdf.armar(await datos());
+      expect(paginasDelPdf(bytes), 1);
+      expect(altoDeLaHoja(bytes), closeTo(PdfPageFormat.a4.height, 0.5));
+      final t = palabras(bytes);
+      expect(t, containsAll(['RESUMEN', 'AFUERA', 'ANULADAS', 'EFECTIVO', 'PEREZ,', 'MARTA', 'SOSA,']));
+      expect(t, containsAll(['Tenía', '25.000', 'Contado', '24.500', 'Diferencia', 'Faltan']));
+      expect(t, containsAll(['301', 'al', '302']), reason: 'los números del talonario');
+      expect(t, containsAll(['Hoja', '1', 'de']));
     });
 
-    test('no dice la diferencia: ni lo que tenía que haber, ni lo que contó, ni si sobra '
-        'o falta', () async {
-      for (final d in [await datos(), await datos(despues: true, larga: true)]) {
-        expect(d.caja.diferencia, -500, reason: 'la caja cerró con una diferencia');
-        final palabras = palabrasDelPdf(await CierreCajaEntradasPdf.armar(d));
-        for (final p in palabras) {
-          final t = p.texto.toLowerCase();
-          for (final prohibida in [
-            'justo', 'diferencia', 'faltan', 'falta', 'sobran', 'sobra', 'tenía',
-            'contó', 'esperado',
-          ]) {
-            expect(t, isNot(contains(prohibida)),
-                reason: 'el papel dice "${p.texto}": la diferencia la ve el jefe en la '
-                    'pantalla, no va en el papel');
-          }
-        }
-        // Lo que tenía que haber (el cambio más el efectivo: $ 25.000) no está.
-        expect(palabras.map((p) => p.texto), isNot(contains('25.000')));
+    test('con muchas ventas sigue en otra hoja numerada, y nada se sale de la hoja', () async {
+      final bytes = await CierreCajaEntradasPdf.armar(await datos(ventasDeMas: 120));
+      expect(paginasDelPdf(bytes), greaterThan(1));
+      final ancho = PdfPageFormat.a4.width;
+      for (final p in palabrasDelPdf(bytes)) {
+        expect(p.x, greaterThanOrEqualTo(0), reason: '"${p.texto}" empieza fuera de la hoja');
+        expect(p.x + p.ancho, lessThanOrEqualTo(ancho + 0.5),
+            reason: '"${p.texto}" termina fuera de la hoja');
       }
+      expect(palabras(bytes), containsAll(['COMPRADOR', '119']));
+    });
+
+    test('solo el resumen: sin el detalle de cada venta', () async {
+      final bytes = await CierreCajaEntradasPdf.armar(await datos(conDetalle: false));
+      final t = palabras(bytes);
+      expect(t, contains('RESUMEN'));
+      expect(t, isNot(contains('MARTA')));
+      expect(t, isNot(contains('ANULADAS')));
+    });
+
+    test('con un filtro, el resumen y solo ese bloque', () async {
+      final bytes =
+          await CierreCajaEntradasPdf.armar(await datos(filtro: FiltroDelCierre.bonificadas));
+      final t = palabras(bytes);
+      expect(t, contains('Bonificadas'));
+      expect(t, isNot(contains('MARTA')), reason: 'lo de afuera no va');
     });
 
     test('lo anulado después del cierre va aparte, y el cierre no cambia', () async {
       final d = await datos(despues: true);
       expect(d.cuentas.hayAnuladoDespues, isTrue);
       expect(d.caja.diferencia, -500);
-      final textos = {
-        for (final p in palabrasDelPdf(await CierreCajaEntradasPdf.armar(d))) p.texto,
-      };
-      expect(textos, containsAll(['después', 'corrige)']));
+      final t = palabras(await CierreCajaEntradasPdf.armar(d));
+      expect(t, containsAll(['después', 'corrige)']));
+    });
+
+    test('con las letras de la app y el logo se arma sin error', () async {
+      final fuentes = (await PdfService.fuentesOutfit())!;
+      final logo = await isotipoDeLosPapeles();
+      final bytes = await CierreCajaEntradasPdf.armar(
+        await datos(despues: true, ventasDeMas: 40),
+        fuentes: fuentes,
+        logo: logo,
+      );
+      expect(paginasDelPdf(bytes), greaterThanOrEqualTo(1));
     });
   });
 }

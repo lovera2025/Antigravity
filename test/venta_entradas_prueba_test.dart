@@ -413,7 +413,8 @@ void main() {
 
     await tocar(tester, 'prueba_jefe_cierre');
     await tocar(tester, 'cierre_sector_entradas');
-    expect(find.text('Carla · abierta'), findsOneWidget);
+    expect(find.text('Caja de Carla'), findsOneWidget);
+    expect(find.textContaining('· abierta'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -480,7 +481,8 @@ void main() {
     await venderAPerez(tester, 3);
     await tocar(tester, 'prueba_jefe_cierre');
     await tocar(tester, 'cierre_sector_entradas');
-    expect(find.text('Carla · abierta'), findsOneWidget);
+    expect(find.text('Caja de Carla'), findsOneWidget);
+    expect(find.textContaining('· abierta'), findsOneWidget);
 
     final caja = lados.tablet.listaCajas.firstWhere((c) => c.operadorNombre == 'Carla');
     await tester.runAsync(() => lados.tablet.cerrarCaja(
@@ -490,10 +492,10 @@ void main() {
           quien: 'Carla',
         ));
     await asentar(tester);
-    expect(find.text('Carla · abierta'), findsNothing);
+    expect(find.textContaining('· abierta'), findsNothing);
     expect(
       tester.widget<Text>(find.byKey(Key('cierre_entradas_diferencia_${caja.id}'))).data,
-      'Justo',
+      r'Contó $ 20.000 · Justo, sin diferencia',
     );
   });
 
@@ -1052,16 +1054,16 @@ void main() {
       await cerrarPantalla(tester, ParaRendirScreen);
       expect(enElJefe('0 vendidas de 24'), findsOneWidget);
 
-      // El cierre de Carla, a ciegas: 5.000 de cambio y 120.000 de la rendición.
+      // El cierre de Carla, como cobros (6.9.10): 5.000 de cambio y 120.000 de
+      // la rendición; al cerrar se abre sola la hoja.
       await tocar(tester, 'vender_cerrar');
+      await tocar(tester, 'cierre_si_cerrar');
+      expect(texto(tester, 'cierre_tiene_que_haber'), r'$ 125.000');
       await poner(tester, 'cierre_contado', '125000');
-      await tocar(tester, 'cierre_cerrar');
       await tocar(tester, 'cierre_confirmar');
       expect(texto(tester, 'cierre_esperado'), r'$ 125.000');
-      expect(lados.papeles.cierres, isEmpty, reason: 'ningún papel se abre solo');
-      await tocar(tester, 'cierre_imprimir');
-      expect(lados.papeles.cierres.single.cuentas.efectivoEsperado, 125000);
-      expect(lados.papeles.cierres.single.cuentas.efectivo, 120000);
+      expect(lados.papeles.cierres.single.bloques.tieneQueHaber, 125000);
+      expect(lados.papeles.cierres.single.bloques.efectivo, 120000);
       await tocar(tester, 'cierre_listo');
 
       // El jefe, en el cierre de caja: la de Carla, cerrada y justa, con su papel.
@@ -1071,9 +1073,10 @@ void main() {
       await tocar(tester, 'cierre_sector_entradas');
       expect(
         tester.widget<Text>(find.byKey(Key('cierre_entradas_diferencia_${caja.id}'))).data,
-        'Justo',
+        r'Contó $ 125.000 · Justo, sin diferencia',
       );
       await tocar(tester, 'cierre_entradas_papel_${caja.id}');
+      await tocar(tester, 'papel_imprimir');
       expect(lados.papeles.cierres, hasLength(2));
       expect(lados.papeles.cierres.last.caja.id, caja.id);
       expect(tester.takeException(), isNull);

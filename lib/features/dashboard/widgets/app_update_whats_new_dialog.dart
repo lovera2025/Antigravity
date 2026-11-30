@@ -21,6 +21,9 @@ class AppUpdateWhatsNewDialog extends StatelessWidget {
           alpha: 0.45,
         );
     return AlertDialog(
+      // En la tele (pantalla baja) el diálogo entero se desplaza: con el puntero
+      // contra el borde de abajo se llega a DESCARGAR (6.9.10).
+      scrollable: true,
       title: Text(
         alreadyInstalled
             ? 'Novedades · $version'

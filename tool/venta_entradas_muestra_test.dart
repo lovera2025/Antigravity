@@ -1007,7 +1007,8 @@ void main() {
     });
   });
 
-  testWidgets('cerrar la caja: contar a ciegas, confirmar y el cierre', (tester) async {
+  testWidgets('cerrar la caja como cobros: el cartel, lo que tiene que haber y el cierre',
+      (tester) async {
     final (clave, _, entradas, _) = await montar(
       tester,
       tamano: const Size(1100, 900),
@@ -1016,24 +1017,20 @@ void main() {
     await unaNocheDeVentas(tester, entradas);
     await tocar(tester, 'vender_cerrar');
     await tester.pumpAndSettle();
+    await guardar(tester, clave, 'Entradas_12_cerrar_el_cartel.png');
+    await tocar(tester, 'cierre_si_cerrar');
+    await tester.pumpAndSettle();
     await poner(tester, 'cierre_contado', '64500');
     await poner(tester, 'cierre_nota', 'un billete roto');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
-    await guardar(tester, clave, 'Entradas_12_cerrar_contar.png');
-    await tocar(tester, 'cierre_cerrar');
-    await tester.pumpAndSettle();
-    await guardar(tester, clave, 'Entradas_13_cerrar_confirmar.png');
+    await guardar(tester, clave, 'Entradas_13_cerrar_tiene_que_haber.png');
     await tocar(tester, 'cierre_confirmar');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'nada se desborda');
     await guardar(tester, clave, 'Entradas_14_cerrada.png');
 
-    // El papel del cierre, con las letras de la app. No sale solo (22-nov-2026):
-    // lo saca IMPRIMIR EL CIERRE.
-    expect(cierres, isEmpty, reason: 'ningún papel se abre solo');
-    await tocar(tester, 'cierre_imprimir');
-    await tester.pumpAndSettle();
+    // La hoja A4 del cierre se abre sola (6.9.10), con las letras de la app.
     final datos = cierres.single;
     await tester.runAsync(() async {
       final bytes = await CierreCajaEntradasPdf.armar(
@@ -1056,9 +1053,9 @@ void main() {
     await unaNocheDeVentas(tester, entradas);
     await tocar(tester, 'vender_cerrar');
     await tester.pumpAndSettle();
-    await poner(tester, 'cierre_contado', '65000');
-    await tocar(tester, 'cierre_cerrar');
+    await tocar(tester, 'cierre_si_cerrar');
     await tester.pumpAndSettle();
+    await poner(tester, 'cierre_contado', '65000');
     await tocar(tester, 'cierre_confirmar');
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'nada se desborda');

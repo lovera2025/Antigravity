@@ -87,6 +87,52 @@ void main() {
         quien: 'F1',
       );
 
+  group('la caja de otro día se cierra sola (6.9.10, como cobros)', () {
+    test('la de ayer se cierra sin contar, sellada a las 23:59:59 de su último día', () async {
+      // Abre el 20-nov a las 12 (AR) y vende el 21 a las 10 (AR).
+      final caja = await entradas.abrirCaja(eventoId: _fiesta, operadorNombre: 'F1');
+      ahora = DateTime.utc(2026, 11, 21, 13);
+      await vender(caja);
+      // Hoy es el 21: todavía es de hoy.
+      expect(await entradas.cerrarCajasDeOtroDia(), isEmpty);
+      // El 22 a la mañana: se cierra sola, sellada el 21 a las 23:59:59 (AR).
+      ahora = DateTime.utc(2026, 11, 22, 12);
+      final cerradas = await entradas.cerrarCajasDeOtroDia();
+      expect(cerradas, hasLength(1));
+      final sola = cerradas.single;
+      expect(sola.abierta, isFalse);
+      expect(sola.seCerroSola, isTrue);
+      expect(sola.efectivoContado, isNull);
+      expect(sola.diferencia, isNull);
+      expect(DateTime.parse(sola.cerradaAt!), DateTime.utc(2026, 11, 22, 2, 59, 59));
+      // Va a la cola, y VENDER ya no la retoma.
+      expect((await cola('entradas_cajas')).map((f) => f['registro_id']), contains(caja.id));
+      expect(await entradas.cajaAbierta(eventoId: _fiesta), isNull);
+      // Otra vez no hace nada.
+      expect(await entradas.cerrarCajasDeOtroDia(), isEmpty);
+    });
+
+    test('la de otro equipo no se toca: la cierra el suyo', () async {
+      final otra = EntradasLocal(
+        equipo: () async => 'tablet-2',
+        reloj: () => ahora = ahora.add(const Duration(seconds: 1)),
+      );
+      final suya = await otra.abrirCaja(eventoId: _fiesta, operadorNombre: 'F2');
+      ahora = DateTime.utc(2026, 11, 23, 12);
+      expect(await entradas.cerrarCajasDeOtroDia(), isEmpty);
+      final cerradas = await otra.cerrarCajasDeOtroDia();
+      expect(cerradas.single.id, suya.id);
+    });
+
+    test('cerrar sin contar: lo contado es opcional, como el arqueo de cobros', () async {
+      final caja = await entradas.abrirCaja(eventoId: _fiesta, operadorNombre: 'F1');
+      final cerrada = await entradas.cerrarCaja(caja, quien: 'F1');
+      expect(cerrada.abierta, isFalse);
+      expect(cerrada.sinContar, isTrue);
+      expect(cerrada.seCerroSola, isFalse);
+    });
+  });
+
   group('el precio de la fiesta', () {
     test('sin nada puesto, no hay config', () async {
       expect(await entradas.config(_fiesta), isNull);

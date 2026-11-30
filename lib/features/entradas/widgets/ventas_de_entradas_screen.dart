@@ -1,4 +1,12 @@
 import 'dart:async';
+import '../../../models/entrega_entradas.dart' show ParteEntrega;
+import '../../barra/widgets/ventas_de_la_caja_screen.dart' show pedirMotivo;
+import '../../eventos/repositories/entregar_parte_de_la_app.dart';
+import '../../eventos/services/caja_de_entregas.dart';
+import '../../eventos/services/entregar_parte.dart';
+import '../../eventos/widgets/numeros_de_las_generales_screen.dart';
+import '../cuentas/cierre_por_bloques.dart';
+import 'vender_entradas_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +78,13 @@ class _VentasDeEntradasScreenState
   ParaRendir? _paraRendir;
   List<ContratoAlumno> _alumnos = [];
   FiltroDeVentas _filtro = FiltroDeVentas.todas;
+
+  /// Qué tipo se mira (6.9.10): todo, lo sin cargo o un bloque de lo vendido.
+  FiltroDelCierre _tipo = FiltroDelCierre.todo;
+
+  /// Lo entregado sin cargo (el jefe, todo; quien vende, lo suyo mientras su
+  /// caja estuvo abierta), de la más nueva a la más vieja.
+  List<EntregaDeLaCaja> _entregas = const [];
   bool _ocupado = false;
 
   /// Las tandas del historial que ya se imprimieron en esta pantalla (por su
@@ -140,6 +155,18 @@ class _VentasDeEntradasScreenState
           await ref.read(entradasEntregasRepositoryProvider).deContratos(ids);
       final ventas = await entradas.ventas(id);
       final anulaciones = await entradas.anulaciones(id);
+      final deLaFiesta = CajaDeEntregas.de(
+        alumnos: [for (final a in alumnos) if (!a.esBajaTemporal) a],
+        todos: alumnos,
+        retiros: retiros,
+        renglones: [for (final l in renglones.values) ...l],
+      ).todas;
+      final caja = widget.caja;
+      final entregas = _soloDeLaCaja == null
+          ? deLaFiesta
+          : (caja == null
+              ? const <EntregaDeLaCaja>[]
+              : CierrePorBloques.entregasDeLaCaja(caja, deLaFiesta, hasta: DateTime.now().toUtc()));
       final paraRendir = ParaRendir.de(
         movimientos: await entradas.paraRendir(id),
         ventas: ventas,
@@ -166,6 +193,7 @@ class _VentasDeEntradasScreenState
       if (!mounted) return;
       setState(() {
         _historial = historial;
+        _entregas = [...entregas]..sort((a, b) => b.cuando.compareTo(a.cuando));
         _paraRendir = paraRendir;
         _alumnos = alumnos;
         _cargando = false;
@@ -229,9 +257,9 @@ class _VentasDeEntradasScreenState
     return null;
   }
 
-  Future<void> _anular(VentaDelHistorial v) async {
-    if (_frenaSinModoJefe()) return;
-    if (v.anulada || _ocupado) return;
+  Future<bool> _anular(VentaDelHistorial v) async {
+    if (_frenaSinModoJefe()) return false;
+    if (v.anulada || _ocupado) return false;
     // Una rendición no pregunta si devolvieron las entradas: deja de contar
     // como vendida para quien las llevó, y el cartel manda `devueltas: false`.
     final rendicion = _rendicionDe(v.venta);
@@ -240,11 +268,12 @@ class _VentasDeEntradasScreenState
       barrierDismissible: false,
       builder: (_) => _AnularVentaDialog(venta: v.venta, rendicion: rendicion),
     );
-    if (respuesta == null || !mounted) return;
+    if (respuesta == null || !mounted) return false;
     // Otra vez la llave: el modo jefe pudo cerrarse con el cartel abierto
     // (21-nov-2026, como en PARA RENDIR).
-    if (_frenaSinModoJefe()) return;
+    if (_frenaSinModoJefe()) return false;
     setState(() => _ocupado = true);
+    var anulada = false;
     try {
       await ref.read(entradasDelJefeProvider).anular(
             v.venta,
@@ -253,10 +282,76 @@ class _VentasDeEntradasScreenState
             quien: quienOpera(ref),
           );
       avisarQueCambioLaVenta(ref, widget.evento.id);
+      anulada = true;
       _decir('Venta ${ComprobanteEntradasPdf.numero(v.venta)} anulada.');
     } catch (_) {
       _decir('No se pudo anular. Probá de nuevo.');
     }
+    await _cargar(silencioso: true);
+    if (mounted) setState(() => _ocupado = false);
+    return anulada;
+  }
+
+  /// CORREGIR (6.9.10, solo el jefe): **una venta nunca se edita**. Se anula con
+  /// su motivo (con las entradas devueltas se liberan los números) y se abre
+  /// VENDER en esa familia (o para alguien de afuera) para cargarla bien.
+  Future<void> _corregir(VentaDelHistorial v) async {
+    if (_frenaSinModoJefe()) return;
+    final anulada = await _anular(v);
+    if (!anulada || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VenderEntradasScreen(
+          evento: widget.evento,
+          familiaId: v.venta.contratoAlumnoId,
+        ),
+      ),
+    );
+    if (mounted) await _cargar(silencioso: true);
+  }
+
+  /// CORREGIR NÚMEROS de lo sin cargo: NÚMEROS DE LAS GENERALES (solo el jefe).
+  Future<void> _corregirNumeros() async {
+    if (_frenaSinModoJefe()) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NumerosDeLasGeneralesScreen(evento: widget.evento),
+      ),
+    );
+    if (mounted) await _cargar(silencioso: true);
+  }
+
+  /// ANULAR una entrega sin cargo (solo el jefe, con motivo): el camino de
+  /// siempre (`EntregarParte.anularParte`).
+  Future<void> _anularEntrega(EntregaDeLaCaja e) async {
+    if (_frenaSinModoJefe()) return;
+    if (_ocupado) return;
+    final motivo = await pedirMotivo(
+      context,
+      titulo: 'Anular la entrega sin cargo',
+      explicacion: 'De ${e.familia}. Queda anotado quién la anuló y por qué.',
+      ayuda: 'Por ejemplo: se anotó en otra familia',
+      boton: 'ANULAR',
+      claveBoton: 'entrega_anular_ok',
+    );
+    if (motivo == null || motivo.trim().isEmpty || !mounted) return;
+    // Otra vez la llave, después del cartel.
+    if (_frenaSinModoJefe()) return;
+    setState(() => _ocupado = true);
+    final partes = e.parte == null ? ParteEntrega.values.toSet() : {e.parte!};
+    final r = await ref.read(entregarParteProvider).anularParte(
+          eventoId: widget.evento.id,
+          contratoAlumnoId: e.alumnoId,
+          partes: partes,
+          motivo: motivo.trim(),
+          quien: quienOpera(ref),
+          esJefe: ref.read(esRolJefeProvider),
+        );
+    _decir(switch (r) {
+      Anulada() => 'Entrega de ${e.familia} anulada.',
+      NoSeAnulo(:final motivo) => motivo,
+      CambioAlgo(:final motivo) => motivo,
+    });
     await _cargar(silencioso: true);
     if (mounted) setState(() => _ocupado = false);
   }
@@ -403,7 +498,10 @@ class _VentasDeEntradasScreenState
   }
 
   Widget _cuerpo(HistorialDeEntradas h, bool esJefe) {
-    final visibles = h.con(_filtro);
+    final visibles = [
+      for (final v in h.con(_filtro))
+        if (_deEsteTipo(v)) v,
+    ];
     final t = h.totales;
     final gris = Colors.grey.shade700;
     final naranja = Colors.orange.shade800;
@@ -463,6 +561,23 @@ class _VentasDeEntradasScreenState
               ],
             ),
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final f in FiltroDelCierre.values)
+                  ChoiceChip(
+                    key: Key('ventas_tipo_${f.name}'),
+                    label: Text(f.titulo),
+                    selected: _tipo == f,
+                    onSelected: (_) => setState(() => _tipo = f),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_tipo == FiltroDelCierre.sinCargo)
+              ..._sinCargo(esJefe)
+            else ...[
             Text(
               '${t.ventas == 1 ? '1 venta' : '${t.ventas} ventas'} · '
               '${t.entradas == 1 ? '1 entrada' : '${t.entradas} entradas'}'
@@ -486,10 +601,107 @@ class _VentasDeEntradasScreenState
                 ),
               ),
             for (final v in visibles) _fila(v, esJefe),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  /// Si [v] tiene algo del tipo que se mira.
+  bool _deEsteTipo(VentaDelHistorial v) =>
+      _tipo == FiltroDelCierre.todo ||
+      CierrePorBloques.lineasDeLaVenta(v.venta).any((l) => _tipo.incluye(l.bloque));
+
+  /// Lo sin cargo: una tarjeta por entrega, con CORREGIR NÚMEROS y ANULAR del
+  /// jefe.
+  List<Widget> _sinCargo(bool esJefe) {
+    final gris = Colors.grey.shade700;
+    if (_entregas.isEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: Text('Todavía no hay entregas sin cargo.', key: Key('ventas_sin_entregas'))),
+        ),
+      ];
+    }
+    final pulseras = _entregas.fold(0, (s, e) => s + (e.pulserasVigentes ? e.pulseras : 0));
+    final generales = _entregas.fold(0, (s, e) => s + (e.generalesVigentes ? e.generales : 0));
+    return [
+      Text(
+        '${_entregas.length == 1 ? '1 entrega' : '${_entregas.length} entregas'} · '
+        '$pulseras pulseras VIP · $generales generales',
+        key: const Key('ventas_sin_cargo_totales'),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 8),
+      for (final (i, e) in _entregas.indexed)
+        Card(
+          key: Key('entrega_$i'),
+          margin: const EdgeInsets.only(bottom: 8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.familia, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(
+                        [
+                          ComprobanteEntradasPdf.cuando(e.cuando.toIso8601String()),
+                          if (e.pulseras > 0) '${e.pulseras} pulseras VIP',
+                          if (e.generales > 0)
+                            '${e.generales} generales'
+                                '${e.tramos.isEmpty ? '' : ' (${TramoTalonario.legible(e.tramos)})'}',
+                          'entregó ${e.quien}',
+                          if ((e.retiroNombre ?? '').isNotEmpty) 'retiró ${e.retiroNombre}',
+                        ].join(' · '),
+                        style: TextStyle(fontSize: 12.5, color: gris),
+                      ),
+                      if ((e.lasPulseras?.anulada ?? false) || (e.lasGenerales?.anulada ?? false))
+                        Text(
+                          'ANULADA',
+                          key: Key('entrega_anulada_$i'),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.red.shade700),
+                        ),
+                    ],
+                  ),
+                ),
+                Wrap(
+                  children: [
+                    if (e.generales > 0)
+                      Tooltip(
+                        message: esJefe ? 'NÚMEROS DE LAS GENERALES' : kSoloEnModoJefe,
+                        child: TextButton(
+                          key: Key('entrega_numeros_$i'),
+                          onPressed: esJefe && !_ocupado ? _corregirNumeros : null,
+                          child: const Text('CORREGIR NÚMEROS'),
+                        ),
+                      ),
+                    if (e.pulserasVigentes || e.generalesVigentes)
+                      Tooltip(
+                        message: esJefe ? 'Anular, con motivo' : kSoloEnModoJefe,
+                        child: TextButton(
+                          key: Key('entrega_anular_$i'),
+                          onPressed: esJefe && !_ocupado ? () => _anularEntrega(e) : null,
+                          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                          child: const Text('ANULAR'),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+    ];
   }
 
   Widget _fila(VentaDelHistorial v, bool esJefe) {
@@ -529,6 +741,9 @@ class _VentasDeEntradasScreenState
                       pesos(venta.cobrado),
                       ComprobanteEntradasPdf.comoPago(venta),
                       if (v.vendio.isNotEmpty) 'vendió ${v.vendio}',
+                      {
+                        for (final l in CierrePorBloques.lineasDeLaVenta(venta)) l.bloque.etiqueta,
+                      }.join(' + '),
                       // El "$" no se separa de su número al cortar el renglón.
                     ].join(' · ').replaceAll(r'$ ', '\$ '),
                     style: tachado.copyWith(fontSize: 12.5, color: gris),
@@ -616,6 +831,17 @@ class _VentasDeEntradasScreenState
                     child: const Text('REIMPRIMIR'),
                   ),
                 ),
+                if (!v.anulada && rendicion == null)
+                  Tooltip(
+                    message: esJefe
+                        ? 'Anularla y volver a cargarla bien'
+                        : kSoloEnModoJefe,
+                    child: TextButton(
+                      key: Key('corregir_${venta.id}'),
+                      onPressed: puedeTocar ? () => _corregir(v) : null,
+                      child: const Text('CORREGIR'),
+                    ),
+                  ),
                 if (!v.anulada)
                   Tooltip(
                     message: esJefe ? 'Anular, con motivo' : kSoloEnModoJefe,

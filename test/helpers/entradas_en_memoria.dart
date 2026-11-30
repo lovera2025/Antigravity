@@ -6,6 +6,7 @@
 // guarda todo o nada, y un bloque se anula solo sin movimientos en pie.
 import 'dart:math' show max;
 
+import 'package:arguello_events/core/utils/ar_time.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/models/entradas_retiro.dart' show TramoTalonario;
@@ -239,8 +240,8 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
   @override
   Future<CajaEntradas> cerrarCaja(
     CajaEntradas caja, {
-    required double efectivoContado,
-    required double diferencia,
+    double? efectivoContado,
+    double? diferencia,
     String? nota,
     required String quien,
   }) async {
@@ -257,6 +258,38 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
         .sellada(hechoPor: quien, deviceId: equipo, ahora: ahora);
     _escribir();
     return listaCajas[i] = cerrada;
+  }
+
+  /// Cuántas veces se miraron las cajas de otro día.
+  int miradasDeOtroDia = 0;
+
+  @override
+  Future<List<CajaEntradas>> cerrarCajasDeOtroDia() async {
+    miradasDeOtroDia++;
+    DateTime dia(DateTime m) {
+      final ar = ArTime.toAr(m);
+      return DateTime.utc(ar.year, ar.month, ar.day);
+    }
+
+    final hoy = dia(_ahora);
+    final cerradas = <CajaEntradas>[];
+    for (var i = 0; i < listaCajas.length; i++) {
+      final c = listaCajas[i];
+      if (!c.abierta || c.deviceId != equipo) continue;
+      var ultima = DateTime.tryParse(c.abiertaAt)?.toUtc();
+      for (final v in listaVentas) {
+        if (v.cajaEntradasId != c.id) continue;
+        final m = DateTime.tryParse(v.createdAt)?.toUtc();
+        if (m != null && (ultima == null || m.isAfter(ultima))) ultima = m;
+      }
+      if (ultima == null || !dia(ultima).isBefore(hoy)) continue;
+      _escribir();
+      listaCajas[i] = c
+          .cerradaSola(sello: ArTime.finDeDiaArUtc(ultima))
+          .sellada(hechoPor: 'Se cerró sola', deviceId: equipo, ahora: reloj());
+      cerradas.add(listaCajas[i]);
+    }
+    return cerradas;
   }
 
   @override

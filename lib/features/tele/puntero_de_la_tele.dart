@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -205,7 +206,13 @@ class _PunteroDeLaTeleState extends ConsumerState<PunteroDeLaTele> {
   }
 
   /// Contra un borde, la flecha desplaza lo que está debajo, como la rueda del mouse.
-  void _desplazar(Offset p, Offset delta) {
+  ///
+  /// **Si justo en el borde no hay nada que se desplace** (una barra fija abajo, o el
+  /// borde cae fuera de un diálogo), busca hacia adentro la lista más cercana y la
+  /// desplaza a ella (6.9.10, pedido del usuario: "pongo el mouse como tope de pie y
+  /// debería irse para abajo, y no pasa", en el cierre de caja y al bajar la versión).
+  void _desplazar(Offset borde, Offset delta) {
+    final p = dondeDesplazar(borde, delta, _hayListaEn);
     if (!_ruedaAgregada) {
       GestureBinding.instance.handlePointerEvent(
         PointerAddedEvent(
@@ -224,6 +231,46 @@ class _PunteroDeLaTeleState extends ConsumerState<PunteroDeLaTele> {
         scrollDelta: delta,
       ),
     );
+  }
+
+  /// Si en [q] hay algo que se desplaza en el sentido de [delta] (una lista, un
+  /// diálogo largo).
+  bool _hayListaEn(Offset q, Offset delta) {
+    if (!mounted) return false;
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, q, View.of(context).viewId);
+    for (final e in result.path) {
+      final t = e.target;
+      if (t is RenderViewportBase) {
+        if ((t.axis == Axis.vertical) == (delta.dy != 0)) return true;
+      } else if (t is RenderAbstractViewport) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Dónde mandar la rueda: en [borde] si ahí hay una lista; si no, la más cercana
+  /// hacia adentro (de a 24 puntos, hasta el 60 % de la pantalla). Sin ninguna, en
+  /// el borde, como antes.
+  @visibleForTesting
+  Offset dondeDesplazar(
+    Offset borde,
+    Offset delta,
+    bool Function(Offset q, Offset delta) hayLista,
+  ) {
+    final tam = _mov?.tamano ?? Size.zero;
+    final vertical = delta.dy != 0;
+    final adentro = vertical
+        ? Offset(0, delta.dy > 0 ? -24 : 24)
+        : Offset(delta.dx > 0 ? -24 : 24, 0);
+    final limite = (vertical ? tam.height : tam.width) * 0.6;
+    var q = borde;
+    for (var recorrido = 0.0; recorrido <= limite; recorrido += 24) {
+      if (hayLista(q, delta)) return q;
+      q += adentro;
+    }
+    return borde;
   }
 
   void _soltarTodo() {

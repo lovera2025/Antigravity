@@ -11,6 +11,7 @@ import 'package:arguello_events/features/barra/jefe/barra_jefe_providers.dart';
 import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart';
 import 'package:arguello_events/features/cierre_caja/cierre_caja_screen.dart';
 import 'package:arguello_events/features/cierre_caja/providers/caja_de_entregas_provider.dart';
+import 'package:arguello_events/features/cierre_caja/providers/entradas_del_dia_provider.dart';
 import 'package:arguello_events/features/cierre_caja/services/sector_del_cierre.dart';
 import 'package:arguello_events/features/cierre_caja/widgets/sector_barra.dart';
 import 'package:arguello_events/features/cierre_caja/widgets/sector_entradas.dart';
@@ -163,14 +164,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // ENTRADAS (6.9.0, sección 9.2 del spec del 13-nov): por fiesta, una línea por caja.
+  // ENTRADAS (6.9.10): por día, como COBROS: las cajas de ese día, de todas las
+  // fiestas, cada una con lo suyo en bloques, y el total del día.
   group('ENTRADAS', () {
+    /// El día de las ventas de [EntradasEnMemoria] (su reloj arranca el 20-nov
+    /// a las 12 de Argentina).
+    final dia20 = DateTime(2026, 11, 20);
+
     Future<void> abrirEntradas(
       WidgetTester tester,
       EntradasEnMemoria entradas, {
       Size tamano = const Size(1100, 900),
       bool enLaWeb = false,
       List<DatosDelCierreDeEntradas>? papeles,
+      DateTime? dia,
     }) async {
       tester.view.physicalSize = tamano;
       tester.view.devicePixelRatio = 1;
@@ -178,7 +185,7 @@ void main() {
       await tester.pumpWidget(ProviderScope(
         overrides: [
           ...prueba.reemplazos,
-          // PAPEL DEL CIERRE (22-nov-2026): se anota, no se abre.
+          // PAPEL DEL CIERRE: se anota, no se abre.
           abrirCierreDeEntradasProvider.overrideWithValue((datos, {context}) async {
             papeles?.add(datos);
           }),
@@ -187,12 +194,15 @@ void main() {
           if (enLaWeb) entradasEnEsteEquipoProvider.overrideWithValue(false),
           barraDelJefeProvider.overrideWithValue(prueba.barra),
           relojDelJefeProvider.overrideWithValue(() => hoy),
-          // La caja de entregas, vacía: sin esto leería la base del equipo.
+          // La caja de entregas, vacía, y las fiestas: sin esto leería la base.
           cajaDeEntregasDeLaFiestaProvider.overrideWith((ref, id) async => cajaDeEntregasVacia),
+          fiestasDeEntradasDelDiaProvider.overrideWith((ref) async => [pinaroli, rotonda]),
         ],
-        child: const MaterialApp(
+        child: MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: SectorEntradasDelCierre(isDark: false)),
+            body: SingleChildScrollView(
+              child: SectorEntradasDelCierre(isDark: false, diaDelCierre: dia ?? dia20),
+            ),
           ),
         ),
       ));
@@ -239,58 +249,43 @@ void main() {
       return (carla, cerrada);
     }
 
-    testWidgets('sin precio en la fiesta lo dice', (tester) async {
-      await abrirEntradas(tester, EntradasEnMemoria());
-      expect(texto(tester, 'cierre_entradas_fiesta'), 'TÉCNICA PINAROLI');
-      expect(texto(tester, 'cierre_entradas_sin_precio'),
-          'Esta fiesta todavía no tiene precio de entrada: se pone en ENTRADAS → PRECIOS.');
-      // La caja de entregas va igual: lo sin cargo no necesita caja ni precio
-      // (20-nov-2026).
-      expect(find.byKey(const Key('cierre_entregas')), findsOneWidget);
-      expect(find.byKey(const Key('cierre_entregas_vacio')), findsOneWidget);
-    });
-
-    // Revisión del 15-nov: con la lista de BARRA podía abrir en un particular.
-    testWidgets('abre en el evento masivo, aunque antes haya un particular', (tester) async {
-      prueba.eventos.add(fiestaDePrueba(
-          BarraEnPrueba.id(9), 'CASAMIENTO', DateTime(2026, 12, 4, 12),
-          modalidad: 'particular'));
+    testWidgets('un día sin ventas ni entregas lo dice', (tester) async {
       await abrirEntradas(tester, EntradasEnMemoria()..conPrecio(pinaroli.id));
-      expect(texto(tester, 'cierre_entradas_fiesta'), 'TÉCNICA PINAROLI');
+      expect(texto(tester, 'cierre_entradas_titulo'), 'Entradas del 20/11/2026');
+      expect(texto(tester, 'cierre_entradas_sin_nada'),
+          'Ese día no se vendió ni se entregó ninguna entrada.');
     });
 
-    testWidgets('con precio y sin cajas lo dice', (tester) async {
-      await abrirEntradas(tester, EntradasEnMemoria()..conPrecio(pinaroli.id));
-      expect(texto(tester, 'cierre_entradas_sin_cajas'),
-          'Todavía no se abrió ninguna caja de entradas en esta fiesta.');
-      expect(find.textContaining('fuera de la app'), findsNothing);
-    });
-
-    testWidgets('dos cajas: una abierta y una cerrada, los totales y lo anulado después',
-        (tester) async {
+    testWidgets('el día: cada caja con su fiesta, sus bloques y lo contado; el total y lo '
+        'anulado después', (tester) async {
       final e = EntradasEnMemoria();
       final (carla, maxi) = await dosCajas(e);
       await abrirEntradas(tester, e);
-      expect(texto(tester, 'cierre_entradas_caja_${carla.id}'), 'Carla · abierta');
-      expect(texto(tester, 'cierre_entradas_caja_${maxi.id}'), 'Maxi');
-      expect(texto(tester, 'cierre_entradas_diferencia_${maxi.id}'), r'Faltan $ 500');
-      expect(find.text('abierta'), findsOneWidget, reason: 'la diferencia de Carla');
+      expect(find.byKey(Key('cierre_entradas_caja_${carla.id}')), findsOneWidget);
+      expect(find.byKey(Key('cierre_entradas_caja_${maxi.id}')), findsOneWidget);
+      expect(find.text('Caja de Carla'), findsOneWidget);
+      expect(find.textContaining('TÉCNICA PINAROLI · abrió'), findsNWidgets(2));
+      expect(texto(tester, 'cierre_entradas_diferencia_${maxi.id}'),
+          r'Contó $ 41.500 · Faltan $ 500');
+      expect(find.byKey(Key('cierre_entradas_diferencia_${carla.id}')), findsNothing,
+          reason: 'la de Carla sigue abierta');
+      // Lo vendido del día: 20.000 + 5.000 + 30.000, sin las dos anuladas.
+      expect(texto(tester, 'cierre_entradas_vendido'), r'$ 55.000');
       expect(find.byKey(const Key('cierre_entradas_total')), findsOneWidget);
-      // Lo vendido: 20.000 + 5.000 + 30.000, sin las dos anuladas.
-      expect(find.text(r'$ 55.000'), findsOneWidget);
-      expect(find.text('6 entradas · 6 sueltas y 0 de lugares'), findsOneWidget);
-      // La anulada después del cierre va aparte.
-      expect(find.byKey(const Key('cierre_entradas_anulado_despues')), findsOneWidget);
-      expect(find.text('1 abierta'), findsOneWidget);
-      expect(find.text('1 cerrada'), findsOneWidget);
+      expect(find.textContaining('Anulado después del cierre'), findsOneWidget);
+      expect(find.text('2 cajas'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    // 22-nov-2026: el papel del cierre no sale solo y al cerrar se puede salir
-    // sin sacarlo; acá se saca después, solo el de una caja cerrada, con lo
-    // anotado al cerrar.
-    testWidgets('PAPEL DEL CIERRE: solo en la caja cerrada, con lo que se anotó al cerrar',
-        (tester) async {
+    testWidgets('otro día: esas cajas no aparecen', (tester) async {
+      final e = EntradasEnMemoria();
+      await dosCajas(e);
+      await abrirEntradas(tester, e, dia: DateTime(2026, 11, 21));
+      expect(find.byKey(const Key('cierre_entradas_sin_nada')), findsOneWidget);
+    });
+
+    testWidgets('PAPEL DEL CIERRE: solo en la caja cerrada; se elige qué va y se abre la hoja '
+        'de la caja entera', (tester) async {
       final e = EntradasEnMemoria();
       final (carla, maxi) = await dosCajas(e);
       e.escrituras = 0;
@@ -298,16 +293,35 @@ void main() {
       await abrirEntradas(tester, e, papeles: papeles);
       expect(find.byKey(Key('cierre_entradas_papel_${carla.id}')), findsNothing,
           reason: 'la caja abierta todavía no tiene cierre');
-      expect(find.byKey(Key('cierre_entradas_papel_${maxi.id}')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(Key('cierre_entradas_papel_${maxi.id}')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('cierre_entradas_papel_${maxi.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('papel_imprimir')));
       await tester.pumpAndSettle();
       final papel = papeles.single;
       expect(papel.caja.id, maxi.id);
       expect(papel.caja.efectivoContado, 41500);
       expect(papel.caja.diferencia, -500);
-      expect(papel.cuentas.entradas, 3, reason: 'solo lo de su caja, sin las anuladas');
+      expect(papel.bloques.entradasVendidas, 3, reason: 'solo lo de su caja, sin las anuladas');
+      expect(papel.conDetalle, isTrue);
       expect(papel.fiesta, 'TÉCNICA PINAROLI');
       expect(e.escrituras, 0, reason: 'el papel no escribe nada');
+    });
+
+    testWidgets('la caja de otra fiesta del mismo día también está', (tester) async {
+      final e = EntradasEnMemoria();
+      await dosCajas(e);
+      e.conPrecio(rotonda.id);
+      final otra = await e.abrirCaja(
+          eventoId: rotonda.id, operadorId: 'juan', operadorNombre: 'Juan', cambioInicial: 0);
+      await e.vender(
+          caja: otra, compradorNombre: 'F', renglones: [sueltas(1)],
+          medio: MedioBarra.efectivo, efectivo: 10000, quien: 'Juan');
+      await abrirEntradas(tester, e);
+      expect(find.byKey(Key('cierre_entradas_caja_${otra.id}')), findsOneWidget);
+      expect(find.textContaining('ROTONDA · abrió'), findsOneWidget);
+      expect(texto(tester, 'cierre_entradas_vendido'), r'$ 65.000');
     });
 
     testWidgets('en la web no puede abrir la base del equipo: lo dice', (tester) async {
@@ -318,7 +332,7 @@ void main() {
       expect(find.byKey(const Key('cierre_entradas_total')), findsNothing);
     });
 
-    testWidgets('en un celular no se desborda: la tabla se desliza de costado', (tester) async {
+    testWidgets('en un celular no se desborda', (tester) async {
       final e = EntradasEnMemoria();
       await dosCajas(e);
       await abrirEntradas(tester, e, tamano: const Size(360, 740));
@@ -361,8 +375,9 @@ void main() {
 
       await tester.tap(find.byKey(const Key('cierre_sector_entradas')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('cierre_entradas_fiesta')), findsOneWidget);
-      expect(find.byKey(const Key('cierre_entradas_sin_precio')), findsOneWidget);
+      // Por día, como COBROS (6.9.10).
+      expect(find.byKey(const Key('cierre_entradas_titulo')), findsOneWidget);
+      expect(find.byKey(const Key('cierre_entradas_sin_nada')), findsOneWidget);
       expect(find.text('REGISTRAR RETIRO'), findsNothing);
 
       await tester.tap(find.byKey(const Key('cierre_sector_cobros')));

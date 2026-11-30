@@ -28,6 +28,10 @@ final fiestasQueVienenProvider = FutureProvider<List<Evento>>((ref) async {
   if (operador != null && ref.read(entradasEnEsteEquipoProvider)) {
     final porDelante = {for (final e in fiestasQueVienen(eventos, ahora)) e.id};
     final caja = ref.read(entradasDeLaCajaProvider);
+    // La caja de otro día se cierra sola, como en cobros (6.9.10).
+    try {
+      await caja.cerrarCajasDeOtroDia();
+    } catch (_) {}
     for (final e in eventos) {
       if (porDelante.contains(e.id)) continue;
       try {

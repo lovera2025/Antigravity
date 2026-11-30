@@ -449,9 +449,18 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
                       ],
                       if (sector == SectorDelCierre.barra)
                         SectorBarraDelCierre(isDark: isDark, diaDelCierre: state.dia)
-                      else if (sector == SectorDelCierre.entradas)
-                        SectorEntradasDelCierre(isDark: isDark)
-                      else ...[
+                      else if (sector == SectorDelCierre.entradas) ...[
+                        // Por día, como COBROS (6.9.10).
+                        _selectorDia(
+                          context,
+                          state,
+                          isDark,
+                          muted,
+                          puedeCambiarDia: modoJefe,
+                        ),
+                        const SizedBox(height: 14),
+                        SectorEntradasDelCierre(isDark: isDark, diaDelCierre: state.dia),
+                      ] else ...[
                       _selectorDia(
                         context,
                         state,

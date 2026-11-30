@@ -1,47 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/ar_time.dart';
+import '../../barra/cuentas/cierre_de_barra.dart' show diferenciaEnPalabras;
 import '../../barra/cuentas/pesos.dart';
 import '../../barra/jefe/barra_jefe_providers.dart';
-import '../../barra/providers/barra_providers.dart' show eventosDeLaBarraProvider;
-import '../../barra/services/fiestas_del_jefe.dart';
-import '../../../models/evento.dart';
-import '../../entradas/cuentas/cierre_de_entradas.dart';
+import '../../entradas/cuentas/cierre_por_bloques.dart';
+import '../../entradas/cuentas/entradas_del_dia.dart';
 import '../../entradas/pdf/cierre_caja_entradas_pdf.dart';
 import '../../entradas/pdf/papeles_de_entradas.dart';
 import '../../entradas/providers/entradas_providers.dart';
 import '../../entradas/services/nombre_de_la_fiesta.dart';
+import '../../entradas/widgets/elegir_papel_del_cierre.dart';
+import '../../entradas/widgets/resumen_del_cierre.dart';
+import '../providers/entradas_del_dia_provider.dart';
 import 'entregas_del_cierre.dart';
 import 'estilo_del_sector.dart';
 
-/// Las fiestas de ENTRADAS en el cierre de caja: **solo los eventos masivos**,
-/// que son los que venden entradas (revisión del 15-nov: con la lista de BARRA,
-/// que trae también los particulares, podía abrir en un casamiento y mandar a un
-/// PRECIOS que ahí no existe). La elección sigue siendo la misma que la de BARRA:
-/// si allá se eligió un particular, acá abre en el próximo masivo.
-final fiestasDeEntradasDelCierreProvider = FutureProvider<FiestasDelJefe>((ref) async {
-  final eventos = await ref.watch(eventosDeLaBarraProvider.future);
-  return FiestasDelJefe.de(
-    eventos.where((e) => e.modalidad == 'masivo'),
-    ref.read(relojDelJefeProvider)(),
-  );
-});
-
-/// ENTRADAS en el cierre de caja (6.9.0, sección 9.2 del spec del 13-nov): la
-/// fiesta (la misma elección que BARRA: la próxima, la de anoche hasta el día
-/// siguiente, CAMBIAR DE FIESTA) y **una línea por caja de entradas** con el
-/// cambio, el efectivo, la transferencia, los mixtos, las vendidas, los
-/// descuentos a mano, las anuladas, lo contado y la diferencia; los totales de
-/// la fiesta y lo anulado después de cerrar.
+/// **ENTRADAS en el cierre de caja, por día, como COBROS** (6.9.10, pedido del
+/// usuario el 30-nov-2026: "hoy en entradas sería todas las entradas que vendí
+/// y entregué con sus detalles"): el día elegido arriba ([diaDelCierre]; sin
+/// él, hoy), **todas las cajas de entradas que tuvieron algo ese día, de todas
+/// las fiestas**, cada una con su fiesta, lo suyo de ese día en bloques (sin
+/// cargo, bonificadas, precio entero, de afuera), lo contado y la diferencia
+/// si cerró ese día, y la hoja de su cierre. Arriba, el total del día con todo
+/// lo entregado sin cargo.
 ///
-/// Anular, verificar y reimprimir una venta están en VENTAS. Lo único que se
-/// hace acá es **sacar el papel del cierre de una caja cerrada** (22-nov-2026:
-/// ningún papel sale solo, y al cerrar se puede salir sin sacarlo). La web no
-/// tiene la base del equipo: ahí lo dice ([kEntradasDesdeLaPc]).
+/// Anular, verificar y reimprimir una venta están en VENTAS. Acá no se escribe
+/// nada. La web no tiene la base del equipo: ahí lo dice ([kEntradasDesdeLaPc]).
 class SectorEntradasDelCierre extends ConsumerWidget {
   final bool isDark;
 
-  const SectorEntradasDelCierre({super.key, required this.isDark});
+  /// El día elegido en el cierre (de Argentina, sin la hora); null: hoy.
+  final DateTime? diaDelCierre;
+
+  const SectorEntradasDelCierre({super.key, required this.isDark, this.diaDelCierre});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,322 +51,223 @@ class SectorEntradasDelCierre extends ConsumerWidget {
     if (!ref.watch(entradasEnEsteEquipoProvider)) {
       return aviso('cierre_entradas_web', kEntradasDesdeLaPc);
     }
-    final fiestas = ref.watch(fiestasDeEntradasDelCierreProvider);
-    return fiestas.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: CircularProgressIndicator(color: oroDelSector)),
-      ),
-      error: (_, _) => const Text('No se pudieron leer las fiestas.'),
-      data: (datos) {
-        final fiesta = datos.elegida(ref.watch(fiestaElegidaDelJefeProvider));
-        if (fiesta == null) {
-          return aviso('cierre_entradas_sin_fiestas', 'Todavía no hay fiestas cargadas.');
-        }
-        final cajas = ref.watch(cajasDeEntradasDeLaFiestaProvider(fiesta.id));
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FiestaDelCierre(
-              fiestas: datos,
-              fiesta: fiesta,
-              isDark: isDark,
-              clave: 'cierre_entradas',
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Las entradas van por fiesta, no por día: la de anoche sigue acá hasta '
-              'mañana. El papel del cierre de cada caja cerrada sale con la '
-              'impresora de su renglón; anular, verificar y reimprimir una venta '
-              'están en VENTAS.',
-              style: TextStyle(fontSize: 12, color: muted),
-            ),
-            const SizedBox(height: 14),
-            cajas.when(
-              skipLoadingOnRefresh: true,
-              loading: () => const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator(color: oroDelSector)),
-              ),
-              error: (_, _) => const Text('No se pudieron leer las cajas de entradas.'),
-              data: (d) => d.sinCajas
-                  ? (d.tienePrecio
-                      ? aviso(
-                          'cierre_entradas_sin_cajas',
-                          'Todavía no se abrió ninguna caja de entradas en esta fiesta.',
-                        )
-                      : aviso(
-                          'cierre_entradas_sin_precio',
-                          'Esta fiesta todavía no tiene precio de entrada: se pone en '
-                              'ENTRADAS → PRECIOS.',
-                        ))
-                  : _Resumen(
-                      datos: d,
-                      isDark: isDark,
-                      alSacarElPapel: (c) => _papelDelCierre(context, ref, fiesta, c),
-                    ),
-            ),
-            // La caja de entregas (20-nov-2026): lo sin cargo no necesita caja
-            // ni precio, así que va siempre, aunque no haya cajas de venta.
-            const SizedBox(height: 22),
-            EntregasDelCierre(fiesta: fiesta, isDark: isDark),
-          ],
-        );
-      },
+    final elegido = diaDelCierre;
+    final dia = elegido != null
+        ? DateTime.utc(elegido.year, elegido.month, elegido.day)
+        : CierrePorBloques.diaAr(ref.watch(relojDelJefeProvider)());
+    final delDia = ref.watch(entradasDelDiaProvider(dia));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Entradas del ${_fecha(dia)}',
+          key: const Key('cierre_entradas_titulo'),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        Text(
+          'Todo lo vendido y lo entregado sin cargo ese día, de todas las fiestas. '
+          'Anular, verificar y reimprimir una venta están en VENTAS.',
+          style: TextStyle(fontSize: 12, color: muted),
+        ),
+        const SizedBox(height: 14),
+        delDia.when(
+          skipLoadingOnRefresh: true,
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator(color: oroDelSector)),
+          ),
+          error: (_, _) => const Text('No se pudieron leer las entradas de ese día.'),
+          data: (d) => d.sinNada
+              ? aviso('cierre_entradas_sin_nada', 'Ese día no se vendió ni se entregó ninguna entrada.')
+              : _ElDia(datos: d, isDark: isDark),
+        ),
+      ],
     );
   }
 
-  /// PAPEL DEL CIERRE de la caja cerrada [c]: el mismo de IMPRIMIR EL CIERRE,
-  /// con las cuentas de su renglón (lo contado y la diferencia, de lo anotado
-  /// al cerrar). No escribe nada.
-  Future<void> _papelDelCierre(
-    BuildContext context,
-    WidgetRef ref,
-    Evento fiesta,
-    ResumenDeCajaEntradas c,
-  ) async {
+  static String _fecha(DateTime dia) =>
+      '${dia.day.toString().padLeft(2, '0')}/${dia.month.toString().padLeft(2, '0')}/${dia.year}';
+}
+
+class _ElDia extends ConsumerWidget {
+  final EntradasDelDia datos;
+  final bool isDark;
+
+  const _ElDia({required this.datos, required this.isDark});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = datos.total;
+    final muted = isDark ? Colors.white60 : Colors.black54;
+    Widget fila(String a, String b, {Key? key, bool negrita = false, Color? color}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Expanded(child: Text(a)),
+              Text(
+                b,
+                key: key,
+                style: TextStyle(
+                  fontWeight: negrita ? FontWeight.w800 : FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ── El total del día ──
+        Container(
+          key: const Key('cierre_entradas_total'),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            border: Border.all(color: oroDelSector.withValues(alpha: 0.45)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('EL DÍA', style: TextStyle(fontWeight: FontWeight.w800, color: oroDelSector)),
+              const SizedBox(height: 8),
+              ResumenDelCierre(cierre: t),
+              fila('Efectivo', pesos(t.efectivo)),
+              fila('Transferencia', pesos(t.transferencia)),
+              fila('Vendido', pesos(t.vendido), key: const Key('cierre_entradas_vendido'), negrita: true),
+              if (t.cuentas.hayAnuladoDespues)
+                fila(
+                  'Anulado después del cierre',
+                  pesos(t.cuentas.anuladoDespues),
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              Text(
+                datos.cajas.length == 1 ? '1 caja' : '${datos.cajas.length} cajas',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // ── Cada caja ──
+        for (final c in datos.cajas) _LaCaja(caja: c, isDark: isDark),
+        // ── La caja de entregas (20-nov-2026): lo sin cargo por quién, de cada
+        // fiesta que tuvo algo ese día ──
+        for (final f in datos.fiestas) ...[
+          const SizedBox(height: 18),
+          EntregasDelCierre(fiesta: f, isDark: isDark),
+        ],
+      ],
+    );
+  }
+}
+
+class _LaCaja extends ConsumerWidget {
+  final CajaDelDia caja;
+  final bool isDark;
+
+  const _LaCaja({required this.caja, required this.isDark});
+
+  static String _hora(String iso) {
+    final m = DateTime.tryParse(iso);
+    return m == null ? '' : ArTime.formatHora(m).replaceAll(' hs', '');
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = caja.caja;
+    final muted = isDark ? Colors.white60 : Colors.black54;
+    final estado = c.abierta
+        ? 'abierta'
+        : c.seCerroSola
+            ? 'se cerró sola'
+            : 'cerró ${_hora(c.cerradaAt!)}';
+    final diferencia = c.diferencia;
+    final textoCierre = c.abierta
+        ? null
+        : !caja.cerroEseDia
+            ? null
+            : diferencia == null
+                ? 'Sin contar'
+                : 'Contó ${pesos(c.efectivoContado ?? 0)} · ${diferenciaEnPalabras(diferencia)}';
+    final colorCierre = diferencia == null || centavos(diferencia) == 0
+        ? null
+        : (centavos(diferencia) < 0 ? Theme.of(context).colorScheme.error : Colors.orange.shade800);
+    return Container(
+      key: Key('cierre_entradas_caja_${c.id}'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.45)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Caja de ${c.operadorNombre ?? 'Jefe'}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      '${nombreDeLaFiesta(caja.fiesta)} · abrió ${_hora(c.abiertaAt)} · $estado',
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (!c.abierta)
+                IconButton(
+                  key: Key('cierre_entradas_papel_${c.id}'),
+                  tooltip: 'La hoja del cierre de esta caja',
+                  onPressed: () => _papel(context, ref),
+                  icon: const Icon(Icons.print_outlined),
+                ),
+            ],
+          ),
+          if (textoCierre != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 4),
+              child: Text(
+                textoCierre,
+                key: Key('cierre_entradas_diferencia_${c.id}'),
+                style: TextStyle(fontWeight: FontWeight.w800, color: colorCierre),
+              ),
+            ),
+          const SizedBox(height: 6),
+          ResumenDelCierre(cierre: caja.delDia),
+        ],
+      ),
+    );
+  }
+
+  /// La hoja del cierre de la caja (entera): elegir qué va y se abre.
+  Future<void> _papel(BuildContext context, WidgetRef ref) async {
+    final eleccion = await elegirPapelDelCierre(context);
+    if (eleccion == null || !context.mounted) return;
     try {
       await ref.read(abrirCierreDeEntradasProvider)(
         DatosDelCierreDeEntradas(
-          caja: c.caja,
-          cuentas: c.cuentas,
-          fiesta: nombreDeLaFiesta(fiesta),
-          fechaFiesta: fiesta.fechaEvento,
+          caja: caja.caja,
+          bloques: caja.entera,
+          fiesta: nombreDeLaFiesta(caja.fiesta),
+          fechaFiesta: caja.fiesta.fechaEvento,
+          conDetalle: eleccion.conDetalle,
+          filtro: eleccion.filtro,
         ),
         context: context,
       );
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo abrir el papel del cierre. Probá de nuevo.'),
-        ),
+        const SnackBar(content: Text('No se pudo abrir la hoja del cierre. Probá de nuevo.')),
       );
     }
-  }
-}
-
-/// La tabla de cajas, con su línea de totales, y debajo lo vendido, lo anulado
-/// después del cierre y cuántas cajas.
-class _Resumen extends StatelessWidget {
-  final CajasDeEntradasDeLaFiesta datos;
-  final bool isDark;
-
-  /// PAPEL DEL CIERRE de una caja cerrada.
-  final void Function(ResumenDeCajaEntradas caja) alSacarElPapel;
-
-  const _Resumen({
-    required this.datos,
-    required this.isDark,
-    required this.alSacarElPapel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final d = datos;
-    final t = d.total;
-    final muted = isDark ? Colors.white60 : Colors.black54;
-    final linea = isDark ? Colors.white12 : Colors.black12;
-
-    Widget celda(String texto,
-            {Color? color, bool fuerte = false, bool izquierda = false, Key? key}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-          child: Text(
-            texto,
-            key: key,
-            textAlign: izquierda ? TextAlign.left : TextAlign.right,
-            style: TextStyle(
-              fontSize: 13,
-              color: color,
-              fontWeight: fuerte ? FontWeight.w800 : FontWeight.w600,
-            ),
-          ),
-        );
-    Widget titulo(String texto, {bool izquierda = false}) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Text(
-            texto,
-            textAlign: izquierda ? TextAlign.left : TextAlign.right,
-            style: TextStyle(
-              fontSize: 10.5,
-              letterSpacing: 1,
-              fontWeight: FontWeight.w800,
-              color: muted,
-            ),
-          ),
-        );
-
-    /// [repartir]: lo que sobra se reparte entre las columnas (en la PC). Sin
-    /// eso, cada columna lo suyo (en el celular, que se desliza de costado).
-    Table tabla({required bool repartir}) => Table(
-          defaultColumnWidth: IntrinsicColumnWidth(flex: repartir ? 1 : null),
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          border: TableBorder(horizontalInside: BorderSide(color: linea)),
-          children: [
-            TableRow(children: [
-              titulo('CAJA', izquierda: true),
-              titulo('CAMBIO'),
-              titulo('EFECTIVO'),
-              titulo('TRANSF.'),
-              titulo('MIXTOS'),
-              titulo('VENDIDAS'),
-              titulo('DESC.'),
-              titulo('ANUL.'),
-              titulo('CONTÓ'),
-              titulo('DIFERENCIA'),
-              titulo('PAPEL'),
-            ]),
-            for (final c in d.cajas)
-              TableRow(
-                children: [
-                  celda(
-                    '${(c.caja.operadorNombre ?? '').isEmpty ? 'Jefe' : c.caja.operadorNombre}'
-                    '${c.caja.abierta ? ' · abierta' : ''}',
-                    izquierda: true,
-                    fuerte: true,
-                    key: Key('cierre_entradas_caja_${c.caja.id}'),
-                  ),
-                  celda(pesos(c.caja.cambioInicial)),
-                  celda(pesos(c.cuentas.efectivo), color: efectivoDelSector),
-                  celda(pesos(c.cuentas.transferencia), color: transferenciaDelSector),
-                  celda('${c.cuentas.mixtos}'),
-                  celda('${c.cuentas.entradas}'),
-                  celda(pesos(c.cuentas.descuentos)),
-                  celda('${c.cuentas.anuladas}'),
-                  celda(c.caja.abierta || c.contado == null ? '—' : pesos(c.contado!)),
-                  c.caja.abierta || c.diferencia == null
-                      ? celda('abierta', color: muted)
-                      : celda(
-                          diferenciaCorta(c.diferencia!),
-                          color: colorDeLaDiferencia(c.diferencia!),
-                          fuerte: true,
-                          key: Key('cierre_entradas_diferencia_${c.caja.id}'),
-                        ),
-                  // El papel del cierre, solo de una caja cerrada: el de una
-                  // abierta todavía no existe.
-                  c.caja.abierta
-                      ? celda('—', color: muted)
-                      : Align(
-                          alignment: Alignment.centerRight,
-                          child: IconButton(
-                            key: Key('cierre_entradas_papel_${c.caja.id}'),
-                            tooltip: 'PAPEL DEL CIERRE',
-                            icon: const Icon(Icons.print_outlined, size: 20),
-                            onPressed: () => alSacarElPapel(c),
-                          ),
-                        ),
-                ],
-              ),
-            TableRow(
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: oroDelSector.withValues(alpha: 0.5), width: 2),
-                ),
-              ),
-              children: [
-                celda('TOTAL', izquierda: true, fuerte: true, key: const Key('cierre_entradas_total')),
-                celda(pesos(t.cambioInicial), fuerte: true),
-                celda(pesos(t.efectivo), color: efectivoDelSector, fuerte: true),
-                celda(pesos(t.transferencia), color: transferenciaDelSector, fuerte: true),
-                celda('${t.mixtos}', fuerte: true),
-                celda('${t.entradas}', fuerte: true),
-                celda(pesos(t.descuentos), fuerte: true),
-                celda('${t.anuladas}', fuerte: true),
-                celda(d.cerradas == 0 ? '—' : pesos(d.contado), fuerte: true),
-                d.cerradas == 0
-                    ? celda('—', color: muted)
-                    : celda(
-                        diferenciaCorta(d.diferencia),
-                        color: colorDeLaDiferencia(d.diferencia),
-                        fuerte: true,
-                      ),
-                const SizedBox.shrink(),
-              ],
-            ),
-          ],
-        );
-
-    Widget dato(String clave, String titulo, String valor, String sub, {Color? color}) =>
-        Container(
-          key: Key('cierre_entradas_$clave'),
-          constraints: const BoxConstraints(minWidth: 150),
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: linea),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                titulo,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  letterSpacing: 1,
-                  fontWeight: FontWeight.w800,
-                  color: muted,
-                ),
-              ),
-              Text(
-                valor,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: color),
-              ),
-              Text(sub, style: TextStyle(fontSize: 12, color: muted)),
-            ],
-          ),
-        );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: linea),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          // En la PC, a todo el ancho; en el celular se desliza de costado.
-          child: LayoutBuilder(
-            builder: (context, caja) => caja.maxWidth >= 860
-                ? SizedBox(width: caja.maxWidth, child: tabla(repartir: true))
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: tabla(repartir: false),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            dato(
-              'vendido',
-              'TOTAL VENDIDO',
-              pesos(t.total),
-              '${t.entradas == 1 ? '1 entrada' : '${t.entradas} entradas'} · '
-                  '${t.sueltas} sueltas y ${t.deLugar} de lugares'
-                  '${t.otras > 0 ? ' y ${t.otras} otras' : ''}',
-              color: oroDelSector,
-            ),
-            if (t.hayAnuladoDespues)
-              dato(
-                'anulado_despues',
-                'ANULADO DESPUÉS DEL CIERRE',
-                pesos(t.anuladoDespues),
-                'el cierre de esa caja no se corrige',
-              ),
-            dato(
-              'cajas',
-              'CAJAS',
-              d.abiertas == 1 ? '1 abierta' : '${d.abiertas} abiertas',
-              d.cerradas == 1 ? '1 cerrada' : '${d.cerradas} cerradas',
-            ),
-          ],
-        ),
-      ],
-    );
   }
 }

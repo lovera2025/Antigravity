@@ -991,6 +991,18 @@ anotó "6" por "106".
   corrige solo así). **El único camino: `EntregarParte.corregirNumeros`** (mira la nube de cada familia; si algo
   cambió mientras se miraba, no guarda; no deja dos con el mismo número; relee).
 
+**La 6.9.10: el cierre de caja de entradas por día, como el de cobros — EN CURSO, SIN PUBLICAR** (30-nov a la noche;
+versión `6.9.10+85` ya puesta; todo lo hecho, las decisiones del usuario y **lo que falta, en orden**, en "EMPEZAR POR
+ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). Lo principal:
+- **Ya no se cuenta a ciegas**: como cobros, el cartel con lo de la sesión, "tiene que haber" con lo contado opcional, y
+  se abre sola la hoja A4 entera y detallada (`CierreCajaEntradasPdf`, `pw.MultiPage`). La caja de otro día se cierra
+  sola (`cerrarCajasDeOtroDia`). El cierre del jefe, ENTRADAS, va por día.
+- **La única cuenta de los bloques** (bonificadas, precio entero, de afuera, sin cargo): `CierrePorBloques`
+  (`entradas/cuentas/cierre_por_bloques.dart`); en pantalla, `ResumenDelCierre`.
+- **Toda prueba o ventana que monte ENTRADAS del cierre reemplaza `fiestasDeEntradasDelDiaProvider` y
+  `cajaDeEntregasDeLaFiestaProvider`** (`reemplazosDelCierre` lo hace).
+- En la tele, el puntero contra el borde busca la lista más cercana (`dondeDesplazar`).
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo

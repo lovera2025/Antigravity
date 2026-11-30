@@ -2,7 +2,87 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR POR ACÁ (30-nov, tarde): LA 6.9.9 ESTÁ PUBLICADA; el cierre por día, en maqueta
+### EMPEZAR POR ACÁ (30-nov, noche, ~85 %): LA 6.9.10 EN CURSO — el cierre de entradas por día, como cobros
+
+**Se retoma en un chat nuevo** (lo pidió el usuario). Todo lo de abajo está en el commit "en curso" de esta rama, **SIN
+PUBLICAR**. Plan aprobado en `C:\Users\lover\.claude\plans\system-reminder-linked-sessio-ticklish-neumann-of-6ea88e30-e626-4046-a2c8-edc78ac2a89a.md`.
+Versión ya puesta: `6.9.10+85` (pubspec y `.iss`; "6.9.9.1" no: las PCs con la 6.9.9 comparan tres números y no
+avisarían). El usuario: "hagámoslo bien, que no haya fallas".
+
+**Decisiones del usuario (30-nov):**
+- **El cierre de entradas, como el de cobros, tal cual** (`caja_sesiones/widgets/cerrar_caja_dialog.dart`): cartel con lo
+  de la sesión ("Revisá los totales") → SÍ, CERRAR CAJA → "En el cajón tiene que haber $X", lo contado **opcional** y la
+  nota → CERRAR CAJA → **se abre sola la hoja A4**, desde la que se imprime. **Ya no se cuenta a ciegas** (se lo aclaré
+  dos veces: preguntó "¿por qué decís a ciegas?").
+- **La caja de ayer se cierra sola**, como cobros: sellada a las 23:59:59 (AR) de su último día con algo, sin contar,
+  nota `CajaEntradas.kNotaSeCerroSola`.
+- **El cierre del jefe, por día** (como COBROS, con el selector de día): todo lo vendido y entregado ese día, de todas las
+  fiestas.
+- **Lo sin cargo entra, separado de lo vendido**; lo de una caja = lo que entregó **la misma persona** mientras la caja
+  estuvo abierta (`CierrePorBloques.entregasDeLaCaja`).
+- **La hoja A4 entera, bien detallada** (primero dijo "al 50 %" y lo corrigió), **que se adapta a cuánto hay** (hojas
+  numeradas, nunca una lista infinita); IMPRIMIR deja elegir "Solo el resumen" o "Con el detalle" y un bloque.
+- **La tele:** con el puntero contra el borde (también fuera de un cartel, como "Cerrar caja" de cobros en modo jefe) tiene
+  que bajar. Y el cartel de la versión nueva.
+- **NUEVO, sin empezar: HISTORIAL de las familias** en ENTRADAS de la fiesta **y en VENDER (también para quien tiene
+  "Vende entradas")**: buscar una familia o un número de talonario ("¿de quién es el 230?") y ver todo lo que retiró y
+  compró (pulseras VIP y generales con números, bonificadas y precio entero con los números de cada talonario, cuándo,
+  quién, lo anulado). Solo consulta; la plata: el monto de cada venta sí, las sumas solo el jefe (como VENTAS).
+  **Mostrarle cómo se vería (maqueta o widget) antes de programarlo.**
+
+**Hecho y probado:**
+- `entradas/cuentas/cierre_por_bloques.dart`: `CierrePorBloques` (por caja `deLaCaja`, por día `delDia`, `diaAr`,
+  `ventanaDelDia`, `diasDeLaCaja`, `lineasDeLaVenta` que reparte la plata de una venta por bloque en centavos),
+  `BloqueDeEntradas` (bonificadas = renglón `lugar`; precio entero = `suelta` con familia; de afuera = `suelta` sin
+  familia; otras), `FiltroDelCierre`, `entregasDeLaCaja`. `test/cierre_por_bloques_test.dart` (9).
+- `entradas/cuentas/entradas_del_dia.dart` (`EntradasDelDia.armar`, `CajaDelDia`, `FiestaDelDia`) y
+  `cierre_caja/providers/entradas_del_dia_provider.dart` (`entradasDelDiaProvider`, `fiestasDeEntradasDelDiaProvider`:
+  **toda prueba o ventana que monte el cierre de ENTRADAS reemplaza `fiestasDeEntradasDelDiaProvider` y
+  `cajaDeEntregasDeLaFiestaProvider`**; `reemplazosDelCierre` ya lo hace).
+- `CajaEntradas.cerradaSola`/`seCerroSola`/`sinContar`; lo contado opcional en `cerrarCaja` (interfaz, `EntradasLocal`,
+  `EntradasEnMemoria`, `tool/venta_entradas_prueba.dart`); `cerrarCajasDeOtroDia()` (las de **este** equipo), llamado en
+  VENDER (`_cargar`) y en el inicio de Entradas. Pruebas sobre SQLite en `test/entradas_repositorio_test.dart`.
+- La pantalla `entradas/widgets/cerrar_caja_entradas_screen.dart` reescrita (pasos `_Paso.resumen` / `_Paso.arqueo`,
+  `_cerrarDeVerdad` con `_frenaSinPermiso`, la hoja se abre sola), `widgets/resumen_del_cierre.dart` (los bloques en
+  pantalla) y `widgets/elegir_papel_del_cierre.dart`. `test/cerrar_caja_entradas_test.dart` reescrita (21, pasan).
+- La hoja `entradas/pdf/cierre_caja_entradas_pdf.dart` reescrita: A4 con `pw.MultiPage` (resumen, efectivo paso a paso,
+  detalle por bloque, lo sin cargo, anuladas, firmas, "Hoja N de M"). `DatosDelCierreDeEntradas` ahora lleva `bloques`
+  (`CierrePorBloques`), `conDetalle` y `filtro`; `cuentas` es un getter.
+- `cierre_caja/widgets/sector_entradas.dart` reescrito por día (recibe `diaDelCierre: state.dia`; el selector de día de
+  COBROS se muestra también en ENTRADAS, `cierre_caja_screen.dart`), con la caja de entregas (`EntregasDelCierre`) de
+  cada fiesta que tuvo algo ese día. `test/cierre_por_sector_test.dart` puesta al día (15, pasan).
+- VENTAS (`ventas_de_entradas_screen.dart`): chips por tipo (`ventas_tipo_<filtro>`), lo sin cargo con CORREGIR NÚMEROS y
+  ANULAR (jefe, `EntregarParte.anularParte`), CORREGIR una venta (`_corregir`: anula y abre VENDER en esa familia),
+  `_anular` ahora devuelve `bool` (`test/solo_modo_jefe_test.dart` acepta `return false;`). **Sin pruebas propias todavía.**
+- La tele: `puntero_de_la_tele.dart` (`dondeDesplazar`, `_hayListaEn`: contra el borde busca hacia adentro la lista más
+  cercana) y `app_update_whats_new_dialog.dart` (`scrollable: true`). 2 pruebas nuevas en `test/puntero_de_la_tele_test.dart`.
+- `test/helpers/cierre_en_memoria.dart`: `CierreDePrueba.delDia(dia)`; la ventana de prueba usa el 20-nov, y la caja de
+  Maxi de `_armarLaNoche` pasó al 20-nov (era la hora real) para que esté el mismo día que las de Carla.
+
+**Lo que falta, en orden:**
+1. **5 pruebas de `test/venta_entradas_prueba_test.dart` fallan** (abre sin excepción; Carla vende a PÉREZ y el jefe lo
+   ve; Carla cierra y el jefe la ve; IMPRIMIR de la caja de entregas; la rendición (c)): en la ventana, ENTRADAS del cierre
+   del jefe muestra el título "Entradas del 20/11/2026" y **nada debajo** (ni error ni "sin nada": sigue cargando o vacío).
+   Estaba por imprimir el estado de `entradasDelDiaProvider` dentro de la ventana (`lados.jefe`). Mirar si
+   `cajaDeEntregasDeLaFiestaProvider` (no reemplazado en la ventana: usa los repositorios en memoria) o
+   `fiestasDeEntradasDelDiaProvider` no terminan, o si las cajas no caen ese día. Ojo: el selector de COBROS mostró "19 de
+   noviembre" para `DateTime.utc(2026, 11, 20)` (formatea pasando a AR): revisar qué forma tiene `state.dia` de verdad
+   (`cierre_caja_provider.dart`, `hoyAr`) y que `SectorEntradasDelCierre` lo lea igual.
+2. Pruebas de VENTAS por tipo, CORREGIR, ANULAR una entrega; de `EntradasDelDia.armar`; de la caja que se cerró sola en
+   VENDER (al otro día pide abrir la de hoy).
+3. `tool/venta_entradas_muestra_test.dart` (muestras de cerrar) puesta al día pero **sin correr**.
+4. **El HISTORIAL de las familias** (arriba): maqueta primero.
+5. Roturas a propósito (`tool/roturas_cierre_por_dia.txt`, nuevo; también la del puntero: `final p = dondeDesplazar(...)`
+   → `final p = borde;` tiene que hacer fallar las 2 pruebas nuevas), la suite entera, **una revisión independiente**,
+   capturas y la hoja A4 en imagen (`tool/pdf_a_png.ps1`) para mandarle.
+6. CLAUDE.md (bloque de la 6.9.10: el cierre como cobros, ya no a ciegas; la regla de los reemplazos; `ResumenDelCierre`;
+   el historial) y publicar con él: foto de la mora "antes de 6.9.10" con su OK, `build_installer.ps1` en segundo plano
+   (de cero), tag, release con los dos APK, la web.
+7. Pendientes de antes: que instale la 6.9.9 (para la Técnica: cargar las 5 generales de la familia de las 11:36 (el nombre, en `build/generales_tecnica_30nov.md`) y NÚMEROS DE LAS
+   GENERALES desde el 101, subiéndola después de la de las 11:34), la foto "después de 6.9.9" (contra `cb259013…`), la
+   sección 3 del SQL de `lugares_vistos` con todos en la versión.
+
+### ANTES (30-nov, tarde): LA 6.9.9 ESTÁ PUBLICADA; el cierre por día, en maqueta
 
 **Cómo se publicó (30-nov, ~14:30, "Sí, publicá"):**
 - Foto de la mora "antes de 6.9.9" (`cb259013…`, 656) con su OK: contra "antes de 6.9.8", **0 sospechosos** (9 fichas

@@ -363,6 +363,11 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         ventas: ventas,
         anulaciones: anulaciones,
       );
+      // La caja de otro día se cierra sola, como en cobros (6.9.10): hoy se
+      // abre la de hoy. Si no se puede, se sigue como siempre.
+      try {
+        await entradas.cerrarCajasDeOtroDia();
+      } catch (_) {}
       final caja = await entradas.cajaAbierta(
         eventoId: id,
         operadorId: _quienVende.id,

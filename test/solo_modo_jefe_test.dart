@@ -618,7 +618,9 @@ void main() {
         conVentana.add(donde.group(1)!);
         expect(
           antes.substring(ventanas.last.end),
-          contains('if (_frenaSinModoJefe()) return;'),
+          // `return;` o `return false;` (6.9.10: ANULAR dice si anuló, para
+          // CORREGIR).
+          matches(RegExp(r'if \(_frenaSinModoJefe\(\)\) return( false)?;')),
           reason: '${donde.group(1)} ($ruta) guarda después de una ventana sin volver a '
               'preguntar por el modo jefe',
         );

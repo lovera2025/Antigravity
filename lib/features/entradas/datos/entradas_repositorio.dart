@@ -61,15 +61,23 @@ abstract interface class EntradasDeLaCaja implements EntradasDeLaFiesta {
     double cambioInicial = 0,
   });
 
-  /// La cierra con lo contado. Una caja cerrada no se vuelve a cerrar: devuelve
-  /// la que ya estaba.
+  /// La cierra, con lo contado si se contó (es opcional, como el arqueo de
+  /// cobros; va con su diferencia). Una caja cerrada no se vuelve a cerrar:
+  /// devuelve la que ya estaba.
   Future<CajaEntradas> cerrarCaja(
     CajaEntradas caja, {
-    required double efectivoContado,
-    required double diferencia,
+    double? efectivoContado,
+    double? diferencia,
     String? nota,
     required String quien,
   });
+
+  /// **Cierra solas las cajas de este equipo que quedaron abiertas de un día
+  /// anterior** (6.9.10, como cobros): sin contar, selladas a las 23:59:59 (de
+  /// Argentina) del último día en que tuvieron algo (abrirse o vender). Una caja
+  /// vive en un solo equipo: las de otro equipo las cierra el suyo. Devuelve las
+  /// que cerró.
+  Future<List<CajaEntradas>> cerrarCajasDeOtroDia();
 
   /// Le agrega o cambia la nota a una caja ya cerrada. Es lo único que cambia
   /// después de cerrar.

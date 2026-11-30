@@ -192,6 +192,77 @@ void main() {
       expect(control.offset, greaterThan(0));
     });
 
+    Future<void> mantenerAbajo(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowDown);
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'contra el borde de abajo, con una barra fija debajo de la lista, igual desplaza '
+        'la lista (6.9.10)', (tester) async {
+      final control = ScrollController();
+      await montar(
+        tester,
+        esTele: true,
+        home: Scaffold(
+          body: ListView.builder(
+            controller: control,
+            itemCount: 200,
+            itemBuilder: (_, i) => SizedBox(height: 40, child: Text('renglón $i')),
+          ),
+          bottomNavigationBar: const SizedBox(height: 90, child: Text('BARRA FIJA')),
+        ),
+      );
+      await mantenerAbajo(tester);
+      expect(control.offset, greaterThan(0));
+    });
+
+    testWidgets(
+        'en un cartel como el de Cerrar caja, contra el borde de abajo (fuera del cartel) '
+        'desplaza lo de adentro (6.9.10)', (tester) async {
+      final control = ScrollController();
+      await montar(
+        tester,
+        esTele: true,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => AlertDialog(
+                    title: const Text('¿Cerrar la caja?'),
+                    content: SizedBox(
+                      width: 400,
+                      height: 300,
+                      child: SingleChildScrollView(
+                        controller: control,
+                        child: Column(children: [
+                          for (var i = 0; i < 60; i++)
+                            SizedBox(height: 30, child: Text('total $i')),
+                        ]),
+                      ),
+                    ),
+                    actions: const [Text('SÍ, CERRAR CAJA')],
+                  ),
+                ),
+                child: const Text('ABRIR'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('ABRIR'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Cerrar la caja?'), findsOneWidget);
+      await mantenerAbajo(tester);
+      expect(control.offset, greaterThan(0));
+    });
+
     testWidgets('en la PC o una tablet (no es tele) no hay puntero y las teclas hacen lo de siempre',
         (tester) async {
       final apretados = <String>[];

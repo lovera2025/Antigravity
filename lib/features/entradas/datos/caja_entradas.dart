@@ -50,6 +50,16 @@ class CajaEntradas {
 
   bool get abierta => cerradaAt == null;
 
+  /// La nota de una caja que **se cerró sola al cambiar el día** (6.9.10, como
+  /// cobros): sin contar, sellada a las 23:59:59 de su último día.
+  static const kNotaSeCerroSola = 'Se cerró sola al cambiar el día';
+
+  /// Cerrada sin contar el efectivo (sola, o porque no se escribió lo contado).
+  bool get sinContar => !abierta && efectivoContado == null;
+
+  /// Se cerró sola al cambiar el día.
+  bool get seCerroSola => sinContar && notaCierre == kNotaSeCerroSola;
+
   /// Una caja recién abierta. El cambio puede ser 0, no negativo.
   factory CajaEntradas.abrir({
     required String eventoId,
@@ -107,16 +117,21 @@ class CajaEntradas {
   /// lo que tendría que haber. **No se corrige nada**: lo contado queda como se
   /// contó.
   CajaEntradas cerrada({
-    required double efectivoContado,
-    required double diferencia,
+    double? efectivoContado,
+    double? diferencia,
     String? nota,
     required DateTime ahora,
   }) {
-    if (efectivoContado.isNaN || efectivoContado < 0) {
+    // Lo contado es opcional (6.9.10, como el arqueo de cobros); si está, va
+    // con su diferencia.
+    if (efectivoContado != null && (efectivoContado.isNaN || efectivoContado < 0)) {
       throw ArgumentError.value(
           efectivoContado, 'efectivoContado', 'no puede ser negativo');
     }
-    if (diferencia.isNaN) {
+    if ((efectivoContado == null) != (diferencia == null)) {
+      throw ArgumentError('lo contado y la diferencia van juntos');
+    }
+    if (diferencia != null && diferencia.isNaN) {
       throw ArgumentError.value(
           diferencia, 'diferencia', 'tiene que ser un número');
     }
@@ -128,6 +143,14 @@ class CajaEntradas {
       cambiaNota: true,
     );
   }
+
+  /// La misma caja **cerrada sola** a las [sello] (las 23:59:59 de su último
+  /// día), sin contar: como la sesión de cobros que quedó abierta de ayer.
+  CajaEntradas cerradaSola({required DateTime sello}) => _con(
+        cerradaAt: isoDe(sello),
+        notaCierre: kNotaSeCerroSola,
+        cambiaNota: true,
+      );
 
   /// La misma caja con otra nota de cierre: lo único que se puede agregar
   /// después de cerrar.

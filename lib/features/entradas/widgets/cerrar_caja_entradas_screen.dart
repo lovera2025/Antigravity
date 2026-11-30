@@ -9,29 +9,39 @@ import '../../barra/cuentas/pesos.dart';
 import '../../barra/widgets/pesos_enteros_formatter.dart';
 import '../../barra/widgets/ventas_de_la_caja_screen.dart' show pedirMotivo;
 import '../../caja_sesiones/providers/app_role_provider.dart';
+import '../../cierre_caja/providers/caja_de_entregas_provider.dart';
 import '../../common/utils/quien_opera.dart';
+import '../../eventos/services/caja_de_entregas.dart' show EntregaDeLaCaja;
 import '../cuentas/cierre_de_entradas.dart';
+import '../cuentas/cierre_por_bloques.dart';
 import '../datos/entradas_repositorio.dart';
 import '../pdf/cierre_caja_entradas_pdf.dart';
 import '../pdf/papeles_de_entradas.dart';
 import '../providers/entradas_providers.dart';
 import '../services/nombre_de_la_fiesta.dart';
 import 'abrir_caja_entradas_dialog.dart' show kSinPermisoParaVender;
+import 'elegir_papel_del_cierre.dart';
+import 'resumen_del_cierre.dart';
 
-/// Cerrar la caja de entradas (sección 9.1 del spec del 13-nov), desde CERRAR
+/// Los pasos de cerrar la caja de entradas.
+enum _Paso { resumen, arqueo }
+
+/// **Cerrar la caja de entradas, como la caja de cobros** (6.9.10, pedido del
+/// usuario el 30-nov-2026: "como el cierre de cobros, tal cual"), desde CERRAR
 /// CAJA en VENDER:
 ///
-/// 1. **Contar, a ciegas.** Se escribe el efectivo de la caja, con el cambio.
-///    La pantalla no muestra ninguna plata de la caja antes: ni lo vendido ni
-///    lo que tenía que haber (`test/cerrar_caja_entradas_test.dart` lo vigila).
-///    Se confirma viendo el número grande.
-/// 2. **El cierre.** Recién cerrada se ve cuánto tenía que haber, lo contado y
-///    la diferencia ("Justo", "Sobran $ 500", "Faltan $ 1.500"), y las cuentas
-///    de la caja. Su papel (media A4) **no sale solo** (22-nov-2026): IMPRIMIR
-///    EL CIERRE, o después Cierre de caja → ENTRADAS → PAPEL DEL CIERRE.
+/// 1. **El cartel de lo de la sesión**: lo sin cargo y lo vendido en bloques
+///    (bonificadas, precio entero, de afuera) con su plata, "Revisá los totales
+///    antes de confirmar", y SÍ, CERRAR CAJA.
+/// 2. **"En el cajón tiene que haber $X"**, lo contado (opcional, como el
+///    arqueo de cobros) y la nota, y CERRAR CAJA.
+/// 3. **Se abre sola la hoja A4 del cierre**, con todo el detalle, para
+///    imprimirla desde el PDF. Después, IMPRIMIR EL CIERRE la vuelve a abrir
+///    (con el resumen solo, o un bloque).
 ///
-/// **Una caja cerrada no se vuelve a cerrar ni se corrige:** solo se le puede
-/// agregar la nota. Sin el OK de una encargada: eso es de la barra.
+/// Ya no se cuenta a ciegas: quien cierra ve lo vendido y lo que tiene que
+/// haber antes de escribir lo contado. **Una caja cerrada no se vuelve a cerrar
+/// ni se corrige:** solo se le puede agregar la nota.
 ///
 /// Devuelve true si la caja quedó cerrada: VENDER se va y vuelve atrás.
 class CerrarCajaEntradasScreen extends ConsumerStatefulWidget {
@@ -54,18 +64,20 @@ class _CerrarCajaEntradasScreenState
   final _contado = TextEditingController();
   final _nota = TextEditingController();
 
-  /// La caja ya cerrada, como quedó guardada. Null: todavía se está contando.
+  _Paso _paso = _Paso.resumen;
+
+  /// La caja ya cerrada, como quedó guardada. Null: todavía no se cerró.
   CajaEntradas? _cerrada;
   List<VentaEntradas> _ventas = const [];
   List<AnulacionEntradas> _anulaciones = const [];
+  bool _leido = false;
   bool _ocupado = false;
   ({String texto, bool error})? _aviso;
 
   @override
   void initState() {
     super.initState();
-    // Una caja que ya llegó cerrada va directo al cierre.
-    if (!widget.caja.abierta) unawaited(_mostrarCerrada(widget.caja));
+    unawaited(_leer(widget.caja));
   }
 
   @override
@@ -79,8 +91,26 @@ class _CerrarCajaEntradasScreenState
 
   int? get _contadoEscrito => PesosEnterosFormatter.leer(_contado.text);
 
-  CierreDeEntradas get _cuentas =>
-      CierreDeEntradas.de(_cerrada ?? widget.caja, _ventas, _anulaciones);
+  CajaEntradas get _caja => _cerrada ?? widget.caja;
+
+  /// La cuenta de la caja en bloques: lo de la sesión entera, con lo sin cargo
+  /// de quien la abrió mientras estuvo abierta.
+  CierrePorBloques get _bloques => CierrePorBloques.deLaCaja(
+        _caja,
+        _ventas,
+        _anulaciones,
+        entregas: CierrePorBloques.entregasDeLaCaja(
+          _caja,
+          _entregas,
+          hasta: DateTime.now().toUtc(),
+        ),
+      );
+
+  /// Lo sin cargo de la fiesta (las entregas, por quién), de la caja de
+  /// entregas que se mira en `build`. Mientras no llega, sin nada: la plata no
+  /// depende de lo sin cargo.
+  List<EntregaDeLaCaja> get _entregas =>
+      ref.read(cajaDeEntregasDeLaFiestaProvider(widget.evento.id)).value?.todas ?? const [];
 
   void _decir(String texto, {bool error = false}) {
     if (mounted) setState(() => _aviso = (texto: texto, error: error));
@@ -99,13 +129,18 @@ class _CerrarCajaEntradasScreenState
     _anulaciones = await entradas.anulacionesDeLaCaja(caja.id);
   }
 
-  Future<void> _mostrarCerrada(CajaEntradas caja) async {
+  Future<void> _leer(CajaEntradas caja) async {
     try {
       await _leerVentas(caja);
     } catch (_) {
-      // Sin las ventas se ve lo contado y la diferencia, que están en la caja.
+      // Sin las ventas se ve lo que está en la caja.
     }
-    if (mounted) setState(() => _cerrada = caja);
+    if (!mounted) return;
+    setState(() {
+      _leido = true;
+      // Una caja que ya llegó cerrada va directo al cierre.
+      if (!caja.abierta) _cerrada = caja;
+    });
   }
 
   // ── La llave ─────────────────────────────────────────────────────────────
@@ -122,59 +157,20 @@ class _CerrarCajaEntradasScreenState
     return true;
   }
 
-  // ── 1. Contar y cerrar ───────────────────────────────────────────────────
+  // ── Cerrar ───────────────────────────────────────────────────────────────
 
-  Future<void> _cerrar() async {
-    final contado = _contadoEscrito;
-    if (contado == null || _ocupado) return;
-    final seguro = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('¿Contaste todo el efectivo, con el cambio?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Contaste'),
-            Text(
-              pesos(contado.toDouble()),
-              key: const Key('cierre_contado_grande'),
-              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'La caja se cierra con ese número. Después no se cambia: si algo no '
-              'cierra, lo explicás en la nota.',
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('VOLVER A CONTAR'),
-          ),
-          FilledButton(
-            key: const Key('cierre_confirmar'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('SÍ, CERRAR'),
-          ),
-        ],
-      ),
-    );
-    if (seguro != true || !mounted) return;
-    await _cerrarDeVerdad(contado.toDouble(), nota: _nota.text);
-  }
-
-  /// Cierra la caja en la base de este equipo, con lo contado. La diferencia
-  /// se anota en ese momento: después no se vuelve a calcular.
-  Future<void> _cerrarDeVerdad(double contado, {String? nota}) async {
+  /// Cierra la caja en la base de este equipo, con lo contado si se escribió.
+  /// La diferencia se anota en ese momento: después no se vuelve a calcular.
+  /// Cerrada, **se abre sola la hoja A4 del cierre**.
+  Future<void> _cerrarDeVerdad(double? contado, {String? nota}) async {
     if (_frenaSinPermiso()) return;
     setState(() => _ocupado = true);
     final CajaEntradas cerrada;
     try {
       await _leerVentas(widget.caja);
-      final diferencia = CierreDeEntradas.de(widget.caja, _ventas, _anulaciones)
-          .diferenciaCon(contado);
+      final diferencia = contado == null
+          ? null
+          : CierreDeEntradas.de(widget.caja, _ventas, _anulaciones).diferenciaCon(contado);
       final laNota = (nota ?? '').trim();
       cerrada = await ref.read(entradasDeLaCajaProvider).cerrarCaja(
             widget.caja,
@@ -190,37 +186,53 @@ class _CerrarCajaEntradasScreenState
     }
     avisarQueCambioLaVenta(ref, widget.evento.id);
     if (!mounted) return;
-    // El papel no sale solo (pedido del usuario, 22-nov-2026): queda IMPRIMIR
-    // EL CIERRE, y después, en Cierre de caja → ENTRADAS, PAPEL DEL CIERRE.
     setState(() {
       _cerrada = cerrada;
       _ocupado = false;
     });
     _decir('Caja cerrada.');
+    // Como la hoja de cierre de cobros: se abre sola, para imprimirla.
+    await _abrirLaHoja(conDetalle: true, filtro: FiltroDelCierre.todo);
   }
 
-  // ── 2. El cierre ─────────────────────────────────────────────────────────
-
-  Future<void> _imprimir() async {
+  Future<void> _abrirLaHoja({
+    required bool conDetalle,
+    required FiltroDelCierre filtro,
+  }) async {
     final caja = _cerrada;
-    if (caja == null || _ocupado) return;
+    if (caja == null || !mounted) return;
     setState(() => _ocupado = true);
     try {
       await ref.read(abrirCierreDeEntradasProvider)(
         DatosDelCierreDeEntradas(
           caja: caja,
-          cuentas: _cuentas,
+          bloques: _bloques,
           fiesta: _fiesta,
           fechaFiesta: widget.evento.fechaEvento,
+          conDetalle: conDetalle,
+          filtro: filtro,
         ),
         context: context,
       );
     } catch (_) {
-      // La caja ya quedó cerrada: lo único que falló es el papel.
-      _decir('No se pudo abrir el papel del cierre. Probá de nuevo.', error: true);
+      // La caja ya quedó cerrada: lo único que falló es la hoja.
+      _decir(
+        'La caja quedó cerrada, pero no se pudo abrir la hoja del cierre. Tocá '
+        'IMPRIMIR EL CIERRE.',
+        error: true,
+      );
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
+  }
+
+  /// IMPRIMIR EL CIERRE: elegir qué va (el resumen o con el detalle, y un
+  /// bloque) y se abre la hoja.
+  Future<void> _imprimir() async {
+    if (_cerrada == null || _ocupado) return;
+    final eleccion = await elegirPapelDelCierre(context);
+    if (eleccion == null || !mounted) return;
+    await _abrirLaHoja(conDetalle: eleccion.conDetalle, filtro: eleccion.filtro);
   }
 
   Future<void> _anotar() async {
@@ -229,7 +241,7 @@ class _CerrarCajaEntradasScreenState
     final nota = await pedirMotivo(
       context,
       titulo: 'Una nota para el cierre',
-      explicacion: 'Sale en el papel y la ve el jefe. Lo contado no cambia.',
+      explicacion: 'Sale en la hoja y la ve el jefe. Lo contado no cambia.',
       ayuda: 'Por ejemplo: faltó un billete de 500',
       boton: 'GUARDAR',
       claveBoton: 'nota_guardar',
@@ -243,15 +255,13 @@ class _CerrarCajaEntradasScreenState
           );
       avisarQueCambioLaVenta(ref, widget.evento.id);
       if (mounted) setState(() => _cerrada = anotada);
-      _decir('Nota guardada. Tocá IMPRIMIR EL CIERRE si la querés en papel.');
+      _decir('Nota guardada. Tocá IMPRIMIR EL CIERRE si la querés en la hoja.');
     } catch (_) {
       _decir('No se pudo guardar la nota. Probá de nuevo.', error: true);
     }
   }
 
-  /// LISTO: se va el cierre, y VENDER también. No pregunta por el papel
-  /// (22-nov-2026): si hace falta, se saca después en Cierre de caja →
-  /// ENTRADAS → PAPEL DEL CIERRE.
+  /// LISTO: se va el cierre, y VENDER también.
   Future<void> _listo() async {
     if (_ocupado) return;
     Navigator.of(context).pop(true);
@@ -262,10 +272,11 @@ class _CerrarCajaEntradasScreenState
   @override
   Widget build(BuildContext context) {
     final cerrada = _cerrada;
+    // Se mira para que lo sin cargo aparezca apenas se lee.
+    ref.watch(cajaDeEntregasDeLaFiestaProvider(widget.evento.id));
     return PopScope(
       // Cerrada la caja, volver es lo mismo que LISTO: VENDER también se va.
-      // Mientras se cierra o sale el papel no se sale (revisión del 15-nov): la
-      // caja se cerraría igual sin que se vea el resultado ni salga el papel.
+      // Mientras se cierra o sale la hoja no se sale.
       canPop: cerrada == null && !_ocupado,
       onPopInvokedWithResult: (hecho, _) {
         if (!hecho && cerrada != null && !_ocupado) _listo();
@@ -276,7 +287,9 @@ class _CerrarCajaEntradasScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                cerrada == null ? 'Cerrar la caja de entradas' : 'Caja de entradas cerrada',
+                cerrada != null
+                    ? 'Caja de entradas cerrada'
+                    : (_paso == _Paso.resumen ? '¿Cerrar la caja?' : 'Cerrar la caja de entradas'),
                 overflow: TextOverflow.ellipsis,
               ),
               Text(
@@ -295,234 +308,280 @@ class _CerrarCajaEntradasScreenState
               ),
           ],
         ),
-        body: cerrada != null ? _elCierre(cerrada) : _contar(),
+        body: !_leido
+            ? const Center(child: CircularProgressIndicator())
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: ListView(
+                    key: const Key('cierre_lista'),
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      if (cerrada != null)
+                        ..._elCierre(cerrada)
+                      else if (_paso == _Paso.resumen)
+                        ..._elResumen()
+                      else
+                        ..._elArqueo(),
+                      if (_aviso != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text(
+                            _aviso!.texto,
+                            key: const Key('cierre_aviso'),
+                            style: TextStyle(
+                              color: _aviso!.error
+                                  ? Theme.of(context).colorScheme.error
+                                  : Colors.green.shade700,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
 
-  /// Contar, **a ciegas**: acá no va ninguna plata de la caja
-  /// (`test/cerrar_caja_entradas_test.dart` lee esta función).
-  Widget _contar() {
-    final tema = Theme.of(context);
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+  Widget _fila(String a, String b, {Color? colorB, Key? key, bool grande = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Expanded(child: Text(a, style: grande ? const TextStyle(fontSize: 16) : null)),
+            const SizedBox(width: 12),
             Text(
-              'Contá el efectivo que tenés en la caja, con el cambio, y escribilo.',
-              style: tema.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Todavía no se muestra cuánto tenía que haber: lo vas a ver al cerrar.',
-              style: tema.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              key: const Key('cierre_contado'),
-              controller: _contado,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: const [PesosEnterosFormatter()],
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              decoration: const InputDecoration(
-                labelText: 'Efectivo contado',
-                prefixText: r'$ ',
+              b,
+              key: key,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: colorB,
+                fontSize: grande ? 22 : null,
               ),
-              onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              key: const Key('cierre_nota'),
-              controller: _nota,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Nota (si hace falta)'),
-            ),
-            const SizedBox(height: 24),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                TextButton(
-                  key: const Key('cierre_volver'),
-                  onPressed: _ocupado ? null : () => Navigator.of(context).pop(false),
-                  child: const Text('VOLVER A VENDER'),
-                ),
-                FilledButton.icon(
-                  key: const Key('cierre_cerrar'),
-                  onPressed: _contadoEscrito == null || _ocupado ? null : _cerrar,
-                  icon: const Icon(Icons.lock_outline),
-                  label: const Text('CERRAR LA CAJA'),
-                ),
-              ],
-            ),
-            if (_aviso != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _aviso!.texto,
-                  key: const Key('cierre_aviso'),
-                  style: TextStyle(color: _aviso!.error ? tema.colorScheme.error : null),
-                ),
-              ),
           ],
         ),
+      );
+
+  /// Los totales de la sesión: efectivo, transferencia y lo vendido.
+  List<Widget> _totales(CierrePorBloques b) => [
+        _fila('Efectivo', pesos(b.efectivo), colorB: const Color(0xFF00896E), key: const Key('cierre_efectivo')),
+        _fila('Transferencia', pesos(b.transferencia), colorB: const Color(0xFF5A52D5)),
+        _fila('Vendido en esta sesión', pesos(b.vendido), key: const Key('cierre_vendido')),
+      ];
+
+  /// Paso 1: el cartel con lo de la sesión.
+  List<Widget> _elResumen() {
+    final b = _bloques;
+    final abrio = DateTime.tryParse(_caja.abiertaAt);
+    return [
+      Text(
+        'Revisá los totales antes de confirmar.',
+        style: Theme.of(context).textTheme.titleMedium,
       ),
-    );
+      if (abrio != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 12),
+          child: Text(
+            'Lo de esta caja desde que se abrió.',
+            style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor),
+          ),
+        ),
+      ResumenDelCierre(key: const Key('cierre_resumen'), cierre: b),
+      const SizedBox(height: 6),
+      ..._totales(b),
+      const SizedBox(height: 18),
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          TextButton(
+            key: const Key('cierre_volver'),
+            onPressed: _ocupado ? null : () => Navigator.of(context).pop(false),
+            child: const Text('VOLVER A VENDER'),
+          ),
+          FilledButton.icon(
+            key: const Key('cierre_si_cerrar'),
+            onPressed: _ocupado ? null : () => setState(() => _paso = _Paso.arqueo),
+            icon: const Icon(Icons.lock_outline),
+            label: const Text('SÍ, CERRAR CAJA'),
+          ),
+        ],
+      ),
+    ];
   }
 
-  Widget _elCierre(CajaEntradas caja) {
+  /// Paso 2: lo que tiene que haber, lo contado (opcional) y la nota.
+  List<Widget> _elArqueo() {
+    final b = _bloques;
     final tema = Theme.of(context);
-    final c = _cuentas;
-    final diferencia = caja.diferencia ?? 0;
-    final centavosDif = centavos(diferencia);
-    final color = centavosDif == 0
-        ? Colors.green.shade700
-        : centavosDif < 0
-            ? tema.colorScheme.error
-            : Colors.orange.shade800;
-    final gris = Colors.grey.shade700;
-    Widget fila(String a, String b, {Color? colorB, Key? key}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(
+    return [
+      _fila(
+        'En el cajón tiene que haber',
+        pesos(b.tieneQueHaber),
+        key: const Key('cierre_tiene_que_haber'),
+        grande: true,
+      ),
+      Text(
+        'El cambio con que abrió (${pesos(b.cambio)}) más el efectivo de lo vendido '
+        '(${pesos(b.efectivo)}).',
+        style: TextStyle(fontSize: 12.5, color: tema.hintColor),
+      ),
+      const SizedBox(height: 4),
+      _fila('Vendido en esta sesión', pesos(b.vendido)),
+      const SizedBox(height: 16),
+      TextField(
+        key: const Key('cierre_contado'),
+        controller: _contado,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: const [PesosEnterosFormatter()],
+        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        decoration: const InputDecoration(
+          labelText: 'Lo que contaste (opcional)',
+          prefixText: r'$ ',
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      if (_contadoEscrito != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            diferenciaEnPalabras(
+              deCentavos(centavos(_contadoEscrito!.toDouble()) - centavos(b.tieneQueHaber)),
+            ),
+            key: const Key('cierre_diferencia_previa'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const Key('cierre_nota'),
+        controller: _nota,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(labelText: 'Nota de cierre (si hace falta)'),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        'Al cerrar se abre la hoja de cierre en PDF. Imprimila desde ahí.',
+        style: TextStyle(fontSize: 12.5, color: tema.hintColor),
+      ),
+      const SizedBox(height: 18),
+      Wrap(
+        alignment: WrapAlignment.end,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          TextButton(
+            key: const Key('cierre_atras'),
+            onPressed: _ocupado ? null : () => setState(() => _paso = _Paso.resumen),
+            child: const Text('VOLVER'),
+          ),
+          FilledButton.icon(
+            key: const Key('cierre_confirmar'),
+            onPressed: _ocupado
+                ? null
+                : () => _cerrarDeVerdad(_contadoEscrito?.toDouble(), nota: _nota.text),
+            icon: const Icon(Icons.lock),
+            label: const Text('CERRAR CAJA'),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  /// Cerrada: lo contado y la diferencia, lo de la sesión, y la hoja.
+  List<Widget> _elCierre(CajaEntradas caja) {
+    final tema = Theme.of(context);
+    final b = _bloques;
+    final c = b.cuentas;
+    final diferencia = caja.diferencia;
+    final centavosDif = diferencia == null ? null : centavos(diferencia);
+    final color = centavosDif == null
+        ? Colors.grey.shade700
+        : centavosDif == 0
+            ? Colors.green.shade700
+            : centavosDif < 0
+                ? tema.colorScheme.error
+                : Colors.orange.shade800;
+    return [
+      Card(
+        key: const Key('cierre_resultado'),
+        color: color.withValues(alpha: 0.10),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text(a)),
-              const SizedBox(width: 12),
+              _fila(
+                'Contaste',
+                caja.efectivoContado == null ? 'Sin contar' : pesos(caja.efectivoContado!),
+                key: const Key('cierre_contaste'),
+              ),
+              _fila(
+                'Tenía que haber',
+                // Lo que se anotó al cerrar: si después se anula algo, el
+                // cierre no cambia (va en "Anulado después del cierre").
+                pesos(CierreDeEntradas.esperadoAlCerrar(caja) ?? b.tieneQueHaber),
+                key: const Key('cierre_esperado'),
+              ),
+              const SizedBox(height: 6),
               Text(
-                b,
-                key: key,
-                style: TextStyle(fontWeight: FontWeight.w700, color: colorB),
+                diferencia == null
+                    ? (caja.seCerroSola ? 'Se cerró sola al cambiar el día' : 'Sin contar')
+                    : diferenciaEnPalabras(diferencia),
+                key: const Key('cierre_diferencia'),
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: color),
               ),
             ],
           ),
-        );
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Card(
-              key: const Key('cierre_resultado'),
-              color: color.withValues(alpha: 0.10),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    fila(
-                      'Contaste',
-                      caja.efectivoContado == null ? '—' : pesos(caja.efectivoContado!),
-                      key: const Key('cierre_contaste'),
-                    ),
-                    fila(
-                      'Tenía que haber',
-                      // Lo que se anotó al cerrar: si después se anula algo, el
-                      // cierre no cambia (va en "Anulado después del cierre").
-                      pesos(CierreDeEntradas.esperadoAlCerrar(caja) ?? c.efectivoEsperado),
-                      key: const Key('cierre_esperado'),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      diferenciaEnPalabras(diferencia),
-                      key: const Key('cierre_diferencia'),
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: color,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            fila('Cambio inicial', pesos(c.cambioInicial)),
-            fila('Efectivo', pesos(c.efectivo), colorB: const Color(0xFF00896E)),
-            fila('Transferencia (con los recargos)', pesos(c.transferencia),
-                colorB: const Color(0xFF5A52D5)),
-            fila('Ventas mixtas', '${c.mixtos}'),
-            fila(
-              'Entradas vendidas',
-              '${c.entradas} (${c.sueltas} sueltas y ${c.deLugar} de lugares'
-                  '${c.otras > 0 ? ', ${c.otras} otras' : ''})',
-              key: const Key('cierre_vendidas'),
-            ),
-            fila('Descuentos a mano', pesos(c.descuentos)),
-            fila('Anuladas (no cuentan)', '${c.anuladas}'),
-            if (c.hayAnuladoDespues)
-              fila(
-                'Anulado después del cierre',
-                pesos(c.anuladoDespues),
-                colorB: tema.colorScheme.error,
-              ),
-            if ((caja.notaCierre ?? '').trim().isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Nota: ${caja.notaCierre!.trim()}',
-                key: const Key('cierre_nota_guardada'),
-                style: const TextStyle(fontStyle: FontStyle.italic),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Text(
-              'Una caja cerrada no se vuelve a cerrar ni se corrige: solo se le puede '
-              'agregar la nota.',
-              style: TextStyle(fontSize: 12.5, color: gris),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  key: const Key('cierre_imprimir'),
-                  onPressed: _ocupado ? null : _imprimir,
-                  icon: const Icon(Icons.print),
-                  label: const Text('IMPRIMIR EL CIERRE'),
-                ),
-                OutlinedButton.icon(
-                  key: const Key('cierre_anotar'),
-                  onPressed: _ocupado ? null : _anotar,
-                  icon: const Icon(Icons.edit_note),
-                  label: Text(
-                    (caja.notaCierre ?? '').trim().isEmpty
-                        ? 'AGREGAR UNA NOTA'
-                        : 'CAMBIAR LA NOTA',
-                  ),
-                ),
-              ],
-            ),
-            // El papel no sale solo (22-nov-2026): se dice dónde está después,
-            // así nadie sale con LISTO creyendo que lo pierde.
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'El papel sale solo si lo pedís. Después de LISTO lo saca el jefe, en '
-                'Cierre de caja → ENTRADAS.',
-                key: const Key('cierre_papel_despues'),
-                style: TextStyle(fontSize: 12, color: tema.hintColor),
-              ),
-            ),
-            if (_aviso != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  _aviso!.texto,
-                  key: const Key('cierre_aviso'),
-                  style: TextStyle(
-                    color: _aviso!.error ? tema.colorScheme.error : Colors.green.shade700,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-          ],
         ),
       ),
-    );
+      const SizedBox(height: 12),
+      ResumenDelCierre(key: const Key('cierre_resumen'), cierre: b),
+      ..._totales(b),
+      if (c.hayAnuladoDespues)
+        _fila('Anulado después del cierre', pesos(c.anuladoDespues), colorB: tema.colorScheme.error),
+      if ((caja.notaCierre ?? '').trim().isNotEmpty && !caja.seCerroSola) ...[
+        const SizedBox(height: 6),
+        Text(
+          'Nota: ${caja.notaCierre!.trim()}',
+          key: const Key('cierre_nota_guardada'),
+          style: const TextStyle(fontStyle: FontStyle.italic),
+        ),
+      ],
+      const SizedBox(height: 10),
+      Text(
+        'Una caja cerrada no se vuelve a cerrar ni se corrige: solo se le puede agregar '
+        'la nota.',
+        style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+      ),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          FilledButton.icon(
+            key: const Key('cierre_imprimir'),
+            onPressed: _ocupado ? null : _imprimir,
+            icon: const Icon(Icons.print),
+            label: const Text('IMPRIMIR EL CIERRE'),
+          ),
+          OutlinedButton.icon(
+            key: const Key('cierre_anotar'),
+            onPressed: _ocupado ? null : _anotar,
+            icon: const Icon(Icons.edit_note),
+            label: Text(
+              (caja.notaCierre ?? '').trim().isEmpty || caja.seCerroSola
+                  ? 'AGREGAR UNA NOTA'
+                  : 'CAMBIAR LA NOTA',
+            ),
+          ),
+        ],
+      ),
+    ];
   }
 }

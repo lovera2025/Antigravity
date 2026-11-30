@@ -4,6 +4,8 @@
 // prueba `tool/cierre_sector_prueba.dart`.
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'package:arguello_events/features/barra/providers/barra_providers.dart' show eventosDeLaBarraProvider;
+import 'package:arguello_events/features/cierre_caja/providers/entradas_del_dia_provider.dart';
 import 'package:arguello_events/features/barra/jefe/barra_jefe_providers.dart';
 import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart';
 import 'package:arguello_events/features/cierre_caja/models/turno_caja.dart';
@@ -47,6 +49,10 @@ class CierreDePrueba extends CierreCajaNotifier {
   @override
   Future<void> refrescarManual() async {}
 
+  /// El mismo cierre, en otro [dia] (la venta de entradas en memoria vende el
+  /// 20-nov: ENTRADAS va por día desde la 6.9.10).
+  static CierreDePrueba delDia(DateTime dia) => _CierreDePruebaDelDia(dia);
+
   @override
   Future<void> refrescarEnSilencio() async {}
 
@@ -83,6 +89,14 @@ List<Override> reemplazosDelCierre(
       cajaDeEntregasDeLaFiestaProvider.overrideWith(
         (ref, eventoId) async => entregas?.call(eventoId) ?? cajaDeEntregasVacia,
       ),
+      // ENTRADAS por día (6.9.10): las fiestas son las masivas de la barra en
+      // memoria; sin esto irían a la base del equipo.
+      fiestasDeEntradasDelDiaProvider.overrideWith(
+        (ref) async => [
+          for (final e in await ref.watch(eventosDeLaBarraProvider.future))
+            if (e.modalidad == 'masivo') e,
+        ],
+      ),
       imprimirEntregasSinCargoProvider.overrideWithValue(
         imprimir ?? (caja, {required fiesta, fechaFiesta, soloDe}) async {},
       ),
@@ -95,3 +109,11 @@ List<Override> reemplazosDelCierre(
       barraDelJefeProvider.overrideWithValue(noche.prueba.barra),
       relojDelJefeProvider.overrideWithValue(() => DateTime(2026, 12, 5, 9)),
     ];
+
+class _CierreDePruebaDelDia extends CierreDePrueba {
+  _CierreDePruebaDelDia(this._dia);
+  final DateTime _dia;
+
+  @override
+  CierreCajaState build() => super.build().copyWith(dia: _dia);
+}

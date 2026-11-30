@@ -1,9 +1,11 @@
 import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
+
 import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../../core/database/local_database.dart';
+import '../../../core/utils/ar_time.dart';
 import '../../../core/database/sync_queue.dart';
 import '../../../core/services/instalacion_id.dart';
 import '../../../models/entradas_retiro.dart' show TramoTalonario;
@@ -235,8 +237,8 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
   @override
   Future<CajaEntradas> cerrarCaja(
     CajaEntradas caja, {
-    required double efectivoContado,
-    required double diferencia,
+    double? efectivoContado,
+    double? diferencia,
     String? nota,
     required String quien,
   }) async {
@@ -258,6 +260,53 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
       await _guardar(txn, tablaCajas, cerrada.id, cerrada.toMap());
       return cerrada;
     });
+  }
+
+  @override
+  Future<List<CajaEntradas>> cerrarCajasDeOtroDia() async {
+    final equipo = await _equipo();
+    final hoy = _diaAr(_reloj());
+    final abiertas = [
+      for (final f in await _leer(tablaCajas, where: 'cerrada_at IS NULL'))
+        CajaEntradas.fromMap(f),
+    ].where((c) => c.deviceId == equipo).toList();
+    if (abiertas.isEmpty) return const [];
+    final db = await _abrir();
+    final cerradas = <CajaEntradas>[];
+    for (final caja in abiertas) {
+      final ultima = await _ultimaActividad(db, caja);
+      if (ultima == null || !_diaAr(ultima).isBefore(hoy)) continue;
+      final hecha = await db.transaction((txn) async {
+        final enLaBase = await _laDeEsteEquipoONull(txn, caja);
+        if (enLaBase == null || !enLaBase.abierta) return null;
+        final sola = enLaBase
+            .cerradaSola(sello: ArTime.finDeDiaArUtc(ultima))
+            .sellada(hechoPor: 'Se cerró sola', deviceId: equipo, ahora: _reloj());
+        await _guardar(txn, tablaCajas, sola.id, sola.toMap());
+        return sola;
+      });
+      if (hecha != null) cerradas.add(hecha);
+    }
+    return cerradas;
+  }
+
+  /// Lo último que pasó en [caja]: cuando se abrió o su última venta.
+  Future<DateTime?> _ultimaActividad(DatabaseExecutor db, CajaEntradas caja) async {
+    var ultima = DateTime.tryParse(caja.abiertaAt)?.toUtc();
+    final filas = await db.rawQuery(
+      'SELECT MAX(created_at) AS m FROM $tablaVentas WHERE caja_entradas_id = ?',
+      [caja.id],
+    );
+    final valor = filas.isEmpty ? null : filas.first['m'];
+    final m = valor == null ? null : DateTime.tryParse(valor.toString())?.toUtc();
+    if (m != null && (ultima == null || m.isAfter(ultima))) ultima = m;
+    return ultima;
+  }
+
+  /// El día calendario de Argentina de [momento].
+  static DateTime _diaAr(DateTime momento) {
+    final ar = ArTime.toAr(momento);
+    return DateTime.utc(ar.year, ar.month, ar.day);
   }
 
   @override
