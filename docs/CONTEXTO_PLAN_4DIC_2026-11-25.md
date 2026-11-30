@@ -2,7 +2,37 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO (30-nov, 0:30 a 1:45): la tele con el control — PROGRAMADO Y PROBADO, SIN PUBLICAR
+### LO ÚLTIMO (30-nov, 7:55): LA 6.9.7 ESTÁ PUBLICADA — la tele: el control, los números y las actualizaciones
+
+**Publicada el 30-nov a las ~7:55** (él: "actualizá, de paso veo si llega la actualización").
+- **Versión y tag:** `6.9.7+82`, tag `v6.9.7` en `d0b4fc2`.
+- **Release** "Junior Eventos 6.9.7" (el último), con tres archivos:
+  - `Setup.Junior.Eventos.v6.9.7.exe` (42.601.356 bytes, `ISCC` con 433 archivos);
+  - `Junior.Eventos.v6.9.7.apk` (64 bits, código de versión 2082);
+  - `Junior.Eventos.v6.9.7.32.bits.apk` (código de versión 1082).
+
+  Los dos APK, con CN=Junior Eventos.
+- **Novedades:** "Mejoras para la tele: el control, los números y las actualizaciones". **Sin SQL.**
+- **La foto de la mora** "antes de 6.9.7" (`8c46fd24…`, 656) contra "antes de 6.9.6": 0 sospechosos.
+- **La web** dice 6.9.7 / 82. La suite entera: 7.204 en verde. La huella, IGUAL. Registros en `build/armado_697/`.
+
+**Además de lo del control (abajo), lleva los números de las mesas en la tele** (`6536530`).
+- El salón del tótem le pasa a `VistaPlano` `zoom` = los píxeles por punto de la pantalla: el detalle se mide en
+  píxeles.
+- En la PC no cambia nada: las 48 capturas iguales píxel por píxel. En la tele (2 píxeles por punto) salen los números,
+  como en la PC.
+- Las roturas T8 y T9 (`tool/roturas_tele_control.txt`), atrapadas.
+- Lo del cartel al costado en la Técnica es porque no tiene Pista: **lo carga el jefe** (decidido por el usuario).
+
+**Lo que falta:**
+1. **Que la tele (con el APK de prueba 6.9.6, que ya trae INSTALAR) muestre "Versión nueva 6.9.7 · INSTALAR" en el menú
+   del tótem** y que se instale. Lo prueba él.
+2. **Que instale la 6.9.7 en las PCs, las tablets y la otra tele**, y la foto de la mora "después de 6.9.7", contra
+   `8c46fd24…`.
+3. Probar una llegada en la tele: la flecha.
+4. El jefe: la Pista en la Técnica.
+
+#### Antes, la tele con el control (30-nov, 0:30 a 1:45; sale en la 6.9.7)
 
 Plan aprobado: `C:\Users\lover\.claude\plans\fluttering-gliding-rose-of-bfdf7122-ccf6-4af3-8903-b2e731e1ec78.md`. Lo
 pidió el usuario con la 6.9.6 de 32 bits instalada en la Quint. **Solo esto: en la PC y las tablets no cambia nada.**

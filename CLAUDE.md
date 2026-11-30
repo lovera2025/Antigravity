@@ -917,7 +917,14 @@ es de 32 bits**: el release lleva también `Junior.Eventos.v6.9.6.32.bits.apk` (
 versión nueva le ofrece el de 64 (no anda) y el instalador no arma el de 32 a `installer\dist`: **al publicar, sumarlo a
 mano** (`app-armeabi-v7a-release.apk`, con `apksigner`).
 
-**30-nov (de madrugada): la tele con el control — programado y probado, SIN PUBLICAR (va en la 6.9.7)** (el detalle en
+**La 6.9.7: la tele con el control, los números y las actualizaciones — PUBLICADA el 30-nov a la mañana**:
+- tag `v6.9.7`, release con el Setup y **los dos APK, el de 64 bits y el de 32 bits**, y la web. Sin SQL;
+- foto de la mora "antes de 6.9.7": `8c46fd24…`, sin nada sospechoso;
+- **en la tele salen los números de las mesas**: `zoom` de la `VistaPlano` del tótem = los píxeles por punto, y en la PC
+  no cambia nada;
+- **falta:** que la tele muestre e instale la 6.9.7 sola desde el menú; que instale en lo demás; y la foto "después".
+
+**30-nov (de madrugada): la tele con el control — salió en la 6.9.7** (el detalle en
 "LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`).
 - **Atrás del control lo atiende solo el `PopScope` de `PantallaTele`**: `_vuelven` es solo `escape`. Con la tecla
   también, se atendía dos veces y el menú "no salía". La prueba manda la tecla y el "volver", como la Quint.
