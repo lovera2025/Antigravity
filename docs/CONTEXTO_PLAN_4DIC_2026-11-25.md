@@ -2,32 +2,54 @@
 
 ## Para retomar en otro chat
 
-### EN CURSO (30-nov, de madrugada): la tele con el control — SIN PUBLICAR
+### LO ÚLTIMO (30-nov, 0:30 a 1:45): la tele con el control — PROGRAMADO Y PROBADO, SIN PUBLICAR
 
-Plan aprobado: `C:\Users\lover\.claude\plans\fluttering-gliding-rose-of-bfdf7122-ccf6-4af3-8903-b2e731e1ec78.md`. El
-usuario instaló la 6.9.6 de 32 bits en la Quint. **Solo esto, sin tocar lo demás.**
+Plan aprobado: `C:\Users\lover\.claude\plans\fluttering-gliding-rose-of-bfdf7122-ccf6-4af3-8903-b2e731e1ec78.md`. Lo
+pidió el usuario con la 6.9.6 de 32 bits instalada en la Quint. **Solo esto: en la PC y las tablets no cambia nada.**
 
-1. **Hecho (`69746bd`): Atrás vuelve un paso.** Se atendía dos veces: la tecla `goBack` en `_tecla` y el "volver" del
-   sistema en el `PopScope`. Con el menú abierto, se cerraba y se volvía a abrir. Ahora `_vuelven` es solo `escape`.
-   - La prueba "Atrás como en la Quint" (`test/pantalla_tele_test.dart`) manda la tecla con `platform: 'android'` y
-     además `handlePopRoute`.
-   - La rotura T1 (`tool/roturas_tele_control.txt`) vuelve a poner `goBack` y la prueba falla, con el error de antes.
-2. **Falta:**
-   - **El puntero en la tele, salvo en el tótem.** `esTele` por el canal `junior_eventos/aparato`;
-     `puntero_de_la_tele.dart` en el `builder` del `MaterialApp`; apagado mientras `PantallaTele` está a la vista.
-   - **La tele se actualiza sola.**
-     - En el menú del tótem, un renglón "Versión nueva · INSTALAR", con el PIN del jefe.
-     - El APK de los bits del aparato.
-     - Bajarlo e instalarlo desde la app, con `FileProvider` y `REQUEST_INSTALL_PACKAGES`.
-     - Que el instalador copie el de 32 bits.
-   - **Comprobar el cierre:**
-     - pruebas de que en la PC y las tablets no cambia nada;
-     - la suite y las roturas;
-     - la ventana de prueba con capturas;
-     - el APK de prueba suelto.
-   - **La próxima versión la instala con el pendrive; las siguientes le aparecen solas en el menú del tótem.**
+1. **Atrás vuelve un solo paso** (`69746bd`).
+   - Se atendía dos veces: la tecla `goBack` en `_tecla` y el "volver" del sistema en el `PopScope`. El menú se cerraba
+     y se volvía a abrir.
+   - Ahora `_vuelven` es solo `escape`.
+   - La prueba "Atrás como en la Quint" manda la tecla con `platform: 'android'` y además `handlePopRoute`.
+2. **El puntero en la tele, salvo en el tótem** (`19e19aa`, `lib/features/tele/puntero_de_la_tele.dart`).
+   - Las flechas lo mueven (arranca despacio y se acelera; contra un borde desplaza la lista) y OK hace clic como un
+     dedo (mantenerlo es un toque largo).
+   - Solo con `esTele` (canal `junior_eventos/aparato`: leanback o sin pantalla táctil). Va en el `builder` del
+     `MaterialApp`.
+   - `PantallaTele` lo apaga con `SinPuntero`.
+   - Mientras está prendido, un `Shortcuts` frena las flechas y OK para que no aprieten también el botón con el foco.
+   - Atrás no se toca.
+3. **La tele se actualiza sola** (`3695b5b`, `94f37ec`, `lib/features/tele/actualizar_la_tele.dart`).
+   - Con el menú del tótem abierto se le pregunta a GitHub. Si hay versión nueva con el APK de sus bits
+     (`apkAssetUrl(bits:)`; con 32 bits solo `…32.bits.apk`, nunca el de 64), aparece "Versión nueva X · INSTALAR (PIN
+     del jefe)".
+   - Con el PIN, la tele baja el APK a su carpeta y abre el instalador de Android (canal `junior_eventos/instalar`,
+     `ProveedorDeArchivos` + `REQUEST_INSTALL_PACKAGES`). Sin el permiso, abre el ajuste y dice que vuelva a tocar
+     INSTALAR.
+   - `installer\build_installer.ps1` ahora también deja el de 32 bits en `installer\dist`, con `apksigner`.
+   - Las tablets siguen con el aviso de la pantalla del PIN y DESCARGAR por el navegador.
+4. **Cómo se probó:**
+   - la suite entera: **7.203 en verde**;
+   - las roturas `tool/roturas_tele_control.txt`: **7 de 7**;
+   - las capturas del puntero sobre la pantalla del PIN real (`tool/puntero_muestra_test.dart`, `build/capturas_puntero/`),
+     mandadas al usuario;
+   - huella de la base IGUAL;
+   - el APK de prueba arma y lleva el permiso y el proveedor: **`installer\dist\prueba\Junior Eventos tele control 32
+     bits.apk`** (6.9.6, código 1081, CN=Junior Eventos).
+5. **No probado en un aparato de verdad:**
+   - Atrás en la Quint (el emulador tiene Android 16, donde Atrás llega una sola vez);
+   - el puntero con el control (los emuladores que hay son tablet y celular, con pantalla táctil);
+   - INSTALAR (necesita un release más nuevo).
 
-### LO ÚLTIMO (29-nov, ~23:30 a 00:30): la tele acostada muestra el plano completo — LA 6.9.6 ESTÁ PUBLICADA
+   Lo prueba él con el APK de prueba por pendrive.
+6. **Falta:**
+   - lo que diga de la prueba;
+   - publicar cuando él diga, como 6.9.7, con los dos APK (el instalador ya los deja). Las novedades no tienen que
+     nombrar el puntero si él prefiere otra cosa: preguntarle.
+   - **La 6.9.7 la instala con el pendrive; las siguientes le aparecen solas en el menú del tótem.**
+
+### ANTES (29-nov, ~23:30 a 00:30): la tele acostada muestra el plano completo — LA 6.9.6 ESTÁ PUBLICADA
 
 **Cómo se publicó (30-nov, de 23:58 a 0:20, con su "publica cuando todo esté"):**
 - Commits `e85bb33` (el cambio) y `3824264` (la versión `6.9.6+81`), los dos en la rama y subidos.

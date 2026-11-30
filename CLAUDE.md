@@ -917,6 +917,16 @@ es de 32 bits**: el release lleva también `Junior.Eventos.v6.9.6.32.bits.apk` (
 versión nueva le ofrece el de 64 (no anda) y el instalador no arma el de 32 a `installer\dist`: **al publicar, sumarlo a
 mano** (`app-armeabi-v7a-release.apk`, con `apksigner`).
 
+**30-nov (de madrugada): la tele con el control — programado y probado, SIN PUBLICAR (va en la 6.9.7)** (el detalle en
+"LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`).
+- **Atrás del control lo atiende solo el `PopScope` de `PantallaTele`**: `_vuelven` es solo `escape`. Con la tecla
+  también, se atendía dos veces y el menú "no salía". La prueba manda la tecla y el "volver", como la Quint.
+- **El puntero de la tele** (`puntero_de_la_tele.dart`, en el `builder` del `MaterialApp`): las flechas lo mueven y OK
+  hace clic, solo con `esTele` y fuera del tótem (`SinPuntero`). En la PC y las tablets devuelve el hijo tal cual.
+- **La tele se actualiza sola desde el menú del tótem**, con el PIN del jefe y el APK de sus bits
+  (`actualizar_la_tele.dart`, `apkAssetUrl(bits:)`). **El instalador ya deja el APK de 32 bits**: al publicar, subir
+  los dos.
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo
