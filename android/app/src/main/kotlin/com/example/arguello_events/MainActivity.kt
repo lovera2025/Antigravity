@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -90,7 +91,7 @@ class MainActivity : FlutterActivity() {
                                     )
                                     result.success("permiso")
                                 } else {
-                                    val uri = ProveedorDeArchivos.getUriForFile(
+                                    val uri = FileProvider.getUriForFile(
                                         this, "$packageName.instalar", File(ruta)
                                     )
                                     startActivity(
