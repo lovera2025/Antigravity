@@ -78,6 +78,32 @@ ArmadoSalon? _conIngresoDePrueba(ArmadoSalon a) {
   ]);
 }
 
+/// Una Pista puesta solo en la prueba (30-nov-2026: en la Técnica, sin Pista, lo de la
+/// espera iba al costado y el salón quedaba chico): 22 m de ancho, en el lugar vacío
+/// entre la última fila de mesas y el borde de abajo. Null si ya tiene una, no tiene
+/// borde o no queda lugar.
+ArmadoSalon? _conPistaDePrueba(ArmadoSalon a) {
+  if (a.sectores.any((s) => s.tipo == TipoSector.pista)) return null;
+  final hoja = a.hojas.first;
+  final borde = hoja.contorno;
+  if (borde == null) return null;
+  final abajo = borde.puntos.map((p) => p.y).reduce((x, y) => x > y ? x : y);
+  final xs = [for (final p in borde.puntos) if ((p.y - abajo).abs() < 0.5) p.x];
+  final medio = (xs.reduce((x, y) => x < y ? x : y) + xs.reduce((x, y) => x > y ? x : y)) / 2;
+  final ancho = a.aUnidades(22);
+  final x0 = medio - ancho / 2, x1 = medio + ancho / 2;
+  final r = a.radio * CaminoALaMesa.conSillas;
+  final debajo = a.mesasDeHoja(hoja.id).where((m) => m.x + r > x0 && m.x - r < x1).map((m) => m.y + r);
+  if (debajo.isEmpty) return null;
+  final y0 = debajo.reduce((x, y) => x > y ? x : y) + a.aUnidades(1.5);
+  final y1 = abajo - a.aUnidades(1.5);
+  if (y1 - y0 < a.aUnidades(5)) return null;
+  return a.copyWith(sectores: [
+    ...a.sectores,
+    SectorPlano(tipo: TipoSector.pista, texto: 'Pista', hoja: hoja.id, caja: RectPlano(x0, y0, ancho, y1 - y0)),
+  ]);
+}
+
 List<_Salon> _leerSalones() {
   final f = File('${carpetaEnBuild('salones_prueba').path}${Platform.pathSeparator}salones.json');
   if (!f.existsSync()) return const [];
@@ -93,6 +119,10 @@ List<_Salon> _leerSalones() {
     final con = _conIngresoDePrueba(armado);
     if (con != null) {
       salones.add(_Salon('${s['nombre']} con un Ingreso de prueba', con, familias));
+      final conPista = _conPistaDePrueba(con);
+      if (conPista != null) {
+        salones.add(_Salon('${s['nombre']} con un Ingreso y una Pista de prueba', conPista, familias));
+      }
     }
   }
   return salones;
