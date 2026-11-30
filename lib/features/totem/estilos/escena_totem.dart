@@ -342,17 +342,23 @@ class _EscenaTotemState extends State<EscenaTotem>
 
   // El salón que se dibuja: recortado a lo dibujado ([SalonALoAncho]), así se
   // ve a todo lo ancho acostada y, parada, sin la franja vacía del playón (28-
-  // nov-2026: "horizontal y vertical deben verse bien"). El mismo objeto
-  // mientras no cambie el plano: lo demás se guarda por identidad.
+  // nov-2026: "horizontal y vertical deben verse bien"). Acostada, con el borde
+  // del playón entero: el plano completo, tal como lo armó el jefe (29-nov-2026).
+  // El mismo objeto mientras no cambien el plano ni la orientación: lo demás se
+  // guarda por identidad.
   ArmadoSalon? _recortado;
   ArmadoSalon? _recortadoDe;
+  bool? _recortadoAcostada;
 
-  ArmadoSalon? _salonMostrado() {
+  ArmadoSalon? _salonMostrado({required bool acostada}) {
     final plano = widget.plano;
     if (plano == null) return null;
-    if (!identical(_recortadoDe, plano) || _recortado == null) {
+    if (!identical(_recortadoDe, plano) ||
+        _recortadoAcostada != acostada ||
+        _recortado == null) {
       _recortadoDe = plano;
-      _recortado = SalonALoAncho.recortar(plano);
+      _recortadoAcostada = acostada;
+      _recortado = SalonALoAncho.recortar(plano, conElBorde: acostada);
     }
     return _recortado;
   }
@@ -457,7 +463,8 @@ class _EscenaTotemState extends State<EscenaTotem>
         final ancho = c.maxWidth.isFinite ? c.maxWidth : 1080.0;
         final alto = c.maxHeight.isFinite ? c.maxHeight : 1920.0;
         final u = math.min(ancho, alto * 9 / 16) / 27;
-        final salon = _salonMostrado();
+        final salon =
+            _salonMostrado(acostada: EscenaTotem.acostada(Size(ancho, alto)));
         final guia = _guiaPara(salon, widget.llegada);
         final cuadro =
             tema == null ? null : _cuadroPara(salon, Size(ancho, alto), u);

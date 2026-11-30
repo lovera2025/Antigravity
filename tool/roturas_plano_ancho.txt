@@ -1,7 +1,7 @@
 A1 sin el recorte (acostada y parada, el salón con el playón vacío)
 lib/features/totem/estilos/escena_totem.dart
 test/escena_totem_test.dart
-      _recortado = SalonALoAncho.recortar(plano);
+      _recortado = SalonALoAncho.recortar(plano, conElBorde: acostada);
       _recortado = plano;
 ---
 A4 el cuadro calculado con el salón sin recortar (el panel no coincide con el dibujo)
@@ -55,8 +55,8 @@ test/salon_a_lo_ancho_test.dart
 A12 la escena arma el recorte de nuevo en cada dibujo (el salón "se mueve" para la foto)
 lib/features/totem/estilos/escena_totem.dart
 test/escena_totem_test.dart
-    if (!identical(_recortadoDe, plano) || _recortado == null) {
-    if (true) {
+    if (!identical(_recortadoDe, plano) ||
+    if (true ||
 ---
 B1 parada, el fondo del plano solo detrás del panel (se ve la apariencia abajo)
 lib/features/totem/services/cuadro_del_salon.dart
@@ -117,4 +117,40 @@ lib/features/totem/estilos/escena_totem.dart
 test/escena_totem_test.dart
         ? math.sin(2 * math.pi * d.reloj / EscenaTotem.flotaCada) * d.u * EscenaTotem.flotaEnU
         ? d.u * EscenaTotem.flotaEnU
+---
+G1 acostada sin el borde del playón (las puntas, cortadas como en la 6.9.5)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+      _recortado = SalonALoAncho.recortar(plano, conElBorde: acostada);
+      _recortado = SalonALoAncho.recortar(plano, conElBorde: false);
+---
+G2 el borde también en la tele parada (la parada cambia)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+      _recortado = SalonALoAncho.recortar(plano, conElBorde: acostada);
+      _recortado = SalonALoAncho.recortar(plano, conElBorde: true);
+---
+G3 la escena no mira la orientación al guardar el recorte (al girar queda el de antes)
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+        _recortadoAcostada != acostada ||
+
+---
+G4 sin los puntos del borde en el recorte
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart
+        sumar(p.x, p.y, p.x, p.y);
+
+---
+G5 el borde entra siempre, también sin conElBorde (la parada cambia)
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart test/escena_totem_test.dart
+    final borde = conElBorde ? h.contorno : null;
+    final borde = h.contorno;
+---
+G6 recortar no le pasa conElBorde a cada hoja
+lib/features/totem/services/salon_a_lo_ancho.dart
+test/salon_a_lo_ancho_test.dart test/escena_totem_test.dart
+          final r = recorteDe(armado, h.id, conElBorde: conElBorde);
+          final r = recorteDe(armado, h.id);
 ---

@@ -960,6 +960,13 @@ al celular y se lo espera).
   las mesas con sus sillas, todos los sectores y el ingreso; nada cambia de lugar). Lo arma `EscenaTotem` una vez por
   plano, acostada y parada, y **el camino se busca sobre el recortado**. Acostada, el salón de 152 mesas pasa del 58 %
   al 68 % del ancho.
+- **Acostada, el plano completo, tal como lo armó el jefe** (29-nov a la noche, sin publicar; "en horizontal muestre el
+  plano completo y vertical quede como esté"): `SalonALoAncho.recortar(conElBorde: true)` suma el borde del playón al
+  recorte, y `EscenaTotem._salonMostrado(acostada:)` lo usa solo acostada. **Parada, lo de siempre.** En 7 de los 10
+  salones de verdad no cambia nada; en la Técnica entran las puntas de abajo del trapecio (las mesas, de 11,2 a 8,8 px
+  de radio en la tele). Una hoja sin borde (Canva) queda como antes. **Las flechas salen solo si el plano tiene un
+  sector Ingreso** (la Técnica no lo tenía: lo agrega el jefe en PLANO → Acomodar). Comparar antes y después:
+  `tool/plano_completo_acostada_muestra_test.dart` (`--dart-define=pc=true` para el tamaño de la ventana de la PC).
 - **El fondo del plano llega a los bordes: `CuadroDelSalon.banda`** (acostada, toda la pantalla; parada, del salón hasta
   abajo y de costado a costado; pedido del usuario: "horizontal y vertical deben verse bien").
 - **Parada, automático pone la llegada ARRIBA** (en el espacio que deja el salón) si entra lo mínimo, y **lo de arriba

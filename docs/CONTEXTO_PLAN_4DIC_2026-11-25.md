@@ -2,6 +2,33 @@
 
 ## Para retomar en otro chat
 
+### LO ÚLTIMO (29-nov, ~23:30 a 00:30): la tele acostada muestra el plano completo (sale en la 6.9.6)
+
+**Lo que vio el usuario** en el tótem de la Técnica (108 mesas) con la 6.9.5, en la ventana de su PC:
+1. **Acostada, el borde del playón cortado** contra el marco. Desde la etapa E (`SalonALoAncho.recortar`) el recorte
+   llega hasta las mesas, los sectores y el Ingreso, pero el borde no cuenta. Él: **"en horizontal, el plano completo,
+   tal como lo armó el jefe; vertical, como esté"**.
+2. **No salían las flechas desde el Ingreso**: el plano de la Técnica **nunca tuvo un sector Ingreso**, ni en esta PC
+   ni en la nube (`antes_de_v82` y `antes_de_v85`, igual: solo Escenario y Pasarela). Sin código: **lo agrega el jefe**
+   (PLANO → Acomodar → Agregar sector → Ingreso → GUARDAR; se puede con el sorteo hecho). Le avisa el usuario.
+
+**Lo programado (solo eso; regla del usuario: "que no modifique nada de lo demás… la app en general está súper bien"):**
+- `SalonALoAncho.recortar` / `recorteDe` con **`conElBorde`** (por defecto `false`: lo de siempre): suma los puntos del
+  borde del playón (`HojaPlano.contorno`). Una hoja sin borde (Canva, la Normal) queda igual que antes.
+- `EscenaTotem._salonMostrado(acostada:)`: acostada con el borde, parada como siempre; guarda por plano y orientación.
+- **Lo que no cambió, comprobado:** sobre los 10 salones de verdad, **todas las capturas paradas iguales píxel por píxel**
+  y acostadas iguales en 7; cambian solo la Técnica (mesas de 11,2 a 8,8 px de radio en la tele), Buena Vista y Puerto
+  Viejo (un poco). El camino, el cuadro, el PLANO, el papel y la base, sin tocar. Huella IGUAL.
+- Pruebas nuevas en `test/salon_a_lo_ancho_test.dart`, `test/escena_totem_test.dart` y
+  `tool/plano_a_lo_ancho_medidas_test.dart`; **26 de 26 roturas** (`tool/roturas_plano_ancho.txt`, G1 a G6 nuevas; A1 y
+  A12 con el texto nuevo); **la suite entera: 7.184 en verde** (`build/suite_acostada/`).
+- Capturas antes y después: `tool/plano_completo_acostada_muestra_test.dart` (`--dart-define=pc=true` al tamaño de la
+  ventana de la PC; `solo=<texto>` para un salón), en `build/capturas_acostada_antes|despues/` y
+  `build/capturas_plano_completo_pc/`. **Las vio y le gustaron: "publiquemos si ya está todo solucionado".**
+- **En la tele (960 × 540 puntos), en los salones grandes las mesas salen sin número, antes y después**: el detalle
+  depende del tamaño de cada mesa (`NivelDetalle`). Él quiere que la tele quede "sublime, más profesional": **es otro
+  cambio, con foto antes**; no se tocó.
+
 ### EMPEZAR POR ACÁ (29-nov, noche): LA 6.9.5 ESTÁ PUBLICADA
 
 **Publicada el 29-nov a la noche, con el usuario** (cada paso de la nube con su OK en el momento): tag `v6.9.5` (en

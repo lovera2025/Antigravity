@@ -84,5 +84,43 @@ void main() {
           '$sinPaso sin camino');
       expect(fuera, 0);
     });
+
+    // La tele acostada muestra el plano completo, tal como lo armó el jefe
+    // (29-nov-2026): el borde del playón entero a la vista y cada camino adentro.
+    // Donde el borde ya entraba, el recorte no cambia.
+    test('$nombre: acostada, el plano completo', () {
+      final hoy = SalonALoAncho.recortar(armado);
+      final completo = SalonALoAncho.recortar(armado, conElBorde: true);
+      var cambia = false;
+      for (final h in completo.hojas) {
+        final borde = armado.hoja(h.id)!.contorno;
+        final antes = hoy.hoja(h.id)!.caja;
+        if (h.caja != antes) cambia = true;
+        for (final p in borde?.puntos ?? const <({double x, double y})>[]) {
+          expect(p.x >= h.caja.x && p.x <= h.caja.derecha && p.y >= h.caja.y && p.y <= h.caja.abajo, isTrue,
+              reason: 'la punta $p del borde, a la vista');
+        }
+        final bordeAdentroHoy = (borde?.puntos ?? const <({double x, double y})>[]).every((p) =>
+            p.x >= antes.x && p.x <= antes.derecha && p.y >= antes.y && p.y <= antes.abajo);
+        if (bordeAdentroHoy) expect(h.caja, antes, reason: 'el borde ya entraba: el mismo recorte');
+      }
+      final cuadroHoy = CuadroDelSalon.para(hoy, pantalla: _tele, u: u)!;
+      final cuadro = CuadroDelSalon.para(completo, pantalla: _tele, u: u)!;
+      print('$nombre, acostada con el plano completo: ${cambia ? 'cambia' : 'igual que hoy'}; '
+          'la mesa, ${cuadroHoy.radioPx.toStringAsFixed(1)} → ${cuadro.radioPx.toStringAsFixed(1)} px de radio');
+      var fuera = 0;
+      for (final m in completo.mesas) {
+        final caja = completo.hoja(m.hoja)!.caja;
+        final ruta = CaminoALaMesa.trazar(completo, m.numero);
+        if (ruta == null) continue;
+        for (final p in ruta) {
+          if (p.dx < caja.x - 0.5 || p.dx > caja.derecha + 0.5 || p.dy < caja.y - 0.5 || p.dy > caja.abajo + 0.5) {
+            fuera++;
+            break;
+          }
+        }
+      }
+      expect(fuera, 0);
+    });
   }
 }

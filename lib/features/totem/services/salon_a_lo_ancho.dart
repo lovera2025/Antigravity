@@ -22,6 +22,12 @@ import 'camino_a_la_mesa.dart';
 /// franja vacía del playón y le deja ese lugar al nombre y las frases. El camino a
 /// la mesa se busca sobre el salón recortado, así nunca pasa por donde no se ve.
 ///
+/// **Acostada, el plano completo, tal como lo armó el jefe** (el usuario, 29-nov-2026,
+/// mirando la Técnica: "en horizontal muestre el plano completo y vertical quede como
+/// esté"): con [recortar]`(conElBorde: true)` también entra el borde del playón, y
+/// solo queda afuera lo vacío más allá del borde. Sin eso las puntas del trapecio
+/// salían cortadas contra el marco cuando las mesas no llegaban hasta ellas.
+///
 /// Sin pantalla ni base: solo cuentas, en coordenadas del plano.
 class SalonALoAncho {
   const SalonALoAncho._();
@@ -32,13 +38,15 @@ class SalonALoAncho {
   static const margenEnRadios = 0.5;
 
   /// [armado] con cada hoja recortada a lo dibujado. Devuelve el mismo objeto
-  /// si ninguna hoja cambia.
-  static ArmadoSalon recortar(ArmadoSalon armado) {
+  /// si ninguna hoja cambia. Con [conElBorde], cada hoja con borde del playón lo
+  /// muestra entero; una hoja sin borde (un armado del Canva) no tiene nada que
+  /// cortar y queda igual que sin él.
+  static ArmadoSalon recortar(ArmadoSalon armado, {bool conElBorde = false}) {
     var cambio = false;
     final hojas = [
       for (final h in armado.hojas)
         () {
-          final r = recorteDe(armado, h.id);
+          final r = recorteDe(armado, h.id, conElBorde: conElBorde);
           if (r == null || r == h.caja) return h;
           cambio = true;
           return h.copyWith(caja: r);
@@ -48,8 +56,13 @@ class SalonALoAncho {
   }
 
   /// La caja de [hoja] recortada a lo dibujado, adentro de la caja de la hoja.
-  /// Null si la hoja no existe o no tiene mesas.
-  static RectPlano? recorteDe(ArmadoSalon armado, String hoja) {
+  /// Null si la hoja no existe o no tiene mesas. Con [conElBorde], entra también
+  /// el borde del playón, si la hoja lo tiene.
+  static RectPlano? recorteDe(
+    ArmadoSalon armado,
+    String hoja, {
+    bool conElBorde = false,
+  }) {
     final h = armado.hoja(hoja);
     if (h == null) return null;
     final mesas = armado.mesasDeHoja(hoja);
@@ -73,6 +86,12 @@ class SalonALoAncho {
     final ingreso = armado.ingreso;
     if (ingreso != null && ingreso.hoja == hoja) {
       sumar(ingreso.x, ingreso.y, ingreso.x, ingreso.y);
+    }
+    final borde = conElBorde ? h.contorno : null;
+    if (borde != null) {
+      for (final p in borde.puntos) {
+        sumar(p.x, p.y, p.x, p.y);
+      }
     }
     final margen = armado.radio * margenEnRadios;
     final caja = h.caja;

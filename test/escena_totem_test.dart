@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:arguello_events/features/plano/estilos/estilo_plano.dart';
+import 'package:arguello_events/features/plano/modelo/armado_salon.dart';
 import 'package:arguello_events/features/plano/modelo/armados_predefinidos.dart';
 import 'package:arguello_events/features/plano/widgets/vista_plano.dart';
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
@@ -1199,5 +1200,79 @@ void main() {
     expect(find.text('GARCÍA, BRUNO'), findsNothing);
     expect(find.text('2026'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  // La tele acostada muestra el plano completo, tal como lo armó el jefe (el
+  // usuario, 29-nov-2026, mirando la Técnica: "en horizontal muestre el plano
+  // completo y vertical quede como esté"): el borde del playón entra entero y
+  // el camino sale del Ingreso; parada, el recorte de siempre.
+  group('la tele acostada, el plano completo', () {
+    const trapecio = ContornoPlano([
+      (x: 480, y: 110),
+      (x: 2055, y: 110),
+      (x: 2475, y: 2157.5),
+      (x: 60, y: 2157.5),
+    ]);
+    final salon = ArmadoSalon(
+      clave: 'a_medida@1',
+      nombre: 'Prueba',
+      radio: 38,
+      hojas: const [
+        HojaPlano(id: 'A', titulo: 'Playón', caja: RectPlano(-157, -121, 3158, 2374), contorno: trapecio),
+      ],
+      mesas: [
+        for (var f = 0; f < 8; f++)
+          for (var c = 0; c < 8; c++)
+            MesaPlano(numero: f * 8 + c + 1, hoja: 'A', x: 560.0 + c * 220, y: 200.0 + f * 190),
+      ],
+      sectores: const [
+        SectorPlano(tipo: TipoSector.escenario, texto: 'Escenario', hoja: 'A', caja: RectPlano(480, 60, 1575, 50)),
+        SectorPlano(tipo: TipoSector.ingreso, texto: 'Ingreso', hoja: 'A', caja: RectPlano(1162.5, 2157.5, 210, 105)),
+      ],
+    );
+    const llegada = ContenidoBienvenida(
+      saludo: '¡Bienvenidos!',
+      nombres: ['PÉREZ, JUAN MARTÍN'],
+      mesa: '1',
+    );
+    double uDe(Size s) => math.min(s.width, s.height * 9 / 16) / 27;
+    bool adentro(({double x, double y}) p, RectPlano r) =>
+        p.x >= r.x && p.x <= r.derecha && p.y >= r.y && p.y <= r.abajo;
+
+    testWidgets('acostada, el borde entero y el camino desde el Ingreso; parada, como siempre',
+        (tester) async {
+      const acostada = Size(1920, 1080);
+      await _montar(
+        tester,
+        EscenaTotem(estilo: EstiloTotem.neon, cfg: _masivo, quieta: true, llegada: llegada, plano: salon),
+        tamano: acostada,
+      );
+      expect(tester.takeException(), isNull);
+      final vista = tester.widget<VistaPlano>(find.byType(VistaPlano));
+      final caja = vista.armado.hoja('A')!.caja;
+      expect(caja, SalonALoAncho.recorteDe(salon, 'A', conElBorde: true));
+      for (final p in trapecio.puntos) {
+        expect(adentro(p, caja), isTrue, reason: 'acostada, la punta $p del borde a la vista');
+      }
+      final completo = SalonALoAncho.recortar(salon, conElBorde: true);
+      expect(tester.getRect(find.byType(PanelPlano)),
+          CuadroDelSalon.para(completo, pantalla: acostada, u: uDe(acostada))!.panel);
+      expect(vista.ruta, isNotNull, reason: 'con el Ingreso, salen las flechas');
+      expect(vista.ruta, CaminoALaMesa.trazar(completo, 1));
+
+      const parada = Size(1080, 1920);
+      await _montar(
+        tester,
+        EscenaTotem(estilo: EstiloTotem.neon, cfg: _masivo, quieta: true, llegada: llegada, plano: salon),
+        tamano: parada,
+      );
+      final enParada = tester.widget<VistaPlano>(find.byType(VistaPlano));
+      expect(enParada.armado.hoja('A')!.caja, SalonALoAncho.recorteDe(salon, 'A'),
+          reason: 'parada, el recorte de siempre');
+      expect(adentro(trapecio.puntos[2], enParada.armado.hoja('A')!.caja), isFalse,
+          reason: 'parada no cambia: las puntas de abajo siguen afuera, como hoy');
+      expect(tester.getRect(find.byType(PanelPlano)),
+          CuadroDelSalon.para(SalonALoAncho.recortar(salon), pantalla: parada, u: uDe(parada))!.panel);
+    });
   });
 }
