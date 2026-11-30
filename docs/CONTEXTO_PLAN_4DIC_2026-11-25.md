@@ -2,7 +2,23 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR POR ACÁ (30-nov, noche tarde, ~97 %): LA 6.9.10 TERMINADA, PUBLICÁNDOSE
+### EMPEZAR POR ACÁ (30-nov, ~16:50): LA 6.9.10 ESTÁ PUBLICADA
+
+**Cómo se publicó** (el usuario: "Cuando esté todo ok, te doy el ok y publica nomás"; después "Publica Bro"):
+- La suite entera después de los arreglos: **7.327 en verde** (`build/suite_6910b/`); las 28 roturas de
+  `tool/roturas_cierre_por_dia.txt`: 27 atrapadas y la 26 no puede pasar (sin el permiso VENDER no arma esa parte).
+- Foto de la mora "antes de 6.9.10": `e60ab327…` (656), contra "antes de 6.9.9": 0 sospechosos, 0 fichas tocadas.
+- El armado de cero (`build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build` borrados): `ISCC` con 433
+  archivos (como la 6.9.9), las dos páginas con 146 cada una y sus letras; `Setup Junior Eventos v6.9.10.exe`
+  (42.682.576), los dos APK firmados con "CN=Junior Eventos" (88.076.030 y 87.526.542). Registro en `build/armado_6910/`.
+- Commit `c06873b`, tag `v6.9.10`, release "Junior Eventos 6.9.10" (el último) con `Setup.Junior.Eventos.v6.9.10.exe`,
+  `Junior.Eventos.v6.9.10.apk` y `Junior.Eventos.v6.9.10.32.bits.apk`; novedades "Entradas: el cierre de caja como el
+  de cobros y por día, y el historial de las familias".
+- La web: `build\web` (151) a `.vercel\output\static`, `npx vercel deploy --prebuilt --prod`; `version.json` dice 6.9.10 / 85.
+
+**Lo que falta, en orden:** que la instale (primero la PC de la Técnica) y avise; cargar las 5 generales de la familia de
+las 11:36 de la Técnica y NÚMEROS DE LAS GENERALES desde el 101 (ver la 6.9.9, abajo); la foto de la mora "después de
+6.9.10" contra `e60ab327…`; la sección 3 del SQL de `lugares_vistos` con todos en la versión.
 
 Eligió que yo eligiera la forma del historial (se hizo la A, "lo que pasó, en orden").
 

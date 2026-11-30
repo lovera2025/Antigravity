@@ -991,9 +991,21 @@ anotó "6" por "106".
   corrige solo así). **El único camino: `EntregarParte.corregirNumeros`** (mira la nube de cada familia; si algo
   cambió mientras se miraba, no guarda; no deja dos con el mismo número; relee).
 
-**La 6.9.10: el cierre de caja de entradas por día, como el de cobros — EN CURSO, SIN PUBLICAR** (30-nov a la noche;
-versión `6.9.10+85` ya puesta; todo lo hecho, las decisiones del usuario y **lo que falta, en orden**, en "EMPEZAR POR
-ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). Lo principal:
+**La 6.9.10: el cierre de caja de entradas por día, como el de cobros, y el historial de las familias — PUBLICADA el
+30-nov a las ~16:50, con el usuario** ("publica nomás"; tag `v6.9.10` en `c06873b`, release "Junior Eventos 6.9.10" con
+el Setup y los dos APK, novedades "Entradas: el cierre de caja como el de cobros y por día, y el historial de las
+familias", y la web; sin SQL ni migración; foto de la mora "antes de 6.9.10" `e60ab327…`, 0 sospechosos). **Falta que la
+instale y avise, y la foto "después de 6.9.10"**. El detalle, en "EMPEZAR POR ACÁ" de
+`docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`. Lo principal:
+- **La caja de entradas de otro día se cierra sola como cobros, salvo la noche de su fiesta, que sigue hasta el mediodía
+  siguiente** (`CajaDeOtroDia.sello`, `entradas/cuentas/caja_de_otro_dia.dart`; la fecha sale de `eventos.fecha_evento`).
+  Lo encontró la revisión: a las 00:00 la caja de la puerta se cerraba con la fiesta en marcha. **VENDER la cierra solo
+  al entrar**, nunca con una venta o un cierre a medio hacer.
+- **HISTORIAL de las familias** (ENTRADAS de la fiesta y VENDER, para el jefe o quien tiene "Vende entradas"; solo se
+  mira, las sumas de plata solo el jefe): la única cuenta es `HistorialDeLasFamilias`
+  (`entradas/cuentas/historial_de_las_familias.dart`; busca familias y "¿de quién es el 230?" en cada talonario).
+- **CORREGIR una venta solo si es de la caja abierta con que se vende en ese equipo** (`_seCorrigeAca`): la venta nueva
+  tiene que caer donde está la plata.
 - **Ya no se cuenta a ciegas**: como cobros, el cartel con lo de la sesión, "tiene que haber" con lo contado opcional, y
   se abre sola la hoja A4 entera y detallada (`CierreCajaEntradasPdf`, `pw.MultiPage`). La caja de otro día se cierra
   sola (`cerrarCajasDeOtroDia`). El cierre del jefe, ENTRADAS, va por día.
