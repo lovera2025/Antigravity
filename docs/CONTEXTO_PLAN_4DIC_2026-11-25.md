@@ -2,7 +2,27 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO (29-nov, ~23:30 a 00:30): la tele acostada muestra el plano completo (sale en la 6.9.6)
+### LO ÚLTIMO (29-nov, ~23:30 a 00:30): la tele acostada muestra el plano completo — LA 6.9.6 ESTÁ PUBLICADA
+
+**Cómo se publicó (30-nov, de 23:58 a 0:20, con su "publica cuando todo esté"):**
+- Commits `e85bb33` (el cambio) y `3824264` (la versión `6.9.6+81`), los dos en la rama y subidos.
+- **Foto de la mora "antes de 6.9.6"** (`d64bda68…`, 656 alumnos) contra "antes de 6.9.5" (`5fe1f099…`): **0
+  sospechosos**, 2 fichas tocadas.
+- **El armado, por pasos y sin pruebas corriendo** (registros en `build/armado_696/`): Windows; `build\puesto` y
+  `buildarra_pagina` de cero (151 archivos cada una, los cinco de control); `ISCC` con **los mismos 433 archivos que la
+  6.9.5** (comparados uno por uno); el APK firmado con "CN=Junior Eventos" (87.812.818 bytes).
+- **Tag `v6.9.6`** en `3824264`; **release "Junior Eventos 6.9.6"** (el último) con `Setup.Junior.Eventos.v6.9.6.exe`
+  (42.591.717) y `Junior.Eventos.v6.9.6.apk` (87.812.818), novedades **"La tele acostada muestra el plano completo"**.
+- **La web**: `build\web` (151 archivos) a `.vercel\output\static` con el `config.json` de siempre y `npx vercel deploy
+  --prebuilt --prod`; `version.json` en `arguello-events.vercel.app` dice 6.9.6 / 81.
+
+**Lo que falta, en orden:**
+1. **Que instale la 6.9.6** (la 6.9.5 no hace falta: se salta) en las PCs, las notebooks, las tablets y las teles, y avise.
+2. **La foto de la mora "después de 6.9.6"** con las PCs abiertas, comparada con `d64bda68…`.
+3. **El jefe agrega el Ingreso en el PLANO de la Técnica** (PLANO → Acomodar → Agregar sector → Ingreso → GUARDAR):
+   sin eso no salen las flechas.
+4. Lo de la 6.9.5 que sigue en pie (la práctica del 30-nov, cerrar las cajas de la práctica, el stock de verdad en PRECIOS
+   de la Técnica, los aparatos en los routers): ver "Lo que falta" del bloque de la 6.9.5, abajo.
 
 **Lo que vio el usuario** en el tótem de la Técnica (108 mesas) con la 6.9.5, en la ventana de su PC:
 1. **Acostada, el borde del playón cortado** contra el marco. Desde la etapa E (`SalonALoAncho.recortar`) el recorte

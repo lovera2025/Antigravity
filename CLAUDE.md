@@ -904,6 +904,15 @@ que falta). Sale de la rama feature (base v85; las PCs van de la v82 a la v85). 
   con otra corrida encima, se pisan los respaldos (el 29-nov quedaron tres archivos con la rotura puesta). Antes de correr
   roturas, mirar que no quede ninguna (`Get-CimInstance Win32_Process` con `romper_una_regla|flutter_tester`).
 
+**La 6.9.6: la tele acostada muestra el plano completo — PUBLICADA el 30-nov a las 0:20, con el usuario** ("publica
+cuando todo esté"; vio las capturas y le gustaron). Versión `6.9.6+81`, tag `v6.9.6`, release "Junior Eventos 6.9.6" con
+el Setup y el APK, novedades **"La tele acostada muestra el plano completo"**, y la web. Sin SQL ni migración. Foto de la
+mora "antes de 6.9.6" (`d64bda68…`, 656) contra "antes de 6.9.5": nada sospechoso. **La 6.9.5 no hace falta
+instalarla: se instala directo la 6.9.6. Falta que la instale (PCs, notebooks, tablets y teles) y avise, y la foto de la
+mora "después de 6.9.6"**, que cubre también la 6.9.5. Lo que lleva: ver "Acostada, el plano completo" en El tótem y
+"LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`. **Para que salgan las flechas en la Técnica, el jefe tiene que
+agregar el Ingreso en su PLANO** (no lo tenía; anda también con la 6.9.5).
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo
@@ -960,7 +969,7 @@ al celular y se lo espera).
   las mesas con sus sillas, todos los sectores y el ingreso; nada cambia de lugar). Lo arma `EscenaTotem` una vez por
   plano, acostada y parada, y **el camino se busca sobre el recortado**. Acostada, el salón de 152 mesas pasa del 58 %
   al 68 % del ancho.
-- **Acostada, el plano completo, tal como lo armó el jefe** (29-nov a la noche, sin publicar; "en horizontal muestre el
+- **Acostada, el plano completo, tal como lo armó el jefe** (29-nov a la noche, sale en la 6.9.6; "en horizontal muestre el
   plano completo y vertical quede como esté"): `SalonALoAncho.recortar(conElBorde: true)` suma el borde del playón al
   recorte, y `EscenaTotem._salonMostrado(acostada:)` lo usa solo acostada. **Parada, lo de siempre.** En 7 de los 10
   salones de verdad no cambia nada; en la Técnica entran las puntas de abajo del trapecio (las mesas, de 11,2 a 8,8 px
