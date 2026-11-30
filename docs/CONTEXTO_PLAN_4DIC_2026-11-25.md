@@ -2,7 +2,24 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR POR ACÁ (30-nov, tarde): la 6.9.9 programada y probada, SIN PUBLICAR; el cierre por día, en maqueta
+### EMPEZAR POR ACÁ (30-nov, tarde): LA 6.9.9 ESTÁ PUBLICADA; el cierre por día, en maqueta
+
+**Cómo se publicó (30-nov, ~14:30, "Sí, publicá"):**
+- Foto de la mora "antes de 6.9.9" (`cb259013…`, 656) con su OK: contra "antes de 6.9.8", **0 sospechosos** (9 fichas
+  tocadas por la operación del día).
+- El armado desde cero con `installer/build_installer.ps1` en segundo plano (`build\puesto`, `build\barra_pagina` y
+  `.dart_tool\flutter_build` borrados antes): las dos páginas con 151 archivos y los cinco de control, `ISCC` con 433
+  archivos (como la 6.9.8), `Setup Junior Eventos v6.9.9.exe` (42.627.036 bytes) y los dos APK con CN=Junior Eventos
+  (87.879.018 y 87.345.918). Registros en `build/armado_699/`.
+- Tag `v6.9.9` en `7f566a8`; release "Junior Eventos 6.9.9" con `Setup.Junior.Eventos.v6.9.9.exe`,
+  `Junior.Eventos.v6.9.9.apk` y `Junior.Eventos.v6.9.9.32.bits.apk`; novedades "Entradas: los números de las
+  generales vuelven a la entrega, y el jefe los puede corregir".
+- La web en Vercel: dice 6.9.9 / 84.
+
+**Lo que falta, en orden:** que la instale (primero la PC de la Técnica) y avise; ahí, cargarle a la familia de las
+11:36 sus 5 generales y poner los números (abajo); la foto de la mora "después de 6.9.9" con las PCs abiertas, contra
+`cb259013…`; volver a correr la sección 3 del SQL de `lugares_vistos` cuando todos los equipos tengan la versión; y
+el OK a la maqueta del cierre por día.
 
 Plan aprobado por el usuario el 30-nov (en el chat que retomó esto): la 6.9.9 primero, y el cierre de caja de
 entradas por día después, con maqueta.
@@ -19,8 +36,7 @@ entradas por día después, con maqueta.
   y el "Del" en `test/entrega_entradas_dialog_test.dart`; **la suite entera, 7.266 en verde**; las roturas de
   `tool/roturas_numeros_generales.txt`; las muestras de `tool/numeros_generales_muestra_test.dart` (la Técnica con
   nombres inventados: con 101, faltan 5; con la cargada tarde puesta después de la de las 11:34, coincide con el 249).
-- **Falta:** el armado por pasos (como `build/armado_698/`), el tag, el release con el Setup y los dos APK, la web, y
-  que la instale. **Sin publicar hasta que él lo diga.**
+- Publicada el 30-nov (arriba, "Cómo se publicó").
 
 **Los números de la Técnica (resuelto con el usuario):** los 5 que faltaban son de **una familia que recibió 3
 pulseras a las 11:36 y no tiene generales cargadas** (le tocaban 5; el usuario confirmó que se las llevó). Con la 6.9.9:

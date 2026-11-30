@@ -965,8 +965,11 @@ los equipos en la versión, volver a correr la sección 3 del SQL.** El detalle,
 - Hasta que todos los equipos tengan la 6.9.8, los de antes siguen con un solo talonario para lo vendido, piden números
   al entregar y dan el descuento a lo vuelto a poner.
 
-**La 6.9.9: los números de las generales — programada el 30-nov a la tarde, SIN PUBLICAR** (versión `6.9.9+84`, sin
-SQL ni migración; el detalle y lo que falta, en "EMPEZAR POR ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). En la
+**La 6.9.9: los números de las generales — PUBLICADA el 30-nov a las ~14:30, con el usuario** ("Sí, publicá"; tag
+`v6.9.9` en `7f566a8`, release "Junior Eventos 6.9.9" con el Setup y los dos APK, novedades "Entradas: los números de
+las generales vuelven a la entrega, y el jefe los puede corregir", y la web; sin SQL ni migración; foto de la mora
+"antes de 6.9.9" `cb259013…`, 0 sospechosos). **Falta que la instale y avise, y la foto "después de 6.9.9"**, que
+cubre también la 6.9.8. El detalle, en "EMPEZAR POR ACÁ" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`. En la
 Técnica las generales sin cargo se numeraban: la 6.9.8 había sacado el tilde, y la que entregaba empezó en el 100 y
 anotó "6" por "106".
 - **ENTREGAR vuelve a tener "Vienen con número"** (opcional, como en la 6.9.7), y **el "Del" viene escrito con el
