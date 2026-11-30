@@ -40,3 +40,15 @@ test/pantalla_tele_test.dart
     if (!await _pinDelJefe('Instalar la versión ${nueva.latestVersion}')) return;
 
 ---
+T8 el detalle del tótem medido en puntos: en la tele, sin los números de las mesas
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+          zoom: MediaQuery.devicePixelRatioOf(context),
+          zoom: 1,
+---
+T9 el detalle fijo en 2: en la PC cambiaría
+lib/features/totem/estilos/escena_totem.dart
+test/escena_totem_test.dart
+          zoom: MediaQuery.devicePixelRatioOf(context),
+          zoom: 2,
+---

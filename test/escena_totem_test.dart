@@ -1239,6 +1239,31 @@ void main() {
     bool adentro(({double x, double y}) p, RectPlano r) =>
         p.x >= r.x && p.x <= r.derecha && p.y >= r.y && p.y <= r.abajo;
 
+    // Los números de las mesas en la tele (30-nov-2026): el detalle se mide en píxeles de
+    // la pantalla. La tele tiene 2 por punto; la PC, 1 (ahí, lo de siempre).
+    testWidgets('el detalle del salón se mide en píxeles: 2 en la tele, 1 en la PC', (tester) async {
+      for (final (porPunto, zoom) in [(2.0, 2.0), (1.0, 1.0)]) {
+        tester.view.physicalSize = const Size(1920, 1080);
+        tester.view.devicePixelRatio = porPunto;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: EscenaTotem(
+              key: ValueKey(porPunto),
+              estilo: EstiloTotem.neon,
+              cfg: _masivo,
+              quieta: true,
+              plano: salon,
+            ),
+          ),
+        ));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final vista = tester.widget<VistaPlano>(find.byType(VistaPlano));
+        expect(vista.zoom, zoom, reason: '$porPunto píxeles por punto');
+      }
+    });
+
     testWidgets('acostada, el borde entero y el camino desde el Ingreso; parada, como siempre',
         (tester) async {
       const acostada = Size(1920, 1080);

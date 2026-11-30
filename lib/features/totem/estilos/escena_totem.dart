@@ -1608,6 +1608,11 @@ class _PanelPlanoState extends State<PanelPlano>
           animar: w.animar,
           enFoto: w.enLaTele,
           capas: capas,
+          // El detalle (los números de las mesas) se mide en píxeles de la pantalla, no en
+          // puntos (30-nov-2026): la tele tiene 2 píxeles por punto y las mesas, que se ven
+          // igual de grandes que en la PC, medían la mitad de puntos y salían sin número. En
+          // la PC (1 píxel por punto), lo de siempre.
+          zoom: MediaQuery.devicePixelRatioOf(context),
         );
     // El borde quieto, como cuando no late.
     Border borde(double p) => Border.all(
