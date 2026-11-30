@@ -15,6 +15,7 @@ import 'package:arguello_events/features/entradas/pdf/comprobante_entradas_pdf.d
 import 'package:arguello_events/features/entradas/pdf/historial_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/papeles_de_entradas.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
+import 'package:arguello_events/features/entradas/widgets/vender_entradas_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/ventas_de_entradas_screen.dart';
 import 'package:arguello_events/features/eventos/services/retiro_entradas.dart';
 import 'package:arguello_events/models/entradas_retiro.dart';
@@ -738,6 +739,168 @@ void main() {
           lessThanOrEqualTo(48));
       await _tocar(tester, 'ventas_imprimir');
       expect(m.historiales.single.alcance, 'Todas las cajas');
+    });
+  });
+
+  // 6.9.10: VENTAS por tipo (Todo · Sin cargo · Bonificadas · Precio entero ·
+  // De afuera), CORREGIR una venta y ANULAR una entrega sin cargo, del jefe.
+  group('por tipo (6.9.10)', () {
+    // LÓPEZ compra 2 bonificadas y 1 a precio entero en la misma venta, en
+    // efectivo ($ 10.000 cada parte).
+    Future<void> mixta(EntradasEnMemoria entradas, CajaEntradas carla) async {
+      await entradas.vender(
+        caja: carla,
+        contratoAlumnoId: EntregaEnMemoria.idLopez,
+        compradorNombre: 'LOPEZ ANA',
+        renglones: [
+          RenglonEntradas.lugar(
+            nombre: 'Entrada de lugar adicional (50 %)',
+            precioLista: 10000,
+            descuentoPct: 50,
+            cantidad: 2,
+          ),
+          RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 1),
+        ],
+        medio: MedioBarra.efectivo,
+        efectivo: 20000,
+        quien: 'Carla',
+      );
+    }
+
+    String lopez(_Montada m) =>
+        m.entradas.listaVentas.firstWhere((v) => v.compradorNombre == 'LOPEZ ANA').id;
+
+    testWidgets('cada tipo muestra solo lo suyo, y la línea de totales suma solo eso (la '
+        'venta mixta, con su parte en cada uno)', (tester) async {
+      final m = await _montar(tester, jefe: true, despues: mixta);
+      expect(_texto(tester, 'ventas_totales'),
+          r'4 ventas · 10 entradas · $ 90.000 · pago verificado: 0 de 4');
+
+      await _tocar(tester, 'ventas_tipo_bonificadas');
+      expect(find.byKey(Key('venta_${lopez(m)}')), findsOneWidget);
+      for (final v in [m.v1, m.v2, m.v3]) {
+        expect(find.byKey(Key('venta_${v.id}')), findsNothing);
+      }
+      expect(_texto(tester, 'ventas_totales'),
+          r'1 venta · 2 entradas · $ 10.000 · pago verificado: 0 de 1');
+
+      await _tocar(tester, 'ventas_tipo_precioEntero');
+      expect(find.byKey(Key('venta_${m.v1.id}')), findsOneWidget);
+      expect(find.byKey(Key('venta_${lopez(m)}')), findsOneWidget);
+      expect(find.byKey(Key('venta_${m.v2.id}')), findsNothing);
+      expect(_texto(tester, 'ventas_totales'),
+          r'2 ventas · 3 entradas · $ 30.000 · pago verificado: 0 de 2');
+
+      await _tocar(tester, 'ventas_tipo_deAfuera');
+      expect(find.byKey(Key('venta_${m.v2.id}')), findsOneWidget);
+      expect(find.byKey(Key('venta_${m.v3.id}')), findsOneWidget);
+      expect(find.byKey(Key('venta_${m.v1.id}')), findsNothing);
+      expect(_texto(tester, 'ventas_totales'),
+          r'2 ventas · 5 entradas · $ 50.000 · pago verificado: 0 de 2');
+
+      await _tocar(tester, 'ventas_tipo_todo');
+      expect(_texto(tester, 'ventas_totales'),
+          r'4 ventas · 10 entradas · $ 90.000 · pago verificado: 0 de 4');
+    });
+
+    testWidgets('una anulada no suma: se cuenta aparte en su tipo', (tester) async {
+      await _montar(tester, jefe: true, despues: (entradas, _) async {
+        final ruiz = entradas.listaVentas.firstWhere((v) => v.compradorNombre == 'RUIZ MARTA');
+        await entradas.anular(ruiz, motivo: 'pagó dos veces', devueltas: true, quien: 'Jefe');
+      });
+      await _tocar(tester, 'ventas_tipo_precioEntero');
+      await _tocar(tester, 'ventas_tipo_deAfuera');
+      expect(_texto(tester, 'ventas_totales'),
+          r'1 venta · 1 entrada · $ 10.000 · 1 anulada · pago verificado: 0 de 1');
+    });
+
+    testWidgets('quien vende filtra igual, sin ver plata', (tester) async {
+      await _montar(tester, despues: mixta);
+      await _tocar(tester, 'ventas_tipo_precioEntero');
+      // Sin la suma (el monto de cada venta se ve, como siempre).
+      expect(_texto(tester, 'ventas_totales'), '2 ventas · 3 entradas · pago verificado: 0 de 2');
+    });
+  });
+
+  group('CORREGIR una venta, solo el jefe (6.9.10)', () {
+    testWidgets('anula con su motivo y abre VENDER en esa familia para cargarla bien',
+        (tester) async {
+      final m = await _montar(tester, jefe: true);
+      await _tocar(tester, 'corregir_${m.v1.id}');
+      expect(find.text('Anular la venta N° 0001'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('anular_motivo')), 'eran 3, no 2');
+      await tester.pump();
+      await _tocar(tester, 'anular_devolvieron_si');
+      await _tocar(tester, 'anular_confirmar');
+
+      final a = m.entradas.listaAnulaciones.single;
+      expect(a.ventaId, m.v1.id);
+      expect(a.motivo, 'eran 3, no 2');
+      expect(a.devueltas, isTrue, reason: 'los números se liberan para volver a venderlos');
+      final vender = tester.widget<VenderEntradasScreen>(find.byType(VenderEntradasScreen));
+      expect(vender.familiaId, EntregaEnMemoria.idPerez);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('volver del cartel no anula ni abre VENDER', (tester) async {
+      final m = await _montar(tester, jefe: true);
+      await _tocar(tester, 'corregir_${m.v1.id}');
+      await _tocar(tester, 'anular_volver');
+      expect(m.entradas.listaAnulaciones, isEmpty);
+      expect(find.byType(VenderEntradasScreen), findsNothing);
+    });
+
+    testWidgets('quien vende la ve apagada', (tester) async {
+      final m = await _montar(tester);
+      final b = tester.widget<ButtonStyleButton>(find.byKey(Key('corregir_${m.v1.id}')));
+      expect(b.onPressed, isNull);
+    });
+  });
+
+  group('lo sin cargo en VENTAS (6.9.10)', () {
+    void entregadoAPerez(EntregaEnMemoria e) {
+      e.entregadaEnOtroEquipo(EntregaEnMemoria.idPerez, ParteEntrega.pulseras,
+          DateTime.utc(2026, 11, 20, 14));
+      e.entregadaEnOtroEquipo(EntregaEnMemoria.idPerez, ParteEntrega.generales,
+          DateTime.utc(2026, 11, 20, 14, 5));
+    }
+
+    testWidgets('el jefe ve cada entrega, y ANULAR pide el motivo y anula esa parte',
+        (tester) async {
+      late EntregaEnMemoria entrega;
+      await _montar(tester, jefe: true, preparar: (e) {
+        entrega = e;
+        entregadoAPerez(e);
+      });
+      await _tocar(tester, 'ventas_tipo_sinCargo');
+      // La de GÓMEZ (7-nov) y las dos partes de PÉREZ.
+      expect(_texto(tester, 'ventas_sin_cargo_totales'), startsWith('3 entregas · '));
+      expect(find.byKey(const Key('entrega_anulada_0')), findsNothing);
+
+      // La más nueva arriba: las generales.
+      await _tocar(tester, 'entrega_anular_0');
+      await tester.enterText(find.byKey(const Key('motivo_texto')), 'se anotó en otra familia');
+      await tester.pump();
+      await _tocar(tester, 'entrega_anular_ok');
+
+      expect(entrega.estadoDe(EntregaEnMemoria.idPerez).generales.entregada, isFalse);
+      expect(entrega.estadoDe(EntregaEnMemoria.idPerez).pulseras.entregada, isTrue,
+          reason: 'anula solo esa parte');
+      expect(find.byKey(const Key('entrega_anulada_0')), findsOneWidget);
+      expect(find.byKey(const Key('entrega_anular_0')), findsNothing);
+    });
+
+    testWidgets('sin motivo no anula nada', (tester) async {
+      late EntregaEnMemoria entrega;
+      await _montar(tester, jefe: true, preparar: (e) {
+        entrega = e;
+        entregadoAPerez(e);
+      });
+      final antes = entrega.renglonesDe(EntregaEnMemoria.idPerez).length;
+      await _tocar(tester, 'ventas_tipo_sinCargo');
+      await _tocar(tester, 'entrega_anular_0');
+      await _tocar(tester, 'entrega_anular_ok');
+      expect(entrega.renglonesDe(EntregaEnMemoria.idPerez), hasLength(antes));
     });
   });
 }

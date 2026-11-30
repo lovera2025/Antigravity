@@ -18,6 +18,7 @@ import 'package:arguello_events/features/common/utils/solo_jefe.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/features/entradas/services/en_caja.dart';
+import 'package:arguello_events/features/entradas/widgets/historial_de_las_familias_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/para_rendir_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/vender_entradas_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/ventas_de_entradas_screen.dart';
@@ -574,6 +575,48 @@ void main() {
       await tester.tap(find.byKey(const Key('entradas_para_rendir_menu')), warnIfMissed: false);
       await _pasar(tester);
       expect(find.byType(ParaRendirScreen), findsNothing);
+    });
+  });
+
+  // 6.9.10: HISTORIAL, al lado de PARA RENDIR. Solo se mira: se ve también sin
+  // modo jefe (sin las sumas de plata, que decide la pantalla del historial).
+  group('HISTORIAL, en ENTRADAS de la fiesta (6.9.10)', () {
+    testWidgets('sin modo jefe está prendido y abre el historial de la fiesta', (tester) async {
+      await _montar(tester, mostrador: false, entradas: EntradasEnMemoria());
+      expect(tester.takeException(), isNull);
+      final boton = tester.widget<TextButton>(find.byKey(const Key('entradas_historial')));
+      expect(boton.onPressed, isNotNull);
+      expect(
+        tester.getTopLeft(find.byKey(const Key('entradas_historial'))).dx,
+        greaterThan(tester.getTopLeft(find.byKey(const Key('entradas_para_rendir'))).dx),
+      );
+      await tester.tap(find.byKey(const Key('entradas_historial')));
+      await _pasar(tester);
+      await _pasar(tester);
+      final h = tester.widget<HistorialDeLasFamiliasScreen>(find.byType(HistorialDeLasFamiliasScreen));
+      expect(h.evento.id, idFiestaEntrega);
+      expect(find.byKey(const Key('historial_buscar')), findsOneWidget);
+    });
+
+    testWidgets('en un celular va en el menú de la venta', (tester) async {
+      await _montar(
+        tester,
+        mostrador: false,
+        entradas: EntradasEnMemoria(),
+        tamano: const Size(390, 900),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('entradas_menu_venta')));
+      await _pasar(tester);
+      await tester.tap(find.byKey(const Key('entradas_historial_menu')));
+      await _pasar(tester);
+      await _pasar(tester);
+      expect(find.byType(HistorialDeLasFamiliasScreen), findsOneWidget);
+    });
+
+    testWidgets('en el mostrador no está', (tester) async {
+      await _montar(tester, entradas: EntradasEnMemoria());
+      expect(find.byKey(const Key('entradas_historial')), findsNothing);
     });
   });
 

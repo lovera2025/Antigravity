@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/entradas_retiro.dart' show TramoTalonario;
+import '../../../models/entrega_entradas.dart' show ParteEntrega;
 import '../../barra/cuentas/pesos.dart';
 import '../cuentas/cierre_por_bloques.dart';
 
@@ -99,7 +100,8 @@ class ResumenDelCierre extends StatelessWidget {
             icono: Icons.card_giftcard,
             color: Colors.blueGrey,
             titulo: 'Sin cargo',
-            detalle: '${sc.pulseras} pulseras VIP · ${sc.generales} generales'
+            detalle: '${ParteEntrega.pulseras.cuantas(sc.pulseras)} · '
+                '${ParteEntrega.generales.cuantas(sc.generales)}'
                 '${_numeros(sc.numerosDeGenerales)}',
             debajo: sc.familias == 1 ? '1 familia' : '${sc.familias} familias',
             monto: conPlata ? r'$ 0' : null,

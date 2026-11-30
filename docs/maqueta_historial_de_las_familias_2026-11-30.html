@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · El historial de las familias en Entradas (30-nov-2026)</title>
+<style>
+  :root { --tinta:#1f2328; --gris:#5f6368; --suave:#f3f4f6; --borde:#d9dce1; --azul:#1a5fb4; --azulF:#e7f0fb;
+          --verde:#1e7a3c; --verdeF:#e8f5ec; --ambar:#8a5300; --ambarF:#fff4e0; --rojo:#b3261e; --rojoF:#fdecea;
+          --violeta:#5b3fa8; --violetaF:#f0ecfb; --teal:#0f6e66; --tealF:#e3f4f2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Roboto, Arial, sans-serif; color:var(--tinta); background:#e9ebef; }
+  header { background:#fff; border-bottom:1px solid var(--borde); padding:18px 24px; }
+  header h1 { margin:0 0 6px; font-size:20px; }
+  header p { margin:2px 0; color:var(--gris); font-size:14px; }
+  main { max-width:1180px; margin:0 auto; padding:20px; display:grid; gap:20px; }
+  .dos { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:20px; }
+  section.paso { background:#fff; border-radius:14px; border:1px solid var(--borde); overflow:hidden; }
+  .paso > h2 { margin:0; padding:12px 16px; font-size:14px; background:var(--suave); border-bottom:1px solid var(--borde); }
+  .paso > h2 b { color:var(--azul); }
+  .nota { font-size:12.5px; color:var(--gris); margin:8px 0 0; }
+  .pantalla { padding:14px 16px 16px; }
+  .barra { display:flex; align-items:center; gap:10px; background:#263238; color:#fff; padding:10px 14px; font-size:15px; font-weight:600; flex-wrap:wrap; }
+  .barra small { font-weight:400; opacity:.8; display:block; font-size:12px; }
+  .barra .acc { margin-left:auto; display:flex; gap:4px; flex-wrap:wrap; }
+  .barra .acc span { font-size:12px; padding:5px 8px; border-radius:6px; opacity:.75; }
+  .barra .acc span.nuevo { opacity:1; background:#ffd54f; color:#263238; font-weight:700; }
+  .btn { display:inline-block; padding:8px 14px; border-radius:8px; border:1px solid var(--borde); background:#fff; font-size:13px; font-weight:600; color:var(--tinta); cursor:pointer; }
+  .btn.prim { background:var(--azul); border-color:var(--azul); color:#fff; }
+  table.camino { width:100%; border-collapse:collapse; font-size:13.5px; }
+  table.camino td, table.camino th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--borde); vertical-align:top; }
+  table.camino th { font-size:12px; color:var(--gris); font-weight:600; }
+  .buscar { display:flex; align-items:center; gap:8px; border:2px solid var(--azul); border-radius:10px; padding:8px 10px; background:#fff; }
+  .buscar input { border:none; outline:none; font-size:16px; flex:1; min-width:0; font-family:inherit; }
+  .sugeridos { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 2px; font-size:12px; color:var(--gris); align-items:center; }
+  .chip { font-size:12px; padding:5px 10px; border-radius:999px; border:1px solid var(--borde); background:#fff; cursor:pointer; }
+  .chip.on { background:var(--azulF); border-color:#9cc0ea; color:var(--azul); font-weight:700; }
+  .res { margin-top:10px; }
+  .fam { border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .fam:hover { border-color:#9cc0ea; background:#fafcff; }
+  .fam .n { font-weight:700; font-size:14px; }
+  .fam .s { font-size:12px; color:var(--gris); margin-top:2px; }
+  .fam .flecha { color:var(--azul); font-weight:700; }
+  .num { border:1px solid var(--borde); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:center; }
+  .num .tal { grid-row:span 2; font-size:11.5px; font-weight:700; padding:4px 8px; border-radius:6px; text-align:center; min-width:96px; }
+  .num .q { font-weight:700; font-size:14px; }
+  .num .d { font-size:12px; color:var(--gris); }
+  .num.libre .q { color:var(--gris); font-weight:600; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:6px; font-weight:700; white-space:nowrap; }
+  .sc { background:var(--suave); color:var(--gris); }
+  .bo { background:var(--violetaF); color:var(--violeta); }
+  .pe { background:var(--tealF); color:var(--teal); }
+  .af { background:var(--azulF); color:var(--azul); }
+  .ficha-cab { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px; }
+  .ficha-cab .n { font-size:17px; font-weight:700; }
+  .ficha-cab .s { font-size:12.5px; color:var(--gris); }
+  .resumen { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:6px; margin-bottom:12px; }
+  .resumen div { border-radius:10px; padding:8px 10px; font-size:12px; }
+  .resumen b { display:block; font-size:16px; margin:1px 0; }
+  .plata { background:var(--verdeF); border:1px solid #a7d7b5; color:var(--verde); border-radius:10px; padding:9px 12px; font-size:13px; margin-bottom:12px; }
+  .dia { font-size:12px; font-weight:700; color:var(--gris); text-transform:uppercase; letter-spacing:.4px; margin:12px 0 6px; }
+  .mov { display:grid; grid-template-columns:46px 1fr auto; gap:2px 10px; padding:8px 0; border-bottom:1px solid var(--borde); font-size:13px; }
+  .mov .h { color:var(--gris); font-size:12px; padding-top:2px; }
+  .mov .t { font-weight:600; }
+  .mov .d { grid-column:2 / 4; font-size:12px; color:var(--gris); }
+  .mov .m { font-weight:700; text-align:right; white-space:nowrap; }
+  .mov.anulada .t, .mov.anulada .m { text-decoration:line-through; color:var(--gris); }
+  .mov .rojo { color:var(--rojo); font-weight:700; text-decoration:none; }
+  .mov .corr { color:var(--ambar); font-weight:700; }
+  .tarjeta { border:1px solid var(--borde); border-radius:12px; padding:10px 12px; margin-bottom:10px; }
+  .tarjeta .cab { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .tarjeta .cab .t { font-weight:700; font-size:14px; }
+  .tarjeta .grande { font-size:20px; font-weight:700; margin:6px 0 2px; }
+  .tarjeta .sub { font-size:12px; color:var(--gris); }
+  .tarjeta .mov { grid-template-columns:70px 1fr auto; }
+  .vacio { color:var(--gris); font-size:13px; padding:10px 0; }
+  .elegir { background:var(--ambarF); border:1px solid #f1c98a; color:var(--ambar); border-radius:10px; padding:10px 12px; font-size:13.5px; }
+  .rol { display:flex; gap:6px; align-items:center; font-size:12.5px; color:var(--gris); margin-bottom:10px; flex-wrap:wrap; }
+  .lista-no { margin:6px 0 0 18px; padding:0; font-size:13px; }
+  .lista-no li { margin-bottom:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>El historial de las familias, en Entradas: maqueta para mirar antes de programar</h1>
+  <p>Los datos son inventados. Se puede tocar: buscá una familia o un número.</p>
+  <p><b>Arriba</b> están los lugares del programa donde va el botón: no son opciones. <b>Abajo</b> está la ficha de una familia, en <b>dos formas (A y B)</b>: de esas tenés que elegir una.</p>
+</header>
+
+<main>
+
+  <section class="paso">
+    <h2><b>1.</b> Cómo se llega: un botón HISTORIAL nuevo, en los dos lugares</h2>
+    <div class="barra">ENTRADAS <small>Técnica · sábado 5/12</small>
+      <div class="acc"><span>PRECIOS</span><span>VENDER</span><span>VENTAS</span><span>PARA RENDIR</span><span class="nuevo">HISTORIAL</span></div>
+    </div>
+    <div class="barra" style="border-top:1px solid #37474f">VENDER <small>Técnica · Caja de Carla</small>
+      <div class="acc"><span class="nuevo">HISTORIAL</span><span>VENTAS</span><span>CERRAR CAJA</span></div>
+    </div>
+    <div class="pantalla">
+      <table class="camino">
+        <tr><th>Quién</th><th>Camino</th><th>Qué ve</th></tr>
+        <tr><td>El jefe, en la oficina</td><td>La fiesta → <b>ENTRADAS</b> → <b>HISTORIAL</b></td><td>Todo, también las sumas de plata de cada familia</td></tr>
+        <tr><td>Sin modo jefe, en la oficina</td><td>La fiesta → <b>ENTRADAS</b> → <b>HISTORIAL</b></td><td>Todo, con el monto de cada venta, pero sin las sumas</td></tr>
+        <tr><td>Quien tiene "Vende entradas" (en el mostrador o la tablet)</td><td>Entradas → la fiesta → <b>VENDER</b> → <b>HISTORIAL</b></td><td>Lo mismo: el monto de cada venta, sin las sumas</td></tr>
+      </table>
+      <p class="nota">Es solo para mirar: el historial no anula, no corrige, no cobra ni imprime. Eso sigue en VENTAS, NÚMEROS DE LAS GENERALES y VENDER, como hoy. Anda sin internet: lee lo que ya está en el equipo.</p>
+    </div>
+  </section>
+
+  <div class="dos">
+    <section class="paso">
+      <h2><b>2.</b> Buscar: una familia o un número</h2>
+      <div class="barra">HISTORIAL <small>Técnica · 23 familias · 312 entradas</small></div>
+      <div class="pantalla">
+        <div class="buscar">🔎<input id="q" placeholder="Apellido, nombre o un número (ej. 230)" autocomplete="off"></div>
+        <div class="sugeridos">Probá: <span class="chip" data-q="ceibo">ceibo</span><span class="chip" data-q="230">230</span><span class="chip" data-q="12">12</span><span class="chip" data-q="55">55</span><span class="chip" data-q="">todas</span></div>
+        <div class="res" id="res"></div>
+        <p class="nota">Con letras, busca familias (alumno o quien retiró). Con un número, dice de quién es <b>en cada talonario</b>: el mismo número puede estar en las generales, en las bonificadas y en las anticipadas. Si un número se anuló y se volvió a vender, aparecen los dos.</p>
+      </div>
+    </section>
+
+    <section class="paso">
+      <h2><b>3.</b> La ficha de la familia <span id="formaTxt"></span></h2>
+      <div class="pantalla">
+        <div class="elegir"><b>Elegí una forma:</b>
+          <span class="chip on" data-forma="A">A · Lo que pasó, en orden</span>
+          <span class="chip" data-forma="B">B · Por talonario</span>
+        </div>
+        <div class="rol" style="margin-top:10px">Verla como:
+          <span class="chip on" data-rol="jefe">El jefe</span>
+          <span class="chip" data-rol="vende">Quien vende</span>
+        </div>
+        <div id="ficha"><div class="vacio">Tocá una familia de la izquierda.</div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="paso">
+    <h2><b>4.</b> Lo que no hace, a propósito</h2>
+    <div class="pantalla">
+      <ul class="lista-no">
+        <li><b>No cambia nada.</b> Para anular o corregir, desde la ficha se ve qué venta o qué entrega es (con su número y su hora), y se hace en VENTAS o en NÚMEROS DE LAS GENERALES, como hoy.</li>
+        <li><b>Sin modo jefe no hay sumas:</b> se ve el monto de cada venta, para contestarle a una familia, pero no cuánto pagó en total ni lo cobrado de la caja (como en VENTAS).</li>
+        <li><b>No dice nada de las cuotas</b> (saldo, mora): es solo lo de las entradas.</li>
+        <li>Lo que llegó de otro equipo se ve cuando bajó (con internet, enseguida; sin internet, cuando llega por la red del salón o vuelve la conexión).</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// Datos inventados. Precios: entrada $ 50.000, bonificada (50 %) $ 25.000.
+const FAMILIAS = [
+  { id:'ceibo', nombre:'CEIBO, ANA', div:'5° B', mesas:'Mesa 14 y 15 (1 adicional)',
+    resumen:{ vip:[3,3], gen:[5,5], bon:[8,8], ent:2 },
+    plata:{ total:300000, ef:200000, tr:100000 },
+    movs:[
+      { dia:'Jueves 26/11', h:'18:40', tipo:'bo', t:'2 bonificadas · n° 11 y 12', d:'Venta N° 0009 · Maxi', m:'$ 50.000 · efectivo', anulada:'Anulada por el jefe el 27/11: "se cargó a esta familia y era de ULMO". Números devueltos: el 11 y el 12 se volvieron a vender.' },
+      { dia:'Viernes 27/11', h:'10:15', tipo:'bo', t:'8 bonificadas · n° 13 al 20', d:'Venta N° 0012 · Carla · la mesa adicional', m:'$ 200.000 · efectivo' },
+      { dia:'Sábado 28/11', h:'12:02', tipo:'pe', t:'2 a precio entero · anticipadas 9 y 10', d:'Venta N° 0015 · Carla · 2 sillas agregadas después del sorteo', m:'$ 100.000 · transferencia' },
+      { dia:'Lunes 30/11', h:'11:36', tipo:'sc', t:'3 pulseras VIP con cena', d:'Entregó Romi · retiró su mamá (LAPACHO, ROSA)', m:'' },
+      { dia:'Lunes 30/11', h:'11:40', tipo:'sc', t:'5 generales · n° 227 al 231', d:'Entregó Romi · retiró su mamá', m:'' , corr:'se anotaron 101 al 105 al entregar; el jefe los corrigió el 30/11, 15:20' },
+    ]},
+  { id:'ulmo', nombre:'ULMO, CELIA', div:'5° A', mesas:'Mesa 3',
+    resumen:{ vip:[3,3], gen:[5,5], bon:[2,2], ent:0 },
+    plata:{ total:50000, ef:50000, tr:0 },
+    movs:[
+      { dia:'Viernes 27/11', h:'09:30', tipo:'bo', t:'2 bonificadas · n° 11 y 12', d:'Venta N° 0010 · Carla · sillas extra', m:'$ 50.000 · efectivo' },
+      { dia:'Lunes 30/11', h:'10:05', tipo:'sc', t:'2 pulseras VIP con cena', d:'Entregó Carla · retiró ella', m:'', anulada:'Anulada por el jefe (30/11, 10:20): "eran 3". Se volvió a entregar abajo.' },
+      { dia:'Lunes 30/11', h:'10:22', tipo:'sc', t:'3 pulseras VIP con cena', d:'Entregó Carla · retiró ella', m:'' },
+      { dia:'Lunes 30/11', h:'10:22', tipo:'sc', t:'5 generales · n° 210 al 214', d:'Entregó Carla · retiró ella', m:'' },
+    ]},
+  { id:'hornero', nombre:'HORNERO, LUCAS', div:'5° B', mesas:'Mesa 22',
+    resumen:{ vip:[0,3], gen:[0,5], bon:[0,0], ent:0 },
+    plata:{ total:0, ef:0, tr:0 },
+    movs:[] },
+  { id:'tala', nombre:'TALA, MARTÍN (para rendir)', div:'Egresado · no es una familia de la mesa', mesas:'',
+    paraRendir:true,
+    resumen:{ vip:[0,0], gen:[0,0], bon:[0,0], ent:20 },
+    plata:{ total:150000, ef:150000, tr:0 },
+    movs:[
+      { dia:'Domingo 29/11', h:'19:10', tipo:'af', t:'Se llevó 20 anticipadas para vender · n° 50 al 69', d:'Le dio el jefe · al precio de ese día, $ 50.000', m:'' },
+      { dia:'Lunes 30/11', h:'12:30', tipo:'af', t:'Rindió 3 · n° 50 al 52', d:'Venta N° 0018 · Carla · le quedan 17 (53 al 69)', m:'$ 150.000 · efectivo' },
+    ]},
+];
+// Qué hay en cada número de cada talonario (lo que buscaría el programa).
+const NUMEROS = {
+  '230': [ ['sc','General 230','CEIBO, ANA','Entregada el lunes 30/11, 11:40, por Romi (números corregidos por el jefe)','ceibo'],
+           ['bo','Bonificada 230',null,'Nadie todavía: las bonificadas van del 1 al 47'],
+           ['af','Anticipada 230',null,'Nadie todavía'] ],
+  '12':  [ ['bo','Bonificada 12','ULMO, CELIA','Venta N° 0010 · viernes 27/11, 9:30, Carla','ulmo'],
+           ['bo','Bonificada 12 · antes','CEIBO, ANA','Venta N° 0009 · anulada el 27/11, número devuelto','ceibo', true],
+           ['af','Anticipada 12',null,'Nadie todavía'],
+           ['sc','General 12',null,'Nadie: las generales de esta fiesta empiezan en el 101'] ],
+  '55':  [ ['af','Anticipada 55','TALA, MARTÍN (para rendir)','Se la llevó el domingo 29/11 para vender: todavía no la rindió','tala'],
+           ['bo','Bonificada 55',null,'Nadie todavía'],
+           ['sc','General 55',null,'Nadie: las generales de esta fiesta empiezan en el 101'] ],
+};
+
+let forma = 'A', rol = 'jefe', elegida = 'ceibo';
+const pesos = n => '$ ' + n.toLocaleString('es-AR');
+const NOMBRE_TAG = { sc:'Sin cargo', bo:'Bonificada', pe:'Precio entero', af:'De afuera' };
+
+function buscar(q) {
+  q = (q || '').trim().toLowerCase();
+  const res = document.getElementById('res');
+  if (/^\d+$/.test(q)) {
+    const filas = NUMEROS[q] || [['sc','General '+q,null,'Nadie todavía'],['bo','Bonificada '+q,null,'Nadie todavía'],['af','Anticipada '+q,null,'Nadie todavía']];
+    res.innerHTML = '<div style="font-size:13px;font-weight:700;margin-bottom:6px">El número ' + q + ', en cada talonario</div>' +
+      filas.map(f => `<div class="num ${f[2] ? '' : 'libre'}" ${f[4] ? `data-fam="${f[4]}" style="cursor:pointer"` : ''}>
+        <span class="tal ${f[0]}">${f[1]}</span>
+        <span class="q" ${f[5] ? 'style="color:var(--gris);text-decoration:line-through"' : ''}>${f[2] || 'Libre'}</span>
+        <span class="d">${f[3]}</span></div>`).join('');
+  } else {
+    const lista = FAMILIAS.filter(f => !q || f.nombre.toLowerCase().includes(q));
+    res.innerHTML = lista.length ? lista.map(f => `<div class="fam" data-fam="${f.id}">
+        <div><div class="n">${f.nombre}</div><div class="s">${f.div}${f.mesas ? ' · ' + f.mesas : ''}<br>${lineaCorta(f)}</div></div>
+        <span class="flecha">›</span></div>`).join('') : '<div class="vacio">Ninguna familia con eso.</div>';
+  }
+  res.querySelectorAll('[data-fam]').forEach(el => el.onclick = () => { elegida = el.dataset.fam; ficha(); });
+}
+function lineaCorta(f) {
+  if (f.paraRendir) return '20 anticipadas para rendir · rindió 3';
+  if (!f.movs.length) return 'Todavía no retiró ni compró nada';
+  const r = f.resumen; const p = [];
+  if (r.vip[0] || r.gen[0]) p.push(`${r.vip[0]} VIP · ${r.gen[0]} generales`);
+  if (r.bon[0]) p.push(`${r.bon[0]} bonificadas`);
+  if (r.ent) p.push(`${r.ent} a precio entero`);
+  return p.join(' · ');
+}
+function resumenHtml(f) {
+  if (f.paraRendir) return `<div class="resumen"><div class="af">Se llevó<b>20</b>anticipadas</div><div class="af">Rindió<b>3</b>n° 50 al 52</div><div class="af">Le quedan<b>17</b>n° 53 al 69</div></div>`;
+  const r = f.resumen;
+  const c = (a, b) => `${a} de ${b}`;
+  return `<div class="resumen">
+    <div class="sc">Pulseras VIP<b>${c(r.vip[0], r.vip[1])}</b>${r.vip[0] < r.vip[1] ? 'le faltan ' + (r.vip[1]-r.vip[0]) : 'todas'}</div>
+    <div class="sc">Generales<b>${c(r.gen[0], r.gen[1])}</b>${r.gen[0] < r.gen[1] ? 'le faltan ' + (r.gen[1]-r.gen[0]) : 'todas'}</div>
+    <div class="bo">Bonificadas<b>${c(r.bon[0], r.bon[1])}</b>${r.bon[1] === 0 ? 'no le corresponden' : (r.bon[0] < r.bon[1] ? 'le quedan ' + (r.bon[1]-r.bon[0]) : 'todas')}</div>
+    <div class="pe">Precio entero<b>${r.ent}</b>${r.ent ? 'compradas' : 'ninguna'}</div></div>`;
+}
+function plataHtml(f) {
+  if (rol !== 'jefe' || !f.plata.total) return '';
+  return `<div class="plata">Pagó en total por entradas <b>${pesos(f.plata.total)}</b> · efectivo ${pesos(f.plata.ef)}${f.plata.tr ? ' · transferencia ' + pesos(f.plata.tr) : ''} <span style="opacity:.75">(sin las anuladas; esto lo ve solo el jefe)</span></div>`;
+}
+function movHtml(m, hora) {
+  return `<div class="mov ${m.anulada ? 'anulada' : ''}">
+    <span class="h">${hora}</span>
+    <span class="t"><span class="tag ${m.tipo}">${NOMBRE_TAG[m.tipo]}</span> ${m.t}</span>
+    <span class="m">${m.m}</span>
+    <span class="d">${m.d}${m.anulada ? `<br><span class="rojo">ANULADA</span> · ${m.anulada}` : ''}${m.corr ? `<br><span class="corr">NÚMEROS CORREGIDOS</span> · ${m.corr}` : ''}</span></div>`;
+}
+function ficha() {
+  const f = FAMILIAS.find(x => x.id === elegida);
+  document.getElementById('formaTxt').textContent = '· forma ' + forma;
+  let h = `<div class="ficha-cab"><div><div class="n">${f.nombre}</div><div class="s">${f.div}${f.mesas ? ' · ' + f.mesas : ''}</div></div></div>`;
+  h += resumenHtml(f) + plataHtml(f);
+  if (!f.movs.length) { document.getElementById('ficha').innerHTML = h + '<div class="vacio">Todavía no retiró ni compró nada. Le corresponden 3 pulseras VIP y 5 generales.</div>'; return; }
+  if (forma === 'A') {
+    let dia = '';
+    for (const m of f.movs) {
+      if (m.dia !== dia) { dia = m.dia; h += `<div class="dia">${dia}</div>`; }
+      h += movHtml(m, m.h);
+    }
+  } else {
+    const grupos = [
+      ['sc','Sin cargo: pulseras y generales', m => m.tipo === 'sc'],
+      ['bo','Bonificadas', m => m.tipo === 'bo'],
+      ['pe','Precio entero (talonario de anticipadas)', m => m.tipo === 'pe'],
+      ['af','Para rendir (talonario de anticipadas)', m => m.tipo === 'af'],
+    ];
+    for (const [cls, titulo, filtro] of grupos) {
+      const ms = f.movs.filter(filtro);
+      if (!ms.length) continue;
+      const vigentes = ms.filter(m => !m.anulada);
+      h += `<div class="tarjeta"><div class="cab"><span class="t">${titulo}</span><span class="tag ${cls}">${vigentes.length} ${vigentes.length === 1 ? 'movimiento' : 'movimientos'}</span></div>`;
+      h += `<div class="grande">${grande(f, cls)}</div><div class="sub">${chico(f, cls)}</div>`;
+      for (const m of ms) h += movHtml(m, m.dia.split(' ')[1] + '<br>' + m.h);
+      h += `</div>`;
+    }
+  }
+  document.getElementById('ficha').innerHTML = h;
+}
+function grande(f, cls) {
+  if (f.id === 'ceibo') return { sc:'Generales 227 al 231', bo:'Bonificadas 13 al 20', pe:'Anticipadas 9 y 10' }[cls];
+  if (f.id === 'ulmo') return { sc:'Generales 210 al 214', bo:'Bonificadas 11 y 12' }[cls];
+  if (f.id === 'tala') return 'Anticipadas 50 al 69';
+  return '';
+}
+function chico(f, cls) {
+  if (f.id === 'ceibo') return { sc:'y 3 pulseras VIP con cena', bo:'la mesa adicional, al 50 %', pe:'2 sillas agregadas después del sorteo' }[cls];
+  if (f.id === 'ulmo') return { sc:'y 3 pulseras VIP con cena', bo:'sillas extra, al 50 %' }[cls];
+  if (f.id === 'tala') return 'rindió del 50 al 52; le quedan del 53 al 69';
+  return '';
+}
+document.getElementById('q').oninput = e => buscar(e.target.value);
+document.querySelectorAll('[data-q]').forEach(c => c.onclick = () => { document.getElementById('q').value = c.dataset.q; buscar(c.dataset.q); });
+document.querySelectorAll('[data-forma]').forEach(c => c.onclick = () => {
+  forma = c.dataset.forma; document.querySelectorAll('[data-forma]').forEach(x => x.classList.toggle('on', x === c)); ficha(); });
+document.querySelectorAll('[data-rol]').forEach(c => c.onclick = () => {
+  rol = c.dataset.rol; document.querySelectorAll('[data-rol]').forEach(x => x.classList.toggle('on', x === c)); ficha(); });
+buscar(''); ficha();
+</script>
+</body>
+</html>

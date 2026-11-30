@@ -20,7 +20,6 @@ import 'package:arguello_events/features/entradas/cuentas/cierre_por_bloques.dar
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/pdf/cierre_caja_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/papeles_de_entradas.dart';
-import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/features/entradas/widgets/abrir_caja_entradas_dialog.dart';
 import 'package:arguello_events/features/entradas/widgets/cerrar_caja_entradas_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/vender_entradas_screen.dart';
@@ -356,8 +355,12 @@ void main() {
         tester,
         entregas: (e, caja) {
           final abrio = DateTime.parse(caja.abiertaAt);
-          EntregaEntradas entrega(String quien, int pulseras) => EntregaEntradas.entrega(
-                contratoAlumnoId: EntregaEnMemoria.idLopez,
+          // Cada una a otra familia: dos entregas de la misma parte, a la misma
+          // familia y en el mismo segundo, dejaban al azar cuál quedaba vigente
+          // (la prueba fallaba a veces).
+          EntregaEntradas entrega(String quien, int pulseras, String alumno) =>
+              EntregaEntradas.entrega(
+                contratoAlumnoId: alumno,
                 eventoId: idFiestaEntrega,
                 parte: ParteEntrega.pulseras,
                 cantidad: pulseras,
@@ -372,7 +375,10 @@ void main() {
             alumnos: e.contratos.alumnos,
             todos: e.contratos.alumnos,
             retiros: const {},
-            renglones: [entrega('Carla', 3), entrega('Sofi', 2)],
+            renglones: [
+              entrega('Carla', 3, EntregaEnMemoria.idLopez),
+              entrega('Sofi', 2, EntregaEnMemoria.idPerez),
+            ],
           );
         },
       );

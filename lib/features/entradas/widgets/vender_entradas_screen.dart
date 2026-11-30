@@ -15,6 +15,7 @@ import '../../barra/cuentas/pesos.dart';
 import '../../barra/widgets/cobrar_hoja.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../../common/services/imprimir_planilla_de_entrega.dart';
+import '../../common/utils/cortes_pantalla.dart';
 import '../../common/utils/quien_opera.dart';
 import '../../common/utils/solo_jefe.dart';
 import '../../eventos/repositories/contratos_repository.dart';
@@ -43,6 +44,7 @@ import '../services/nombre_de_la_fiesta.dart';
 import 'abrir_caja_entradas_dialog.dart';
 import 'agregaron_despues_dialog.dart';
 import 'cerrar_caja_entradas_screen.dart';
+import 'historial_de_las_familias_screen.dart';
 import 'rendir_entradas_dialog.dart';
 import 'vender_a_pagar.dart';
 import 'vender_gratis.dart';
@@ -1195,7 +1197,15 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     if (mounted) await _cargar(silencioso: true);
   }
 
-  /// CERRAR CAJA: se cuenta a ciegas y se cierra. Cerrada, VENDER también se
+  Future<void> _abrirHistorial() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HistorialDeLasFamiliasScreen(evento: widget.evento, familiaId: _familiaId),
+      ),
+    );
+  }
+
+  /// CERRAR CAJA: como el cierre de cobros (6.9.10: ya no a ciegas). Cerrada, VENDER también se
   /// va (si se quedara, pediría abrir otra caja). Mientras tanto VENDER no pide
   /// caja aunque relea: el cartel de abrir saldría encima del cierre.
   Future<void> _cerrarCaja() async {
@@ -1269,6 +1279,16 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
           ],
         ),
         actions: [
+          // HISTORIAL (6.9.10): lo que retiró y compró cada familia, también
+          // para quien vende (sin las sumas de plata). No pide caja. En un
+          // celular no entra acá (con VENTAS y CERRAR CAJA se desbordaba): va
+          // como ícono al lado de la planilla.
+          if (puede && !_esCelular)
+            TextButton(
+              key: const Key('vender_historial'),
+              onPressed: _ocupado ? null : _abrirHistorial,
+              child: const Text('HISTORIAL'),
+            ),
           if (puede && _caja != null) ...[
             TextButton(
               key: const Key('vender_ventas'),
@@ -1486,11 +1506,20 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
               style: TextStyle(fontSize: 12.5, color: Colors.grey.shade800),
             ),
           ),
+          if (_esCelular)
+            IconButton(
+              key: const Key('vender_historial'),
+              tooltip: 'Historial de las familias',
+              icon: const Icon(Icons.history),
+              onPressed: _ocupado ? null : _abrirHistorial,
+            ),
           _menuDeLaPlanilla(),
         ],
       ),
     );
   }
+
+  bool get _esCelular => CortesPantalla.esCelular(MediaQuery.sizeOf(context).width);
 
   /// Las familias que se mandaron a la caja: las que ya pagaron todo (con
   /// ENTREGAR) y las que todavía deben.

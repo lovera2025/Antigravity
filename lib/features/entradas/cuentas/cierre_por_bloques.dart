@@ -119,6 +119,54 @@ class TotalDelBloque {
   bool get vacio => lineas.isEmpty;
 }
 
+/// VENTAS con un tipo elegido (6.9.10): lo de ese tipo en las ventas que se
+/// miran, para la línea de totales (que no sume lo que no se ve). Una venta
+/// con renglones de dos tipos cuenta solo con su parte; una anulada no suma
+/// entradas ni plata, y se cuenta aparte.
+class TotalDelTipo {
+  final int ventas;
+  final int entradas;
+  final double total;
+  final int anuladas;
+
+  const TotalDelTipo({
+    required this.ventas,
+    required this.entradas,
+    required this.total,
+    required this.anuladas,
+  });
+
+  /// [ventas]: las que se miran, con si están anuladas.
+  static TotalDelTipo de(
+    Iterable<({VentaEntradas venta, bool anulada})> ventas,
+    FiltroDelCierre tipo,
+  ) {
+    var cuantas = 0, entradas = 0, plata = 0, anuladas = 0;
+    for (final v in ventas) {
+      final lineas = [
+        for (final l in CierrePorBloques.lineasDeLaVenta(v.venta))
+          if (tipo.incluye(l.bloque)) l,
+      ];
+      if (lineas.isEmpty) continue;
+      if (v.anulada) {
+        anuladas++;
+        continue;
+      }
+      cuantas++;
+      for (final l in lineas) {
+        entradas += l.cantidad;
+        plata += centavos(l.total);
+      }
+    }
+    return TotalDelTipo(
+      ventas: cuantas,
+      entradas: entradas,
+      total: deCentavos(plata),
+      anuladas: anuladas,
+    );
+  }
+}
+
 /// Una venta anulada, con su anulación.
 class AnuladaDelCierre {
   final VentaEntradas venta;

@@ -5,10 +5,13 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/features/entradas/cuentas/cierre_por_bloques.dart';
+import 'package:arguello_events/features/entradas/cuentas/entradas_del_dia.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/eventos/services/caja_de_entregas.dart';
 import 'package:arguello_events/models/entradas_retiro.dart' show TramoTalonario;
 import 'package:arguello_events/models/entrega_entradas.dart' show ParteEntrega;
+
+import 'helpers/barra_en_memoria.dart' show fiestaDePrueba;
 
 const _fiesta = 'e0000000-0000-4000-8000-000000000001';
 const _ceibo = 'c0000000-0000-4000-8000-000000000001';
@@ -283,5 +286,93 @@ void main() {
     expect(d.bloque(BloqueDeEntradas.bonificadas).total, 40000);
     expect(d.bloque(BloqueDeEntradas.deAfuera).total, 10000);
     expect(d.vendido, 50000);
+  });
+  // VENTAS con un tipo elegido (6.9.10): la línea de totales suma solo eso.
+  test('los totales de un tipo: la venta mixta con su parte, la anulada aparte', () {
+    final caja = _caja(abre: _ar(30, 9));
+    final mixta = _venta(caja, cuando: _ar(30, 10), familia: _ceibo, bonificadas: 2, sueltas: 1);
+    final afuera = _venta(caja, cuando: _ar(30, 11), sueltas: 4);
+    final anulada = _venta(caja, cuando: _ar(30, 12), familia: _ulmo, bonificadas: 3);
+    final ventas = [
+      (venta: mixta, anulada: false),
+      (venta: afuera, anulada: false),
+      (venta: anulada, anulada: true),
+    ];
+    final bon = TotalDelTipo.de(ventas, FiltroDelCierre.bonificadas);
+    expect(bon.ventas, 1);
+    expect(bon.entradas, 2);
+    expect(bon.total, 10000, reason: '2 al 50 % de 10.000');
+    expect(bon.anuladas, 1);
+    final entero = TotalDelTipo.de(ventas, FiltroDelCierre.precioEntero);
+    expect((entero.ventas, entero.entradas, entero.total, entero.anuladas), (1, 1, 10000.0, 0));
+    final deAfuera = TotalDelTipo.de(ventas, FiltroDelCierre.deAfuera);
+    expect((deAfuera.ventas, deAfuera.entradas, deAfuera.total), (1, 4, 40000.0));
+    final todo = TotalDelTipo.de(ventas, FiltroDelCierre.todo);
+    expect((todo.ventas, todo.entradas, todo.total, todo.anuladas), (2, 7, 60000.0, 1),
+        reason: 'las partes suman lo mismo que todo junto');
+  });
+
+  group('ENTRADAS del cierre del jefe, por día (EntradasDelDia.armar)', () {
+    final tecnica = fiestaDePrueba(_fiesta, 'TÉCNICA', DateTime(2026, 12, 4));
+    final otra = fiestaDePrueba('e0000000-0000-4000-8000-000000000002', 'COMERCIAL', DateTime(2026, 12, 11));
+    final soloEntregas =
+        fiestaDePrueba('e0000000-0000-4000-8000-000000000003', 'NORMAL', DateTime(2026, 12, 12));
+
+    // La caja de Carla, abierta el 26 y cerrada el 27 (contada justa); la de
+    // Maxi, en otra fiesta, el 27; y en una tercera solo se entregó sin cargo.
+    final carla = _caja(cambio: 5000, abre: _ar(26, 17));
+    final v26 = _venta(carla, cuando: _ar(26, 18), sueltas: 2);
+    final v27 = _venta(carla, cuando: _ar(27, 10), familia: _ceibo, bonificadas: 4);
+    final carlaCerrada =
+        carla.cerrada(efectivoContado: 45000, diferencia: 0, ahora: _ar(27, 12));
+    final maxi = CajaEntradas.abrir(
+      eventoId: otra.id,
+      operadorNombre: 'Maxi',
+      ahora: _ar(27, 9),
+    );
+    final vMaxi = _venta(maxi, cuando: _ar(27, 9, 30), sueltas: 1);
+    final entregaDel27 =
+        _entrega(alumno: _ulmo, cuando: _ar(27, 15), parte: ParteEntrega.pulseras, cuantas: 3);
+
+    EntradasDelDia armar(int dia) => EntradasDelDia.armar(
+          dia: DateTime.utc(2026, 11, dia),
+          ahora: _ar(30, 12),
+          fiestas: [
+            FiestaDelDia(fiesta: tecnica, cajas: [carlaCerrada], ventas: [v26, v27]),
+            FiestaDelDia(fiesta: otra, cajas: [maxi], ventas: [vMaxi]),
+            FiestaDelDia(fiesta: soloEntregas, entregas: [entregaDel27]),
+          ],
+        );
+
+    test('el 27: las dos cajas, cada una con lo suyo de ese día, y lo sin cargo de la otra fiesta', () {
+      final d = armar(27);
+      expect(d.sinNada, isFalse);
+      expect(d.cajas.map((c) => c.caja.operadorNombre), ['Carla', 'Maxi'], reason: 'por cuándo abrieron');
+      final deCarla = d.cajas.first;
+      expect(deCarla.delDia.entradasVendidas, 4, reason: 'solo lo del 27');
+      expect(deCarla.entera.entradasVendidas, 6, reason: 'la hoja: la caja entera');
+      expect(deCarla.cerroEseDia, isTrue);
+      expect(d.cajas.last.cerroEseDia, isFalse, reason: 'la de Maxi sigue abierta');
+      expect(d.fiestas.map((f) => f.encabezadoEvento), ['TÉCNICA', 'COMERCIAL', 'NORMAL']);
+      expect(d.total.entradasVendidas, 5);
+      expect(d.total.sinCargo.pulseras, 3);
+    });
+
+    test('el 26: solo la caja de Carla, con lo del 26 y su cambio, sin cerrar ese día', () {
+      final d = armar(26);
+      expect(d.cajas, hasLength(1));
+      final c = d.cajas.single;
+      expect(c.delDia.entradasVendidas, 2);
+      expect(c.cerroEseDia, isFalse);
+      expect(d.total.cambio, 5000);
+      expect(d.fiestas.map((f) => f.encabezadoEvento), ['TÉCNICA']);
+    });
+
+    test('un día sin nada lo dice', () {
+      final d = armar(25);
+      expect(d.sinNada, isTrue);
+      expect(d.cajas, isEmpty);
+      expect(d.fiestas, isEmpty);
+    });
   });
 }

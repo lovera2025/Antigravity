@@ -502,7 +502,6 @@ class _VentasDeEntradasScreenState
       for (final v in h.con(_filtro))
         if (_deEsteTipo(v)) v,
     ];
-    final t = h.totales;
     final gris = Colors.grey.shade700;
     final naranja = Colors.orange.shade800;
     return Center(
@@ -579,11 +578,7 @@ class _VentasDeEntradasScreenState
               ..._sinCargo(esJefe)
             else ...[
             Text(
-              '${t.ventas == 1 ? '1 venta' : '${t.ventas} ventas'} · '
-              '${t.entradas == 1 ? '1 entrada' : '${t.entradas} entradas'}'
-              '${_conPlata ? ' · ${pesos(t.total)}' : ''}'
-              '${t.anuladas > 0 ? ' · ${t.anuladas == 1 ? '1 anulada' : '${t.anuladas} anuladas'}' : ''}'
-              ' · pago verificado: ${h.verificadas} de ${h.verificadas + h.sinVerificar}',
+              _lineaDeTotales(h),
               key: const Key('ventas_totales'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
@@ -606,6 +601,30 @@ class _VentasDeEntradasScreenState
         ),
       ),
     );
+  }
+
+  /// La línea de totales: con un tipo elegido, solo lo de ese tipo
+  /// (`TotalDelTipo`; antes sumaba todas las ventas aunque se viera una parte).
+  /// Como con Todo, no depende del filtro de verificadas.
+  String _lineaDeTotales(HistorialDeEntradas h) {
+    final t = h.totales;
+    final delTipo = [for (final v in h.ventas) if (_deEsteTipo(v)) v];
+    final porTipo = _tipo == FiltroDelCierre.todo
+        ? null
+        : TotalDelTipo.de([for (final v in delTipo) (venta: v.venta, anulada: v.anulada)], _tipo);
+    final ventas = porTipo?.ventas ?? t.ventas;
+    final entradas = porTipo?.entradas ?? t.entradas;
+    final total = porTipo?.total ?? t.total;
+    final anuladas = porTipo?.anuladas ?? t.anuladas;
+    final verificadas = porTipo == null ? h.verificadas : delTipo.where((v) => v.verificada).length;
+    final sinVerificar = porTipo == null
+        ? h.sinVerificar
+        : delTipo.where((v) => !v.anulada && !v.verificada).length;
+    return '${ventas == 1 ? '1 venta' : '$ventas ventas'} · '
+        '${entradas == 1 ? '1 entrada' : '$entradas entradas'}'
+        '${_conPlata ? ' · ${pesos(total)}' : ''}'
+        '${anuladas > 0 ? ' · ${anuladas == 1 ? '1 anulada' : '$anuladas anuladas'}' : ''}'
+        ' · pago verificado: $verificadas de ${verificadas + sinVerificar}';
   }
 
   /// Si [v] tiene algo del tipo que se mira.

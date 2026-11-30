@@ -27,6 +27,7 @@ import 'package:arguello_events/features/entradas/pdf/papeles_de_entradas.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/features/entradas/services/en_caja.dart';
 import 'package:arguello_events/features/entradas/widgets/abrir_caja_entradas_dialog.dart';
+import 'package:arguello_events/features/entradas/widgets/historial_de_las_familias_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/vender_entradas_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/ventas_de_entradas_screen.dart';
 import 'package:arguello_events/features/eventos/repositories/sorteos_mesas_repository.dart';
@@ -430,6 +431,79 @@ void main() {
       expect(find.text('Abrir la caja de entradas'), findsNothing);
       expect(m.entradas.listaCajas, hasLength(1));
       expect(m.entradas.escrituras, 0);
+    });
+
+    // 6.9.10, como en cobros: la caja de ayer no se sigue usando hoy.
+    testWidgets('al otro día, la caja de ayer se cerró sola (sin contar, al final de su '
+        'día) y VENDER pide abrir la de hoy', (tester) async {
+      final m = await _montar(
+        tester,
+        ventasDeAntes: (entradas) async {
+          await entradas.vender(
+            caja: entradas.listaCajas.single,
+            compradorNombre: 'SOSA DIEGO',
+            renglones: [
+              RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 1),
+            ],
+            medio: MedioBarra.efectivo,
+            efectivo: 10000,
+            quien: 'Carla',
+          );
+          entradas.adelantar(const Duration(days: 1));
+        },
+      );
+      final ayer = m.entradas.listaCajas.first;
+      expect(ayer.abierta, isFalse);
+      expect(ayer.seCerroSola, isTrue);
+      expect(ayer.efectivoContado, isNull, reason: 'nadie la contó');
+      // Sellada a las 23:59:59 de Argentina del 20-nov (el día de su venta).
+      expect(DateTime.parse(ayer.cerradaAt!).toUtc(), DateTime.utc(2026, 11, 21, 2, 59, 59));
+      expect(find.text('Abrir la caja de entradas'), findsOneWidget);
+
+      await _poner(tester, 'abrir_caja_cambio', '0');
+      await tester.tap(find.byKey(const Key('abrir_caja_abrir')));
+      await tester.pumpAndSettle();
+      expect(m.entradas.listaCajas, hasLength(2));
+      expect(m.entradas.listaCajas.last.abierta, isTrue);
+      expect(m.entradas.listaCajas.first.seCerroSola, isTrue, reason: 'la de ayer no se reabre');
+    });
+
+    // 6.9.10: HISTORIAL también para quien vende; abre en la familia elegida.
+    testWidgets('HISTORIAL abre el historial de la fiesta, en la familia elegida', (tester) async {
+      await _montar(tester, familiaId: _lopez);
+      await _tocar(tester, 'vender_historial');
+      await tester.pumpAndSettle();
+      final h = tester.widget<HistorialDeLasFamiliasScreen>(find.byType(HistorialDeLasFamiliasScreen));
+      expect(h.familiaId, _lopez);
+      expect(find.byKey(const Key('historial_plata')), findsNothing);
+    });
+
+    testWidgets('sin el permiso no está', (tester) async {
+      await _montar(tester, vende: false);
+      expect(find.byKey(const Key('vender_historial')), findsNothing);
+    });
+
+    testWidgets('en un celular HISTORIAL es un ícono al lado de la planilla, sin desbordarse',
+        (tester) async {
+      await _montar(tester, tamano: const Size(360, 900));
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(of: find.byKey(const Key('vender_historial')), matching: find.byIcon(Icons.history)),
+        findsOneWidget,
+      );
+      await _tocar(tester, 'vender_historial');
+      await tester.pumpAndSettle();
+      expect(find.byType(HistorialDeLasFamiliasScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('la caja de hoy no se cierra sola aunque se vuelva a entrar', (tester) async {
+      final m = await _montar(
+        tester,
+        ventasDeAntes: (entradas) async => entradas.adelantar(const Duration(hours: 6)),
+      );
+      expect(m.entradas.listaCajas.single.abierta, isTrue);
+      expect(find.text('Abrir la caja de entradas'), findsNothing);
     });
   });
 

@@ -80,6 +80,8 @@ class CierreCajaEntradasPdf {
   static String _dia(DateTime m) => ArTime.formatFechaCorta(m);
   static String _numeros(List<TramoTalonario> t) => t.isEmpty ? '—' : TramoTalonario.legible(t);
 
+  static String _generales(int n) => n == 1 ? '1 general' : '$n generales';
+
   /// [fuentes]: las Outfit de la app (`PdfService.fuentesOutfit`). Sin ellas va
   /// la letra de fábrica del paquete (los tests, para poder leer el texto).
   static Future<Uint8List> armar(
@@ -165,7 +167,7 @@ class CierreCajaEntradasPdf {
           fila([
             celda('Sin cargo'),
             celda('${b.sinCargo.pulseras + b.sinCargo.generales}', derecha: true),
-            celda('${b.sinCargo.pulseras} VIP · ${b.sinCargo.generales} generales'
+            celda('${b.sinCargo.pulseras} VIP · ${_generales(b.sinCargo.generales)}'
                 '${b.sinCargo.numerosDeGenerales.isEmpty ? '' : ' (${_numeros(b.sinCargo.numerosDeGenerales)})'}'),
             celda('—', derecha: true),
             celda('—', derecha: true),
@@ -293,7 +295,8 @@ class CierreCajaEntradasPdf {
           if (!t.vacio) ...detalleDe(t),
         if (d.filtro.conSinCargo && !b.sinCargo.vacio) ...[
           titulo('SIN CARGO',
-              '${b.sinCargo.familias} familias · ${b.sinCargo.pulseras} VIP · ${b.sinCargo.generales} generales'),
+              '${b.sinCargo.familias == 1 ? '1 familia' : '${b.sinCargo.familias} familias'} · '
+              '${b.sinCargo.pulseras} VIP · ${_generales(b.sinCargo.generales)}'),
           pw.Table(
             columnWidths: const {
               0: pw.FixedColumnWidth(34),

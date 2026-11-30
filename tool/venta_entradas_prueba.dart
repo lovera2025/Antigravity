@@ -187,9 +187,16 @@ class EntradasDeUnEquipo extends EntradasEnMemoria {
   /// Lo escrito en este equipo que todavía no subió, en orden.
   final pendientes = <({String tabla, Object fila})>[];
 
-  /// Las horas de verdad (la venta en memoria trae una fija).
+  /// Las horas de la prueba: el 20-nov a las 10 de Argentina (la hora de las
+  /// entregas en memoria), más lo que pasó de verdad desde la primera vez que se
+  /// preguntó. Las dos puntas comparten el reloj, y todo cae el mismo día que la
+  /// caja de Maxi y que el cierre del jefe: ENTRADAS del cierre va por día desde
+  /// la 6.9.10. Con la hora de verdad, lo de Carla caía hoy y el cierre del
+  /// 20-nov no lo mostraba.
+  static final _arranque = DateTime.now().toUtc();
+  static final _inicio = DateTime.utc(2026, 11, 20, 13);
   @override
-  DateTime reloj() => DateTime.now().toUtc();
+  DateTime reloj() => _inicio.add(DateTime.now().toUtc().difference(_arranque));
 
   /// Lo que no es una venta y espera subir (la caja, una anulación, los precios):
   /// la línea de VENDER lo cuenta como "cambios".
@@ -867,6 +874,10 @@ Future<LadosDeLaVenta> armarLados({
           SubidaQueAvisa(lado.motor, (tabla) => nube.entregaSubio(lado, tabla)),
         ),
         ...lado.entradas.reemplazos,
+        // ENTRADAS del cierre, por día (6.9.10): la fiesta de la prueba, en los dos
+        // lados. Sin esto, el lado del jefe iba a buscar las fiestas a la base del
+        // equipo (cerrada en la prueba) y ENTRADAS quedaba cargando, sin nada.
+        fiestasDeEntradasDelDiaProvider.overrideWith((ref) async => [fiestaDeLaEntrega]),
         enLaWebProvider.overrideWithValue(false),
         if (hoy != null) hoyEnArgentinaProvider.overrideWithValue(hoy),
         // PRECIOS → "¿Poner estos precios también en otras fiestas?" (22-nov-2026):
@@ -880,8 +891,6 @@ Future<LadosDeLaVenta> armarLados({
   nube.tablet.c = ProviderContainer(overrides: [
     ...comunes(nube.tablet),
     userRoleProvider.overrideWith((ref) async => const UserRoleState(isLoading: false)),
-    // ENTRADAS del cierre, por día (6.9.10): la fiesta de la prueba.
-    fiestasDeEntradasDelDiaProvider.overrideWith((ref) async => [fiestaDeLaEntrega]),
     fiestasQueVienenProvider.overrideWith((ref) async {
       ref.watch(operationalSyncRevisionProvider);
       return fiestas;
@@ -899,7 +908,9 @@ Future<LadosDeLaVenta> armarLados({
     adminAuthProvider.overrideWith(() => ModoJefeDelCierre(true)),
     // COBROS con un día fijo: no lee la base ni sube nada.
     // La venta en memoria vende el 20-nov: el cierre de caja, ese día (6.9.10).
-    cierreCajaProvider.overrideWith(() => CierreDePrueba.delDia(DateTime.utc(2026, 11, 20))),
+    // Como la app: el día del cierre es la fecha sin hora (no en UTC; si no, el
+    // selector de COBROS lo pasa a Argentina y dice el 19).
+    cierreCajaProvider.overrideWith(() => CierreDePrueba.delDia(DateTime(2026, 11, 20))),
     // BARRA, en memoria y sin cajas; y la fiesta para el cierre.
     ...barra.reemplazos,
     barraDelJefeProvider.overrideWithValue(barra.barra),

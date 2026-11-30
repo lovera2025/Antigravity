@@ -89,6 +89,7 @@ import 'package:arguello_events/features/entradas/entradas_home_screen.dart';
 import 'package:arguello_events/features/barra/jefe/barra_jefe_providers.dart';
 import 'package:arguello_events/features/barra/providers/barra_providers.dart'
     show eventosDeLaBarraProvider;
+import 'package:arguello_events/features/cierre_caja/providers/entradas_del_dia_provider.dart';
 import 'package:arguello_events/features/cierre_caja/widgets/sector_entradas.dart';
 import 'package:arguello_events/features/entradas/pdf/cierre_caja_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/comprobante_entradas_pdf.dart';
@@ -99,6 +100,7 @@ import 'package:arguello_events/features/entradas/providers/entradas_providers.d
 import 'package:arguello_events/features/entradas/widgets/imprimir_por_hojas.dart';
 import 'package:arguello_events/features/entradas/widgets/para_rendir_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/precios_de_entradas_dialog.dart';
+import 'package:arguello_events/features/entradas/widgets/historial_de_las_familias_screen.dart';
 import 'package:arguello_events/features/entradas/widgets/vender_entradas_screen.dart';
 import 'package:arguello_events/features/plano/estilos/fuentes_plano.dart';
 import 'package:arguello_events/features/eventos/repositories/sorteos_mesas_repository.dart';
@@ -624,17 +626,19 @@ void main() {
         compradorNombre: 'PEREZ, MARTA',
         compradorDni: '30111222',
         renglones: [
+          // Cada renglón con su talonario, como una venta desde la 6.9.8.
           RenglonEntradas.lugar(
             nombre: PedidoDeEntradas.nombreDeLugar(50),
             precioLista: 10000,
             descuentoPct: 50,
             cantidad: 8,
-          ),
-          RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 2),
+          ).conNumeros('1-8'),
+          RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 2)
+              .conNumeros('2000-2001'),
         ],
         medio: MedioBarra.efectivo,
         efectivo: 60000,
-        numeros: '2000-2009',
+        numeros: '1-8, 2000-2001',
         quien: 'Carla',
       );
       await entradas.vender(
@@ -742,6 +746,85 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.byKey(const Key('hojas_cartel')), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'nada se desborda');
+      await guardar(tester, clave, nombre);
+    });
+  }
+
+  // HISTORIAL de las familias (6.9.10): la forma A, lo que pasó en orden. PÉREZ
+  // retiró por partes, compró 2 bonificadas y una a precio entero que se anuló;
+  // TALA se llevó 20 para rendir y rindió 3.
+  Future<void> unHistorial(EntregaEnMemoria e, EntradasEnMemoria entradas) async {
+    e.entregadaEnOtroEquipo(EntregaEnMemoria.idPerez, ParteEntrega.pulseras,
+        DateTime.utc(2026, 11, 28, 14));
+    e.entregadaEnOtroEquipo(EntregaEnMemoria.idPerez, ParteEntrega.generales,
+        DateTime.utc(2026, 11, 28, 14, 5));
+    final caja = entradas.listaCajas.single;
+    await entradas.vender(
+      caja: caja,
+      contratoAlumnoId: EntregaEnMemoria.idPerez,
+      compradorNombre: 'PÉREZ, JUAN',
+      renglones: [
+        RenglonEntradas.lugar(
+          nombre: 'Entrada de lugar adicional (50 %)',
+          precioLista: 10000,
+          descuentoPct: 50,
+          cantidad: 2,
+        ).conNumeros('13-14'),
+      ],
+      medio: MedioBarra.efectivo,
+      efectivo: 10000,
+      quien: 'Carla',
+    );
+    final mal = await entradas.vender(
+      caja: caja,
+      contratoAlumnoId: EntregaEnMemoria.idPerez,
+      compradorNombre: 'PÉREZ, JUAN',
+      renglones: [
+        RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 1).conNumeros('9'),
+      ],
+      medio: MedioBarra.transferencia,
+      transferencia: 10000,
+      quien: 'Carla',
+    );
+    await entradas.anular(mal, motivo: 'era de otra familia', devueltas: true, quien: 'Jefe');
+    final dio = await entradas.darParaRendir(
+      eventoId: idFiestaEntrega,
+      personaNombre: 'TALA, MARTÍN',
+      cantidad: 20,
+      numeros: const [TramoTalonario(50, 69)],
+      precio: 8000,
+      nombrePrecio: 'Entrada anticipada',
+      quien: 'Jefe',
+    );
+    await entradas.rendir(caja: caja, bloque: dio, vendidas: 3, efectivo: 24000, quien: 'Carla');
+  }
+
+  for (final (nombre, tamano, jefe, buscar) in [
+    ('Entradas_70_historial_ficha_jefe.png', const Size(1300, 900), true, 'perez'),
+    ('Entradas_71_historial_ficha_vendedor.png', const Size(1300, 900), false, 'perez'),
+    ('Entradas_72_historial_numero.png', const Size(1300, 900), true, '55'),
+    ('Entradas_73_historial_celular_lista.png', const Size(390, 844), false, ''),
+    ('Entradas_74_historial_celular_ficha.png', const Size(390, 844), false, 'perez'),
+  ]) {
+    testWidgets('HISTORIAL · $nombre', (tester) async {
+      late EntregaEnMemoria entrega;
+      final (clave, _, _, _) = await montar(
+        tester,
+        jefe: jefe,
+        tamano: tamano,
+        preparar: (e) => entrega = e,
+        antes: (entradas) => unHistorial(entrega, entradas),
+        pantalla: HistorialDeLasFamiliasScreen(evento: fiestaDeLaEntrega),
+      );
+      if (buscar.isNotEmpty) {
+        await poner(tester, 'historial_buscar', buscar);
+        await tester.pumpAndSettle();
+      }
+      if (buscar == 'perez') {
+        await tocar(tester, 'ficha_${EntregaEnMemoria.idPerez}');
+        await tester.pumpAndSettle();
+      }
       expect(tester.takeException(), isNull, reason: 'nada se desborda');
       await guardar(tester, clave, nombre);
     });
@@ -1118,6 +1201,9 @@ void main() {
         extra: [
           eventosDeLaBarraProvider.overrideWith((ref) async => [fiestaDeLaEntrega]),
           relojDelJefeProvider.overrideWithValue(() => DateTime(2026, 11, 30, 12)),
+          // ENTRADAS va por día (6.9.10): la fiesta en memoria; sin esto iría a
+          // la base del equipo y quedaría cargando.
+          fiestasDeEntradasDelDiaProvider.overrideWith((ref) async => [fiestaDeLaEntrega]),
         ],
         antes: (entradas) async {
           await unaNocheDeVentas(tester, entradas);
@@ -1128,10 +1214,11 @@ void main() {
                 efectivoContado: 12500, diferencia: -500, quien: 'Maxi');
           });
         },
-        pantalla: const Scaffold(
+        // El día de las ventas en memoria (el 20-nov), como el selector de COBROS.
+        pantalla: Scaffold(
           body: SingleChildScrollView(
-            padding: EdgeInsets.all(16),
-            child: SectorEntradasDelCierre(isDark: false),
+            padding: const EdgeInsets.all(16),
+            child: SectorEntradasDelCierre(isDark: false, diaDelCierre: DateTime(2026, 11, 20)),
           ),
         ),
       );

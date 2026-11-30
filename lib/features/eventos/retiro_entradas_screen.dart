@@ -25,6 +25,7 @@ import '../entradas/datos/entradas_repositorio.dart';
 import '../entradas/providers/entradas_providers.dart';
 import '../entradas/services/en_caja.dart';
 import '../entradas/services/nombre_de_la_fiesta.dart';
+import '../entradas/widgets/historial_de_las_familias_screen.dart';
 import '../entradas/widgets/para_rendir_screen.dart';
 import '../entradas/widgets/precios_de_entradas_dialog.dart';
 import '../entradas/widgets/vender_entradas_screen.dart';
@@ -814,6 +815,7 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
               _botonVender(),
               _botonVentas(),
               _botonParaRendir(),
+              _botonHistorial(),
             ],
           ],
           IconButton(
@@ -860,7 +862,13 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
   /// y lo apagado se ve apagado, con el motivo, como en la PC.
   Widget _menuDeLaVenta() {
     final opciones = [
-      for (final b in [_botonPrecios(), _botonVender(), _botonVentas(), _botonParaRendir()])
+      for (final b in [
+        _botonPrecios(),
+        _botonVender(),
+        _botonVentas(),
+        _botonParaRendir(),
+        _botonHistorial(),
+      ])
         if (b case Tooltip(:final message?, child: final TextButton boton))
           (
             clave: (boton.key! as ValueKey<String>).value,
@@ -1087,6 +1095,28 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
       ),
     );
     if (mounted) await _cargar(silencioso: true);
+  }
+
+  /// HISTORIAL (6.9.10): buscar una familia o un número y ver todo lo que
+  /// retiró y compró. Solo se mira; las sumas de plata, solo el jefe.
+  Widget _botonHistorial() {
+    final enElEquipo = ref.watch(entradasEnEsteEquipoProvider);
+    return Tooltip(
+      message: enElEquipo ? 'Lo que retiró y compró cada familia' : kEntradasDesdeLaPc,
+      child: TextButton(
+        key: const Key('entradas_historial'),
+        onPressed: enElEquipo ? _abrirHistorial : null,
+        child: const Text('HISTORIAL'),
+      ),
+    );
+  }
+
+  Future<void> _abrirHistorial() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HistorialDeLasFamiliasScreen(evento: widget.evento),
+      ),
+    );
   }
 
   /// VENDER: la caja de entradas de esta fiesta, para quien puede vender (el
