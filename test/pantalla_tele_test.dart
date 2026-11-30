@@ -197,6 +197,34 @@ void main() {
     expect(find.text('TELE 1'), findsNothing);
   });
 
+  // En la Quint (Android 15 o anterior) Atrás llega como tecla y, al soltarla, también
+  // como el "volver" del sistema. Atendido dos veces, el menú se cerraba y se volvía a
+  // abrir: "no sale" (30-nov-2026).
+  Future<void> atrasComoEnLaQuint(WidgetTester tester) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.goBack, physicalKey: PhysicalKeyboardKey.escape, platform: 'android');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.goBack, physicalKey: PhysicalKeyboardKey.escape, platform: 'android');
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+
+  testWidgets('Atrás como en la Quint (tecla y volver): un solo paso', (tester) async {
+    await abrir(tester);
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(find.text('TELE 1'), findsOneWidget);
+    await atrasComoEnLaQuint(tester);
+    expect(find.text('TELE 1'), findsNothing, reason: 'el menú se cierra y queda cerrado');
+    await atrasComoEnLaQuint(tester);
+    expect(find.text('TELE 1'), findsOneWidget, reason: 'sobre el tótem, Atrás abre el menú una vez');
+    // Desde un panel vuelve un solo nivel: al menú, no al tótem.
+    await tester.ensureVisible(find.byKey(const ValueKey('tele_salir')));
+    await tester.tap(find.byKey(const ValueKey('tele_salir')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('PIN del jefe'), findsOneWidget);
+    await atrasComoEnLaQuint(tester);
+    expect(find.text('PIN del jefe'), findsNothing);
+    expect(find.text('TELE 1'), findsOneWidget, reason: 'del PIN vuelve al menú, un solo nivel');
+  });
+
   testWidgets('con el control se recorre el menú y se elige con OK', (tester) async {
     await abrir(tester);
     await tecla(tester, LogicalKeyboardKey.select);

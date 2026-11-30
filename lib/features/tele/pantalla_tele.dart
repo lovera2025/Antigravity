@@ -380,10 +380,13 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     LogicalKeyboardKey.mediaPlayPause,
   };
 
+  /// Solo Esc, del teclado de una PC. **Atrás del control no va acá** (30-nov-2026, en la
+  /// Quint): llega como tecla y, al soltarla, Android la vuelve a mandar como el "volver"
+  /// del sistema, que atiende el `PopScope`. Atendida en los dos lados, `_atras` corría dos
+  /// veces: el menú se cerraba y se volvía a abrir ("no sale"). Ahora la atiende solo el
+  /// `PopScope`, una vez, en cualquier versión de Android.
   static final _vuelven = {
     LogicalKeyboardKey.escape,
-    LogicalKeyboardKey.goBack,
-    LogicalKeyboardKey.browserBack,
   };
 
   KeyEventResult _tecla(FocusNode _, KeyEvent e) {

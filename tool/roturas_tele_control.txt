@@ -1,0 +1,6 @@
+T1 Atrás del control atendido dos veces (tecla y volver): el menú se cierra y se vuelve a abrir
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    LogicalKeyboardKey.escape,
+    LogicalKeyboardKey.escape, LogicalKeyboardKey.goBack,
+---
