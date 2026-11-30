@@ -21,6 +21,7 @@ import '../common/utils/subir_ya.dart';
 import '../eventos/repositories/contratos_repository.dart';
 import '../eventos/repositories/entradas_entregas_repository.dart';
 import '../eventos/repositories/entradas_retiro_repository.dart';
+import '../eventos/repositories/lugares_vistos_repository.dart';
 import '../eventos/repositories/sillas_reparto_repository.dart';
 import '../eventos/repositories/sorteos_mesas_repository.dart';
 import '../eventos/services/adicional_a_confirmar.dart';
@@ -1509,7 +1510,9 @@ class _PlanoEventoScreenState extends ConsumerState<PlanoEventoScreen> {
             editado: editado,
             // La mesa ya la soltó el plano: acá no se escribe ninguna.
             numeroMesaEscrito: fresco.numeroMesa ?? '',
+            vistos: ref.read(lugaresVistosRepositoryProvider),
           );
+
           lista.bump();
           return (
             texto: 'La mesa adicional se bajó de su contrato.',

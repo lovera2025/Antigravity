@@ -2,6 +2,8 @@ import 'dart:math';
 
 import '../../../core/utils/ar_time.dart';
 import '../../../models/contrato_alumno.dart';
+import '../../../models/lugar_visto.dart';
+
 import '../../../models/sillas_reparto.dart';
 import '../../../models/sorteo_mesas_registro.dart';
 import 'cobro_abono_acumulado.dart';
@@ -170,7 +172,16 @@ class LugaresAlSorteo {
     return null;
   }
 
-  static FotoDeLosLugares vigente(List<SorteoMesasRegistro> registros) {
+  /// Lo que cada familia tenía al sorteo, **menos lo que se le sacó después**
+  /// (30-nov-2026, regla del usuario): [vistos] es lo que tuvo cargado cada vez
+  /// que se le bajó algo (`lugares_vistos`). De lo anotado al sorteo queda con
+  /// descuento solo **lo más bajo que tuvo desde entonces**: si se le sacó una
+  /// silla y se la volvieron a poner, la que se volvió a poner es nueva y va
+  /// sin descuento. Lo visto antes de lo anotado no cuenta.
+  static FotoDeLosLugares vigente(
+    List<SorteoMesasRegistro> registros, {
+    Iterable<LugarVisto> vistos = const [],
+  }) {
     final primer = primerDelJefe(registros);
     if (primer == null) return FotoDeLosLugares.sinSorteo;
     final lugares = primer.lugares;
@@ -188,11 +199,45 @@ class LugaresAlSorteo {
       porAlumno[e.key] =
           LugaresCargados.deTexto(e.value) ?? const LugaresCargados(99, 99);
     }
+    final del = primer.lugaresEl ?? primer.createdAt;
+    for (final v in vistos) {
+      final cuando = v.vistoEl;
+      // Sin fecha que se entienda no le saca el descuento a nadie.
+      if (cuando == null || !cuando.isAfter(del)) continue;
+      // Quien no figura tenía solo la mesa del contrato: no hay nada que bajar.
+      final antes = porAlumno[v.contratoAlumnoId];
+      if (antes == null) continue;
+      porAlumno[v.contratoAlumnoId] = LugaresCargados(
+        max(1, min(antes.mesas, v.mesas)),
+        max(0, min(antes.sillas, v.sillas)),
+      );
+    }
     return FotoDeLosLugares._(
       EstadoDeLosLugares.anotados,
       porAlumno,
       sorteoEl: primer.createdAt,
-      del: primer.lugaresEl ?? primer.createdAt,
+      del: del,
+    );
+  }
+
+  /// Lo que hay que anotar en `lugares_vistos` después de editar la ficha de
+  /// un alumno, o null: **solo si se le bajó una mesa adicional o una silla
+  /// extra** (contadas como [LugaresCargados]). Se anota siempre que baja, con
+  /// o sin sorteo: [vigente] decide si cuenta.
+  static LugarVisto? vistoSiBajo({
+    required ContratoAlumno antes,
+    required ContratoAlumno despues,
+    required DateTime ahora,
+  }) {
+    final a = LugaresCargados.de(antes);
+    final d = LugaresCargados.de(despues);
+    if (d.mesas >= a.mesas && d.sillas >= a.sillas) return null;
+    return LugarVisto.nuevo(
+      eventoId: despues.eventoId,
+      contratoAlumnoId: despues.id,
+      mesas: d.mesas,
+      sillas: d.sillas,
+      ahora: ahora,
     );
   }
 

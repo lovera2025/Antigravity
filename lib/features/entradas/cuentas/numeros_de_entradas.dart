@@ -11,13 +11,22 @@ import 'para_rendir.dart' show BloqueParaRendir;
 /// 22-nov-2026, pedido del usuario) y al dar entradas para rendir.
 const kTalonarioObligatorio = 'Escribí el primer número del talonario: son obligatorios.';
 
-/// Un número anotado dos veces **en el mismo talonario**: en dos ventas (el de
-/// las anticipadas) o en dos entregas sin cargo (el de las generales de los
-/// alumnos). Pasa cuando dos equipos venden o entregan sin internet: **no se
-/// puede evitar, se avisa cuando se juntan.**
+/// Lo mismo para el casillero de la entrada bonificada (30-nov-2026).
+const kTalonarioBonificadaObligatorio =
+    'Escribí el primer número del talonario de la entrada bonificada: son obligatorios.';
+
+/// Lo mismo para el de las anticipadas, cuando la venta lleva de los dos.
+const kTalonarioAnticipadasObligatorio =
+    'Escribí el primer número del talonario de las anticipadas: son obligatorios.';
+
+/// Un número anotado dos veces **en el mismo talonario**: en dos ventas de las
+/// anticipadas, en dos ventas de la entrada bonificada, o en dos entregas sin
+/// cargo de antes (cuando las generales se entregaban con número). Pasa cuando
+/// dos equipos venden o entregan sin internet: **no se puede evitar, se avisa
+/// cuando se juntan.**
 ///
-/// Una venta y una entrega con el mismo número no son un repetido: son dos
-/// talonarios distintos (ver [NumerosDeEntradas]).
+/// El mismo número en dos talonarios distintos no es un repetido (ver
+/// [NumerosDeEntradas]).
 class NumeroRepetido {
   /// El primer número que comparten.
   final int numero;
@@ -26,22 +35,28 @@ class NumeroRepetido {
   final String uno;
   final String otro;
 
-  /// Si son dos entregas sin cargo (el talonario de las generales) y no dos
-  /// ventas (el de las anticipadas).
+  /// Si son dos entregas sin cargo y no dos ventas.
   final bool enEntregas;
+
+  /// Si son dos ventas de la entrada bonificada y no de las anticipadas.
+  final bool bonificada;
 
   const NumeroRepetido({
     required this.numero,
     required this.uno,
     required this.otro,
     this.enEntregas = false,
+    this.bonificada = false,
   });
 
-  /// "El 1043 está en dos ventas (A y B): revisar."
+  /// "El 1043 está en dos ventas (A y B): revisar." Lo de las anticipadas
+  /// dice lo de siempre (así no cambia un historial ya impreso); lo de la
+  /// bonificada, "El 3 de la entrada bonificada está en dos ventas (A y B)".
   String get texto {
     final donde = enEntregas ? 'entregas' : 'ventas';
-    if (uno == otro) return 'El $numero está en dos $donde de $uno: revisar.';
-    return 'El $numero está en dos $donde ($uno y $otro): revisar.';
+    final cual = bonificada ? '$numero de la entrada bonificada' : '$numero';
+    if (uno == otro) return 'El $cual está en dos $donde de $uno: revisar.';
+    return 'El $cual está en dos $donde ($uno y $otro): revisar.';
   }
 }
 
@@ -90,27 +105,52 @@ class NumeroCruzado {
   }
 }
 
-/// Los números del talonario de las entradas. **Son dos talonarios, y cada uno
-/// se mira solo consigo mismo** (lo confirmó el usuario el 20-nov, con el audio
-/// del jefe):
-/// - **el de las anticipadas**: todo lo que se vende, al público y lo A PAGAR
-///   de las familias (la mesa adicional y las sillas). Se guarda en
-///   `entradas_ventas.numeros`, y lo valida VENDER con [ocupadosDeLaVenta];
-/// - **el de las generales de los alumnos**, lo que se entrega sin cargo: es
-///   otro material, con su propia numeración (o sin número). Lo valida la
-///   entrega con [ocupadosDeLaEntrega].
+/// Los dos talonarios de lo que se vende (30-nov-2026, regla del usuario).
+enum TalonarioDeEntradas {
+  /// Todo lo que va **sin descuento**: lo de afuera, lo de "para rendir" y lo
+  /// que una familia agregó después del sorteo (el renglón `suelta`).
+  anticipadas,
+
+  /// Lo que una familia compra **con descuento**: las entradas de la mesa
+  /// adicional y de las sillas que tenía al sorteo (el renglón `lugar`).
+  bonificada;
+
+  /// El talonario de un renglón: lo decide su tipo, **nunca un descuento a
+  /// mano** (una suelta con descuento a mano sigue siendo anticipada). Un tipo
+  /// que esta versión no conoce va con las anticipadas, como hasta ahora.
+  static TalonarioDeEntradas delRenglon(RenglonEntradas r) =>
+      r.tipo == TipoRenglonEntradas.lugar ? bonificada : anticipadas;
+}
+
+/// Los números del talonario de las entradas. **Lo vendido son dos talonarios,
+/// y cada uno se mira solo consigo mismo** (regla del usuario, 30-nov-2026:
+/// VENDER no dejaba anotar el 1 de una mesa adicional porque el 1 "ya se vendió
+/// a alguien de afuera"):
+/// - **el de las anticipadas** ([TalonarioDeEntradas.anticipadas]): todo lo
+///   que va sin descuento, a alguien de afuera o lo que una familia agregó
+///   después del sorteo, y lo que alguien se lleva para rendir;
+/// - **el de la entrada bonificada** ([TalonarioDeEntradas.bonificada]): lo
+///   que una familia compra con descuento (la mesa adicional y las sillas que
+///   tenía al sorteo).
 ///
-/// Hasta la 6.9.2 iban juntos, y el 5 de un talonario frenaba el 5 del otro.
-/// **No hay una cuenta que junte los dos grupos**, a propósito: que no vuelva.
+/// Cada renglón de la venta trae sus números (`RenglonEntradas.numeros`), y
+/// [deLaVenta] es **la única cuenta** que dice cuáles son de cada talonario;
+/// `entradas_ventas.numeros` sigue con todos juntos, para las versiones de
+/// antes y los papeles. **Un número de un talonario no frena el otro**: que no
+/// vuelva una cuenta que los junte.
+///
+/// **Las pulseras VIP y las generales sin cargo de la mesa principal no llevan
+/// talonario** (30-nov): ENTREGAR ya no pide números. Lo que se entregó antes
+/// con números se sigue mirando consigo mismo ([ocupadosDeLaEntrega],
+/// [repetidosDeLaEntrega]) y no frena lo vendido.
 ///
 /// **Las entradas para rendir son del talonario de las anticipadas** (21-nov):
 /// los números de un bloque que alguien se llevó para vender por su cuenta
 /// quedan reservados ([ocupadosParaRendir]) y VENDER no los vende
-/// ([ocupadosAlVender]). La entrega sin cargo no los mira: es el otro
-/// talonario.
+/// ([ocupadosAlVender]). La bonificada no los mira.
 ///
-/// Los números **son opcionales**; si se anotan, se validan con las mismas
-/// reglas y las mismas palabras que la entrega (`RetiroEntradas.errorTramos`).
+/// Los números se validan con las mismas reglas y las mismas palabras que la
+/// entrega (`RetiroEntradas.errorTramos`).
 class NumerosDeEntradas {
   NumerosDeEntradas._();
 
@@ -118,12 +158,87 @@ class NumerosDeEntradas {
   /// volvieron: esos números quedan anulados para siempre.
   static const sinDevolver = '(venta anulada, sin devolver)';
 
-  /// A nombre de quién quedan los números de [v], o null si no ocupan nada:
-  /// una venta sin números, o anulada **con** las entradas devueltas.
-  static String? _aNombreDe(VentaEntradas v, AnulacionEntradas? anulacion) {
-    if (TramoTalonario.deTexto(v.numeros).isEmpty) return null;
+  /// Los números de [v] que son del [talonario].
+  ///
+  /// - Si algún renglón trae sus números (desde el 30-nov-2026), los de los
+  ///   renglones de ese talonario.
+  /// - Si no (una venta de antes), los de la venta, por el tipo de sus
+  ///   renglones: todo `suelta` (o renglones ilegibles), anticipadas; todo
+  ///   `lugar`, bonificada; **una venta de antes que mezcla los dos, en los
+  ///   dos** (no se sabe cuál es cuál, y así ningún número queda libre de más).
+  static List<TramoTalonario> deLaVenta(
+    VentaEntradas v,
+    TalonarioDeEntradas talonario,
+  ) {
+    if (v.renglones.any((r) => r.numeros != null)) {
+      return [
+        for (final r in v.renglones)
+          if (TalonarioDeEntradas.delRenglon(r) == talonario)
+            ...TramoTalonario.deTexto(r.numeros),
+      ];
+    }
+    final tramos = TramoTalonario.deTexto(v.numeros);
+    if (tramos.isEmpty) return const [];
+    final hay = v.renglones.isEmpty
+        ? {TalonarioDeEntradas.anticipadas}
+        : {for (final r in v.renglones) TalonarioDeEntradas.delRenglon(r)};
+    return hay.contains(talonario) ? tramos : const [];
+  }
+
+  /// Los números de [v] para leer, en pantalla y en papel: los de siempre
+  /// ("1043 al 1058"); si la venta trae de los dos talonarios, cada uno con
+  /// su nombre ("Bonificada 1 al 2 · Anticipadas 5 al 6"). Null sin números.
+  /// [escribir] arma cada tramo (por defecto, `TramoTalonario.legible`).
+  static String? legibleDeLaVenta(
+    VentaEntradas v, {
+    String Function(List<TramoTalonario>)? escribir,
+  }) {
+    final como = escribir ?? TramoTalonario.legible;
+    if (llevaDeLosDos(v)) {
+      return 'Bonificada ${como(deLaVenta(v, TalonarioDeEntradas.bonificada))} · '
+          'Anticipadas ${como(deLaVenta(v, TalonarioDeEntradas.anticipadas))}';
+    }
+    final todos = TramoTalonario.deTexto(v.numeros);
+    return todos.isEmpty ? null : como(todos);
+  }
+
+  /// Si [v] trae números de los dos talonarios, cada renglón con los suyos
+  /// (una venta de familia con lo de la mesa adicional y lo agregado después).
+  /// Una venta de antes, sin números por renglón, nunca: se lee como siempre.
+  static bool llevaDeLosDos(VentaEntradas v) =>
+      v.renglones.any((r) => r.numeros != null) &&
+      deLaVenta(v, TalonarioDeEntradas.bonificada).isNotEmpty &&
+      deLaVenta(v, TalonarioDeEntradas.anticipadas).isNotEmpty;
+
+  /// A nombre de quién quedan [tramos] de [v], o null si no ocupan nada: sin
+  /// números, o una venta anulada **con** las entradas devueltas.
+  static String? _aNombreDe(
+    VentaEntradas v,
+    AnulacionEntradas? anulacion,
+    List<TramoTalonario> tramos,
+  ) {
+    if (tramos.isEmpty) return null;
     if (anulacion == null) return v.compradorNombre;
     return anulacion.devueltas ? null : '${v.compradorNombre} $sinDevolver';
+  }
+
+  /// Los números del [talonario] que ya tienen dueño (comprador → tramos).
+  static Map<String, List<TramoTalonario>> _ocupados(
+    Iterable<VentaEntradas> ventas,
+    Iterable<AnulacionEntradas> anulaciones,
+    TalonarioDeEntradas talonario, {
+    String? salvo,
+  }) {
+    final anuladas = anulacionesPorVenta(anulaciones);
+    final out = <String, List<TramoTalonario>>{};
+    for (final v in ventas) {
+      if (v.id == salvo) continue;
+      final tramos = deLaVenta(v, talonario);
+      final nombre = _aNombreDe(v, anuladas[v.id], tramos);
+      if (nombre == null) continue;
+      out.putIfAbsent(nombre, () => []).addAll(tramos);
+    }
+    return out;
   }
 
   /// Los números de las anticipadas que ya tienen dueño (comprador → tramos).
@@ -131,23 +246,25 @@ class NumerosDeEntradas {
   /// devolver**; los de una anulada con las entradas devueltas vuelven a
   /// quedar libres. [salvo] es el id de una venta que no se mira.
   ///
-  /// **Es el `deOtros` de VENDER**: no mira lo entregado sin cargo, que es
-  /// otro talonario.
+  /// **No mira la entrada bonificada ni lo entregado sin cargo**: son otros
+  /// talonarios.
   static Map<String, List<TramoTalonario>> ocupadosDeLaVenta(
     Iterable<VentaEntradas> ventas,
     Iterable<AnulacionEntradas> anulaciones, {
     String? salvo,
-  }) {
-    final anuladas = anulacionesPorVenta(anulaciones);
-    final out = <String, List<TramoTalonario>>{};
-    for (final v in ventas) {
-      if (v.id == salvo) continue;
-      final nombre = _aNombreDe(v, anuladas[v.id]);
-      if (nombre == null) continue;
-      out.putIfAbsent(nombre, () => []).addAll(TramoTalonario.deTexto(v.numeros));
-    }
-    return out;
-  }
+  }) =>
+      _ocupados(ventas, anulaciones, TalonarioDeEntradas.anticipadas, salvo: salvo);
+
+  /// Los números de la entrada bonificada que ya tienen dueño (comprador →
+  /// tramos), con las mismas reglas que [ocupadosDeLaVenta]. **Es el `deOtros`
+  /// del casillero de la bonificada en VENDER**: no mira las anticipadas, ni
+  /// lo que alguien tiene para rendir, ni lo entregado sin cargo.
+  static Map<String, List<TramoTalonario>> ocupadosDeLaBonificada(
+    Iterable<VentaEntradas> ventas,
+    Iterable<AnulacionEntradas> anulaciones, {
+    String? salvo,
+  }) =>
+      _ocupados(ventas, anulaciones, TalonarioDeEntradas.bonificada, salvo: salvo);
 
   /// Cómo se nombra a quien tiene números para rendir: "PÉREZ, JUAN, para
   /// rendir". Así VENDER y DAR dicen "El 1205 ya se le dio a PÉREZ, JUAN, para
@@ -215,8 +332,9 @@ class NumerosDeEntradas {
   /// Los números de los bloques para rendir que están también en una venta o
   /// en otro bloque, del más bajo al más alto. **Solo avisa** (en PARA
   /// RENDIR): nada se corrige solo. Cuenta lo mismo que frena VENDER: los
-  /// números que el bloque todavía ocupa, y los de una venta que cuenta o
-  /// anulada sin devolver.
+  /// números que el bloque todavía ocupa, y los de las anticipadas de una
+  /// venta que cuenta o anulada sin devolver (la entrada bonificada es otro
+  /// talonario: no se cruza).
   static List<NumeroCruzado> repetidosConParaRendir(
     Iterable<BloqueParaRendir> bloques,
     Iterable<VentaEntradas> ventas,
@@ -225,9 +343,10 @@ class NumerosDeEntradas {
     final anuladas = anulacionesPorVenta(anulaciones);
     final vendidos = <({String id, String nombre, List<TramoTalonario> tramos})>[];
     for (final v in ventas) {
-      final nombre = _aNombreDe(v, anuladas[v.id]);
+      final tramos = deLaVenta(v, TalonarioDeEntradas.anticipadas);
+      final nombre = _aNombreDe(v, anuladas[v.id], tramos);
       if (nombre == null) continue;
-      vendidos.add((id: v.id, nombre: nombre, tramos: TramoTalonario.deTexto(v.numeros)));
+      vendidos.add((id: v.id, nombre: nombre, tramos: tramos));
     }
     final conNumeros = [
       for (final b in bloques)
@@ -269,9 +388,10 @@ class NumerosDeEntradas {
   /// tramos). [entregados] llega armado: hoy, lo que da
   /// `RetiroEntradas.tramosDeOtros` sin el alumno que se está entregando.
   ///
-  /// **Es el `deOtros` de la entrega**: no mira lo vendido, que es el
-  /// talonario de las anticipadas. Devuelve una copia, sin los nombres que no
-  /// tienen números.
+  /// **Es el `deOtros` de la entrega**: no mira lo vendido (las anticipadas y
+  /// la entrada bonificada). Desde el 30-nov-2026 ENTREGAR no pide números: lo
+  /// único que queda acá es lo que se entregó antes con número. Devuelve una
+  /// copia, sin los nombres que no tienen números.
   static Map<String, List<TramoTalonario>> ocupadosDeLaEntrega(
     Map<String, List<TramoTalonario>> entregados,
   ) =>
@@ -280,28 +400,31 @@ class NumerosDeEntradas {
           if (e.value.isNotEmpty) e.key: [...e.value],
       };
 
-  /// El número de las anticipadas que VENDER propone (20-nov-2026): **el que
-  /// sigue al último que vendió la caja [cajaId]**, o null si esa caja todavía
-  /// no vendió nada con números. Quien vende lo puede cambiar o borrar (sin
-  /// número se vende igual: son opcionales).
+  /// El número del [talonario] que VENDER propone (20-nov-2026): **el que
+  /// sigue al último que la caja [cajaId] anotó en ese talonario**, o null si
+  /// esa caja todavía no vendió nada con números de ese talonario. Quien vende
+  /// lo puede cambiar.
   ///
-  /// "El último" es el de su venta más nueva con números (por el número del
-  /// comprobante, que es de la caja), y de esa venta el más alto. No cuenta una
-  /// venta anulada con las entradas devueltas: esos números volvieron al
-  /// talonario y se pueden volver a vender.
+  /// "El último" es el de su venta más nueva con números de ese talonario (por
+  /// el número del comprobante, que es de la caja), y de esa venta el más
+  /// alto. No cuenta una venta anulada con las entradas devueltas: esos
+  /// números volvieron al talonario y se pueden volver a vender. **Cada
+  /// talonario sigue el suyo** (30-nov-2026): después del 500 de una
+  /// bonificada, a alguien de afuera no se le propone el 501.
   static int? siguienteDeLaCaja(
     String cajaId,
     Iterable<VentaEntradas> ventas,
-    Iterable<AnulacionEntradas> anulaciones,
-  ) {
+    Iterable<AnulacionEntradas> anulaciones, {
+    TalonarioDeEntradas talonario = TalonarioDeEntradas.anticipadas,
+  }) {
     final anuladas = anulacionesPorVenta(anulaciones);
     final deLaCaja = [
       for (final v in ventas)
         if (v.cajaEntradasId == cajaId) v,
     ]..sort((a, b) => b.numero.compareTo(a.numero));
     for (final v in deLaCaja) {
-      if (_aNombreDe(v, anuladas[v.id]) == null) continue;
-      final tramos = TramoTalonario.deTexto(v.numeros);
+      final tramos = deLaVenta(v, talonario);
+      if (_aNombreDe(v, anuladas[v.id], tramos) == null) continue;
       return tramos.map((t) => t.hasta).reduce(max) + 1;
     }
     return null;
@@ -311,11 +434,15 @@ class NumerosDeEntradas {
   /// si están bien. **Sin números no hay nada mal escrito**: que en una venta
   /// nueva son obligatorios lo dice `PedidoDeEntradas.falta`
   /// ([kTalonarioObligatorio], 22-nov-2026). [ocupados] es lo que da
-  /// [ocupadosDeLaVenta].
+  /// [ocupadosDeLaVenta] (o [ocupadosDeLaBonificada]). [cuales] nombra las
+  /// entradas de ese talonario cuando la venta lleva de los dos
+  /// ("bonificadas"): "Son 3 números y la venta lleva 2 entradas
+  /// bonificadas."
   static String? error({
     required List<TramoTalonario> tramos,
     required int cantidad,
     Map<String, List<TramoTalonario>> ocupados = const {},
+    String? cuales,
   }) {
     if (tramos.isEmpty) return null;
     if (cantidad < 1) return 'La venta no lleva entradas: sacá los números.';
@@ -323,8 +450,9 @@ class NumerosDeEntradas {
     if (bienEscritos) {
       final total = tramos.fold<int>(0, (s, t) => s + t.cantidad);
       if (total != cantidad) {
+        final de = cuales == null ? '' : ' $cuales';
         return '${total == 1 ? 'Es 1 número' : 'Son $total números'} y la venta '
-            'lleva ${cantidad == 1 ? '1 entrada' : '$cantidad entradas'}.';
+            'lleva ${cantidad == 1 ? '1 entrada' : '$cantidad entradas'}$de.';
       }
     }
     // Todo lo demás (al revés, pisados, ya dados a otro) lo dice la entrega,
@@ -350,30 +478,35 @@ class NumerosDeEntradas {
     return menor;
   }
 
-  /// Los números de las anticipadas anotados en dos ventas, del más bajo al
-  /// más alto. **Solo avisa**: nada se corrige solo.
+  /// Los números anotados en dos ventas **del mismo talonario** (las
+  /// anticipadas, o la entrada bonificada), del más bajo al más alto. El
+  /// mismo número en una anticipada y en una bonificada no es un repetido.
+  /// **Solo avisa**: nada se corrige solo.
   static List<NumeroRepetido> repetidosDeLaVenta(
     Iterable<VentaEntradas> ventas,
     Iterable<AnulacionEntradas> anulaciones,
   ) {
     final anuladas = anulacionesPorVenta(anulaciones);
-    final conNumeros = <({String nombre, List<TramoTalonario> tramos})>[];
-    for (final v in ventas) {
-      final nombre = _aNombreDe(v, anuladas[v.id]);
-      if (nombre == null) continue;
-      conNumeros.add((nombre: nombre, tramos: TramoTalonario.deTexto(v.numeros)));
-    }
-
     final out = <NumeroRepetido>[];
-    for (var i = 0; i < conNumeros.length; i++) {
-      for (var j = i + 1; j < conNumeros.length; j++) {
-        final n = _primeroEnComun(conNumeros[i].tramos, conNumeros[j].tramos);
-        if (n == null) continue;
-        out.add(NumeroRepetido(
-          numero: n,
-          uno: conNumeros[i].nombre,
-          otro: conNumeros[j].nombre,
-        ));
+    for (final talonario in TalonarioDeEntradas.values) {
+      final conNumeros = <({String nombre, List<TramoTalonario> tramos})>[];
+      for (final v in ventas) {
+        final tramos = deLaVenta(v, talonario);
+        final nombre = _aNombreDe(v, anuladas[v.id], tramos);
+        if (nombre == null) continue;
+        conNumeros.add((nombre: nombre, tramos: tramos));
+      }
+      for (var i = 0; i < conNumeros.length; i++) {
+        for (var j = i + 1; j < conNumeros.length; j++) {
+          final n = _primeroEnComun(conNumeros[i].tramos, conNumeros[j].tramos);
+          if (n == null) continue;
+          out.add(NumeroRepetido(
+            numero: n,
+            uno: conNumeros[i].nombre,
+            otro: conNumeros[j].nombre,
+            bonificada: talonario == TalonarioDeEntradas.bonificada,
+          ));
+        }
       }
     }
     out.sort((a, b) => a.numero.compareTo(b.numero));

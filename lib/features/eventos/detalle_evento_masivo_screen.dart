@@ -12,6 +12,8 @@ import '../caja_sesiones/services/caja_auto_sync_service.dart';
 
 import '../../models/evento.dart';
 import '../../models/contrato_alumno.dart';
+import '../../models/lugar_visto.dart';
+
 import '../../models/nota_operativa_contrato.dart';
 import '../../models/silla_puerta.dart';
 import '../../models/sillas_reparto.dart';
@@ -39,7 +41,9 @@ import '../common/utils/subir_ya.dart';
 import '../../core/services/sync_engine.dart';
 import 'repositories/notas_operativas_contrato_repository.dart';
 import 'repositories/sillas_reparto_repository.dart';
+import 'repositories/lugares_vistos_repository.dart';
 import 'repositories/sorteos_mesas_repository.dart';
+
 import '../common/utils/currency_extensions.dart';
 import '../common/utils/currency_input_formatter.dart';
 import 'repositories/eventos_repository.dart';
@@ -3908,7 +3912,7 @@ class _DetalleEventoMasivoScreenState
         orden: opciones.orden,
         // Las entradas que se compran aparte: con descuento las de lo que la
         // familia tenía al sorteo, sin descuento las de lo que agregó después.
-        foto: LugaresAlSorteo.vigente(registros),
+        foto: LugaresAlSorteo.vigente(registros, vistos: await _lugaresVistos()),
         descuentoPct: await _descuentoDeLosLugares(),
       );
     } catch (e) {
@@ -3916,6 +3920,17 @@ class _DetalleEventoMasivoScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No se pudo generar la planilla: $e')),
       );
+    }
+  }
+
+  /// Lo que cada familia tuvo cargado cuando se le bajó algo (30-nov-2026): lo
+  /// sacado después del sorteo y vuelto a poner va sin descuento. Si no se
+  /// puede leer, nada (cuenta solo lo anotado al sorteo, como antes).
+  Future<List<LugarVisto>> _lugaresVistos() async {
+    try {
+      return await ref.read(lugaresVistosRepositoryProvider).delEvento(widget.evento.id);
+    } catch (_) {
+      return const [];
     }
   }
 

@@ -520,7 +520,10 @@ void main() {
               ))
           .conDeLugar(8)
           .conDni(' 30111222 ')
-          .conTramos(const [TramoTalonario(1043, 1050), TramoTalonario(1101, 1102)]);
+          // Las 8 con descuento, del talonario de la entrada bonificada; las 2
+          // sin descuento, del de las anticipadas (30-nov-2026).
+          .conTramosBonificada(const [TramoTalonario(1043, 1050)])
+          .conTramos(const [TramoTalonario(1101, 1102)]);
       final v = p.venta(
         caja: _caja(),
         numero: 3,
@@ -533,6 +536,8 @@ void main() {
       expect(v.contratoAlumnoId, _familia);
       expect(v.compradorDni, '30111222');
       expect(v.numeros, '1043-1050,1101-1102');
+      expect(v.renglones.first.numeros, '1043-1050');
+      expect(v.renglones.last.numeros, '1101-1102');
       expect(v.cuantas(TipoRenglonEntradas.lugar), 8);
       expect(v.cuantas(TipoRenglonEntradas.suelta), 2);
       expect(v.total, 60000);
@@ -702,7 +707,8 @@ void main() {
                 sinDescuento: 2,
                 pagasSinDescuento: 2,
               ))
-          .conTramos(const [TramoTalonario(10, 15)]);
+          .conTramosBonificada(const [TramoTalonario(10, 13)])
+          .conTramos(const [TramoTalonario(14, 15)]);
       final caja = _caja();
       final cobro = p.cobroPor(MedioBarra.mixto).conEfectivoDelMixto(10000);
       final repo = _RepoQueAnota();

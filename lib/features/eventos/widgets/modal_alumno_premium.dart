@@ -11,6 +11,7 @@ import '../../common/utils/currency_input_formatter.dart';
 import '../../common/utils/solo_jefe.dart';
 import '../../../models/mesa_extra_item.dart';
 import '../repositories/contratos_repository.dart';
+import '../repositories/lugares_vistos_repository.dart';
 import '../services/edicion_de_alumno.dart';
 import '../services/mesas_extra_utils.dart';
 import '../services/salon_mesas.dart';
@@ -578,8 +579,10 @@ class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
           antes: al,
           editado: alumnoEditado,
           numeroMesaEscrito: numeroMesa,
+          vistos: ref.read(lugaresVistosRepositoryProvider),
         );
         // Con la fiesta sorteada, Recepción y el tótem lo siguen: su nombre,
+
         // su mesa y sus acompañantes son lo que dice la puerta.
         if (edicionCambiaLaPuerta(
           antes: al,

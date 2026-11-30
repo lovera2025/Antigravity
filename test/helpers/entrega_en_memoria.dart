@@ -33,6 +33,8 @@ import 'package:arguello_events/models/sorteo_mesas_registro.dart';
 import 'barra_en_memoria.dart' show fiestaDePrueba;
 import 'operadores_en_memoria.dart';
 import 'puerta_en_memoria.dart' show ConexionApagada, MotorDePrueba;
+import 'package:arguello_events/features/eventos/repositories/lugares_vistos_repository.dart';
+import 'lugares_vistos_en_memoria.dart';
 
 const idFiestaEntrega = 'e0000000-0000-4000-8000-000000000001';
 
@@ -428,6 +430,8 @@ class EntregaEnMemoria {
         // esperando.
         ...reemplazosDeLasPartes(),
         sorteosMesasRepositoryProvider.overrideWithValue(sorteos),
+        // Lo que se le bajó a cada familia (v86): sin esto, la base de la PC.
+        lugaresVistosRepositoryProvider.overrideWithValue(LugaresVistosEnMemoria()),
         syncEngineProvider.overrideWithValue(motor),
         subidaInmediataProvider.overrideWithValue(SubidaDePrueba(motor)),
         userRoleProvider.overrideWith(

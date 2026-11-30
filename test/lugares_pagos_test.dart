@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/features/entradas/cuentas/lugares_de_la_familia.dart';
 import 'package:arguello_events/features/entradas/cuentas/numeros_de_entradas.dart'
-    show kTalonarioObligatorio;
+    show kTalonarioBonificadaObligatorio;
 import 'package:arguello_events/features/entradas/cuentas/pedido_de_entradas.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/eventos/services/adicional_a_confirmar.dart';
@@ -200,9 +200,10 @@ void main() {
       final pedido = _pedidoDe(l);
       expect(pedido.deLugar, 8, reason: 'viene con las de lo pago');
       expect(pedido.conDeLugar(16).deLugar, 8, reason: 'lo que no está pago no se vende');
-      // Con el número del talonario, obligatorio desde el 22-nov-2026.
-      expect(pedido.falta, kTalonarioObligatorio);
-      expect(pedido.conTramos(const [TramoTalonario(1, 8)]).falta, isNull);
+      // Con el número del talonario, obligatorio desde el 22-nov-2026: lo de su
+      // mesa adicional, del de la entrada bonificada (30-nov-2026).
+      expect(pedido.falta, kTalonarioBonificadaObligatorio);
+      expect(pedido.conTramosBonificada(const [TramoTalonario(1, 8)]).falta, isNull);
     });
 
     // Revisión del 20-nov-2026: con las adicionales "Al final" (la 12 sola
@@ -247,7 +248,7 @@ void main() {
       expect(l.textoAConfirmar, isNull);
       final pedido = _pedidoDe(l);
       expect(pedido.deLugarQueVan, 8);
-      expect(pedido.conTramos(const [TramoTalonario(1, 8)]).falta, isNull);
+      expect(pedido.conTramosBonificada(const [TramoTalonario(1, 8)]).falta, isNull);
     });
 
     test('lo pagado sale de los pagos: un pago anulado no cuenta, y los campos '

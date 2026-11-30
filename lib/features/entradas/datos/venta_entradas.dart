@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../../core/utils/uuid_utils.dart';
+import '../../../models/entradas_retiro.dart' show TramoTalonario;
 import '../../barra/datos/lectura_de_filas.dart';
 import '../../barra/datos/venta_barra.dart' show MedioBarra;
 
@@ -43,6 +44,13 @@ class RenglonEntradas {
   final double precio;
   final int cantidad;
 
+  /// Los números del talonario de **este renglón** (30-nov-2026), como
+  /// `TramoTalonario.aTexto`. Null: no los trae (una venta de antes, o sin
+  /// números). Las entradas bonificadas (`lugar`) y las anticipadas
+  /// (`suelta`) son dos talonarios: una venta que lleva de las dos dice acá
+  /// cuáles son de cada uno. `VentaEntradas.numeros` sigue con todos juntos.
+  final String? numeros;
+
   const RenglonEntradas({
     required this.tipoClave,
     required this.nombre,
@@ -50,11 +58,23 @@ class RenglonEntradas {
     this.descuentoPct = 0,
     required this.precio,
     required this.cantidad,
+    this.numeros,
   });
 
   TipoRenglonEntradas get tipo => TipoRenglonEntradas.deTexto(tipoClave);
 
   double get subtotal => precio * cantidad;
+
+  /// El mismo renglón con [numeros]. Vacío o null: sin números.
+  RenglonEntradas conNumeros(String? numeros) => RenglonEntradas(
+        tipoClave: tipoClave,
+        nombre: nombre,
+        precioLista: precioLista,
+        descuentoPct: descuentoPct,
+        precio: precio,
+        cantidad: cantidad,
+        numeros: comoTextoONull(numeros),
+      );
 
   /// Lo que se dejó de cobrar en este renglón contra el precio de lista.
   double get descontado => (precioLista - precio) * cantidad;
@@ -96,6 +116,7 @@ class RenglonEntradas {
         cantidad: cantidad,
       );
 
+  /// Sin números no se escribe la clave: un renglón de antes queda igual.
   Map<String, dynamic> toJson() => {
         'tipo': tipoClave,
         'nombre': nombre,
@@ -103,6 +124,7 @@ class RenglonEntradas {
         'descuento_pct': descuentoPct,
         'precio': precio,
         'cantidad': cantidad,
+        if (numeros != null) 'numeros': numeros,
       };
 
   factory RenglonEntradas.fromJson(Map<String, dynamic> m) => RenglonEntradas(
@@ -113,6 +135,7 @@ class RenglonEntradas {
         descuentoPct: comoDouble(m['descuento_pct']),
         precio: comoDouble(m['precio']),
         cantidad: comoInt(m['cantidad']),
+        numeros: comoTextoONull(m['numeros']),
       );
 
   @override
@@ -123,11 +146,12 @@ class RenglonEntradas {
       other.precioLista == precioLista &&
       other.descuentoPct == descuentoPct &&
       other.precio == precio &&
-      other.cantidad == cantidad;
+      other.cantidad == cantidad &&
+      other.numeros == numeros;
 
   @override
-  int get hashCode =>
-      Object.hash(tipoClave, nombre, precioLista, descuentoPct, precio, cantidad);
+  int get hashCode => Object.hash(
+      tipoClave, nombre, precioLista, descuentoPct, precio, cantidad, numeros);
 }
 
 /// Una venta de entradas (`entradas_ventas`, v80). **Nunca se edita ni se
@@ -267,6 +291,11 @@ class VentaEntradas {
       }
       if (r.tipo == TipoRenglonEntradas.otro) {
         no('el renglón "${r.tipoClave}" no se conoce');
+      }
+      final suyos = TramoTalonario.deTexto(r.numeros);
+      if (r.numeros != null &&
+          suyos.fold<int>(0, (s, t) => s + t.cantidad) != r.cantidad) {
+        no('${r.nombre}: los números ${r.numeros} no son ${r.cantidad}');
       }
     }
     final total = renglones.fold<double>(0, (s, r) => s + r.subtotal);

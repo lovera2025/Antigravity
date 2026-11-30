@@ -1,7 +1,10 @@
 import '../../../models/contrato_alumno.dart';
 import '../../../models/mesa_extra_item.dart';
 import '../repositories/contratos_repository.dart';
+import '../repositories/lugares_vistos_repository.dart';
+import 'lugares_al_sorteo.dart';
 import 'mesas_extra_utils.dart';
+
 import 'salon_mesas.dart';
 
 /// Lo que se guarda al editar un alumno.
@@ -98,11 +101,17 @@ bool edicionCambiaLaPuerta({
 /// Lo usan la ventana de Editar alumno y ANULAR de una mesa adicional "a
 /// confirmar" (6.9.2), que baja la adicional **por este mismo camino**: no
 /// hay otro que edite la cuenta de un alumno.
+///
+/// **Si se le bajó una mesa adicional o una silla extra, queda anotado en
+/// [vistos]** (30-nov-2026): lo que tenía al sorteo tiene descuento mientras
+/// no se lo saquen (`LugaresAlSorteo.vigente`).
 Future<void> guardarEdicionDeAlumno(
   ContratosRepository repo, {
   required ContratoAlumno antes,
   required ContratoAlumno editado,
   required String numeroMesaEscrito,
+  required LugaresVistosRepository vistos,
+  DateTime Function() ahora = DateTime.now,
 }) async {
   await repo.actualizarContrato(
     antes.id,
@@ -114,6 +123,14 @@ Future<void> guardarEdicionDeAlumno(
   );
   await repo.recalcularProgresoContrato(antes.id);
   await repo.reconciliarMesasEstadoContrato(antes.id);
+  // Cómo quedó, ya con las mesas adicionales al día.
+  final despues = await repo.getContratoById(antes.id) ?? editado;
+  final visto = LugaresAlSorteo.vistoSiBajo(
+    antes: antes,
+    despues: despues,
+    ahora: ahora(),
+  );
+  if (visto != null) await vistos.anotar(visto);
 }
 
 /// Una mesa adicional menos en el contrato de un alumno (6.9.2): la cuenta que

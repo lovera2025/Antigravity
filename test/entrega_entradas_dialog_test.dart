@@ -231,7 +231,7 @@ void main() {
       expect(e.datos.escribioEnPlanilla, isTrue);
     });
 
-    testWidgets('las generales sin número: "Vienen con número" viene sin tildar',
+    testWidgets('las generales van sin número: no llevan talonario (30-nov-2026)',
         (tester) async {
       final accion = await _abrir(tester);
       await _entregarCon(tester, ParteEntrega.generales);
@@ -239,7 +239,11 @@ void main() {
       expect(find.text('5 entradas generales'), findsNothing);
       expect(find.text('Entradas generales · 5'), findsOneWidget);
       expect(find.text('Menores de 10 (no llevan entrada)'), findsNothing);
+      // Ni el tilde ni los casilleros de los números.
+      expect(find.text('Vienen con número'), findsNothing);
+      expect(find.byKey(const Key('entrega_con_numero')), findsNothing);
       expect(find.widgetWithText(TextField, 'Del'), findsNothing);
+      expect(find.text('El talonario salta: dos tramos'), findsNothing);
       await _quienRetira(tester, quien: 'Padre');
       await _confirmar(tester, ParteEntrega.generales);
       final e = accion()! as EntregarUnaParte;
@@ -249,66 +253,17 @@ void main() {
       expect(e.datos.parentesco, ParentescoRetiro.padre);
     });
 
-    testWidgets('las generales con número: "del" y el "al" calculado', (tester) async {
-      final accion = await _abrir(tester);
-      await _entregarCon(tester, ParteEntrega.generales);
-      await tester.tap(find.text('Vienen con número'));
-      await tester.pump();
-      await tester.enterText(find.widgetWithText(TextField, 'Del'), '1043');
-      await tester.pump();
-      expect(find.text('al 1047'), findsOneWidget);
-      await _quienRetira(tester);
-      await _confirmar(tester, ParteEntrega.generales);
-      final e = accion()! as EntregarUnaParte;
-      expect(e.datos.tramos, const [TramoTalonario(1043, 1047)]);
-    });
-
-    testWidgets('tildado y sin escribir el número, no entrega', (tester) async {
-      final accion = await _abrir(tester);
-      await _entregarCon(tester, ParteEntrega.generales);
-      await tester.tap(find.text('Vienen con número'));
-      await tester.pump();
-      await _quienRetira(tester);
-      await _confirmar(tester, ParteEntrega.generales);
-      expect(find.textContaining('Escribí los números del talonario'), findsOneWidget);
-      expect(accion(), isNull);
-    });
-
-    testWidgets('el talonario salta: dos tramos', (tester) async {
-      final accion = await _abrir(tester);
-      await _entregarCon(tester, ParteEntrega.generales);
-      await tester.tap(find.text('Vienen con número'));
-      await tester.pump();
-      await tester.tap(find.text('El talonario salta: dos tramos'));
-      await tester.pump();
-      final campos = find.widgetWithText(TextField, 'Del');
-      await tester.enterText(campos.first, '1043');
-      await tester.enterText(find.widgetWithText(TextField, 'Al'), '1044');
-      await tester.enterText(find.widgetWithText(TextField, 'Del').last, '2001');
-      await tester.pump();
-      expect(find.text('al 2003'), findsOneWidget);
-      await _quienRetira(tester);
-      await _confirmar(tester, ParteEntrega.generales);
-      final e = accion()! as EntregarUnaParte;
-      expect(e.datos.tramos,
-          const [TramoTalonario(1043, 1044), TramoTalonario(2001, 2003)]);
-    });
-
-    testWidgets('si los números ya se dieron a otra familia, no deja entregar',
+    testWidgets('lo entregado antes con números a otra familia no frena nada',
         (tester) async {
       final accion = await _abrir(
         tester,
         deOtros: {'PÉREZ, JUAN': const [TramoTalonario(1045, 1060)]},
       );
       await _entregarCon(tester, ParteEntrega.generales);
-      await tester.tap(find.text('Vienen con número'));
-      await tester.pump();
-      await tester.enterText(find.widgetWithText(TextField, 'Del'), '1043');
       await _quienRetira(tester, quien: 'Padre');
       await _confirmar(tester, ParteEntrega.generales);
-      expect(find.text('El 1045 ya se le dio a PÉREZ, JUAN (1045 al 1060).'),
-          findsOneWidget);
-      expect(accion(), isNull);
+      final e = accion()! as EntregarUnaParte;
+      expect(e.datos.tramos, isEmpty);
     });
 
     testWidgets('otra persona pide motivo y autorización', (tester) async {

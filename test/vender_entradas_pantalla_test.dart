@@ -278,12 +278,15 @@ Future<void> _aAlguienDeAfuera(WidgetTester tester, {int sueltas = 2}) async {
 }
 
 /// El número del talonario es obligatorio (22-nov-2026): si no vino propuesto,
-/// escribe [numero].
+/// escribe [numero], en cada talonario que se vea (las anticipadas y, desde el
+/// 30-nov, la entrada bonificada: son dos talonarios, el mismo número no choca).
 Future<void> _conNumeroSiFalta(WidgetTester tester, {String numero = '9001'}) async {
-  final del = find.byKey(const Key('vender_del'));
-  if (del.evaluate().isEmpty) return;
-  if (tester.widget<TextField>(del).controller!.text.trim().isNotEmpty) return;
-  await _poner(tester, 'vender_del', numero);
+  for (final clave in ['vender_bon_del', 'vender_del']) {
+    final del = find.byKey(Key(clave));
+    if (del.evaluate().isEmpty) continue;
+    if (tester.widget<TextField>(del).controller!.text.trim().isNotEmpty) continue;
+    await _poner(tester, clave, numero);
+  }
 }
 
 /// Elige al alumno [id] de la lista, con el filtro [filtro] (sin él, el que
@@ -309,25 +312,20 @@ Future<void> _confirmarElCobro(WidgetTester tester) async {
 }
 
 /// En la tarjeta: ENTREGAR de [parte], quién retira y CONFIRMAR, por el
-/// formulario de la entrega (el mismo de ENTRADAS de la fiesta). [numero]: el
-/// primero de las generales, si vienen numeradas.
+/// formulario de la entrega (el mismo de ENTRADAS de la fiesta). **Sin
+/// números** desde el 30-nov-2026: lo sin cargo no lleva talonario.
 Future<void> _entregarParte(
   WidgetTester tester,
   ParteEntrega parte, {
   String quien = 'Padre',
   String nombre = 'Hugo López',
-  String? numero,
 }) async {
   await _tocar(tester, 'vender_entregar_${parte.clave}');
   await tester.pumpAndSettle();
   final formulario = find.byKey(Key('vender_formulario_${parte.clave}'));
   Finder adentro(Finder f) => find.descendant(of: formulario, matching: f);
-  if (numero != null) {
-    await tester.ensureVisible(adentro(find.text('Vienen con número')));
-    await tester.tap(adentro(find.text('Vienen con número')));
-    await tester.pump();
-    await tester.enterText(adentro(find.widgetWithText(TextField, 'Del')), numero);
-  }
+  expect(adentro(find.text('Vienen con número')), findsNothing);
+  expect(adentro(find.widgetWithText(TextField, 'Del')), findsNothing);
   await tester.ensureVisible(adentro(find.text(quien)));
   await tester.tap(adentro(find.text(quien)));
   await tester.enterText(
@@ -664,7 +662,7 @@ void main() {
   });
 
   group('GRATIS: entregar en dos partes', () {
-    testWidgets('las pulseras un día y las generales otro, con números', (tester) async {
+    testWidgets('las pulseras un día y las generales otro', (tester) async {
       final m = await _montar(tester);
       await _elegir(tester, _lopez);
       expect(_texto(tester, 'vender_gratis_titulo'), 'GRATIS · SE ENTREGA');
@@ -687,10 +685,10 @@ void main() {
         '(entregadas 7)',
       );
 
-      await _entregarParte(tester, ParteEntrega.generales, numero: '5001');
+      await _entregarParte(tester, ParteEntrega.generales);
       final e = m.e.estadoDe(_lopez);
       expect(e.todoEntregado, isTrue);
-      expect(e.generales.tramos, const [TramoTalonario(5001, 5007)]);
+      expect(e.generales.tramos, isEmpty);
       expect(find.byKey(const Key('vender_todo_entregado')), findsOneWidget);
       expect(_chip(tester, 'vender_familia_estado'), '✓ Retiró');
       expect(m.e.filasEscritas, 1, reason: 'con las dos partes, la fila completa');
@@ -709,20 +707,9 @@ void main() {
       expect(_chip(tester, 'vender_familia_estado'), 'Pagó todo · ✓ generales');
     });
 
-    testWidgets('un número de las generales ya dado a otra familia no se repite',
-        (tester) async {
-      final m = await _montar(tester);
-      await _elegir(tester, _lopez);
-      // GÓMEZ, ANA se llevó del 1001 al 1007.
-      await _entregarParte(tester, ParteEntrega.generales, numero: '1005');
-      expect(find.textContaining('ya se le dio a GÓMEZ, ANA'), findsOneWidget);
-      expect(m.e.estadoDe(_lopez).generales.entregada, isFalse);
-    });
-
-    // Roturas a propósito del 20-nov-2026: si GRATIS miraba también lo vendido,
-    // ningún test de VENDER fallaba (sí el de la entrega de ENTRADAS de la
-    // fiesta). Las generales de los alumnos y las anticipadas son dos talonarios.
-    testWidgets('las generales pueden llevar un número ya vendido: es otro talonario',
+    // Desde el 30-nov-2026 lo sin cargo no lleva talonario: lo entregado antes
+    // con números o lo vendido no frena la entrega.
+    testWidgets('las generales se entregan aunque haya números vendidos o entregados de antes',
         (tester) async {
       final m = await _montar(
         tester,
@@ -741,11 +728,11 @@ void main() {
         },
       );
       await _elegir(tester, _lopez);
-      await _entregarParte(tester, ParteEntrega.generales, numero: '5001');
+      await _entregarParte(tester, ParteEntrega.generales);
       expect(find.textContaining('ya se'), findsNothing);
       final e = m.e.estadoDe(_lopez);
       expect(e.generales.entregada, isTrue);
-      expect(e.generales.tramos, const [TramoTalonario(5001, 5007)]);
+      expect(e.generales.tramos, isEmpty);
     });
 
     testWidgets('sin internet pregunta antes; con CANCELAR no guarda nada', (tester) async {
@@ -1001,8 +988,10 @@ void main() {
       expect(_texto(tester, 'vender_linea_mesa_1_subtotal'), r'$ 25.000');
       expect(_texto(tester, 'vender_total'), r'$ 25.000');
       expect(_texto(tester, 'vender_cantidad'), 'Total a pagar · 5 entradas');
-      expect(_texto(tester, 'vender_talonario_titulo'),
-          'Talonario de las anticipadas · las 5 que paga');
+      // Con descuento: el talonario de la entrada bonificada (30-nov-2026).
+      expect(_texto(tester, 'vender_bon_talonario_titulo'),
+          'Talonario de la entrada bonificada · las 5 que paga');
+      expect(find.byKey(const Key('vender_talonario_titulo')), findsNothing);
       await _poner(tester, 'vender_comprador', 'PEREZ MARTA');
       await _conNumeroSiFalta(tester);
       expect(_falta(tester), isNull);
@@ -1104,14 +1093,74 @@ void main() {
       expect(find.byKey(const Key('vender_entregar_generales')), findsOneWidget);
     });
 
+    // 30-nov-2026 (regla del usuario): lo que una familia compra con descuento sale
+    // del talonario de la entrada bonificada. El caso: el 1 de una mesa adicional
+    // no se podía anotar porque "ya se vendió a alguien de afuera".
+    testWidgets('la mesa adicional es la entrada bonificada: lo vendido afuera no la frena, '
+        'otra bonificada sí', (tester) async {
+      await _montar(
+        tester,
+        pagaLaMesa: true,
+        ventasDeAntes: (entradas) async {
+          final caja = entradas.listaCajas.single;
+          // Alguien de afuera: del 2000 al 2007, de las anticipadas.
+          await entradas.vender(
+            caja: caja,
+            compradorNombre: 'RUIZ, ANA',
+            renglones: [
+              RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: 8)
+                  .conNumeros('2000-2007'),
+            ],
+            medio: MedioBarra.efectivo,
+            efectivo: 80000,
+            numeros: '2000-2007',
+            quien: 'Carla',
+          );
+          // Otra familia: del 3000 al 3007, de la bonificada.
+          await entradas.vender(
+            caja: caja,
+            contratoAlumnoId: 'otra-familia',
+            compradorNombre: 'GOMEZ, EVA',
+            renglones: [
+              RenglonEntradas.lugar(
+                nombre: 'Entrada de lugar adicional (50 %)',
+                precioLista: 10000,
+                descuentoPct: 50,
+                cantidad: 8,
+              ).conNumeros('3000-3007'),
+            ],
+            medio: MedioBarra.efectivo,
+            efectivo: 40000,
+            numeros: '3000-3007',
+            quien: 'Carla',
+          );
+        },
+      );
+      await _elegirAPerez(tester);
+      await _poner(tester, 'vender_comprador', 'perez marta');
+      expect(_texto(tester, 'vender_bon_talonario_titulo'),
+          'Talonario de la entrada bonificada · las 8 que paga');
+      // Viene propuesto el que sigue a la última bonificada de la caja, no el de
+      // las anticipadas.
+      expect(
+        tester.widget<TextField>(find.byKey(const Key('vender_bon_del'))).controller!.text,
+        '3008',
+      );
+      await _poner(tester, 'vender_bon_del', '2000');
+      expect(_falta(tester), isNull, reason: 'el 2000 vendido afuera es otro talonario');
+      await _poner(tester, 'vender_bon_del', '3000');
+      expect(_falta(tester), contains('GOMEZ, EVA'));
+    });
+
     testWidgets('lo que ya compró no se vuelve a vender', (tester) async {
       final m = await _montar(tester, pagaLaMesa: true);
       await _elegirAPerez(tester);
       await _poner(tester, 'vender_comprador', 'perez marta');
       await _poner(tester, 'vender_dni', '30111222');
-      await _poner(tester, 'vender_del', '2000');
+      // Su mesa adicional, con descuento: el talonario de la entrada bonificada.
+      await _poner(tester, 'vender_bon_del', '2000');
       expect(_texto(tester, 'vender_total'), r'$ 40.000');
-      expect(_texto(tester, 'vender_al_calculado'), 'al 2007');
+      expect(_texto(tester, 'vender_bon_al_calculado'), 'al 2007');
 
       await _tocar(tester, 'vender_efectivo');
       await tester.pumpAndSettle();

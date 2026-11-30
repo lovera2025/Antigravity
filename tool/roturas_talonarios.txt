@@ -1,0 +1,102 @@
+1. todo lo vendido vuelve a ser un solo talonario (la mesa adicional, de las anticipadas)
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+      r.tipo == TipoRenglonEntradas.lugar ? bonificada : anticipadas;
+      anticipadas;
+---
+2. dentro de la bonificada se puede repetir un número
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+      _ocupados(ventas, anulaciones, TalonarioDeEntradas.bonificada, salvo: salvo);
+      <String, List<TramoTalonario>>{};
+---
+3. VENDER no le pasa al pedido lo ocupado de la bonificada
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+      ocupadosBonificada: _ocupadosBonificada,
+
+---
+4. el número propuesto de la bonificada sigue al de las anticipadas
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/venta_entradas_prueba_test.dart
+    _bonificada.proponer(siguienteBon, siguienteBon);
+    _bonificada.proponer(siguiente, siguiente);
+---
+5. el propuesto de la bonificada no mira su talonario
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/venta_entradas_prueba_test.dart
+            talonario: TalonarioDeEntradas.bonificada,
+
+---
+6. se vende la mesa adicional sin el número de la bonificada
+lib/features/entradas/cuentas/pedido_de_entradas.dart
+test/talonarios_de_entradas_test.dart test/entradas_cuentas_test.dart
+      return kTalonarioBonificadaObligatorio;
+      return null;
+---
+7. el renglón de la mesa adicional no guarda sus números
+lib/features/entradas/cuentas/pedido_de_entradas.dart
+test/talonarios_de_entradas_test.dart test/entradas_cuentas_test.dart
+        ).conNumeros(_texto(tramosBonificada)),
+        ),
+---
+8. un repetido de la bonificada se avisa como de las anticipadas
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+            bonificada: talonario == TalonarioDeEntradas.bonificada,
+            bonificada: false,
+---
+9. PARA RENDIR se cruza con la bonificada
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+      final tramos = deLaVenta(v, TalonarioDeEntradas.anticipadas);
+      final tramos = TramoTalonario.deTexto(v.numeros);
+---
+10. lo bajado después del sorteo no baja el descuento
+lib/features/eventos/services/lugares_al_sorteo.dart
+test/lugares_vistos_test.dart
+      if (cuando == null || !cuando.isAfter(del)) continue;
+      continue;
+---
+11. lo visto antes del sorteo baja el descuento
+lib/features/eventos/services/lugares_al_sorteo.dart
+test/lugares_vistos_test.dart
+      if (cuando == null || !cuando.isAfter(del)) continue;
+      if (cuando == null) continue;
+---
+12. guardar la ficha no anota lo que se bajó
+lib/features/eventos/services/edicion_de_alumno.dart
+test/mesa_a_confirmar_en_el_plano_test.dart
+  if (visto != null) await vistos.anotar(visto);
+
+---
+13. se anota también cuando sube
+lib/features/eventos/services/lugares_al_sorteo.dart
+test/lugares_vistos_test.dart
+    if (d.mesas >= a.mesas && d.sillas >= a.sillas) return null;
+    if (d.mesas > a.mesas) return null;
+---
+14. la foto del sorteo de la entrega y de VENDER no lee lo que se bajó
+lib/features/eventos/repositories/sorteos_mesas_repository.dart
+test/lugares_vistos_test.dart
+      return LugaresAlSorteo.vigente(registros, vistos: bajadas);
+      return LugaresAlSorteo.vigente(registros);
+---
+15. VENDER no relee cuando baja lo que se le bajó a una familia
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/sync_tablas_v86_test.dart
+    'lugares_vistos',
+
+---
+16. la planilla del sorteo no lee lo que se bajó
+lib/features/eventos/detalle_evento_masivo_screen.dart
+test/sync_tablas_v86_test.dart
+        foto: LugaresAlSorteo.vigente(registros, vistos: await _lugaresVistos()),
+        foto: LugaresAlSorteo.vigente(registros),
+---
+17. la venta guarda un renglón con números que no son su cantidad
+lib/features/entradas/datos/venta_entradas.dart
+test/talonarios_de_entradas_test.dart
+        no('${r.nombre}: los números ${r.numeros} no son ${r.cantidad}');
+
+---

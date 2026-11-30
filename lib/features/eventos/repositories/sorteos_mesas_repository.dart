@@ -4,8 +4,11 @@ import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../../core/database/local_database.dart';
 import '../../../core/database/sync_queue.dart';
+import '../../../models/lugar_visto.dart';
 import '../../../models/sorteo_mesas_registro.dart';
 import '../services/lugares_al_sorteo.dart';
+import 'lugares_vistos_repository.dart';
+
 
 /// Registro de sorteos — SQLite + cola → Supabase. Solo se agregan renglones.
 class SorteosMesasRepository {
@@ -112,15 +115,29 @@ final sorteosMesasRepositoryProvider = Provider<SorteosMesasRepository>(
 /// internet. **Si no se puede leer, todo va con descuento, como antes de la
 /// regla**: una lectura que falla no le saca el descuento a nadie. En la web no
 /// hay base.
+///
+/// Con lo que cada familia tuvo cargado cuando se le bajó algo
+/// (`lugares_vistos`, 30-nov-2026): lo sacado después del sorteo y vuelto a
+/// poner va sin descuento. Si eso no se puede leer, cuenta solo lo anotado al
+/// sorteo (como antes).
 final fotoDeLosLugaresProvider =
     Provider<Future<FotoDeLosLugares> Function(String eventoId)>((ref) {
   if (kIsWeb) return (_) async => FotoDeLosLugares.sinSorteo;
   final repo = ref.read(sorteosMesasRepositoryProvider);
+  final vistos = ref.read(lugaresVistosRepositoryProvider);
   return (eventoId) async {
     try {
-      return LugaresAlSorteo.vigente(await repo.delEvento(eventoId));
+      final registros = await repo.delEvento(eventoId);
+      List<LugarVisto> bajadas;
+      try {
+        bajadas = await vistos.delEvento(eventoId);
+      } catch (_) {
+        bajadas = const [];
+      }
+      return LugaresAlSorteo.vigente(registros, vistos: bajadas);
     } catch (_) {
       return FotoDeLosLugares.sinSorteo;
     }
   };
 });
+

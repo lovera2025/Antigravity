@@ -455,6 +455,7 @@ class SyncEngine {
     'barra_costos': 'updated_at',
     'barra_recetas': 'updated_at',
     'barra_caja_movimientos': 'updated_at',
+    'lugares_vistos': 'updated_at',
     'entradas_config': 'updated_at',
     'entradas_cajas': 'updated_at',
     'entradas_ventas': 'updated_at',
@@ -1676,6 +1677,9 @@ class SyncEngine {
     // tablet que vende si el aviso no llegaba (auditoría del 21/22-nov).
     'entradas_config',
     'sorteos_mesas',
+    // Lo que se le bajó a una familia después del sorteo (v86, 30-nov-2026):
+    // junto con el registro de sorteos decide qué va con descuento.
+    'lugares_vistos',
   ];
 
   /// El resto. La red de seguridad lo baja cada 30 minutos (6.3.3).
@@ -2084,6 +2088,7 @@ class SyncEngine {
       // Cuelga del alumno: el contrato sube antes.
       if (table == 'sillas_puerta') return 4;
       if (table == 'como_lo_nombran') return 4;
+      if (table == 'lugares_vistos') return 4;
       if (table == 'sorteos_mesas') return 2;
       // Cuelgan del evento, como el registro del sorteo.
       if (table == 'planos_evento' || table == 'mesas_movimientos') return 2;
@@ -2508,6 +2513,7 @@ class SyncEngine {
       _pullTable(db, 'barra_costos', 'updated_at'),
       _pullTable(db, 'barra_recetas', 'updated_at'),
       _pullTable(db, 'barra_caja_movimientos', 'updated_at'),
+      _pullTable(db, 'lugares_vistos', 'updated_at'),
       _pullTable(db, 'entradas_config', 'updated_at'),
       _pullTable(db, 'entradas_cajas', 'updated_at'),
       _pullTable(db, 'entradas_ventas', 'updated_at'),
@@ -3058,6 +3064,10 @@ class SyncEngine {
     // al sorteo, que decide qué entradas van con descuento y cuáles sin él.
     // Sin esto la tablet que vende sin internet le daría el descuento a todo.
     'sorteos_mesas',
+    // Lo que se le bajó a una familia después del sorteo (v86): sin esto, lo
+    // vuelto a poner iría con descuento. Sin el SQL de la v86 en la nube,
+    // "Lista para trabajar sin internet" no queda lista.
+    'lugares_vistos',
   ];
 
   /// Lo que tiene que estar al día para aceptar la lista de PRECIOS de una
@@ -3574,6 +3584,17 @@ class SyncEngine {
       // La v78: las 13 columnas de `SillaPuerta.toMap()`. Una que falte vuelve a
       // su default en cada pull: una silla quitada volvería a estar vigente.
       // La v85: las 10 columnas de `ComoLoNombran.toMap()`.
+      // La v86: las 8 columnas de `LugarVisto.toMap()`.
+      'lugares_vistos': [
+        'id',
+        'evento_id',
+        'contrato_alumno_id',
+        'mesas',
+        'sillas',
+        'visto_at',
+        'created_at',
+        'updated_at',
+      ],
       'como_lo_nombran': [
         'id',
         'evento_id',
@@ -4118,6 +4139,9 @@ class SyncEngine {
         'una fila por fiesta, trago e ingrediente con id fijo: sacarlo le pone activo en 0, no se borra',
     'barra_caja_movimientos':
         'solo se agregan filas: corregir un retiro o un cambio es otro movimiento',
+    'lugares_vistos':
+        'solo se agregan filas: lo que tuvo cargada una familia cuando se le bajó algo',
+
     'entradas_config':
         'una fila por fiesta con id fijo: cambiar el precio la actualiza, no se borra',
     'entradas_cajas': 'una caja se cierra, no se borra',

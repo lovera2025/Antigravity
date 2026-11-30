@@ -6,6 +6,7 @@ import '../../../core/utils/ar_time.dart';
 import '../../../models/entradas_retiro.dart';
 import '../../barra/cuentas/pesos.dart';
 import '../../common/utils/currency_extensions.dart' show numeroALetras;
+import '../cuentas/numeros_de_entradas.dart' show NumerosDeEntradas;
 import '../cuentas/para_rendir.dart' show BloqueParaRendir;
 import '../datos/entradas_repositorio.dart';
 import 'recibo_de_entradas_pdf.dart';
@@ -158,11 +159,10 @@ class ComprobanteEntradasPdf {
         MedioBarra.otro => '—',
       }}';
 
-  /// Los números del talonario, o null si no se anotaron.
-  static String? talonario(VentaEntradas v) {
-    final tramos = TramoTalonario.deTexto(v.numeros);
-    return tramos.isEmpty ? null : TramoTalonario.legible(tramos);
-  }
+  /// Los números del talonario, o null si no se anotaron. Con números de los
+  /// dos talonarios (30-nov-2026), cada uno con su nombre.
+  static String? talonario(VentaEntradas v) => NumerosDeEntradas.legibleDeLaVenta(v);
+
 
   /// "16/11", en hora de Argentina. Vacío si no se entiende.
   static String _diaYMes(String iso) {

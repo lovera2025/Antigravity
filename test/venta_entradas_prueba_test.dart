@@ -183,25 +183,17 @@ void main() {
   Future<void> aLaLista(WidgetTester tester) => tocar(tester, 'vender_cambiar_familia');
 
   /// ENTREGAR de [parte], quién retira y CONFIRMAR, en la tarjeta de VENDER.
-  /// [numero]: el primero de las generales, si vienen numeradas.
+  /// **Sin números** desde el 30-nov-2026: lo sin cargo no lleva talonario.
   Future<void> entregarParte(
     WidgetTester tester,
     ParteEntrega parte, {
     String quien = 'Madre',
     required String nombre,
-    String? numero,
   }) async {
     await tocar(tester, 'vender_entregar_${parte.clave}');
     final formulario = find.byKey(Key('vender_formulario_${parte.clave}'));
     Finder adentro(Finder f) => find.descendant(of: formulario, matching: f);
-    if (numero != null) {
-      await tester.ensureVisible(adentro(find.text('Vienen con número')));
-      await tester.pump();
-      await tester.tap(adentro(find.text('Vienen con número')));
-      await asentar(tester);
-      await tester.enterText(adentro(find.widgetWithText(TextField, 'Del')), numero);
-      await asentar(tester);
-    }
+    expect(adentro(find.text('Vienen con número')), findsNothing);
     await tester.ensureVisible(adentro(find.text(quien)));
     await tester.pump();
     await tester.tap(adentro(find.text(quien)));
@@ -222,9 +214,14 @@ void main() {
     await poner(tester, 'vender_comprador', comprador);
     // El número del talonario es obligatorio (22-nov-2026): si no vino
     // propuesto (la primera venta de la caja), lo escribe Carla.
-    final del = find.byKey(const Key('vender_del'));
-    if (tester.widget<TextField>(del).controller!.text.trim().isEmpty) {
-      await poner(tester, 'vender_del', '7001');
+    // Desde el 30-nov, en cada talonario que se vea: las anticipadas y la
+    // entrada bonificada.
+    for (final clave in ['vender_bon_del', 'vender_del']) {
+      final del = find.byKey(Key(clave));
+      if (del.evaluate().isEmpty) continue;
+      if (tester.widget<TextField>(del).controller!.text.trim().isEmpty) {
+        await poner(tester, clave, '7001');
+      }
     }
     expect(find.byKey(const Key('vender_falta')), findsNothing);
     await tocar(tester, 'vender_efectivo');
@@ -718,11 +715,11 @@ void main() {
       expect(enElJefe('Pulseras ✓ Madre MARTA ACOSTA'), findsOneWidget);
       expect(enElJefe('Pulseras VIP: 17 (entregadas 4)'), findsOneWidget);
 
-      // Otro día llegaron las generales, numeradas: del 5001 al 5005.
-      await entregarParte(tester, ParteEntrega.generales, nombre: 'Marta Acosta', numero: '5001');
+      // Otro día llegaron las generales: sin talonario (30-nov-2026).
+      await entregarParte(tester, ParteEntrega.generales, nombre: 'Marta Acosta');
       final estado = lados.entrega.estadoDe(_acosta);
       expect(estado.todoEntregado, isTrue);
-      expect(estado.generales.tramos, const [TramoTalonario(5001, 5005)]);
+      expect(estado.generales.tramos, isEmpty);
       expect(find.byKey(const Key('vender_todo_entregado')), findsOneWidget);
       expect(chip(tester, 'vender_familia_estado'), '✓ Retiró');
       expect(lados.entrega.entregas.filas[_acosta]?.entregado, isTrue,
@@ -737,15 +734,18 @@ void main() {
         reason: 'GÓMEZ y ACOSTA',
       );
 
-      // A PAGAR: su mesa adicional, paga entera, con el 50 %. Es la primera venta de
-      // la caja: el número lo escribe Carla.
+      // A PAGAR: su mesa adicional, paga entera, con el 50 %: sale del talonario de
+      // la entrada bonificada (30-nov-2026). Es la primera venta de la caja: el
+      // número lo escribe Carla.
       expect(chip(tester, 'vender_linea_mesa_1_chip'), 'Con descuento 50 %');
       expect(texto(tester, 'vender_linea_mesa_1_cantidad'), '8');
       expect(texto(tester, 'vender_total'), r'$ 40.000');
-      expect(texto(tester, 'vender_talonario_titulo'),
-          'Talonario de las anticipadas · las 8 que paga');
-      await poner(tester, 'vender_del', '2001');
-      expect(texto(tester, 'vender_al_calculado'), 'al 2008');
+      expect(texto(tester, 'vender_bon_talonario_titulo'),
+          'Talonario de la entrada bonificada · las 8 que paga');
+      expect(find.byKey(const Key('vender_talonario_titulo')), findsNothing,
+          reason: 'no lleva nada sin descuento');
+      await poner(tester, 'vender_bon_del', '2001');
+      expect(texto(tester, 'vender_bon_al_calculado'), 'al 2008');
       await cobrarEnEfectivo(tester, 'ACOSTA, MARTA');
       final venta = ventasDeCarla().single;
       expect(venta.numeros, '2001-2008');
@@ -774,7 +774,7 @@ void main() {
     });
 
     testWidgets('BENÍTEZ debe una cuota: no retira lo sin cargo, va a la caja, y compra '
-        'lo de su mesa adicional (paga) con el número que sigue', (tester) async {
+        'lo de su mesa adicional (paga) con su talonario', (tester) async {
       await abrir(tester, alto: 1400);
       // Antes, Carla ya vendió del 2001 al 2008 en su caja.
       await tester.runAsync(() async {
@@ -812,15 +812,18 @@ void main() {
       expect(find.byKey(const Key('vender_entregar_generales')), findsNothing);
       expect(find.byKey(const Key('vender_mandar_a_caja')), findsOneWidget);
 
-      // Su mesa adicional está paga entera: esas sí. El número viene propuesto: el
-      // que sigue a la última venta de la caja.
+      // Su mesa adicional está paga entera: esas sí. Sale del talonario de la
+      // entrada bonificada (30-nov-2026): lo que la caja vendió a alguien de
+      // afuera (del 2001 al 2008) es el de las anticipadas, así que no propone
+      // nada, y el mismo 2001 no choca.
       expect(texto(tester, 'vender_linea_mesa_1_cantidad'), '8');
-      expect(tester.widget<TextField>(find.byKey(const Key('vender_del'))).controller!.text,
-          '2009');
-      expect(texto(tester, 'vender_al_calculado'), 'al 2016');
+      expect(tester.widget<TextField>(find.byKey(const Key('vender_bon_del'))).controller!.text,
+          isEmpty);
+      await poner(tester, 'vender_bon_del', '2001');
+      expect(texto(tester, 'vender_bon_al_calculado'), 'al 2008');
       await cobrarEnEfectivo(tester, 'BENÍTEZ, CLARA');
       final venta = ventasDeCarla().firstWhere((v) => v.contratoAlumnoId == _benitez);
-      expect(venta.numeros, '2009-2016');
+      expect(venta.numeros, '2001-2008');
       expect(venta.cuantas(TipoRenglonEntradas.lugar), 8);
       expect(lados.entrega.estadoDe(_benitez).algoEntregado, isFalse);
       expect(enElJefe('8 vendidas de 24'), findsOneWidget);

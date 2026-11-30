@@ -26,7 +26,7 @@ import 'sync_queue.dart';
 class LocalDatabase {
   static Database? _db;
   static const String _dbName = 'data.db';
-  static const int _version = 85;
+  static const int _version = 86;
 
   /// Las ventanas de prueba (`tool/*_prueba.dart`) la cierran al arrancar
   /// (6.9.0, etapa 7): si algún camino que no se reemplazó en memoria quiere
@@ -180,6 +180,11 @@ class LocalDatabase {
       await crearTablasV85(db);
     } catch (e) {
       debugPrint('⚠️ Tabla v85 sin crear: $e');
+    }
+    try {
+      await crearTablasV86(db);
+    } catch (e) {
+      debugPrint('⚠️ Tabla v86 sin crear: $e');
     }
     return db;
   }
@@ -774,6 +779,7 @@ class LocalDatabase {
     await crearTablasV83(db);
     await crearTablasV84(db);
     await crearTablasV85(db);
+    await crearTablasV86(db);
 
     debugPrint('✅ Esquema SQLite creado exitosamente');
   }
@@ -1569,6 +1575,30 @@ class LocalDatabase {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_como_lo_nombran_contrato ON como_lo_nombran(contrato_alumno_id)',
+    );
+  }
+
+  /// La tabla de la v86 (30-nov-2026): **lo que cada familia tuvo cargado
+  /// cuando se le bajó una mesa adicional o una silla extra** (`LugarVisto`).
+  /// Lo que tenía al sorteo tiene descuento mientras no se lo saquen: si se lo
+  /// sacan y se lo vuelven a poner, va sin descuento (`LugaresAlSorteo.vigente`).
+  /// **Solo se agregan filas. Aparte de `contratos_alumnos`.** Solo
+  /// `CREATE ... IF NOT EXISTS`; una versión anterior no la conoce.
+  static Future<void> crearTablasV86(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lugares_vistos (
+        id TEXT PRIMARY KEY,
+        evento_id TEXT NOT NULL,
+        contrato_alumno_id TEXT NOT NULL,
+        mesas INTEGER NOT NULL,
+        sillas INTEGER NOT NULL,
+        visto_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_lugares_vistos_evento ON lugares_vistos(evento_id)',
     );
   }
 
@@ -3924,6 +3954,18 @@ class LocalDatabase {
         debugPrint('  ❌ Error migración v85: $e');
       }
     }
+
+    // La misma guarda: pidiendo la 85, la tabla de la v86 no aparece.
+    if (oldVersion < 86 && newVersion >= 86) {
+      debugPrint('  🔧 v86: lo que se le bajó a cada familia después del sorteo');
+      try {
+        await crearTablasV86(db);
+        debugPrint('✅ Migración v86 completada');
+      } catch (e) {
+        debugPrint('  ❌ Error migración v86: $e');
+      }
+    }
+
   }
 
   /// El mismo `onUpgrade` que usa la app, para probar la migración sin tocar la

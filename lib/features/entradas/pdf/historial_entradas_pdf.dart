@@ -4,8 +4,10 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../../core/utils/ar_time.dart';
+import '../../../models/entradas_retiro.dart' show TramoTalonario;
 import '../../barra/cuentas/pesos.dart';
 import '../cuentas/historial_de_entradas.dart';
+import '../cuentas/numeros_de_entradas.dart' show NumerosDeEntradas;
 import '../datos/entradas_repositorio.dart';
 
 /// Lo que lleva el historial de ventas impreso.
@@ -261,9 +263,17 @@ class HistorialEntradasPdf {
     return partes.join(' + ');
   }
 
-  /// Los números del talonario, para leer: "1043-1058, 1101-1108".
-  static String talonario(VentaEntradas v) =>
-      (v.numeros ?? '').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).join(', ');
+  /// Los números del talonario, para leer: "1043-1058, 1101-1108". Una venta
+  /// con números de los dos talonarios (30-nov-2026) dice cuál es cuál:
+  /// "Bonificada 1-2 · Anticipadas 5-6". Las de un solo talonario, como
+  /// siempre (así una hoja ya impresa no cambia).
+  static String talonario(VentaEntradas v) => NumerosDeEntradas.llevaDeLosDos(v)
+      ? NumerosDeEntradas.legibleDeLaVenta(v, escribir: _conGuion)!
+      : (v.numeros ?? '').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).join(', ');
+
+  static String _conGuion(List<TramoTalonario> t) =>
+      [for (final x in t) '${x.desde}-${x.hasta}'].join(', ');
+
 
   /// El segundo renglón de una venta, sin la familia: lo que no entra en las
   /// columnas. Vacío si no hay nada que explicar.

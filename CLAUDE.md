@@ -539,7 +539,8 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
+- **La base del equipo va por la v86 (30-nov: `lugares_vistos`, lo sacado después del sorteo), sin publicar.**
+- **La v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
   recetas de los tragos y los retiros y el cambio de la encargada): no correr la app desde esta carpeta contra la base
   de verdad** hasta que esta PC tenga instalada la versión con la v85. Los arneses que no abren la base sí.
 - **El locutor, "Cómo lo nombran" (28-nov, a medias, sin publicar; lo hecho y lo que falta en "Etapa D" del CONTEXTO
@@ -935,6 +936,31 @@ mano** (`app-armeabi-v7a-release.apk`, con `apksigner`).
   (`actualizar_la_tele.dart`, `apkAssetUrl(bits:)`). **El instalador ya deja el APK de 32 bits**: al publicar, subir
   los dos.
 
+**Para la 6.9.8 (30-nov, programado, SIN PUBLICAR): los dos talonarios y "lo sacado después del sorteo"** (el
+detalle, en "LO ÚLTIMO" de `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`). Sale solo cuando él lo diga.
+- **Lo vendido son dos talonarios, y uno no frena al otro** (regla del usuario): **anticipadas** = todo lo sin
+  descuento (afuera, para rendir, lo que una familia agregó después del sorteo: el renglón `suelta`); **entrada
+  bonificada** = lo que una familia compra con descuento (el renglón `lugar`; "los de afuera no tienen descuento").
+  El talonario sale del tipo del renglón, nunca de un descuento a mano. **Las pulseras VIP y las generales sin cargo no
+  llevan talonario**: ENTREGAR ya no pide números (`formulario_entrega_parte.dart`).
+  - Cada renglón de la venta lleva sus números (`RenglonEntradas.numeros`, en el JSON de `renglones`, sin SQL);
+    `VentaEntradas.numeros` sigue con todos juntos (para las versiones de antes y los papeles). **La única cuenta de
+    qué números son de cada talonario: `NumerosDeEntradas.deLaVenta(v, TalonarioDeEntradas)`.** Una venta de antes
+    sin números por renglón va por el tipo; una de antes que mezcla, en los dos.
+  - VENDER tiene un juego de casilleros por talonario (`_Casilleros`: `vender_*` las anticipadas, `vender_bon_*` la
+    bonificada); con las dos cosas en una venta, los dos casilleros, un cobro y un comprobante.
+- **Lo sacado después del sorteo y vuelto a poner va sin descuento** (regla del usuario; el caso: una familia de una
+  escuela, 4 sillas al sorteo, 3 el 28-nov, 4 otra vez el 30-nov). Tabla **`lugares_vistos` (v86)**: lo que
+  la familia quedó teniendo cada vez que se le bajó algo; la anota **solo `guardarEdicionDeAlumno`**
+  (`LugaresAlSorteo.vistoSiBajo`) y la cuenta `LugaresAlSorteo.vigente(registros, vistos:)` deja de lo anotado al
+  sorteo lo más bajo desde entonces. **Toda prueba o ventana que monte la entrega, VENDER o el plano reemplaza
+  `lugaresVistosRepositoryProvider`** (`LugaresVistosEnMemoria`): si no, la pantalla va a la base y se queda esperando.
+  SQL `supabase/migrations/20261130120000_lugares_vistos.sql` **sin correr**: su sección 3 carga lo ya registrado en
+  `lugares_cambios` (con lo de hoy, solo esa familia). **El usuario pidió que reconcilie al instalar, sin tocar la nube a
+  mano**; la sección 3 se vuelve a correr cuando todas las PCs tengan la versión.
+- Hasta que todos los equipos tengan la 6.9.8, los de antes siguen con un solo talonario para lo vendido, piden números
+  al entregar y dan el descuento a lo vuelto a poner.
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo
@@ -1164,7 +1190,7 @@ En la historia de git y en las ramas viejas siguen los reales. Un caso nuevo va 
 ## Arquitectura
 
 **Offline-first.** SQLite local (`lib/core/database/local_database.dart`, va por
-la versión 84 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra y del precio de lista, las recetas y los retiros; las PCs tienen la 80 o la 82) es la fuente de verdad del escritorio; los cambios se encolan en
+la versión 86 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor y de lo sacado después del sorteo; las PCs tienen la 82 o la 85) es la fuente de verdad del escritorio; los cambios se encolan en
 `_sync_queue` y suben a Supabase cuando hay red. La web va directo a Supabase.
 
 - Escritorio/móvil: `InvitadosRepository` (SQLite + cola de sync).

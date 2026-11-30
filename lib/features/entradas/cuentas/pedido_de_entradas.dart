@@ -52,15 +52,24 @@ class PedidoDeEntradas {
   final String comprador;
   final String dni;
 
-  /// Los números del talonario. **Obligatorios** desde el 22-nov-2026: vacío,
-  /// no se puede confirmar ([falta]). Una venta vieja sin números se sigue
-  /// leyendo igual.
+  /// Los números del talonario de las anticipadas: los de las [sueltas] (lo
+  /// sin descuento). **Obligatorios** desde el 22-nov-2026: vacío, no se puede
+  /// confirmar ([falta]). Una venta vieja sin números se sigue leyendo igual.
   final List<TramoTalonario> tramos;
 
+  /// Los números del talonario de la entrada bonificada: los de [deLugar] (lo
+  /// que la familia compra con descuento, 30-nov-2026). Obligatorios igual.
+  final List<TramoTalonario> tramosBonificada;
+
   /// Los números de las anticipadas que ya tienen dueño
-  /// (`NumerosDeEntradas.ocupadosDeLaVenta`): lo entregado sin cargo es otro
-  /// talonario.
+  /// (`NumerosDeEntradas.ocupadosAlVender`): lo vendido sin descuento y lo que
+  /// alguien tiene para rendir.
   final Map<String, List<TramoTalonario>> ocupados;
+
+  /// Los de la entrada bonificada que ya tienen dueño
+  /// (`NumerosDeEntradas.ocupadosDeLaBonificada`). **Un talonario no frena el
+  /// otro**, y lo entregado sin cargo no frena ninguno.
+  final Map<String, List<TramoTalonario>> ocupadosBonificada;
 
   const PedidoDeEntradas._({
     required this.config,
@@ -74,7 +83,9 @@ class PedidoDeEntradas {
     required this.comprador,
     required this.dni,
     required this.tramos,
+    required this.tramosBonificada,
     required this.ocupados,
+    required this.ocupadosBonificada,
   });
 
   /// Un pedido vacío, para alguien de afuera.
@@ -83,6 +94,7 @@ class PedidoDeEntradas {
     required DateTime hoyAr,
     bool esJefe = false,
     Map<String, List<TramoTalonario>> ocupados = const {},
+    Map<String, List<TramoTalonario>> ocupadosBonificada = const {},
   }) =>
       PedidoDeEntradas._(
         config: config,
@@ -96,7 +108,9 @@ class PedidoDeEntradas {
         comprador: '',
         dni: '',
         tramos: const [],
+        tramosBonificada: const [],
         ocupados: ocupados,
+        ocupadosBonificada: ocupadosBonificada,
       );
 
   /// Cómo se llama cada renglón en el comprobante.
@@ -122,7 +136,9 @@ class PedidoDeEntradas {
     String? comprador,
     String? dni,
     List<TramoTalonario>? tramos,
+    List<TramoTalonario>? tramosBonificada,
     Map<String, List<TramoTalonario>>? ocupados,
+    Map<String, List<TramoTalonario>>? ocupadosBonificada,
   }) =>
       PedidoDeEntradas._(
         config: config,
@@ -136,7 +152,9 @@ class PedidoDeEntradas {
         comprador: comprador ?? this.comprador,
         dni: dni ?? this.dni,
         tramos: tramos ?? this.tramos,
+        tramosBonificada: tramosBonificada ?? this.tramosBonificada,
         ocupados: ocupados ?? this.ocupados,
+        ocupadosBonificada: ocupadosBonificada ?? this.ocupadosBonificada,
       );
 
   /// Compra una familia de la fiesta. **Viene con todo lo que le queda de lo
@@ -171,10 +189,19 @@ class PedidoDeEntradas {
 
   PedidoDeEntradas conComprador(String nombre) => _con(comprador: nombre);
   PedidoDeEntradas conDni(String dni) => _con(dni: dni);
+  /// Los números de las anticipadas (lo sin descuento).
   PedidoDeEntradas conTramos(List<TramoTalonario> tramos) =>
       _con(tramos: List.unmodifiable(tramos));
+
+  /// Los números de la entrada bonificada (lo con descuento de la familia).
+  PedidoDeEntradas conTramosBonificada(List<TramoTalonario> tramos) =>
+      _con(tramosBonificada: List.unmodifiable(tramos));
   PedidoDeEntradas conOcupados(Map<String, List<TramoTalonario>> ocupados) =>
       _con(ocupados: ocupados);
+  PedidoDeEntradas conOcupadosBonificada(
+    Map<String, List<TramoTalonario>> ocupados,
+  ) =>
+      _con(ocupadosBonificada: ocupados);
 
   /// Si la fiesta tiene precio. Sin precio no se vende.
   bool get tienePrecio => config?.tienePrecio ?? false;
@@ -206,8 +233,10 @@ class PedidoDeEntradas {
       ? max(0, sueltas)
       : sueltas.clamp(0, lugares.quedanSinDescuento);
 
-  /// Los renglones de la venta, con el nombre y el precio de este momento.
-  /// Vacío sin precio o sin entradas.
+  /// Los renglones de la venta, con el nombre y el precio de este momento, y
+  /// **cada uno con los números de su talonario** (30-nov-2026): el de la
+  /// mesa adicional, los de la bonificada; las sueltas, los de las
+  /// anticipadas. Vacío sin precio o sin entradas.
   ///
   /// Lo sin descuento de una familia va como suelta, **al precio del día**
   /// (la anticipada mientras rige; si no, la General), igual que lo vende la
@@ -224,16 +253,22 @@ class PedidoDeEntradas {
           precioLista: c.valorEntrada!,
           descuentoPct: c.descuentoLugaresPct,
           cantidad: deLugarQueVan,
-        ),
+        ).conNumeros(_texto(tramosBonificada)),
       if (sueltasQueVan > 0)
         RenglonEntradas.suelta(
           nombre: rigeLaAnticipada ? nombreAnticipada : nombreSuelta,
           precioLista: deHoy,
           descuentoPct: descuentoQueVa,
           cantidad: sueltasQueVan,
-        ),
+        ).conNumeros(_texto(tramos)),
     ];
   }
+
+  static String? _texto(List<TramoTalonario> t) =>
+      t.isEmpty ? null : TramoTalonario.aTexto(t);
+
+  /// Si la venta lleva de los dos talonarios: cada casillero nombra los suyos.
+  bool get llevaDeLosDos => deLugarQueVan > 0 && sueltasQueVan > 0;
 
   /// Las entradas de toda la venta.
   int get cantidad => renglones.fold(0, (s, r) => s + r.cantidad);
@@ -263,12 +298,26 @@ class PedidoDeEntradas {
         recargoPct: recargoPct,
       );
 
-  /// El error de los números del talonario, o null.
-  String? get errorDeLosNumeros => NumerosDeEntradas.error(
-        tramos: tramos,
-        cantidad: cantidad,
-        ocupados: ocupados,
+  /// El error de los números, o null. **Cada talonario con su cantidad y sus
+  /// ocupados** (30-nov-2026): primero el de la bonificada, después el de las
+  /// anticipadas, como en la pantalla.
+  String? get errorDeLosNumeros {
+    if (deLugarQueVan > 0 || tramosBonificada.isNotEmpty) {
+      final e = NumerosDeEntradas.error(
+        tramos: tramosBonificada,
+        cantidad: deLugarQueVan,
+        ocupados: ocupadosBonificada,
+        cuales: llevaDeLosDos ? 'bonificadas' : null,
       );
+      if (e != null) return e;
+    }
+    return NumerosDeEntradas.error(
+      tramos: tramos,
+      cantidad: sueltasQueVan,
+      ocupados: ocupados,
+      cuales: llevaDeLosDos ? 'anticipadas' : null,
+    );
+  }
 
   /// Por qué no se puede confirmar todavía, de arriba hacia abajo en la
   /// pantalla. Null: se puede.
@@ -288,7 +337,12 @@ class PedidoDeEntradas {
     if (cantidad < 1) return 'Elegí cuántas entradas lleva';
     // El número del talonario es obligatorio (pedido del usuario, 22-nov-2026:
     // "si no, cómo se lleva la cuenta"), con las mismas palabras que DAR.
-    if (tramos.isEmpty) return kTalonarioObligatorio;
+    if (deLugarQueVan > 0 && tramosBonificada.isEmpty) {
+      return kTalonarioBonificadaObligatorio;
+    }
+    if (sueltasQueVan > 0 && tramos.isEmpty) {
+      return llevaDeLosDos ? kTalonarioAnticipadasObligatorio : kTalonarioObligatorio;
+    }
     return errorDeLosNumeros;
   }
 
@@ -333,7 +387,12 @@ class PedidoDeEntradas {
       recibe: cobro.recibeQueCuenta,
       recargo: cobro.recargo,
       recargoPct: cobro.recargoPctQueQueda,
-      numeros: tramos.isEmpty ? null : TramoTalonario.aTexto(tramos),
+      // Todos juntos, como antes: los leen las versiones anteriores y los
+      // papeles. Cuáles son de cada talonario lo dice cada renglón.
+      numeros: _texto([
+        if (deLugarQueVan > 0) ...tramosBonificada,
+        if (sueltasQueVan > 0) ...tramos,
+      ]),
       hechoPor: hechoPor,
       deviceId: deviceId,
       ahora: ahora,

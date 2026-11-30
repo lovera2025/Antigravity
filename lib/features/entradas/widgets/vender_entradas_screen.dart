@@ -139,9 +139,6 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   /// La última rendición guardada: su aviso queda arriba hasta la siguiente.
   _Rendida? _ultimaRendicion;
 
-  /// El "del" propuesto saltó los números que alguien tiene para rendir.
-  bool _propuestaSaltoUnBloque = false;
-
   /// Lo de este equipo que espera subir: ventas, entregas y cambios de la caja.
   PendientesDeEntradas _sinSubir = PendientesDeEntradas.nada;
 
@@ -176,22 +173,15 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   /// La parte de GRATIS cuyo formulario está abierto, o null.
   ParteEntrega? _parteAbierta;
 
-  bool _dosTramos = false;
-
-  /// Quien vende escribió el número del talonario: ya no se le propone otro.
-  bool _delTocado = false;
-
-  /// En "Del" vino propuesto el número que sigue al último que vendió esta
-  /// caja. Sin ventas con número (la primera de la caja), no hay propuesta y el
-  /// casillero viene vacío: el texto de abajo no dice que trae uno.
-  bool _hayPropuesta = false;
+  /// Los casilleros de cada talonario (30-nov-2026): el de las anticipadas (lo
+  /// sin descuento, con las claves de siempre) y el de la entrada bonificada
+  /// (lo que una familia compra con descuento).
+  final _anticipadas = _Casilleros('vender');
+  final _bonificada = _Casilleros('vender_bon');
   final _busqueda = TextEditingController();
   final _comprador = TextEditingController();
   final _dni = TextEditingController();
   final _descuento = TextEditingController(text: '0');
-  final _del = TextEditingController();
-  final _al = TextEditingController();
-  final _del2 = TextEditingController();
 
   bool _guardando = false;
   bool _entregando = false;
@@ -241,6 +231,10 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     // El sorteo (o el jefe, al aceptar la lista de PRECIOS) anota qué tenía
     // cada familia: cambia a quién le va el descuento.
     'sorteos_mesas',
+    // Lo que se le bajó a una familia después del sorteo (v86, 30-nov-2026):
+    // lo vuelto a poner va sin descuento.
+    'lugares_vistos',
+
     ...tablasQueCambianLoPagado,
   };
 
@@ -307,12 +301,11 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
       _comprador,
       _dni,
       _descuento,
-      _del,
-      _al,
-      _del2,
     ]) {
       c.dispose();
     }
+    _anticipadas.dispose();
+    _bonificada.dispose();
     super.dispose();
   }
 
@@ -637,14 +630,19 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
 
   /// Los números de las anticipadas que ya tienen dueño: lo vendido y, desde
   /// el 21-nov-2026, **lo que alguien se llevó para rendir** (el mismo
-  /// talonario: "El 1205 ya se le dio a PÉREZ, JUAN, para rendir"). Lo
-  /// entregado sin cargo es otro talonario (el de las generales de los
-  /// alumnos) y no frena una venta (20-nov).
+  /// talonario: "El 1205 ya se le dio a PÉREZ, JUAN, para rendir"). La
+  /// entrada bonificada es otro talonario (30-nov-2026), y lo entregado sin
+  /// cargo no frena una venta.
   Map<String, List<TramoTalonario>> get _ocupados => NumerosDeEntradas.ocupadosAlVender(
         _ventas,
         _anulaciones,
         _paraRendir?.bloques ?? const [],
       );
+
+  /// Los números de la entrada bonificada que ya tienen dueño: solo lo vendido
+  /// con descuento a las familias.
+  Map<String, List<TramoTalonario>> get _ocupadosBonificada =>
+      NumerosDeEntradas.ocupadosDeLaBonificada(_ventas, _anulaciones);
 
   /// Cuántas le quedan de cada línea de A PAGAR de [info], cuántas siguen "a
   /// confirmar" y cuántas lleva.
@@ -674,6 +672,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
       hoyAr: ref.read(hoyEnArgentinaProvider)(),
       esJefe: ref.read(esRolJefeProvider),
       ocupados: _ocupados,
+      ocupadosBonificada: _ocupadosBonificada,
     );
     final familia = _familia;
     final info = familia == null ? null : _info[familia.id];
@@ -701,49 +700,53 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     return p.conComprador(_comprador.text).conDni(_dni.text);
   }
 
-  /// Los números escritos. Con un solo tramo, el "al" se calcula solo, como en
-  /// la entrega.
-  List<TramoTalonario> _tramos(int cantidad) {
-    final del = int.tryParse(_del.text.trim());
-    if (del == null) return const [];
-    if (!_dosTramos) return [TramoTalonario(del, del + cantidad - 1)];
-    final al = int.tryParse(_al.text.trim());
-    if (al == null) return [TramoTalonario(del, del)];
-    final primero = TramoTalonario(del, al);
-    final resto = cantidad - primero.cantidad;
-    final del2 = int.tryParse(_del2.text.trim());
-    if (del2 == null || resto < 1) return [primero];
-    return [primero, TramoTalonario(del2, del2 + resto - 1)];
-  }
-
+  /// El pedido con los números de cada casillero: los de la bonificada solo
+  /// si lleva entradas con descuento, y los de las anticipadas si lleva sin
+  /// descuento (o si es de afuera). Un casillero que no se ve no manda nada.
   PedidoDeEntradas get _pedido {
     final p = _sinNumeros;
-    return p.conTramos(_tramos(p.cantidad));
+    final conBonificada = p.deLugarQueVan > 0;
+    final conAnticipadas = p.familiaId == null || p.sueltasQueVan > 0;
+    return p
+        .conTramos(conAnticipadas ? _anticipadas.tramos(p.sueltasQueVan) : const [])
+        .conTramosBonificada(
+            conBonificada ? _bonificada.tramos(p.deLugarQueVan) : const []);
   }
 
-  /// Propone en "del" el número que sigue al último que vendió esta caja
-  /// (20-nov-2026), salvo que quien vende ya haya escrito o borrado algo.
+  /// Propone en "del" de cada talonario el número que sigue al último que
+  /// esta caja anotó en ese talonario (20-nov-2026; cada talonario el suyo
+  /// desde el 30-nov), salvo que quien vende ya haya escrito o borrado algo.
   ///
-  /// **Si ese número (o los que siguen, para las que lleva) lo tiene alguien
-  /// para rendir, propone el primero libre después** (21-nov-2026): si no,
-  /// VENDER propondría un número que ella misma no deja vender. Por eso se
-  /// vuelve a proponer cuando cambia cuántas lleva.
+  /// **En las anticipadas, si ese número (o los que siguen, para las que
+  /// lleva) lo tiene alguien para rendir, propone el primero libre después**
+  /// (21-nov-2026): si no, VENDER propondría un número que ella misma no deja
+  /// vender. Por eso se vuelve a proponer cuando cambia cuántas lleva. La
+  /// bonificada no tiene bloques para rendir.
   void _proponerNumero() {
-    if (_delTocado || _dosTramos) return;
     final caja = _caja;
+    final p = _sinNumeros;
     final siguiente = caja == null
         ? null
         : NumerosDeEntradas.siguienteDeLaCaja(caja.id, _ventas, _anulaciones);
-    final n = siguiente == null
+    _anticipadas.proponer(
+      siguiente,
+      siguiente == null
+          ? null
+          : NumerosDeEntradas.primeroLibreDesde(
+              siguiente,
+              NumerosDeEntradas.ocupadosParaRendir(_paraRendir?.bloques ?? const []),
+              cantidad: p.sueltasQueVan < 1 ? 1 : p.sueltasQueVan,
+            ),
+    );
+    final siguienteBon = caja == null
         ? null
-        : NumerosDeEntradas.primeroLibreDesde(
-            siguiente,
-            NumerosDeEntradas.ocupadosParaRendir(_paraRendir?.bloques ?? const []),
-            cantidad: _sinNumeros.cantidad < 1 ? 1 : _sinNumeros.cantidad,
+        : NumerosDeEntradas.siguienteDeLaCaja(
+            caja.id,
+            _ventas,
+            _anulaciones,
+            talonario: TalonarioDeEntradas.bonificada,
           );
-    _del.text = n?.toString() ?? '';
-    _hayPropuesta = n != null;
-    _propuestaSaltoUnBloque = n != null && n != siguiente;
+    _bonificada.proponer(siguienteBon, siguienteBon);
   }
 
   void _elegirFamilia(String? id) => setState(() {
@@ -765,14 +768,11 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   void _limpiar() {
     _cantidades.clear();
     _sueltas = null;
-    _dosTramos = false;
-    _delTocado = false;
     _comprador.clear();
     _dni.clear();
     _descuento.text = '0';
-    _del.clear();
-    _al.clear();
-    _del2.clear();
+    _anticipadas.limpiar();
+    _bonificada.limpiar();
   }
 
   // ── Entregar lo sin cargo ────────────────────────────────────────────────
@@ -1895,7 +1895,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
           const Divider(height: 20),
           _quienCompra(),
           const SizedBox(height: 12),
-          _talonario(p),
+          ..._talonariosDeLaFamilia(p),
           const SizedBox(height: 12),
           _total(p),
         ]);
@@ -1933,7 +1933,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
           style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
         ),
       const SizedBox(height: 12),
-      _talonario(p),
+      _talonario(p, _anticipadas),
       const SizedBox(height: 12),
       _total(p),
     ];
@@ -2066,57 +2066,85 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
 
   // ── El talonario y el total ──────────────────────────────────────────────
 
-  /// El talonario de las anticipadas: todo lo que se vende sale de ahí. Viene
-  /// propuesto el número que sigue al último que vendió esta caja; se puede
+  /// Los casilleros de una venta a una familia (30-nov-2026): **la app
+  /// reconoce sola qué lleva descuento**. Lo que tenía al sorteo (con
+  /// descuento) sale del talonario de la entrada bonificada; lo que agregó
+  /// después (sin descuento), del de las anticipadas. Si lleva de los dos,
+  /// los dos casilleros; si todavía no lleva nada, el de las anticipadas.
+  List<Widget> _talonariosDeLaFamilia(PedidoDeEntradas p) {
+    final bon = p.deLugarQueVan > 0;
+    final ant = p.sueltasQueVan > 0 || !bon;
+    return [
+      if (bon) _talonario(p, _bonificada),
+      if (bon && ant) const SizedBox(height: 12),
+      if (ant) _talonario(p, _anticipadas),
+    ];
+  }
+
+  /// El talonario [c]: el de las anticipadas (lo sin descuento) o el de la
+  /// entrada bonificada (lo con descuento de una familia). Viene propuesto el
+  /// número que sigue al último que esta caja anotó en ese talonario; se puede
   /// cambiar. **Sin número no se vende** (22-nov-2026: lo dice
   /// `PedidoDeEntradas.falta`).
-  Widget _talonario(PedidoDeEntradas p) {
-    Widget campo(String clave, TextEditingController c, String rotulo) =>
+  Widget _talonario(PedidoDeEntradas p, _Casilleros c) {
+    final esBonificada = identical(c, _bonificada);
+    final k = c.prefijo;
+    Widget campo(String clave, TextEditingController control, String rotulo) =>
         SizedBox(
           width: 120,
           child: TextField(
             key: Key(clave),
-            controller: c,
+            controller: control,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             decoration: InputDecoration(labelText: rotulo, isDense: true),
-            onChanged: (_) => setState(() => _delTocado = true),
+            onChanged: (_) => setState(() => c.delTocado = true),
           ),
         );
-    final tramos = p.tramos;
+    final tramos = esBonificada ? p.tramosBonificada : p.tramos;
     final ultimo = tramos.isEmpty ? null : tramos.last;
     final alCalculado = Text(
       // Como en la entrega: el "al" del último tramo sale solo.
       ultimo == null ||
               ultimo.hasta < ultimo.desde ||
-              (_dosTramos && tramos.length < 2)
+              (c.dosTramos && tramos.length < 2)
           ? 'al …'
           : 'al ${ultimo.hasta}',
-      key: const Key('vender_al_calculado'),
+      key: Key('${k}_al_calculado'),
       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
     );
-    final n = p.cantidad;
+    final n = esBonificada ? p.deLugarQueVan : p.sueltasQueVan;
+    final nombre =
+        esBonificada ? 'Talonario de la entrada bonificada' : 'Talonario de las anticipadas';
+    final String ayuda;
+    if (!c.hayPropuesta) {
+      ayuda = esBonificada
+          ? 'Obligatorio: escribí el primer número de las entradas bonificadas que '
+              'entregás.'
+          : 'Obligatorio: escribí el primer número de las anticipadas que '
+              'entregás.';
+    } else if (c.propuestaSaltoUnBloque) {
+      ayuda = 'Obligatorio. Viene el primer número libre después del último que '
+          'vendió esta caja (los del medio los tiene alguien para rendir): '
+          'revisalo con el talonario.';
+    } else {
+      ayuda = esBonificada
+          ? 'Obligatorio. Viene el número que sigue a la última entrada bonificada '
+              'que vendió esta caja: revisalo con el talonario.'
+          : 'Obligatorio. Viene el número que sigue al último que vendió esta '
+              'caja: revisalo con el talonario.';
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          n > 0
-              ? 'Talonario de las anticipadas · ${n == 1 ? 'la que paga' : 'las $n que paga'}'
-              : 'Talonario de las anticipadas',
-          key: const Key('vender_talonario_titulo'),
+          n > 0 ? '$nombre · ${n == 1 ? 'la que paga' : 'las $n que paga'}' : nombre,
+          key: Key('${k}_talonario_titulo'),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         Text(
-          _hayPropuesta
-              ? (_propuestaSaltoUnBloque
-                  ? 'Obligatorio. Viene el primer número libre después del último que '
-                      'vendió esta caja (los del medio los tiene alguien para rendir): '
-                      'revisalo con el talonario.'
-                  : 'Obligatorio. Viene el número que sigue al último que vendió esta '
-                      'caja: revisalo con el talonario.')
-              : 'Obligatorio: escribí el primer número de las anticipadas que '
-                  'entregás.',
-          key: const Key('vender_talonario_ayuda'),
+          ayuda,
+          key: Key('${k}_talonario_ayuda'),
           style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
         ),
         const SizedBox(height: 6),
@@ -2125,23 +2153,23 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            campo('vender_del', _del, 'Del'),
-            if (!_dosTramos) alCalculado,
-            if (_dosTramos) ...[
-              campo('vender_al', _al, 'Al'),
-              campo('vender_del_2', _del2, 'Del'),
+            campo('${k}_del', c.del, 'Del'),
+            if (!c.dosTramos) alCalculado,
+            if (c.dosTramos) ...[
+              campo('${k}_al', c.al, 'Al'),
+              campo('${k}_del_2', c.del2, 'Del'),
               alCalculado,
             ],
             TextButton(
-              key: const Key('vender_dos_tramos'),
+              key: Key('${k}_dos_tramos'),
               onPressed: () => setState(() {
-                _dosTramos = !_dosTramos;
-                _delTocado = true;
-                _al.clear();
-                _del2.clear();
+                c.dosTramos = !c.dosTramos;
+                c.delTocado = true;
+                c.al.clear();
+                c.del2.clear();
               }),
               child: Text(
-                _dosTramos ? 'Un solo tramo' : 'El talonario salta: dos tramos',
+                c.dosTramos ? 'Un solo tramo' : 'El talonario salta: dos tramos',
               ),
             ),
           ],
@@ -2304,5 +2332,68 @@ class _AvisoEnLinea extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Los casilleros de un talonario en VENDER (30-nov-2026: las anticipadas y la
+/// entrada bonificada tienen los suyos). [prefijo] arma las claves: `vender`
+/// son las de siempre (`vender_del`, `vender_al`, ...), las de las anticipadas.
+class _Casilleros {
+  final String prefijo;
+  final del = TextEditingController();
+  final al = TextEditingController();
+  final del2 = TextEditingController();
+  bool dosTramos = false;
+
+  /// Quien vende escribió el número: ya no se le propone otro.
+  bool delTocado = false;
+
+  /// En "Del" vino propuesto el número que sigue al último que esta caja anotó
+  /// en este talonario. Sin ventas con número (la primera), no hay propuesta y
+  /// el casillero viene vacío: el texto de abajo no dice que trae uno.
+  bool hayPropuesta = false;
+
+  /// El "del" propuesto saltó los números que alguien tiene para rendir.
+  bool propuestaSaltoUnBloque = false;
+
+  _Casilleros(this.prefijo);
+
+  /// Los números escritos. Con un solo tramo, el "al" se calcula solo, como en
+  /// la entrega.
+  List<TramoTalonario> tramos(int cantidad) {
+    final d = int.tryParse(del.text.trim());
+    if (d == null) return const [];
+    if (!dosTramos) return [TramoTalonario(d, d + cantidad - 1)];
+    final a = int.tryParse(al.text.trim());
+    if (a == null) return [TramoTalonario(d, d)];
+    final primero = TramoTalonario(d, a);
+    final resto = cantidad - primero.cantidad;
+    final d2 = int.tryParse(del2.text.trim());
+    if (d2 == null || resto < 1) return [primero];
+    return [primero, TramoTalonario(d2, d2 + resto - 1)];
+  }
+
+  /// Pone [n] en "del", salvo que quien vende ya haya escrito o borrado algo.
+  /// [siguiente] es el que sigue al último de la caja: si [n] es otro, saltó
+  /// un bloque para rendir.
+  void proponer(int? siguiente, int? n) {
+    if (delTocado || dosTramos) return;
+    del.text = n?.toString() ?? '';
+    hayPropuesta = n != null;
+    propuestaSaltoUnBloque = n != null && n != siguiente;
+  }
+
+  void limpiar() {
+    dosTramos = false;
+    delTocado = false;
+    del.clear();
+    al.clear();
+    del2.clear();
+  }
+
+  void dispose() {
+    del.dispose();
+    al.dispose();
+    del2.dispose();
   }
 }

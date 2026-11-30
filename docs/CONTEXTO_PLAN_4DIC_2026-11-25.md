@@ -2,7 +2,38 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO (30-nov, 7:55): LA 6.9.7 ESTÁ PUBLICADA — la tele: el control, los números y las actualizaciones
+### LO ÚLTIMO (30-nov, mediodía): para la 6.9.8, EN CURSO — los dos talonarios y "lo sacado después del sorteo"
+
+Dos pedidos del usuario del 30-nov, aprobados juntos, **programados sin probar del todo, sin commit, sin publicar**:
+
+1. **Los talonarios** (el caso: VENDER no dejaba anotar el 1 de una mesa adicional porque "ya se vendió a alguien
+   de afuera"). Regla del usuario: **anticipadas** = todo lo sin descuento (afuera, para rendir y lo que una familia
+   agregó después del sorteo, el renglón `suelta`); **entrada bonificada** = lo que una familia compra con descuento
+   (el renglón `lugar`; "los de afuera no tienen descuento"); **las pulseras VIP y las generales sin cargo de la mesa
+   principal no llevan talonario** (ENTREGAR ya no pide números). Un talonario no frena al otro.
+   - Cada renglón de la venta lleva sus números (`RenglonEntradas.numeros`, clave `numeros` en el JSON de
+     `renglones`, sin SQL); `VentaEntradas.numeros` sigue con todos juntos. La única cuenta:
+     `NumerosDeEntradas.deLaVenta(v, TalonarioDeEntradas)` (una venta vieja sin números por renglón va por el tipo; una
+     vieja mezclada, en los dos). `ocupadosDeLaBonificada`, `siguienteDeLaCaja(talonario:)`, `repetidosDeLaVenta` por
+     talonario (el texto de las anticipadas no cambió), `legibleDeLaVenta`/`llevaDeLosDos` para papeles y VENTAS.
+   - `PedidoDeEntradas`: `tramos` (anticipadas) y `tramosBonificada`, `ocupados` y `ocupadosBonificada`;
+     `kTalonarioBonificadaObligatorio`, `kTalonarioAnticipadasObligatorio`.
+   - VENDER: `_Casilleros` (claves `vender_*` las anticipadas, `vender_bon_*` la bonificada), `_talonariosDeLaFamilia`.
+   - ENTREGAR: `formulario_entrega_parte.dart` sin "Vienen con número" (entrega con `tramos: const []`).
+2. **Lo sacado después del sorteo y vuelto a poner va sin descuento** (el caso, con un nombre inventado: TALA, ROSA, de
+   una escuela: 4 sillas al sorteo del 12-nov, 3 el 28-nov, 4 otra vez el 30-nov 9:28). El usuario: "que vaya todo en la
+   versión, y reconcilie cuando se instala" (no corregir la nube a mano).
+   - Tabla nueva **`lugares_vistos` (v86)**: lo que la familia quedó teniendo cada vez que se le bajó algo. La anota
+     `guardarEdicionDeAlumno` (`LugaresAlSorteo.vistoSiBajo`, parámetro `vistos:` obligatorio); la cuenta
+     `LugaresAlSorteo.vigente(registros, vistos:)` deja de lo anotado al sorteo lo más bajo que tuvo después.
+     `fotoDeLosLugaresProvider` y la planilla del sorteo la leen; VENDER la escucha.
+   - SQL `supabase/migrations/20261130120000_lugares_vistos.sql` **sin correr**: la tabla, y la sección 3 carga lo ya
+     registrado en `lugares_cambios` (probada su consulta de revisión, solo lectura: sale solo SÁNCHEZ, 4 → 3). Correrla
+     otra vez cuando todas las PCs tengan la versión.
+   - **Falta:** tests nuevos (talonarios, ENTREGAR sin números, `vigente` con vistos, v86 y su sync), ajustar los que
+     cambian, la suite entera, roturas a propósito, la huella de la base, commit, CLAUDE.md y memoria.
+
+### LO ANTERIOR (30-nov, 7:55): LA 6.9.7 ESTÁ PUBLICADA — la tele: el control, los números y las actualizaciones
 
 **Publicada el 30-nov a las ~7:55** (él: "actualizá, de paso veo si llega la actualización").
 - **Versión y tag:** `6.9.7+82`, tag `v6.9.7` en `d0b4fc2`.

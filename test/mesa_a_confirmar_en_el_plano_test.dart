@@ -885,6 +885,10 @@ void main() {
       expect(mundo.contratos.mandado.single.containsKey('numero_mesa'), isFalse);
       expect(mundo.contratos.recalculados, ['gomez']);
       expect(mundo.contratos.reconciliados, ['gomez']);
+      // Se le bajó una mesa: queda anotado lo que quedó (30-nov-2026). Si
+      // después la vuelve a cargar, esa va sin descuento.
+      final visto = mundo.vistos.filas.single;
+      expect((visto.contratoAlumnoId, visto.mesas, visto.sillas), ('gomez', 1, 0));
 
       // Antes de guardar se bajó lo último de la nube.
       expect(mundo.bajadas, 1);

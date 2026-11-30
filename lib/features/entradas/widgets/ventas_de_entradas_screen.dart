@@ -18,6 +18,7 @@ import '../../eventos/repositories/entradas_retiro_repository.dart';
 import '../../eventos/services/entrega_por_partes.dart';
 import '../../eventos/services/salon_mesas.dart';
 import '../cuentas/historial_de_entradas.dart';
+import '../cuentas/numeros_de_entradas.dart' show NumerosDeEntradas;
 import '../cuentas/para_rendir.dart';
 import '../datos/entradas_repositorio.dart';
 import '../pdf/comprobante_entradas_pdf.dart';
@@ -545,7 +546,7 @@ class _VentasDeEntradasScreenState
                     ),
                   if (numeros.isNotEmpty)
                     Text(
-                      'Talonario ${TramoTalonario.legible(numeros)}',
+                      'Talonario ${NumerosDeEntradas.legibleDeLaVenta(venta)}',
                       style: TextStyle(fontSize: 12.5, color: gris),
                     ),
                   if (v.anulada)
@@ -797,7 +798,8 @@ class _AnularVentaDialogState extends State<_AnularVentaDialog> {
                 Text(
                   numeros.isEmpty
                       ? '¿Devolvieron las entradas?'
-                      : '¿Devolvieron las entradas? (${TramoTalonario.legible(numeros)})',
+                      : '¿Devolvieron las entradas? (${NumerosDeEntradas.legibleDeLaVenta(v)})',
+
                   key: const Key('anular_pregunta'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),

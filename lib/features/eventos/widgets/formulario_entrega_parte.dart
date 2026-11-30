@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../models/contrato_alumno.dart';
 import '../../../models/entradas_retiro.dart';
@@ -71,8 +70,10 @@ class LoDeAntes {
 /// la mesa del contrato (20-nov-2026: cada una llega en su tanda).
 ///
 /// - **Pulseras:** los menores de 10 y quién retira.
-/// - **Generales:** "Vienen con número" (los números son opcionales: puede que
-///   no vengan numeradas), con "del" y el "al" calculado, y quién retira.
+/// - **Generales:** quién retira. **Sin números** desde el 30-nov-2026 (regla
+///   del usuario): las pulseras VIP y las generales sin cargo de la mesa
+///   principal no llevan talonario, así que ya no se pregunta "Vienen con
+///   número". Lo entregado antes con números se sigue viendo donde se veía.
 ///
 /// **Cuántas y quiénes no las repite**: las dice el renglón de la parte, justo
 /// arriba, en VENDER y en el diálogo (revisión del 20-nov-2026: se leían dos
@@ -103,8 +104,9 @@ class FormularioEntregaParte extends StatefulWidget {
   final int cantidad;
 
   /// Los números de las generales ya entregadas a las otras familias
-  /// (`EntregaPorPartes.numerosDeOtros`): no se repiten. **No mira lo
-  /// vendido**: es otro talonario.
+  /// (`EntregaPorPartes.numerosDeOtros`). Desde el 30-nov-2026 la entrega va
+  /// sin números, así que no frena nada; queda para que `EntregarParte` y el
+  /// formulario sigan mirando lo mismo.
   final Map<String, List<TramoTalonario>> deOtros;
 
   /// Lo de la última entrega anulada de esta parte, para no volver a tipearlo.
@@ -121,18 +123,12 @@ class FormularioEntregaParte extends StatefulWidget {
 }
 
 class _FormularioEntregaParteState extends State<FormularioEntregaParte> {
-  final _desde1 = TextEditingController();
-  final _hasta1 = TextEditingController();
-  final _desde2 = TextEditingController();
   final _nombre = TextEditingController();
   final _motivo = TextEditingController();
-  bool _conNumero = false;
-  bool _dosTramos = false;
   int _menores = 0;
   ParentescoRetiro? _parentesco;
   bool _autorizacion = false;
   bool _escribio = false;
-  String? _errorTramos;
   Map<String, String> _errores = const {};
 
   bool get _esGenerales => widget.parte == ParteEntrega.generales;
@@ -148,51 +144,19 @@ class _FormularioEntregaParteState extends State<FormularioEntregaParte> {
     _motivo.text = a.motivo;
     _autorizacion = a.autorizacionFirmada;
     if (!_esGenerales) _menores = a.menores10;
-    if (_esGenerales && a.tramos.isNotEmpty) {
-      // Tildado si ya vienen números escritos.
-      _conNumero = true;
-      _desde1.text = '${a.tramos.first.desde}';
-      if (a.tramos.length > 1) {
-        _dosTramos = true;
-        _hasta1.text = '${a.tramos.first.hasta}';
-        _desde2.text = '${a.tramos[1].desde}';
-      }
-    }
+    // Los números de una entrega anulada no se copian: la entrega va sin
+    // números (30-nov-2026).
   }
 
   @override
   void dispose() {
-    for (final c in [_desde1, _hasta1, _desde2, _nombre, _motivo]) {
+    for (final c in [_nombre, _motivo]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  /// Los tramos que salen de lo escrito, o `null` si falta un número.
-  List<TramoTalonario>? _tramos() {
-    final n = widget.cantidad;
-    if (!_esGenerales || !_conNumero || n <= 0) return const [];
-    final d1 = int.tryParse(_desde1.text.trim());
-    if (d1 == null) return null;
-    if (!_dosTramos) return [TramoTalonario(d1, d1 + n - 1)];
-    final h1 = int.tryParse(_hasta1.text.trim());
-    final d2 = int.tryParse(_desde2.text.trim());
-    if (h1 == null || d2 == null || h1 < d1) return null;
-    final resto = n - (h1 - d1 + 1);
-    if (resto <= 0) return [TramoTalonario(d1, h1)];
-    return [TramoTalonario(d1, h1), TramoTalonario(d2, d2 + resto - 1)];
-  }
-
   void _confirmar() {
-    final tramos = _tramos();
-    final errorTramos = tramos == null
-        ? 'Escribí los números del talonario, o destildá "Vienen con número".'
-        : EntregaPorPartes.errorDeLosNumeros(
-            parte: widget.parte,
-            tramos: tramos,
-            cantidad: widget.cantidad,
-            deOtros: widget.deOtros,
-          );
     final errores = RetiroEntradas.erroresQuienRetira(
       parentesco: _parentesco,
       nombre: _nombre.text,
@@ -200,16 +164,14 @@ class _FormularioEntregaParteState extends State<FormularioEntregaParte> {
       autorizacionFirmada: _autorizacion,
       escribioEnPlanilla: _escribio,
     );
-    setState(() {
-      _errorTramos = errorTramos;
-      _errores = errores;
-    });
-    if (errorTramos != null || errores.isNotEmpty) return;
+    setState(() => _errores = errores);
+    if (errores.isNotEmpty) return;
     widget.alConfirmar(
       DatosDeLaParte(
         parte: widget.parte,
         cantidad: widget.cantidad,
-        tramos: tramos!,
+        // Sin números: lo sin cargo no lleva talonario (30-nov-2026).
+        tramos: const [],
         menores10: _esGenerales ? 0 : _menores,
         parentesco: _parentesco!,
         nombre: _nombre.text,
@@ -242,78 +204,8 @@ class _FormularioEntregaParteState extends State<FormularioEntregaParte> {
         border: const OutlineInputBorder(),
       );
 
-  Widget _numero(TextEditingController c, String etiqueta) => SizedBox(
-        width: 110,
-        child: TextField(
-          controller: c,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: _campo(etiqueta),
-          onChanged: (_) => setState(() => _errorTramos = null),
-        ),
-      );
 
   TextStyle get _gris => TextStyle(fontSize: 12.5, color: Colors.grey.shade700);
-
-  List<Widget> _numeros() {
-    if (!_esGenerales || widget.cantidad <= 0) return const [];
-    final tramos = _tramos();
-    return [
-      CheckboxListTile(
-        key: const Key('entrega_con_numero'),
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        value: _conNumero,
-        onChanged: (v) => setState(() {
-          _conNumero = v ?? false;
-          _errorTramos = null;
-        }),
-        title: const Text('Vienen con número'),
-        subtitle: const Text('Si no vienen numeradas, dejalo sin tildar.'),
-      ),
-      if (_conNumero) ...[
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            _numero(_desde1, 'Del'),
-            if (_dosTramos) _numero(_hasta1, 'Al'),
-            if (!_dosTramos)
-              Text(
-                tramos == null || tramos.isEmpty ? 'al …' : 'al ${tramos.first.hasta}',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-          ],
-        ),
-        if (_dosTramos) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _numero(_desde2, 'Del'),
-              Text(
-                tramos != null && tramos.length > 1 ? 'al ${tramos[1].hasta}' : 'al …',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-        ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () => setState(() {
-              _dosTramos = !_dosTramos;
-              _errorTramos = null;
-            }),
-            child: Text(_dosTramos ? 'Un solo tramo' : 'El talonario salta: dos tramos'),
-          ),
-        ),
-      ],
-      _error(_errorTramos),
-    ];
-  }
 
   List<Widget> _menoresDe10() {
     if (_esGenerales) return const [];
@@ -418,8 +310,8 @@ class _FormularioEntregaParteState extends State<FormularioEntregaParte> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ..._numeros(),
         ..._menoresDe10(),
+
         const SizedBox(height: 6),
         ..._quienRetira(),
         const SizedBox(height: 10),

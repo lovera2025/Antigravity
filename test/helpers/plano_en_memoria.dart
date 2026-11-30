@@ -39,6 +39,8 @@ import 'package:arguello_events/models/predio.dart';
 import 'package:arguello_events/models/sillas_reparto.dart';
 import 'package:arguello_events/models/sorteo_mesas_registro.dart';
 import 'package:arguello_events/features/eventos/services/mesas_extra_utils.dart';
+import 'package:arguello_events/features/eventos/repositories/lugares_vistos_repository.dart';
+import 'lugares_vistos_en_memoria.dart';
 
 /// No se usa para nada: los reemplazos heredan de clases que lo piden.
 SupabaseClient supabaseDePrueba() => SupabaseClient(
@@ -314,6 +316,9 @@ class MundoDelPlano {
   final _motor = _Motor();
   final puerta = _Puerta();
 
+  /// Lo que se le bajó a cada familia (v86): lo anota el guardado de la ficha.
+  final vistos = LugaresVistosEnMemoria();
+
   /// Lo que devolvió la pantalla del plano al cerrarse (por ejemplo, a quién
   /// cobrarle), y si ya se cerró.
   Object? alCerrar;
@@ -385,6 +390,8 @@ Future<MundoDelPlano> montarPlanoDeLaFiesta(
         // retiró una parte de la entrega.
         entradasEntregasRepositoryProvider.overrideWithValue(_Partes()),
         sorteosMesasRepositoryProvider.overrideWithValue(_Sorteos()),
+        // Lo que se le bajó a cada familia (v86): sin esto, la base de la PC.
+        lugaresVistosRepositoryProvider.overrideWithValue(mundo.vistos),
         esRolJefeProvider.overrideWithValue(esJefe),
         userRoleProvider.overrideWith(
           (ref) async => const UserRoleState(nombre: 'Prueba', isLoading: false),

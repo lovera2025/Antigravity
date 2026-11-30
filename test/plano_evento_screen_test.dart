@@ -54,6 +54,8 @@ import 'package:arguello_events/models/sorteo_mesas_registro.dart';
 
 import 'helpers/entrega_en_memoria.dart' show PartesEnMemoria;
 import 'helpers/salon_puerto_viejo.dart';
+import 'package:arguello_events/features/eventos/repositories/lugares_vistos_repository.dart';
+import 'helpers/lugares_vistos_en_memoria.dart';
 
 const _eventoId = 'e0000000-0000-4000-8000-000000000001';
 final _ahora = DateTime.utc(2026, 10, 7, 15);
@@ -453,6 +455,8 @@ Future<_Mundo> _abrir(
             .overrideWithValue(_Entradas(_supabase)),
         entradasEntregasRepositoryProvider.overrideWithValue(mundo.partes),
         sorteosMesasRepositoryProvider.overrideWithValue(_Sorteos()),
+        // Lo que se le bajó a cada familia (v86): sin esto, la base de la PC.
+        lugaresVistosRepositoryProvider.overrideWithValue(LugaresVistosEnMemoria()),
         esRolJefeProvider.overrideWithValue(esJefe),
         userRoleProvider.overrideWith(
           (ref) async => const UserRoleState(nombre: 'Prueba', isLoading: false),

@@ -138,6 +138,8 @@ import '../test/helpers/operadores_en_memoria.dart' show ConexionFija;
 import '../test/helpers/puerta_en_memoria.dart' show MotorDePrueba;
 import '../test/helpers/tema_de_la_app.dart';
 import 'raiz_del_proyecto.dart';
+import 'package:arguello_events/features/eventos/repositories/lugares_vistos_repository.dart';
+import '../test/helpers/lugares_vistos_en_memoria.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -853,6 +855,8 @@ Future<LadosDeLaVenta> armarLados({
         ),
         // El registro de sorteos: de ahí sale a qué lugares les va el descuento.
         sorteosMesasRepositoryProvider.overrideWithValue(entrega.sorteos),
+        // Lo que se le bajó a cada familia (v86): sin esto, la base de la PC.
+        lugaresVistosRepositoryProvider.overrideWithValue(LugaresVistosEnMemoria()),
         syncEngineProvider.overrideWithValue(lado.motor),
         subidaInmediataProvider.overrideWithValue(
           SubidaQueAvisa(lado.motor, (tabla) => nube.entregaSubio(lado, tabla)),
