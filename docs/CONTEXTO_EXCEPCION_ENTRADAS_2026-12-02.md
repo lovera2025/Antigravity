@@ -28,7 +28,12 @@ tenés mi ok"):
   "Entradas: entregar por excepción con el PIN del jefe, corregir números repetidos y cerrar caja por sesión".
 - La web: `build\web` (151) a `.vercel\output\static`, `npx vercel deploy --prebuilt --prod`; `version.json` dice 6.9.11 / 86.
 
-**Lo que falta, en orden:** que la instale (PCs, notebooks, tablets y teles) y avise; la foto de la mora "después de
+**Instalada (2-dic, lo dijo el usuario):** en la PC del operario Maxi y en la del vendedor de entradas. Control
+sin foto contra `f85284b3…` después de abrirlas: 0 sospechosos (2 fichas tocadas). **Primer uso de verdad, 2-dic
+08:27:** Agos entregó por excepción las pulseras (2) y las generales (6) de una familia que debía $ 74.800, con el PIN
+del jefe; las dos filas en la nube, cada una atada a su renglón de la entrega.
+
+**Lo que falta, en orden:** que la instale en lo que queda (la PC del jefe, notebooks, tablets y teles) y avise; la foto de la mora "después de
 6.9.11" contra `f85284b3…`; con todos en la versión, el jefe corrige con REVISAR Y CORREGIR los números mal cargados de
 verdad (ver `docs/CONTEXTO_ENTRADAS_2026-12-01.md`). El usuario dijo que hay más cambios que vienen después.
 
