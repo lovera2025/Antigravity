@@ -539,7 +539,8 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v86 (30-nov: `lugares_vistos`, lo sacado después del sorteo; sale en la 6.9.8).**
+- **La base del equipo va por la v87 (1-dic: `entradas_correcciones`, sin publicar; las PCs tienen la 86): no correr
+  la app desde esta carpeta contra la base de verdad.** La v86 es del 30-nov (`lugares_vistos`, salió en la 6.9.8).
 - **La v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
   recetas de los tragos y los retiros y el cambio de la encargada): no correr la app desde esta carpeta contra la base
   de verdad** hasta que esta PC tenga instalada la versión con la v85. Los arneses que no abren la base sí.
@@ -1015,6 +1016,39 @@ instale y avise, y la foto "después de 6.9.10"**. El detalle, en "EMPEZAR POR A
   `cajaDeEntregasDeLaFiestaProvider`** (`reemplazosDelCierre` lo hace).
 - En la tele, el puntero contra el borde busca la lista más cercana (`dondeDesplazar`).
 
+**1-dic, en la rama, SIN PUBLICAR: el número repetido no frena, REVISAR Y CORREGIR, y el aviso una vez**
+(`docs/CONTEXTO_ENTRADAS_2026-12-01.md`, que empieza con "Para retomar en otro chat": ahí está **lo que falta, en
+orden**; falta la etapa 3, **CERRAR CAJA afuera de las fiestas, por sesión**, decidida y sin programar). **No se
+publica hasta que el usuario diga: va junto con lo que venga.** La versión no tiene número todavía.
+- **Los talonarios, confirmados el 1-dic:** las **anticipadas, uno por fiesta** (la gente de afuera, lo dado para
+  rendir **y lo sin descuento de una familia**); **los bonificados, uno solo para todas las fiestas**. Por eso los
+  ocupados y el número propuesto de la bonificada miran las ventas de todas las fiestas de la temporada
+  (`ventasDeTodasLasFiestas`, `TemporadaDeEntradas`: el año calendario de Argentina;
+  `NumerosDeEntradas.siguienteDeLaBonificada`: el que sigue a la venta más nueva, no el número más alto).
+- **Un número que figura en otra venta no frena** (el caso: no se podía vender la anticipada 13 porque una venta
+  vieja la tenía mal anotada, con el papel en la mano): VENDER **avisa en rojo y pregunta "TENGO EL PAPEL: VENDER
+  IGUAL"** (`numero_repetido_dialog.dart`). En `PedidoDeEntradas`, `ocupados` y `ocupadosBonificada` **avisan**
+  (`repetidos`) y `reservados` (lo dado para rendir) **frena**; `venta()` tira si hay un repetido sin aceptar. **No
+  volver a meter lo vendido en `errorDeLosNumeros`.** `NumerosDeEntradas.error`, `ocupadosAlVender` y
+  `RetiroEntradas.errorTramos` no cambiaron (PARA RENDIR y la entrega sin cargo siguen frenando con "ya se le dio a").
+- **REVISAR Y CORREGIR** (VENTAS, solo modo jefe; `numeros_para_revisar_screen.dart`,
+  `corregir_numeros_dialog.dart`): por cada número que está en dos ventas, **cuál corregir, de qué talonario salió el
+  papel y con qué números**, con el porqué (`RevisionDeNumeros`, `cuentas/sugerencia_de_numeros.dart`: el hueco justo
+  del talonario a esa hora, la corrida, "está bien como está", "sin pista"). **Nada se corrige solo.** EDITAR las veces
+  que haga falta y VOLVER A LO ANOTADO AL VENDER (lo pidió al ver la maqueta).
+- **La venta no se toca: la corrección es una fila aparte**, `entradas_correcciones` (**v87**; solo se agregan filas;
+  vale la última; sin renglones, vuelve a lo anotado). El repositorio la pone en cada venta al leerla
+  (`VentaEntradas.correccion`, que `toMap` no escribe) y **`NumerosDeEntradas.deLaVenta` sigue siendo la única
+  cuenta**, con el talonario de la corrección. **Nada lee `venta.numeros` a mano:** `todosDeLaVenta`, `delRenglon`,
+  `talonarioDelRenglon`. SQL `supabase/migrations/20261201120000_entradas_correcciones.sql` **sin correr** (va antes
+  de instalar).
+- **El aviso de quienes agregaron después sale una sola vez** por persona y por fiesta, en el equipo
+  (`AgregaronVistos`, en las preferencias): vuelve solo con una familia nueva, una que agregó más o un sorteo nuevo
+  (`AgregaronDespues.nuevasContra`), con las nuevas primero y marcadas NUEVO. VER lo abre siempre.
+- **Toda prueba que monte una pantalla de entradas tiene reemplazado `nombresDeLasFiestasProvider`** (lo hace
+  `EntradasEnMemoria.reemplazos`): si no, abriría la base.
+- **Los nombres del caso real no van al repositorio**; los tests usan inventados.
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo
@@ -1244,7 +1278,7 @@ En la historia de git y en las ramas viejas siguen los reales. Un caso nuevo va 
 ## Arquitectura
 
 **Offline-first.** SQLite local (`lib/core/database/local_database.dart`, va por
-la versión 86 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor y de lo sacado después del sorteo; las PCs tienen la 82 o la 85) es la fuente de verdad del escritorio; los cambios se encolan en
+la versión 87 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo y de las correcciones de los números de una venta; las PCs tienen la 86) es la fuente de verdad del escritorio; los cambios se encolan en
 `_sync_queue` y suben a Supabase cuando hay red. La web va directo a Supabase.
 
 - Escritorio/móvil: `InvitadosRepository` (SQLite + cola de sync).
