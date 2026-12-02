@@ -2217,6 +2217,74 @@ void main() {
           'Agregaron después del sorteo: 1 familia · sin descuento');
     });
 
+    // 1-dic-2026, pedido del usuario: "cada vez que entro me avisa y debo apretar
+    // Entendido, y es molesto; una vez puesto Entendido ya estaría; si se agrega
+    // uno nuevo, sí".
+    /// Sale de VENDER y vuelve a entrar: la misma persona, en el mismo equipo.
+    Future<void> volverAEntrar(WidgetTester tester) async {
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ir a vender'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('una vez puesto ENTENDIDO, al volver a entrar no sale más; VER lo sigue '
+        'abriendo', (tester) async {
+      await _montar(tester, pagaLaMesa: true, foto: sinLaDePerez(), dejarElAviso: true);
+      // La primera vez no se marca ninguna: todas son nuevas.
+      expect(find.byKey(const Key('agregaron_nuevo_$_perez')), findsNothing);
+      await tester.tap(find.byKey(const Key('agregaron_entendido')));
+      await tester.pumpAndSettle();
+
+      await volverAEntrar(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_texto(tester, 'vender_agregaron_texto'),
+          'Agregaron después del sorteo: 1 familia · sin descuento');
+      await volverAEntrar(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+
+      await _tocar(tester, 'vender_agregaron_ver');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('agregaron_$_perez')), findsOneWidget);
+    });
+
+    testWidgets('si después agrega otra familia, al volver a entrar sale de nuevo, con la '
+        'nueva primero y marcada NUEVO; y con ENTENDIDO, otra vez no sale más',
+        (tester) async {
+      final m =
+          await _montar(tester, pagaLaMesa: true, foto: sinLaDePerez(), dejarElAviso: true);
+      await tester.tap(find.byKey(const Key('agregaron_entendido')));
+      await tester.pumpAndSettle();
+
+      conTresSillas(m.e);
+      await volverAEntrar(tester);
+      expect(find.byKey(const Key('agregaron_entendido')), findsOneWidget);
+      expect(find.byKey(const Key('agregaron_nuevo_$_sillas')), findsOneWidget);
+      expect(find.byKey(const Key('agregaron_nuevo_$_perez')), findsNothing,
+          reason: 'de PÉREZ ya se había avisado');
+      // La nueva va primero, aunque por el nombre iría después.
+      expect(
+        tester.getTopLeft(find.byKey(const Key('agregaron_$_sillas'))).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('agregaron_$_perez'))).dy),
+      );
+      await tester.tap(find.byKey(const Key('agregaron_entendido')));
+      await tester.pumpAndSettle();
+
+      await volverAEntrar(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(_texto(tester, 'vender_agregaron_texto'),
+          'Agregaron después del sorteo: 2 familias · sin descuento');
+    });
+
+    testWidgets('si no se llegó a poner ENTENDIDO, a la próxima vuelve a salir',
+        (tester) async {
+      await _montar(tester, pagaLaMesa: true, foto: sinLaDePerez(), dejarElAviso: true);
+      expect(find.byKey(const Key('agregaron_entendido')), findsOneWidget);
+      // Otra persona no cuenta: es por persona y por equipo (acá, la misma, que
+      // no llegó a cerrarlo: las preferencias siguen vacías).
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    });
+
     testWidgets('la que ya compró lo suyo va apagada: "ya las compró"', (tester) async {
       await _montar(
         tester,

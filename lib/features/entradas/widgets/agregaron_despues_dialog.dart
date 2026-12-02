@@ -17,11 +17,17 @@ import 'vender_lista.dart';
 /// [faltan]: por alumno, cuántas de esas entradas le falta comprar
 /// (`LugaresDeLaFamilia.faltanSinDescuento`). Con 0, ya las compró y su renglón
 /// va apagado. Quien no figura en el mapa va normal.
+///
+/// [nuevas]: las familias de las que todavía no se había avisado (1-dic-2026:
+/// el aviso sale una sola vez, y vuelve solo con una novedad). Si son solo
+/// algunas, van **primero y marcadas NUEVO**; si son todas (la primera vez), sin
+/// marca.
 Future<void> avisarQuienesAgregaronDespues(
   BuildContext context, {
   required AgregaronDespues agregaron,
   required String fiesta,
   Map<String, int> faltan = const {},
+  Set<String> nuevas = const {},
 }) =>
     showDialog<void>(
       context: context,
@@ -31,6 +37,7 @@ Future<void> avisarQuienesAgregaronDespues(
         agregaron: agregaron,
         fiesta: fiesta,
         faltan: faltan,
+        nuevas: nuevas,
       ),
     );
 
@@ -39,11 +46,25 @@ class _AgregaronDespuesDialog extends StatelessWidget {
     required this.agregaron,
     required this.fiesta,
     required this.faltan,
+    required this.nuevas,
   });
 
   final AgregaronDespues agregaron;
   final String fiesta;
   final Map<String, int> faltan;
+  final Set<String> nuevas;
+
+  /// Se marcan solo si hay de las dos: nuevas y ya avisadas.
+  bool get _marcar =>
+      nuevas.isNotEmpty && agregaron.familias.any((f) => !nuevas.contains(f.id));
+
+  /// Las nuevas primero; dentro de cada grupo, como venían (alfabético).
+  List<AgregoDespues> get _enOrden => !_marcar
+      ? agregaron.familias
+      : [
+          for (final f in agregaron.familias) if (nuevas.contains(f.id)) f,
+          for (final f in agregaron.familias) if (!nuevas.contains(f.id)) f,
+        ];
 
   /// Ya compró todo lo que agregó: no hay nada que venderle por eso.
   bool _yaCompro(AgregoDespues f) => f.entradas > 0 && faltan[f.id] == 0;
@@ -80,9 +101,13 @@ class _AgregaronDespuesDialog extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              for (final f in agregaron.familias) ...[
+              for (final f in _enOrden) ...[
                 const Divider(height: 14),
-                _Renglon(familia: f, yaCompro: _yaCompro(f)),
+                _Renglon(
+                  familia: f,
+                  yaCompro: _yaCompro(f),
+                  nueva: _marcar && nuevas.contains(f.id),
+                ),
               ],
               const Divider(height: 14),
               Text(
@@ -106,10 +131,13 @@ class _AgregaronDespuesDialog extends StatelessWidget {
 }
 
 class _Renglon extends StatelessWidget {
-  const _Renglon({required this.familia, required this.yaCompro});
+  const _Renglon({required this.familia, required this.yaCompro, this.nueva = false});
 
   final AgregoDespues familia;
   final bool yaCompro;
+
+  /// Todavía no se había avisado de ella: va marcada NUEVO.
+  final bool nueva;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +152,27 @@ class _Renglon extends StatelessWidget {
           Text.rich(
             TextSpan(
               children: [
+                if (nueva)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Container(
+                      key: Key('agregaron_nuevo_${familia.id}'),
+                      margin: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFB3261E),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        'NUEVO',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
                 TextSpan(
                   text: a.nombreAlumno.trim(),
                   style: const TextStyle(fontWeight: FontWeight.w800),

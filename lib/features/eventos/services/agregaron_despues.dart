@@ -122,6 +122,39 @@ class AgregaronDespues {
     return null;
   }
 
+  /// El sorteo de la fiesta, como texto, para recordar con cuál se avisó.
+  String? get sorteoComoTexto => sorteoEl?.toUtc().toIso8601String();
+
+  /// Lo que se avisa de cada familia (id → "mesas|sillas"): lo que agregó.
+  /// **Sin las entradas**: cambian sin que la familia agregue nada (los VIP,
+  /// lo que ya compró).
+  Map<String, String> get loAvisado =>
+      {for (final f in familias) f.id: '${f.mesas}|${f.sillas}'};
+
+  /// Las familias de las que todavía **no se avisó** (1-dic-2026: el aviso sale
+  /// una sola vez): las que no estaban en [vistas] (lo avisado antes, id →
+  /// "mesas|sillas"), las que agregaron **más** mesas o sillas que entonces, y
+  /// todas si el sorteo es otro que [sorteoVisto]. Una familia que agregó
+  /// menos, o que ya no figura, no es una novedad.
+  Set<String> nuevasContra(Map<String, String> vistas, {String? sorteoVisto}) {
+    if (vistas.isNotEmpty && sorteoVisto != sorteoComoTexto) {
+      return {for (final f in familias) f.id};
+    }
+    final out = <String>{};
+    for (final f in familias) {
+      final visto = vistas[f.id];
+      if (visto == null) {
+        out.add(f.id);
+        continue;
+      }
+      final partes = visto.split('|');
+      final mesas = int.tryParse(partes.first) ?? 0;
+      final sillas = partes.length > 1 ? (int.tryParse(partes[1]) ?? 0) : 0;
+      if (f.mesas > mesas || f.sillas > sillas) out.add(f.id);
+    }
+    return out;
+  }
+
   /// Para saber si la lista cambió: quién y qué, en orden.
   String get firma =>
       [for (final f in familias) '${f.id}|${f.mesas}|${f.sillas}|${f.entradas}'].join(';');

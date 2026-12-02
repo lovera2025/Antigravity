@@ -39,6 +39,7 @@ import '../datos/entradas_repositorio.dart';
 import '../pdf/comprobante_entradas_pdf.dart';
 import '../pdf/papeles_de_entradas.dart';
 import '../providers/entradas_providers.dart';
+import '../services/agregaron_vistos.dart';
 import '../services/en_caja.dart';
 import '../services/nombre_de_la_fiesta.dart';
 import 'abrir_caja_entradas_dialog.dart';
@@ -173,6 +174,11 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   /// **una vez, al entrar**. Si después baja otra familia, cambia el número del
   /// renglón de arriba: no salta una ventana en medio de una venta.
   bool _yaEntro = false;
+
+  /// Las familias de las que a esta persona todavía no se le avisó en este
+  /// equipo (`AgregaronVistos`, 1-dic-2026): **el aviso de entrada sale solo si
+  /// hay alguna**, y en la ventana van primero, marcadas NUEVO.
+  Set<String> _sinAvisar = const {};
 
   // Lo que se está por vender.
   bool _aUnaFamilia = true;
@@ -427,6 +433,17 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
       final foto = await ref.read(fotoDeLosLugaresProvider)(id);
       // Quién agregó después del sorteo: sin las bajas, como la lista.
       final agregaron = AgregaronDespues.de(foto: foto, alumnos: alumnos);
+      // De cuáles todavía no se le avisó a esta persona en este equipo: el aviso
+      // de entrada sale una sola vez (1-dic-2026). Se lee solo si puede salir.
+      final puede = ref.read(puedeVenderEntradasProvider);
+      var sinAvisar = const <String>{};
+      if (!_yaEntro && widget.familiaId == null && agregaron.hay && puede) {
+        final visto = await ref.read(agregaronVistosProvider).leer(
+              eventoId: id,
+              persona: _quienVende.id ?? 'jefe',
+            );
+        sinAvisar = agregaron.nuevasContra(visto.familias, sorteoVisto: visto.sorteo);
+      }
       final info = <String, AlumnoDeVender>{};
       for (final a in alumnos) {
         final deuda = deudas[a.id]!;
@@ -494,17 +511,20 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         _info = info;
         _resumen = resumen;
         _agregaron = agregaron;
+        if (!_yaEntro) _sinAvisar = sinAvisar;
         _cargando = false;
         _errorCarga = null;
         _proponerNumero();
       });
       _despuesDeLeer(deudas);
       _completarLasFilas();
-      final puede = ref.read(puedeVenderEntradasProvider);
       // Al entrar, **una vez**: el aviso de quienes agregaron después del
       // sorteo. No cuando se llega para una familia puntual (desde la entrega).
-      final avisa =
+      final avisaAlEntrar =
           !_yaEntro && widget.familiaId == null && agregaron.hay && puede;
+      // Y solo si hay algo que esta persona no vio todavía en este equipo: una
+      // vez puesto ENTENDIDO, no vuelve hasta que haya una familia nueva.
+      final avisa = avisaAlEntrar && sinAvisar.isNotEmpty;
       _yaEntro = true;
       // Sin caja abierta, VENDER la pide **una vez**. Sin precio no: no hay
       // nada que cobrar (lo sin cargo se entrega igual).
@@ -657,18 +677,30 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   }
 
   /// El aviso de quienes agregaron después del sorteo (al entrar, y con VER).
-  /// **Solo avisa**: no guarda nada.
+  /// **Solo avisa**: no guarda nada de la venta. Al cerrarlo con ENTENDIDO
+  /// queda anotado, en este equipo, que esta persona ya lo vio
+  /// (`AgregaronVistos`): al entrar no vuelve a salir hasta que haya una
+  /// familia nueva. Con VER se abre siempre.
   Future<void> _verQuienesAgregaron() async {
     if (!mounted || !_agregaron.hay) return;
+    final mostrado = _agregaron;
     await avisarQuienesAgregaronDespues(
       context,
-      agregaron: _agregaron,
+      agregaron: mostrado,
       fiesta: _fiesta,
       faltan: {
-        for (final f in _agregaron.familias)
+        for (final f in mostrado.familias)
           if (_info[f.id] != null) f.id: _info[f.id]!.lugares.faltanSinDescuento,
       },
+      nuevas: _sinAvisar,
     );
+    if (!mounted) return;
+    setState(() => _sinAvisar = const {});
+    await ref.read(agregaronVistosProvider).anotar(
+          eventoId: widget.evento.id,
+          persona: _quienVende.id ?? 'jefe',
+          agregaron: mostrado,
+        );
   }
 
   // ── Lo que se está por vender ────────────────────────────────────────────
