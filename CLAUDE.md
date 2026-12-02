@@ -1018,8 +1018,11 @@ instale y avise, y la foto "después de 6.9.10"**. El detalle, en "EMPEZAR POR A
 
 **1-dic, en la rama, SIN PUBLICAR: el número repetido no frena, REVISAR Y CORREGIR, el aviso una vez y CERRAR CAJA
 afuera de las fiestas** (`docs/CONTEXTO_ENTRADAS_2026-12-01.md`, que empieza con "Para retomar en otro chat": ahí
-está **lo que falta, en orden**: las roturas, el recorrido con el mouse, las capturas y lo de antes de publicar). **No
-se publica hasta que el usuario diga: va junto con lo que venga.** La versión no tiene número todavía.
+está **lo que falta, en orden**). Las cuatro etapas están hechas, con la suite entera en verde (7.452) y las roturas
+atrapadas (36 de 36). **Lo primero al retomar: arreglar el editor de CORREGIR NÚMEROS en el celular** (los
+desplegables se cortan), volver a sacar las capturas (`tool/entradas_dic_muestra_test.dart`) y **mandárselas: todavía
+no las vio**; después, el recorrido con el mouse. **No se publica hasta que el usuario diga: va junto con lo que
+venga.** La versión no tiene número todavía.
 - **CERRAR CAJA de entradas, afuera de las fiestas y por sesión, solo para quien vende** (pedido del usuario: "como
   pasa en cobros"). **La sesión son las cajas abiertas de esa persona en ese equipo, de cualquier fiesta**; por debajo
   sigue habiendo una caja por fiesta (sin columnas ni tablas nuevas). El botón está arriba de la lista de fiestas

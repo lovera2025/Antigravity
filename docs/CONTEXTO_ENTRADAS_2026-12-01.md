@@ -5,8 +5,10 @@ este, los iremos juntando para publicar todo junto". La versión no tiene númer
 
 ## Para retomar en otro chat
 
-**Dónde estamos:** **las 4 etapas de código están hechas, probadas y guardadas**. Falta el cierre de todo (las
-roturas, el sandbox con el mouse, las capturas) y lo de antes de publicar.
+**Dónde estamos (1-dic, a la noche):** **las 4 etapas de código están hechas, probadas y guardadas en la rama**
+(subidas). La suite entera pasó (**7.452 pruebas, 0 fallas**) y las roturas a propósito también (**36 de 36** de lo
+nuevo, y las 17 de los talonarios). Las capturas están sacadas pero **el usuario todavía no las vio**: al mirarlas
+apareció un defecto en el celular (el punto 1 de abajo), y ahí se cortó el chat.
 
 | Etapa | Qué | Estado | Commit |
 |---|---|---|---|
@@ -14,36 +16,47 @@ roturas, el sandbox con el mouse, las capturas) y lo de antes de publicar.
 | 2 | **REVISAR Y CORREGIR**, del jefe (tabla nueva v87) | Hecha y probada | `8f6795c` |
 | 3 | **CERRAR CAJA afuera de las fiestas, por sesión** (solo quien vende) | Hecha y probada | `578410b`, `e6b4ce5` |
 | 4 | El aviso de "agregaron después" **una sola vez** | Hecha y probada | `64849cc` |
-| 5 | Roturas, sandbox, capturas | **Falta** | — |
+| 5 | Suite entera y roturas | Hechas | — |
+| 6 | Capturas para el usuario, y el recorrido con el mouse | **Falta** | — |
 
 **El plan aprobado** está en
 `C:\Users\lover\.claude\plans\en-ventas-de-entradas-tender-moore-of-883dc6d9-adb2-421c-8384-a903555a31a5.md`
 (la etapa 3 salió más chica que en el plan: ver "Etapa 3", abajo).
 
 **Lo que falta, en orden:**
-1. **Preguntarle por el papel de la sesión**: hoy, cerrada la sesión de varias fiestas, **cada fiesta tiene su hoja
+1. **Arreglar el editor en el celular** (lo único que quedó a medio hacer; no se tocó código todavía). En
+   `widgets/corregir_numeros_dialog.dart`, a 360-400 px de ancho los dos desplegables se cortan ("CEIBO, MARCOS ·
+   30/11/2…", "Bonificados (uno solo, par…": no se llega a leer "← sugerida") y el motivo también. Arreglo pensado:
+   cada opción en **dos renglones** (arriba el nombre y "← sugerida"; abajo, chico, la fecha y cuántas entradas; para
+   el talonario, arriba "Bonificados" / "Anticipadas" y abajo "Uno solo, para todas las fiestas" / "De <fiesta>"), con
+   `itemHeight: null` en el `DropdownButtonFormField`, y el motivo con `maxLines: 3`. **Cambian dos textos que mira
+   `test/numeros_para_revisar_test.dart`** ("Bonificados (uno solo, para todas las fiestas)" y "← sugerida").
+2. **Volver a sacar las capturas y mandárselas**: `flutter test tool/entradas_dic_muestra_test.dart
+   --dart-define=salida=<carpeta>` (15 imágenes, PC y celular; hoy están en `build/capturas_entradas_dic/`, fuera de
+   git). Las demás se ven bien: VENDER con el aviso rojo y la ventana "TENGO EL PAPEL", VENTAS con "3 números para
+   revisar", REVISAR Y CORREGIR, el inicio con CERRAR CAJA, el cierre de la sesión y el aviso con NUEVO. Un detalle para
+   pensar: en el cierre de la sesión cada fiesta muestra sus cuatro bloques aunque estén en cero (es el
+   `ResumenDelCierre` de siempre) y con varias fiestas queda largo.
+3. **Preguntarle por el papel de la sesión**: hoy, cerrada la sesión de varias fiestas, **cada fiesta tiene su hoja
    del cierre** (la de siempre, con su botón) y la pantalla dice el total. El plan decía "un solo papel A4 con el total
    y un bloque por fiesta": no se hizo (hay que rehacer `CierreCajaEntradasPdf.armar`, que es por caja). Y en **Cierre
    de caja → ENTRADAS** (el del jefe) las cajas de una sesión se siguen viendo **una por fiesta**, sin agrupar.
-2. **Las roturas a propósito**: `tool/roturas_entradas_dic.txt` (no existe todavía) con los casos de las cuatro
-   etapas, y `bash tool/romper_una_regla.sh`. **Y actualizar los renglones que cambiaron** en
-   `tool/roturas_talonarios.txt` (casos 4 y 5: `errorDeLosNumeros` ya no recibe lo vendido) y en
-   `tool/roturas_agregaron_despues.txt` (la variable `avisa` de `_cargar` ahora se llama `avisaAlEntrar`; el renglón
-   `!_yaEntro && widget.familiaId == null && agregaron.hay && puede;` quedó igual a propósito).
-3. **La suite entera**: `bash tool/suite_por_tandas.sh`. Hasta ahora corrieron solo los tests de entradas y sus
-   vecinos (ver "Lo probado").
-4. **La ventana de prueba** (`tool/venta_entradas_prueba.dart`): precargar el caso del 13 y una bonificada vendida en
-   otra fiesta, y recorrer con el mouse: vender con VENDER IGUAL, REVISAR Y CORREGIR desde el jefe, EDITAR, el aviso
-   una vez. `python -I tool/huella_de_la_base.py` antes y después.
-5. **Capturas** para el usuario (`tool/venta_entradas_muestra_test.dart`, PC y 360 px): el aviso rojo y su ventana,
-   los títulos de los talonarios, REVISAR Y CORREGIR y su editor, el aviso con NUEVO.
+4. **El recorrido con el mouse** en la ventana de prueba (`tool/venta_entradas_prueba.dart`): precargar el caso del
+   13 y una bonificada vendida en otra fiesta, y recorrer: vender con VENDER IGUAL, REVISAR Y CORREGIR desde el jefe,
+   EDITAR, Carla vende en dos fiestas y cierra desde el inicio, el aviso una vez. `python -I
+   tool/huella_de_la_base.py` antes y después. **La ventana de prueba no se tocó para esto** (solo se le sumaron las
+   correcciones y el cierre de la sesión a `EntradasDeUnEquipo`).
+5. **Tres roturas viejas de `tool/roturas_6.9.3.txt` ya no encuentran su renglón** (los casos 23, 64 y 66: vienen de
+   la 6.9.10, no de esto). Se ve con el chequeo de los renglones; conviene actualizarlas.
 6. **Antes de publicar** (cuando él diga): la migración **v87 sobre una copia de la base real**
    (`tool/verificar_migracion_v87_test.dart`, no existe: copiar el de la v86), **correr el SQL**
    `supabase/migrations/20261201120000_entradas_correcciones.sql` con su OK, la foto de la mora antes y después.
 7. Con la versión instalada: **el jefe corrige con REVISAR Y CORREGIR lo mal cargado de verdad** (ver "El caso").
+   **Hasta entonces, en las PCs (6.9.10) el 13 de esa fiesta sigue frenado.**
 
 **No se hizo y estaba en el plan:** el renglón "N números para revisar" en ENTRADAS de la fiesta
-(`RetiroEntradasScreen`). Hoy el aviso está solo en VENTAS. Preguntarle si lo quiere también ahí.
+(`RetiroEntradasScreen`): hoy el aviso está solo en VENTAS; y el CERRAR CAJA del jefe, que **él no quiso** (ver
+"Etapa 3").
 
 ## El caso (lo que pasó de verdad)
 
@@ -180,9 +193,11 @@ Corridos y en verde, juntos: `talonarios_de_entradas`, `entradas_numeros`, `para
 y el jefe). Con la etapa 3: `cerrar_caja_entradas`, `caja_abierta_de_una_fiesta_pasada`, `retomar_la_caja`,
 `modo_entradas_cerrado`.
 
+**La suite entera:** `bash tool/suite_por_tandas.sh` → **7.452 pruebas, 0 fallas** (1-dic, con las cuatro etapas).
+**Las roturas a propósito:** `tool/roturas_entradas_dic.txt`, **36 de 36** atrapadas; `tool/roturas_talonarios.txt`,
+17 de 17 (se actualizaron dos renglones que cambiaron, y uno de `roturas_6.9.3.txt`).
+
 **Lo que NO se probó:**
-- **la suite entera** (5.700 y pico): puede haber un test lejano que lea la versión de la base o una lista de tablas;
-- **las roturas a propósito** de lo nuevo;
 - **con el mouse**, en la ventana de prueba, y en un celular de verdad;
 - **la migración v87 sobre una copia de la base real**;
 - **el SQL en la nube** (no se corrió);
