@@ -1,13 +1,14 @@
 // La constancia "ENTRADAS PARA RENDIR" (21-nov-2026,
 // `docs/SPEC_entradas_para_rendir_2026-11-20.md`, sección 6, y la maqueta que
 // aprobó el usuario): una A4 con dos copias de media hoja, PARA QUIEN LAS LLEVA
-// arriba y PARA LA OFICINA abajo, cada una con firma y aclaración. Dice quién se
-// las lleva, cuántas y qué números, **sin pulseras**, el precio fijo y lo que
-// rinde si las vende todas. Reimpresa, también cómo está ahora.
+// arriba y PARA LA OFICINA abajo, sin lugar para firmas (pedido del usuario,
+// 2-dic-2026). Dice quién se las lleva, cuántas y qué números, **sin
+// pulseras**, el precio fijo y lo que rinde si las vende todas. Reimpresa,
+// también cómo está ahora.
 //
-// **Lo que no entra en una hoja no se dibuja, sin error**: por eso se mira que la
-// última línea de cada copia (la aclaración) esté, y en su media hoja, también
-// con un nombre largo, el contacto, una nota larga y dos tramos.
+// **Lo que no entra en una hoja no se dibuja, sin error**: por eso se mira que lo
+// de abajo de cada copia ("Se las dio") esté, y en su media hoja, también con un
+// nombre largo, el contacto, una nota larga y dos tramos.
 //
 // Se arma con la letra de fábrica del paquete: con las de la app el texto va en
 // códigos de glifo y no se puede leer. En un PDF el texto sale palabra por
@@ -111,11 +112,12 @@ void _cadaCopiaEnSuMediaHoja(Uint8List bytes) {
     expect(p.y + p.cuerpo * 0.7, lessThanOrEqualTo(techo + 0.5),
         reason: '"${p.texto}" queda arriba del margen de su media hoja');
   }
-  // La última línea de cada copia, una en cada media hoja.
-  final aclaraciones = palabras.where((p) => p.texto == 'Aclaración').toList();
-  expect(aclaraciones, hasLength(2), reason: 'la aclaración de las dos copias');
-  expect(aclaraciones.where((p) => p.y > media), hasLength(1));
-  expect(aclaraciones.where((p) => p.y < media), hasLength(1));
+  // Lo de abajo de cada copia ("Se las dio: …"; sin firmas desde el 2-dic-2026),
+  // uno en cada media hoja.
+  final dio = palabras.where((p) => p.texto == 'dio:').toList();
+  expect(dio, hasLength(2), reason: '"Se las dio" en las dos copias');
+  expect(dio.where((p) => p.y > media), hasLength(1));
+  expect(dio.where((p) => p.y < media), hasLength(1));
   // Y lo de cada copia, en su media hoja: PARA QUIEN LAS LLEVA arriba.
   final lleva = palabras.firstWhere((p) => p.texto == 'LLEVA');
   final oficina = palabras.firstWhere((p) => p.texto == 'OFICINA');
@@ -155,7 +157,6 @@ void main() {
       'Precio:', '8.000', 'fijo)',
       'vende', '160.000', 'devuelve.', 'plata.',
       'Jefe', '20/11/2026',
-      'Firma', 'Aclaración',
     ]) {
       expect(_veces(bytes, dos), greaterThanOrEqualTo(2), reason: '"$dos" en las dos copias');
     }
@@ -167,7 +168,9 @@ void main() {
     expect(texto, contains('Si las vende todas, rinde'));
     expect(texto, contains('Las que no venda, las devuelve. Rinde toda la plata.'));
     expect(texto, contains('Se las dio: Jefe · el 20/11/2026 12:00 hs'));
-    expect(texto, contains('Firma de quien se las lleva'));
+    // Sin lugar para firmas (pedido del usuario, 2-dic-2026).
+    expect(_palabras(bytes), isNot(contains('Firma')));
+    expect(_palabras(bytes), isNot(contains('Aclaración')));
     // Recién dadas: ni REIMPRESA ni "Hoy".
     expect(_palabras(bytes), isNot(contains('REIMPRESA')));
     expect(_palabras(bytes), isNot(contains('Hoy:')));

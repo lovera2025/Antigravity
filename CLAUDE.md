@@ -810,8 +810,8 @@ la v81 el 20-nov, la v82 el 22-nov, de la 80 a la 82 de una y en dos pasos, `too
     talonarios).
   - Dar, NO VOLVIERON y anular: solo el jefe, con la llave al empezar y **otra vez después de la ventana**; rendir, con
     "Vende entradas" (`_frenaSinPermiso`, también dos veces). Quien vende no ve plata en el aviso de VENDER.
-  - **Los papeles (22-nov):** la constancia para firmar (`pdf/para_rendir_pdf.dart`, una A4 con dos copias de media
-    hoja, "sin pulseras"; sale sola después de DAR y con CONSTANCIA) y el comprobante de la rendición
+  - **Los papeles (22-nov):** la constancia (`pdf/para_rendir_pdf.dart`, una A4 con dos copias de media
+    hoja, "sin pulseras", sin lugar para firmas desde el 2-dic; sale con IMPRIMIR LA CONSTANCIA y con CONSTANCIA) y el comprobante de la rendición
     (`DatosDelComprobante.rendicion`: Recibió/Rinde; después de rendir con venta y en VENTAS → REIMPRIMIR). **Ningún
     papel de lo vendido dice "pulseras"**, salvo el historial A4, que espera una pregunta al usuario (cambiar su texto
     cambia `firmaDeLasHojas`). **Una ventana de prueba que llegue a PARA RENDIR reemplaza
@@ -1079,6 +1079,17 @@ solo "sí" al papel único**. Falta lo de antes de publicar (la v87 sobre una co
 - **Toda prueba que monte una pantalla de entradas tiene reemplazado `nombresDeLasFiestasProvider`** (lo hace
   `EntradasEnMemoria.reemplazos`): si no, abriría la base.
 - **Los nombres del caso real no van al repositorio**; los tests usan inventados.
+- **Los papeles de la venta de entradas van sin lugar para firmas** (2-dic, pedido del usuario: "no es necesario las
+  firmas"): la hoja del cierre de cada fiesta, la de la sesión y la constancia para rendir. Un papel nuevo de la venta,
+  igual. Los tests lo vigilan (`isNot(contains('Firma'))`). Muestra de la constancia:
+  `tool/constancia_para_rendir_muestra_test.dart`.
+
+**2-dic, en curso, SIN PUBLICAR: entregar por excepción con el PIN del jefe** (plan aprobado:
+`docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, que empieza con "Para retomar en otro chat"). La familia que debe se
+lleva igual las pulseras y las generales si el jefe pone su PIN; queda anotado en una tabla nueva (**v88**,
+`entregas_por_excepcion`, solo se agregan filas) y una marca ámbar pasa sola a verde cuando termina de pagar, en VENDER y
+en la grilla. **Primero la maqueta** (`docs/maqueta_entrega_por_excepcion_2026-12-02.html`) **y su OK**; nada
+programado todavía. Va encima de lo del 1-dic (v87).
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica

@@ -714,7 +714,7 @@ class _ParaRendirScreenState extends ConsumerState<ParaRendirScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Tooltip(
-              message: 'La constancia para firmar, con cómo está ahora',
+              message: 'La constancia, con cómo está ahora',
               child: OutlinedButton(
                 key: Key('para_rendir_constancia_${b.id}'),
                 onPressed: _ocupado ? null : () => _abrirConstancia(b),

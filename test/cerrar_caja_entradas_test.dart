@@ -545,6 +545,8 @@ void main() {
       expect(t, containsAll(['Tenía', '25.000', 'Contado', '24.500', 'Diferencia', 'Faltan']));
       expect(t, containsAll(['301', 'al', '302']), reason: 'los números del talonario');
       expect(t, containsAll(['Hoja', '1', 'de']));
+      // Sin lugar para firmas (pedido del usuario, 2-dic-2026).
+      expect(t, isNot(contains('Firma')));
     });
 
     test('con muchas ventas sigue en otra hoja numerada, y nada se sale de la hoja', () async {

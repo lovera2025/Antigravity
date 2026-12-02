@@ -44,10 +44,10 @@ class DatosDeLaConstancia {
 
 /// La constancia "ENTRADAS PARA RENDIR" (21-nov-2026,
 /// `docs/SPEC_entradas_para_rendir_2026-11-20.md`, sección 6, y la maqueta que
-/// aprobó el usuario): el papel que firma quien se lleva entradas para venderlas
-/// por su cuenta. **Una hoja A4 con dos copias de media hoja**, una arriba y otra
+/// aprobó el usuario): el papel de quien se lleva entradas para venderlas por su
+/// cuenta. **Una hoja A4 con dos copias de media hoja**, una arriba y otra
 /// abajo, con la línea de corte en el medio: PARA QUIEN LAS LLEVA y PARA LA
-/// OFICINA, las dos con firma y aclaración.
+/// OFICINA. **Sin lugar para firmas** (pedido del usuario, 2-dic-2026).
 ///
 /// Dice quién se las lleva, cuántas y qué números, **sin pulseras**, a qué precio
 /// (el del día en que se las llevó, que queda fijo), cuánto rinde si las vende
@@ -75,8 +75,8 @@ class ConstanciaParaRendirPdf {
   static const margenAbajo = 20.0;
 
   /// Hasta cuántas letras de la nota van en el papel: una nota muy larga no
-  /// puede dejar afuera la firma (lo que no entra en una hoja no se dibuja, sin
-  /// error). Lo de más se corta con "...", a la vista.
+  /// puede salirse de su media hoja (lo que no entra en una hoja no se dibuja,
+  /// sin error). Lo de más se corta con "...", a la vista.
   static const kLargoDeLaNota = 240;
 
   static bool _esAnticipada(BloqueParaRendir b) =>
@@ -292,27 +292,7 @@ class ConstanciaParaRendirPdf {
                 padding: const pw.EdgeInsets.only(top: 2),
                 child: pw.Text('Nota: $laNota', style: chico),
               ),
-            // Lugar para firmar, y la firma abajo de todo.
-            pw.SizedBox(height: 24),
-            pw.Spacer(),
-            pw.Row(
-              children: [
-                for (final (i, rotulo) in ['Firma de quien se las lleva', 'Aclaración'].indexed) ...[
-                  if (i > 0) pw.SizedBox(width: 30),
-                  pw.Expanded(
-                    child: pw.Container(
-                      padding: const pw.EdgeInsets.only(top: 3),
-                      decoration: const pw.BoxDecoration(
-                        border: pw.Border(
-                          top: pw.BorderSide(color: PdfColor.fromInt(0xFF333333), width: 0.8),
-                        ),
-                      ),
-                      child: pw.Text(rotulo, style: chico, textAlign: pw.TextAlign.center),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            // Sin lugar para firmas (pedido del usuario, 2-dic-2026).
           ],
         );
 

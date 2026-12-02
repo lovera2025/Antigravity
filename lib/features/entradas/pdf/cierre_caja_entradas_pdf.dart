@@ -455,14 +455,7 @@ class CierreCajaEntradasPdf {
             pw.SizedBox(height: 8),
             pw.Text('Nota: $nota', style: const pw.TextStyle(fontSize: 9)),
           ],
-          pw.SizedBox(height: 26),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text('Firma de quien cerró: ____________________', style: const pw.TextStyle(fontSize: 9)),
-              pw.Text('Firma del jefe: ____________________', style: const pw.TextStyle(fontSize: 9)),
-            ],
-          ),
+          // Sin lugar para firmas (pedido del usuario, 2-dic-2026).
         ],
       ),
     );

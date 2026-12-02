@@ -232,7 +232,9 @@ void main() {
       // Cada fiesta, con sus números.
       expect(t, containsAll(['Bonificadas', '130', '133', '501', '502', '21', '23']));
       expect(t, containsAll(['anulada:']), reason: 'la anulada de PUERTO VIEJO se dice');
-      expect(t, containsAll(['Nota:', 'faltó', 'billete', 'Firma']));
+      expect(t, containsAll(['Nota:', 'faltó', 'billete']));
+      // Sin lugar para firmas (pedido del usuario, 2-dic-2026).
+      expect(t, isNot(contains('Firma')));
       expect(t, containsAll(['Hoja', '1', 'de']));
     });
 
