@@ -5,6 +5,32 @@ este, los iremos juntando para publicar todo junto". La versión no tiene númer
 
 ## Para retomar en otro chat
 
+**LO ÚLTIMO (2-dic, 0:10 hs; el chat se cortó por el tope de uso):** de "Lo que falta", **hechos los puntos 1, 2, 4
+y 5** (commits `1a12afa` y `01a7f91`):
+- **1. El editor en el celular, arreglado:** cada opción de los dos desplegables en dos renglones (`_opcion`: arriba
+  la venta o "Bonificados"/"Anticipadas" con "← sugerida", abajo chico la fecha y cuántas, o "Uno solo, para todas las
+  fiestas"/"De <fiesta>"; `itemHeight: null` **e `isDense: false`**, sin eso el botón mide un renglón y se desborda),
+  el motivo hasta 3 renglones y la ventana casi de borde a borde en un celular. `nombreDelTalonario` ya no existe:
+  `tituloDelTalonario` y `detalleDelTalonario`. Prueba nueva a 360 y 400 de ancho; roturas 37 a 40 (40 de 40).
+- **2. Las 15 capturas, rehechas y MANDADAS al usuario** (2-dic, 0:00). **No contestó todavía.**
+- **4. El recorrido con el mouse, HECHO** en `tool/venta_entradas_prueba.dart`, que ahora trae **el caso de
+  diciembre** (`conElCasoDeDiciembre`; está explicado en su cabecera): dos fiestas para Carla (PUERTO VIEJO y ROTONDA),
+  CHAJÁ con "13 al 20" mal anotado y el hueco 114 al 121 de bonificados entre dos ventas de ROTONDA. Recorrido: el 13
+  avisa en rojo, TENGO EL PAPEL: VENDER IGUAL, el jefe ve "1 número para revisar", la sugerencia, GUARDAR, EDITAR,
+  VOLVER A LO ANOTADO; ROTONDA abre la caja sola; CERRAR CAJA desde el inicio con las dos fiestas ($ 33.000, faltan
+  $ 500); el jefe las ve cerradas en Cierre de caja → ENTRADAS; y el aviso no vuelve a salir. **Todo anduvo.** La
+  huella de la base, antes y después: IGUAL. El mismo recorrido está en 4 pruebas
+  (`test/venta_entradas_prueba_test.dart`, grupo "el caso de diciembre").
+- **5. Las tres roturas viejas, al día** (23, 64 y 66 de `roturas_6.9.3.txt`). La 23 mostró un hueco: nadie vigilaba
+  que ENTRADAS del cierre mostrara la caja de entregas; ahora `test/cierre_por_sector_test.dart` lo mira.
+
+**Lo que quedó sin hacer el 2-dic:** **la suite entera no se volvió a correr** después de estos cambios (sí las
+pruebas de cada archivo tocado y `flutter analyze`); **no se subió a GitHub** (falta `git push`); y la hoja del cierre
+que salió en el recorrido (`build/venta_entradas_prueba/000708_carla_Cierre_entradas_…pdf`) no se llegó a mirar
+(`tool/pdf_a_png.ps1` falló con ruta relativa: pasarle la ruta entera). Visto y sin tocar: en Cierre de caja, el
+título "CIERRE DE CAJA" queda encima de lo que se desliza. **Siguen los puntos 3 (preguntarle por el papel único de
+la sesión y por los bloques en cero), 6 y 7.**
+
 **Dónde estamos (1-dic, a la noche):** **las 4 etapas de código están hechas, probadas y guardadas en la rama**
 (subidas). La suite entera pasó (**7.452 pruebas, 0 fallas**) y las roturas a propósito también (**36 de 36** de lo
 nuevo, y las 17 de los talonarios). Las capturas están sacadas pero **el usuario todavía no las vio**: al mirarlas
