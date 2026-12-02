@@ -212,6 +212,13 @@ void main() {
       expect(c.barraDelSalon, 'Barra 1');
       await hasta(() => c.evento != null, que: 'la fiesta');
       expect(c.evento!.containsKey('pin_operador'), isFalse);
+      // Lo de la noche llega después de la fiesta: se espera, no se da por llegado (con la PC
+      // cargada, en la suite entera, a veces todavía no estaba).
+      final fin = DateTime.now().add(const Duration(seconds: 6));
+      while ((await c.barra.ventas(_fiesta)).isEmpty) {
+        if (DateTime.now().isAfter(fin)) fail('no llegaron las ventas de la noche');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       final ventas = await c.barra.ventas(_fiesta);
       expect(ventas.single.renglones.single.cantidad, 2);
       expect((await c.barra.precios(_fiesta)).single.stockInicial, 48);
