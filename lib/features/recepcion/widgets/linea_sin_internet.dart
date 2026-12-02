@@ -21,11 +21,16 @@ class LineaSinInternet extends ConsumerStatefulWidget {
   /// Cuántos entraron: cuando cambia, se cuenta de nuevo lo que espera subir.
   final int adentro;
 
+  /// En un renglón finito (2-dic-2026, Recepción acostada en una tablet): sin margen
+  /// propio, menos alto y el texto en una sola línea.
+  final bool compacta;
+
   const LineaSinInternet({
     super.key,
     required this.eventoId,
     required this.personas,
     required this.adentro,
+    this.compacta = false,
   });
 
   @override
@@ -89,8 +94,9 @@ class _LineaSinInternetState extends ConsumerState<LineaSinInternet> {
     TextStyle letra(double size, {Color? c}) =>
         GoogleFonts.outfit(fontSize: size, color: c ?? color);
 
+    final compacta = widget.compacta;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      padding: compacta ? EdgeInsets.zero : const EdgeInsets.fromLTRB(16, 0, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -101,17 +107,23 @@ class _LineaSinInternetState extends ConsumerState<LineaSinInternet> {
               borderRadius: BorderRadius.circular(10),
               onTap: () => setState(() => _abierta = !_abierta),
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: compacta ? 3 : 8),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(top: 1),
-                      child: Icon(icono, size: 17, color: color),
+                      child: Icon(icono, size: compacta ? 15 : 17, color: color),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(e.texto, style: letra(13))),
+                    Expanded(
+                      child: Text(
+                        e.texto,
+                        maxLines: compacta ? 1 : null,
+                        overflow: compacta ? TextOverflow.ellipsis : null,
+                        style: letra(compacta ? 12 : 13),
+                      ),
+                    ),
                     Icon(
                       _abierta
                           ? Icons.expand_less_rounded

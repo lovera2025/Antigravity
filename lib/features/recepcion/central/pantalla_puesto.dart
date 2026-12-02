@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../common/utils/cortes_pantalla.dart';
 import '../../totem/widgets/segundos_de_la_llegada.dart';
 import '../providers/acciones_puerta_provider.dart';
 import '../providers/recepcion_provider.dart';
@@ -170,8 +171,11 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
     final nombre = _c.nombre?.trim() ?? '';
     // Desvinculado (2-dic-2026): ya no es de ninguna tele, no se muestra nada de ellas.
     final conLista = _c.puerta != null && _c.estado != EstadoDelPuesto.desvinculado;
+    // Acostada en una tablet o un celular (2-dic-2026): el nombre, la fiesta y la conexión
+    // en un renglón, y TU TELE en otro; la lista se queda con el resto.
+    final compacta = CortesPantalla.acostadaBaja(MediaQuery.sizeOf(context));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      padding: compacta ? const EdgeInsets.fromLTRB(16, 6, 16, 2) : const EdgeInsets.fromLTRB(16, 14, 16, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -180,6 +184,22 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
               const Icon(Icons.door_front_door_outlined,
                   color: _perla, size: 20),
               const SizedBox(width: 8),
+              if (compacta) ...[
+                Text(
+                  nombre.isEmpty || !conLista ? 'RECEPCIÓN' : 'RECEPCIÓN · ${nombre.toUpperCase()}',
+                  style: _titulo(),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _c.titulo?.toUpperCase() ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _titulo(size: 11, color: Colors.white54),
+                  ),
+                ),
+                if (conLista) ...[const SizedBox(width: 8), _pastilla()],
+              ] else
               Expanded(
                 child: Text(
                   nombre.isEmpty || !conLista
@@ -210,7 +230,7 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
                 ),
             ],
           ),
-          if (_c.titulo != null) ...[
+          if (_c.titulo != null && !compacta) ...[
             const SizedBox(height: 4),
             Text(
               _c.titulo!.toUpperCase(),
@@ -219,7 +239,7 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
               style: _titulo(size: 11, color: Colors.white54),
             ),
           ],
-          if (conLista) ...[
+          if (conLista && !compacta) ...[
             const SizedBox(height: 8),
             _pastilla(),
           ],
@@ -237,8 +257,8 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           // La central es una tele (24-nov-2026): cada recepcionista elige su
           // tele, y lo que marca se saluda en esa.
           if (conLista && _c.teles.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _tuTele(),
+            SizedBox(height: compacta ? 2 : 8),
+            _tuTele(enUnRenglon: compacta),
           ],
           if (_aviso != null) ...[
             const SizedBox(height: 8),
@@ -419,8 +439,9 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
     if (hoja.mounted) Navigator.of(hoja).pop();
   }
 
-  /// "Tu tele: Tele 1 · Tele 2 · Las dos".
-  Widget _tuTele() {
+  /// "Tu tele: Tele 1 · Tele 2 · Las dos". [enUnRenglon] (acostada y baja, 2-dic-2026): el
+  /// rótulo, las teles y "Ocupás la Tele 1…" en una sola fila.
+  Widget _tuTele({bool enUnRenglon = false}) {
     final elegida = _c.tele;
     Widget opcion(int n) {
       final tele = _c.teles.where((t) => t.numero == n).firstOrNull;
@@ -464,15 +485,42 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
       );
     }
 
+    final rotulo = Text(
+      elegida == null ? 'ELEGÍ TU TELE: AHÍ SE SALUDA LO QUE MARCÁS' : 'TU TELE · AHÍ SE SALUDA LO QUE MARCÁS',
+      style: _titulo(size: 11, color: elegida == null ? _ambar : Colors.white54),
+    );
+    if (enUnRenglon) {
+      final ocupo = [
+        for (final t in _c.teles)
+          if (_c.laOcupo(t.numero)) textoDeLaQueOcupo(t.numero, t.ocupada!),
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                rotulo,
+                const SizedBox(width: 10),
+                for (final t in _c.teles) opcion(t.numero),
+                opcion(kLasDosTeles),
+                for (final o in ocupo) ...[
+                  const SizedBox(width: 6),
+                  Text(o, style: _letra(size: 12, color: _verde)),
+                ],
+              ],
+            ),
+          ),
+          if (_c.teles.any((t) => t.numero == elegida && t.sinTele))
+            Text(kSinTeleExplicado, key: const ValueKey('tu_tele_sin_tele'), style: _letra(size: 12, color: _ambar)),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          elegida == null
-              ? 'ELEGÍ TU TELE: AHÍ SE SALUDA LO QUE MARCÁS'
-              : 'TU TELE · AHÍ SE SALUDA LO QUE MARCÁS',
-          style: _titulo(size: 11, color: elegida == null ? _ambar : Colors.white54),
-        ),
+        rotulo,
         const SizedBox(height: 4),
         Wrap(children: [
           for (final t in _c.teles) opcion(t.numero),

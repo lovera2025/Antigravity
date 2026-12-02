@@ -27,6 +27,13 @@ const kListaSinActualizar =
     'No se pudo traer la lista de la nube: no hay conexión. '
     'Se ve lo que tiene esta PC.';
 
+/// **El panel de cada fiesta conserva lo suyo al girar la tablet** (2-dic-2026): parada va
+/// solo y acostada en pestañas, y sin esta llave se armaba de nuevo (se perdían la búsqueda
+/// y el filtro, y se abría el teclado).
+final _llavesDelPanel = <String, GlobalKey>{};
+GlobalKey _llaveDelPanel(String eventoId) =>
+    _llavesDelPanel.putIfAbsent(eventoId, () => GlobalKey(debugLabel: 'panel_puerta_$eventoId'));
+
 class RecepcionUnifiedScreen extends ConsumerStatefulWidget {
   const RecepcionUnifiedScreen({super.key});
 
@@ -58,6 +65,10 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final ancho = MediaQuery.sizeOf(context).width;
+    // Acostada en una tablet (2-dic-2026): la barra de arriba más baja y las pestañas
+    // RECEPCIÓN · TÓTEM adentro de ella, así la lista tiene lugar.
+    final compacta = CortesPantalla.acostadaBaja(MediaQuery.sizeOf(context));
+    final conPestanas = !CortesPantalla.esPc(ancho) && !CortesPantalla.esCelular(ancho);
     final selectedEventId = ref.watch(selectedEventProvider);
     final chat = kIsWeb ? null : ref.watch(chatDeLaPuertaProvider);
     // En el celular no hay vista del tótem: la paleta va arriba.
@@ -67,6 +78,7 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: compacta ? 44 : null,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -91,6 +103,11 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          if (compacta && conPestanas)
+            _PestanasChicas(
+              elegida: _selectedTab,
+              alElegir: (i) => setState(() => _selectedTab = i),
+            ),
           // El chat de la puerta (6.5.0): con la central prendida, para hablar
           // con los celulares.
           if (!kIsWeb && chat != null) BotonChat(chat: chat),
@@ -105,7 +122,7 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
         ],
       ),
       body: SafeArea(
-        child: _buildLayout(ancho, isDark, selectedEventId),
+        child: _buildLayout(ancho, isDark, selectedEventId, compacta: compacta),
       ),
     );
   }
@@ -113,12 +130,12 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
   /// Según la pantalla (`CortesPantalla`): en la PC, la lista y la vista del
   /// tótem lado a lado; en una tablet, en pestañas; en el celular, la lista
   /// sola.
-  Widget _buildLayout(double ancho, bool isDark, String? selectedEventId) {
+  Widget _buildLayout(double ancho, bool isDark, String? selectedEventId, {bool compacta = false}) {
     if (CortesPantalla.esPc(ancho)) {
       return _buildSplitViewLayout(isDark, selectedEventId);
     }
     if (!CortesPantalla.esCelular(ancho)) {
-      return _buildTabsLayout(isDark, selectedEventId);
+      return _buildTabsLayout(isDark, selectedEventId, compacta: compacta);
     }
     return const OperadorViewContent();
   }
@@ -155,9 +172,11 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
 
   // ── Tablet: pestañas ───────────────────────────────────────────────────────
 
-  Widget _buildTabsLayout(bool isDark, String? selectedEventId) {
+  Widget _buildTabsLayout(bool isDark, String? selectedEventId, {bool compacta = false}) {
     return Column(
       children: [
+        // Acostada y baja, las pestañas van en la barra de arriba (_PestanasChicas).
+        if (!compacta)
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
@@ -220,6 +239,57 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
               color: Colors.white.withValues(alpha: 0.38),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Las pestañas en la barra de arriba (acostada y baja, 2-dic-2026) ───────
+
+class _PestanasChicas extends StatelessWidget {
+  const _PestanasChicas({required this.elegida, required this.alElegir});
+
+  final int elegida;
+  final ValueChanged<int> alElegir;
+
+  @override
+  Widget build(BuildContext context) {
+    const perla = Color(0xFFE2E2E2);
+    Widget pestana(int i, String texto, IconData icono) {
+      final on = elegida == i;
+      return TextButton.icon(
+        key: ValueKey('pestana_chica_$i'),
+        onPressed: () => alElegir(i),
+        icon: Icon(icono, size: 16, color: on ? perla : Colors.white38),
+        label: Text(
+          texto,
+          style: GoogleFonts.oswald(
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.5,
+            color: on ? perla : Colors.white38,
+          ),
+        ),
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 36),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(color: on ? perla : Colors.transparent),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          pestana(0, 'RECEPCIÓN', Icons.door_front_door_rounded),
+          const SizedBox(width: 4),
+          pestana(1, 'TÓTEM', Icons.tv_rounded),
         ],
       ),
     );
@@ -299,16 +369,20 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     const perla = Color(0xFFE2E2E2);
     final selectedEventId = ref.watch(selectedEventProvider);
+    // Acostada y baja (2-dic-2026): el selector de la fiesta va en el renglón del contador.
+    final compacta = CortesPantalla.acostadaBaja(MediaQuery.sizeOf(context));
 
     return Column(
       children: [
-        _buildEventSelector(isDark, perla),
+        if (!compacta || selectedEventId == null) _buildEventSelector(isDark, perla),
         if (selectedEventId != null)
           // Con la clave del evento, cambiar de evento arranca la búsqueda y
-          // los filtros de cero.
+          // los filtros de cero. Es la misma al girar la tablet: el panel no
+          // se rehace.
           Expanded(
             child: PanelPuerta(
-              key: ValueKey(selectedEventId),
+              key: _llaveDelPanel(selectedEventId),
+              alLadoDelContador: compacta ? _selectorDeLaFiesta(isDark, perla, compacta: true) : null,
               eventoId: selectedEventId,
               onActualizar: () => _refreshList(selectedEventId),
               onAgregar: () => _agregarInvitado(selectedEventId),
@@ -345,9 +419,6 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
   }
 
   Widget _buildEventSelector(bool isDark, Color gold) {
-    final eventosAsync = ref.watch(eventosActivosProvider);
-    final selectedEventId = ref.watch(selectedEventProvider);
-
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
@@ -358,7 +429,16 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
           ),
         ),
       ),
-      child: eventosAsync.when(
+      child: _selectorDeLaFiesta(isDark, gold),
+    );
+  }
+
+  /// El selector de la fiesta. [compacta] (acostada y baja, 2-dic-2026): más bajo, para el
+  /// renglón del contador.
+  Widget _selectorDeLaFiesta(bool isDark, Color gold, {bool compacta = false}) {
+    final eventosAsync = ref.watch(eventosActivosProvider);
+    final selectedEventId = ref.watch(selectedEventProvider);
+    return eventosAsync.when(
         data: (eventos) {
           if (eventos.isEmpty) {
             return Container(
@@ -393,7 +473,9 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
             icon: Icon(Icons.keyboard_arrow_down_rounded, color: gold),
             dropdownColor: isDark ? const Color(0xFF1A1A1A) : Colors.white,
             decoration: InputDecoration(
-              prefixIcon: Icon(Icons.event_available_rounded, color: gold, size: 20),
+              isDense: compacta,
+              prefixIcon: Icon(Icons.event_available_rounded, color: gold, size: compacta ? 18 : 20),
+              prefixIconConstraints: compacta ? const BoxConstraints(minWidth: 36, minHeight: 32) : null,
               filled: true,
               fillColor: isDark
                   ? Colors.white.withValues(alpha: 0.03)
@@ -410,7 +492,7 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide(color: gold, width: 1.5),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              contentPadding: EdgeInsets.symmetric(horizontal: compacta ? 10 : 16, vertical: compacta ? 8 : 12),
             ),
             items: eventos.map((evento) {
               // Con el tipo: Recepción muestra distinto un particular y un
@@ -421,7 +503,11 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
                 value: evento.id,
                 child: Text(
                   label.toUpperCase(),
-                  style: GoogleFonts.oswald(fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                  style: GoogleFonts.oswald(
+                    fontSize: compacta ? 12 : 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               );
@@ -456,8 +542,7 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   /// Vacía la lista de invitados del evento.

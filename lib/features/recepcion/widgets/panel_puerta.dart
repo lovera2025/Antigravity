@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../models/silla_puerta.dart';
+import '../../common/utils/cortes_pantalla.dart';
+import '../../common/utils/pantalla_tactil.dart';
 import '../central/pedidos_de_la_puerta.dart' show DatosSilla, kPorMandar;
 import '../chat/chat_del_puesto.dart';
 import '../chat/chat_provider.dart';
@@ -49,6 +51,10 @@ class PanelPuerta extends ConsumerStatefulWidget {
   /// borde latiendo, la pantalla nunca queda quieta).
   final bool animarElPlano;
 
+  /// Lo que va a la izquierda del contador con la pantalla acostada y baja (2-dic-2026):
+  /// en Recepción de la app, el selector de la fiesta, en el mismo renglón.
+  final Widget? alLadoDelContador;
+
   const PanelPuerta({
     super.key,
     required this.eventoId,
@@ -58,6 +64,7 @@ class PanelPuerta extends ConsumerStatefulWidget {
     this.onExportar,
     this.onVaciar,
     this.animarElPlano = true,
+    this.alLadoDelContador,
   });
 
   @override
@@ -146,51 +153,139 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
   }
 
   bool get _oscuro => Theme.of(context).brightness == Brightness.dark;
+
+  /// Con el dedo y teclado en pantalla (la tablet, el celular, la web): el buscador no toma
+  /// el foco solo, así el teclado no se abre sin que nadie lo pida (2-dic-2026).
+  bool get _tactil => ref.watch(pantallaTactilProvider);
+
+  /// **Antes de abrir un cartel, una hoja o un menú, el buscador suelta el foco** (2-dic-2026):
+  /// al cerrarse, Flutter le devolvía el foco y en la tablet se abría el teclado solo (pasaba
+  /// con DESHACER).
+  void _soltarElBuscador() {
+    if (ref.read(pantallaTactilProvider)) _foco.unfocus();
+  }
+
+  /// Acostada y baja (2-dic-2026, la tablet acostada): lo fijo de arriba va compacto.
+  bool get _compacta => CortesPantalla.acostadaBaja(MediaQuery.sizeOf(context));
+
+  /// Con 600 de ancho o más (2-dic-2026): los botones de la familia van compactos y en una
+  /// fila debajo del nombre.
+  bool get _ancha => !CortesPantalla.esCelular(MediaQuery.sizeOf(context).width);
   Color get _texto => _oscuro ? _perla : Colors.black87;
   Color get _suave => _oscuro ? Colors.white54 : Colors.black54;
   Color get _borde => _oscuro ? Colors.white12 : Colors.black12;
 
   Widget _contenido(PuertaDelEvento p) {
     final visibles = p.buscar(_busqueda.text, filtro: _filtro);
+    final compacta = _compacta;
+    // La web se sirve desde internet: sin internet no anda, no hay nada que decir. Y en el
+    // celular de la puerta marca la central, no esta pantalla.
+    final conLinea = !kIsWeb && ref.watch(accionesPuertaProvider).enEstaPc;
+    final bajas = p.masivo && p.bajas > 0
+        ? Text(
+            p.bajas == 1 ? '1 dado de baja: no aparece.' : '${p.bajas} dados de baja: no aparecen.',
+            style: _letra(size: 12, color: _suave),
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _progreso(p),
-        // La web se sirve desde internet: sin internet no anda, no hay nada
-        // que decir. Y en el celular de la puerta marca la central, no esta
-        // pantalla.
-        if (!kIsWeb && ref.watch(accionesPuertaProvider).enEstaPc)
-          LineaSinInternet(
-            eventoId: widget.eventoId,
-            personas: p.total,
-            adentro: p.adentro,
-          ),
-        if (p.masivo && !p.sorteado) _avisoSinSortear(),
-        _barra(p),
+        if (compacta) ...[
+          // Acostada en una tablet (2-dic-2026): el contador y la barra en un renglón, el
+          // de internet finito y el buscador con los filtros al lado. La lista se queda con
+          // el resto del alto.
+          // Sin la línea de internet (la página del QR), las bajas van en el renglón del
+          // contador: no se gasta un renglón para ellas.
+          _progresoCompacto(p, alFinal: conLinea ? null : bajas),
+          if (conLinea)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: LineaSinInternet(
+                      eventoId: widget.eventoId,
+                      personas: p.total,
+                      adentro: p.adentro,
+                      compacta: true,
+                    ),
+                  ),
+                  if (bajas != null) ...[const SizedBox(width: 10), bajas],
+                ],
+              ),
+            ),
+          if (p.masivo && !p.sorteado) _avisoSinSortear(),
+          _barra(p, filtrosAlLado: true),
+        ] else ...[
+          _progreso(p),
+          if (conLinea)
+            LineaSinInternet(
+              eventoId: widget.eventoId,
+              personas: p.total,
+              adentro: p.adentro,
+            ),
+          if (p.masivo && !p.sorteado) _avisoSinSortear(),
+          _barra(p),
+        ],
         if (_chat != null) AvisoDelChat(chat: _chat!),
         if (_aviso != null) _lineaAviso(_aviso!),
-        _filtros(p),
+        if (!compacta) _filtros(p),
         if (p.conteoDeLaNoche.texto != null) _conteoDeLaNoche(p),
+        // Lo fijo de arriba termina en una línea, y la lista se recorta debajo de ella
+        // (2-dic-2026): al deslizar, nada de la lista se ve encima de los filtros.
+        Divider(height: 1, thickness: 1, color: _borde),
         Expanded(
-          child: visibles.isEmpty
-              ? _vacio(p)
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  itemCount: visibles.length,
-                  itemBuilder: (_, i) => _tarjeta(visibles[i], p),
-                ),
+          child: ClipRect(
+            child: visibles.isEmpty
+                ? _vacio(p)
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    itemCount: visibles.length,
+                    itemBuilder: (_, i) => _tarjeta(visibles[i], p),
+                  ),
+          ),
         ),
-        if (p.masivo && p.bajas > 0)
+        if (!compacta && bajas != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-            child: Text(
-              p.bajas == 1
-                  ? '1 dado de baja: no aparece.'
-                  : '${p.bajas} dados de baja: no aparecen.',
-              style: _letra(size: 12, color: _suave),
-            ),
+            child: bajas,
           ),
       ],
+    );
+  }
+
+  /// El contador y la barra en un solo renglón (acostada y baja), con lo que mande quien lo
+  /// arma a la izquierda (el selector de la fiesta).
+  Widget _progresoCompacto(PuertaDelEvento p, {Widget? alFinal}) {
+    final fraccion = p.total == 0 ? 0.0 : p.adentro / p.total;
+    final al = widget.alLadoDelContador;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+      child: Row(
+        children: [
+          if (al != null) ...[Expanded(flex: 5, child: al), const SizedBox(width: 14)],
+          Text(
+            '${_miles(p.adentro)} de ${_miles(p.total)} adentro',
+            style: _letra(size: 16, negrita: true, color: _texto),
+          ),
+          const SizedBox(width: 8),
+          Text('· faltan ${_miles(p.faltan)}', style: _letra(size: 12, color: _suave)),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: al == null ? 1 : 3,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: fraccion,
+                minHeight: 6,
+                color: _verde,
+                backgroundColor: _borde,
+              ),
+            ),
+          ),
+          if (alFinal != null) ...[const SizedBox(width: 12), alFinal],
+        ],
+      ),
     );
   }
 
@@ -259,10 +354,13 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
         ),
       );
 
-  Widget _barra(PuertaDelEvento p) {
+  /// La búsqueda y el "⋯". [filtrosAlLado] (acostada y baja): Todos · Faltan · Adentro en
+  /// la misma fila, a la derecha.
+  Widget _barra(PuertaDelEvento p, {bool filtrosAlLado = false}) {
     final particular = !p.masivo;
+    final tactil = _tactil;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: filtrosAlLado ? const EdgeInsets.fromLTRB(16, 2, 8, 6) : const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: LayoutBuilder(
         builder: (context, c) {
           final angosto = c.maxWidth < 480;
@@ -272,7 +370,9 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
                 child: TextField(
                   controller: _busqueda,
                   focusNode: _foco,
-                  autofocus: true,
+                  // En la PC sí: se escribe enseguida. Con el dedo, no: el teclado se
+                  // abriría solo (2-dic-2026).
+                  autofocus: !tactil,
                   textInputAction: TextInputAction.search,
                   style: _letra(size: 16, color: _texto),
                   decoration: InputDecoration(
@@ -296,9 +396,10 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
                     fillColor: _oscuro
                         ? Colors.white.withValues(alpha: 0.04)
                         : Colors.black.withValues(alpha: 0.03),
-                    contentPadding: const EdgeInsets.symmetric(
+                    isDense: filtrosAlLado,
+                    contentPadding: EdgeInsets.symmetric(
                       horizontal: 14,
-                      vertical: 16,
+                      vertical: filtrosAlLado ? 12 : 16,
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -319,10 +420,22 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
                   // apoyar el dedo afuera, y eso se comía el toque: el primer
                   // INGRESAR después de buscar no andaba. Se suelta al
                   // levantarlo.
+                  // Con el dedo (2-dic-2026: la tablet también), tocar afuera suelta el
+                  // teclado, como en la web.
                   onTapOutside: kIsWeb ? (_) {} : null,
-                  onTapUpOutside: kIsWeb ? (_) => _foco.unfocus() : null,
+                  onTapUpOutside: tactil ? (_) => _foco.unfocus() : null,
                 ),
               ),
+              if (filtrosAlLado) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: c.maxWidth * 0.55),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: _chips(p, enFila: true),
+                  ),
+                ),
+              ],
               if (particular && widget.onAgregar != null) ...[
                 const SizedBox(width: 8),
                 angosto
@@ -380,6 +493,7 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
         );
     return PopupMenuButton<String>(
       tooltip: 'Más',
+      onOpened: _soltarElBuscador,
       icon: Icon(Icons.more_horiz_rounded, color: _texto),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       onSelected: (v) {
@@ -440,31 +554,39 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
 
   Widget _filtros(PuertaDelEvento p) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final f in FiltroPuerta.values)
-              ChoiceChip(
-                label: Text('${f.nombre} ${_miles(p.cuantos(f))}'),
-                labelStyle: _letra(
-                  size: 13,
-                  negrita: _filtro == f,
-                  color: _filtro == f ? Colors.black : _texto,
-                ),
-                selected: _filtro == f,
-                showCheckmark: false,
-                selectedColor: _perla,
-                side: BorderSide(color: _borde),
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (_) => setState(() {
-                  _filtro = f;
-                  _aviso = null;
-                }),
-              ),
-          ],
-        ),
+        child: _chips(p),
       );
+
+  /// Todos · Faltan · Adentro. [enFila]: en un solo renglón (al lado del buscador).
+  Widget _chips(PuertaDelEvento p, {bool enFila = false}) {
+    final chips = [
+      for (final f in FiltroPuerta.values)
+        ChoiceChip(
+          label: Text('${f.nombre} ${_miles(p.cuantos(f))}'),
+          labelStyle: _letra(
+            size: 13,
+            negrita: _filtro == f,
+            color: _filtro == f ? Colors.black : _texto,
+          ),
+          selected: _filtro == f,
+          showCheckmark: false,
+          selectedColor: _perla,
+          side: BorderSide(color: _borde),
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          onSelected: (_) => setState(() {
+            _filtro = f;
+            _aviso = null;
+          }),
+        ),
+    ];
+    if (!enFila) return Wrap(spacing: 8, runSpacing: 6, children: chips);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, ch) in chips.indexed) ...[if (i > 0) const SizedBox(width: 6), ch],
+      ],
+    );
+  }
 
   /// "Esta noche: 4 sillas sumadas · vales …": lo que se compara con las "Silla
   /// extra" vendidas en la barra.
@@ -535,6 +657,9 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
             puedeEliminar:
                 g.cargadoAMano && ref.watch(accionesPuertaProvider).puedeEliminar,
           ),
+          // Con 600 de ancho o más (2-dic-2026): los botones debajo del nombre, a lo
+          // ancho de la tarjeta, en una fila.
+          if (_ancha) ..._botonesDeLaFamilia(g, p, debajo: true),
           for (final a in g.acompanantes)
             Padding(
               padding: const EdgeInsets.only(left: 30, top: 8),
@@ -614,7 +739,7 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
         ],
       ),
       ..._sillas(g, p),
-      ..._botonesDeLaFamilia(g, p),
+      if (!_ancha) ..._botonesDeLaFamilia(g, p),
       if (g.musica != null)
         Padding(
           padding: const EdgeInsets.only(top: 2),
@@ -740,7 +865,11 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
   /// jefe. Ni cobrar ni anular: eso es del jefe, en el PLANO.
   Widget _lineaAConfirmar(String texto, {required Key key}) => Padding(
         padding: const EdgeInsets.only(top: 2),
-        child: InkWell(
+        // Con su propio Material (2-dic-2026): la tinta del toque queda adentro de la
+        // lista, no encima de los filtros.
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
           key: key,
           borderRadius: BorderRadius.circular(6),
           onTap: () => setState(
@@ -759,12 +888,16 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
               ],
             ),
           ),
+          ),
         ),
       );
 
   /// Los botones de la familia: SUMAR SILLA y VER EN EL PLANO (6.5.0), juntos y
   /// a la izquierda; en un celular angosto bajan de renglón solos.
-  List<Widget> _botonesDeLaFamilia(GrupoPuerta g, PuertaDelEvento p) {
+  ///
+  /// [debajo] (2-dic-2026, con 600 de ancho o más): debajo del nombre, a lo ancho de la
+  /// tarjeta y compactos: en una fila si entran; si no, dos columnas parejas.
+  List<Widget> _botonesDeLaFamilia(GrupoPuerta g, PuertaDelEvento p, {bool debajo = false}) {
     final salon = _salon;
     final sumar = g.contratoId != null && g.sillasPorMesa.tieneMesa;
     // La suelta (6.5.0): para la familia de un alumno, también en el tope.
@@ -774,6 +907,42 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
     // también antes del sorteo.
     final nombrar = p.masivo && g.contratoId != null && g.nombres != null;
     if (!sumar && !suelta && !verPlano && !nombrar) return const [];
+    if (debajo) {
+      final botones = [
+        if (sumar) _botonSumar(g, p),
+        if (suelta) _botonSuelta(g, p),
+        if (verPlano) _botonPlano(g, p, salon),
+        if (nombrar) _botonNombrar(g, p),
+      ];
+      return [
+        Padding(
+          // Alineados con el nombre (el círculo de las iniciales y su espacio).
+          padding: const EdgeInsets.only(left: 50, top: 6, right: 8),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              if (c.maxWidth >= 620 || botones.length == 1) {
+                return Wrap(spacing: 8, runSpacing: 6, children: botones);
+              }
+              return Column(
+                children: [
+                  for (var i = 0; i < botones.length; i += 2)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                      child: Row(
+                        children: [
+                          Expanded(child: botones[i]),
+                          const SizedBox(width: 8),
+                          Expanded(child: i + 1 < botones.length ? botones[i + 1] : const SizedBox()),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ];
+    }
     return [
       Padding(
         padding: const EdgeInsets.only(top: 6),
@@ -796,18 +965,51 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
         key: ValueKey('como_lo_nombran_${g.contratoId}'),
         onPressed: () => _comoLoNombran(g, p),
         icon: const Icon(Icons.record_voice_over_outlined, size: 16),
-        label: Text('CÓMO LO NOMBRAN', style: _letra(size: 12, negrita: true)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _texto,
-          side: BorderSide(color: _borde),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          visualDensity: VisualDensity.compact,
-        ),
+        label: _rotulo('CÓMO LO NOMBRAN'),
+        style: _estiloDeBoton(nombrar: true),
       );
+
+  /// El rótulo de un botón de la familia: si no entra (dos columnas angostas), se achica;
+  /// nunca se corta.
+  Widget _rotulo(String texto) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(texto, maxLines: 1, style: _letra(size: 12, negrita: true)),
+      );
+
+  /// Los botones de la familia: compactos con 600 de ancho o más (2-dic-2026); en el
+  /// celular, como siempre.
+  ButtonStyle _estiloDeBoton({bool nombrar = false}) {
+    if (_ancha) {
+      return OutlinedButton.styleFrom(
+        foregroundColor: _texto,
+        minimumSize: const Size(0, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        visualDensity: VisualDensity.compact,
+        side: BorderSide(color: _borde),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      );
+    }
+    if (nombrar) {
+      return OutlinedButton.styleFrom(
+        foregroundColor: _texto,
+        side: BorderSide(color: _borde),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        visualDensity: VisualDensity.compact,
+      );
+    }
+    return OutlinedButton.styleFrom(
+      foregroundColor: _texto,
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      side: BorderSide(color: _borde),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    );
+  }
 
   /// CÓMO LO NOMBRAN: la hoja y el candado. Lo que dice al guardar depende de dónde
   /// quedó (en la notebook de los celulares el locutor ya lo ve).
   Future<void> _comoLoNombran(GrupoPuerta g, PuertaDelEvento p) async {
+    _soltarElBuscador();
     final acciones = ref.read(accionesPuertaProvider);
     final texto = await HojaComoLoNombran.abrir(
       context,
@@ -826,36 +1028,27 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
             ? null
             : () => _sumarSilla(g, p, suelta: true),
         icon: const Icon(Icons.chair_alt_outlined, size: 16),
-        label: Text('SILLA SUELTA', style: _letra(size: 12, negrita: true)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _texto,
-          minimumSize: const Size(0, 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          side: BorderSide(color: _borde),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
+        label: _rotulo('SILLA SUELTA'),
+        style: _estiloDeBoton(),
       );
 
   Widget _botonPlano(GrupoPuerta g, PuertaDelEvento p, SalonParaLaPuerta salon) =>
       OutlinedButton.icon(
         key: ValueKey('ver_en_el_plano_${g.titular.id}'),
-        onPressed: () => abrirPlanoDeLaFamilia(
-          context,
-          eventoId: widget.eventoId,
-          puerta: p,
-          grupo: g,
-          salon: salon,
-          animar: widget.animarElPlano,
-        ),
+        onPressed: () {
+          _soltarElBuscador();
+          abrirPlanoDeLaFamilia(
+            context,
+            eventoId: widget.eventoId,
+            puerta: p,
+            grupo: g,
+            salon: salon,
+            animar: widget.animarElPlano,
+          );
+        },
         icon: const Icon(Icons.map_outlined, size: 16),
-        label: Text('VER EN EL PLANO', style: _letra(size: 12, negrita: true)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _texto,
-          minimumSize: const Size(0, 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          side: BorderSide(color: _borde),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
+        label: _rotulo('VER EN EL PLANO'),
+        style: _estiloDeBoton(),
       );
 
   /// "+1 silla · mesa 12 · vale 2-17 · Pato 23:05" con QUITAR. Una quitada queda
@@ -931,14 +1124,8 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
       key: ValueKey('sumar_silla_${g.contratoId}'),
       onPressed: puede && !ocupado ? () => _sumarSilla(g, p) : null,
       icon: const Icon(Icons.event_seat_outlined, size: 16),
-      label: Text('SUMAR SILLA', style: _letra(size: 12, negrita: true)),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: _texto,
-        minimumSize: const Size(0, 36),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        side: BorderSide(color: _borde),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
+      label: _rotulo('SUMAR SILLA'),
+      style: _estiloDeBoton(),
     );
     if (puede) return boton;
     return Tooltip(
@@ -999,6 +1186,7 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
         if (puedeEliminar)
           PopupMenuButton<String>(
             tooltip: 'Opciones',
+            onOpened: _soltarElBuscador,
             icon: Icon(Icons.more_vert_rounded, color: _suave),
             onSelected: (_) => _eliminar(persona),
             itemBuilder: (_) => [
@@ -1075,7 +1263,11 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : Text('INGRESAR', style: _letra(size: 12, negrita: true)),
+          // Con la letra agrandada del aparato, se achica antes que salirse (2-dic-2026).
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('INGRESAR', maxLines: 1, style: _letra(size: 12, negrita: true)),
+            ),
     );
   }
 
@@ -1142,6 +1334,7 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
   }
 
   Future<void> _deshacer(PersonaPuerta persona) async {
+    _soltarElBuscador();
     final si = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1187,6 +1380,7 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
     PuertaDelEvento p, {
     bool suelta = false,
   }) async {
+    _soltarElBuscador();
     final acciones = ref.read(accionesPuertaProvider);
     final datos = await HojaSumarSilla.abrir(
       context,
@@ -1219,6 +1413,7 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
     PuertaDelEvento p,
     SillaPuerta s,
   ) async {
+    _soltarElBuscador();
     final motivo = await HojaQuitarSilla.abrir(
       context,
       silla: s,
@@ -1249,6 +1444,7 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
   }
 
   Future<void> _eliminar(PersonaPuerta persona) async {
+    _soltarElBuscador();
     final si = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
