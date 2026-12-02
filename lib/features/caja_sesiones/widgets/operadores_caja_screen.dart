@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../common/providers/admin_provider.dart';
+import '../../common/services/pdf_service.dart';
 import '../../common/utils/solo_jefe.dart';
 import '../models/operador_caja.dart';
 import '../models/permisos_operador.dart';
 import '../providers/app_role_provider.dart';
 import '../repositories/operadores_caja_repository.dart';
 import '../repositories/permisos_operador_repository.dart';
+import '../services/lista_de_operadores_pdf.dart';
 import '../services/pin_de_operador.dart';
 
 /// OPERADORES: una sola lista, cada uno con su nombre, su PIN y sus permisos
@@ -24,6 +26,10 @@ class OperadoresCajaScreen extends ConsumerStatefulWidget {
 
 class _OperadoresCajaScreenState extends ConsumerState<OperadoresCajaScreen> {
   List<OperadorCaja> _ops = [];
+
+  /// Los PIN que el jefe tiene a la vista (2-dic-2026: "por si se olvida"). Sin modo jefe,
+  /// ninguno: si el modo jefe vence con uno a la vista, se esconde solo.
+  final _pinesAlaVista = <String>{};
   Map<String, PermisosOperador> _permisos = {};
   bool _loading = true;
   String? _error;
@@ -173,10 +179,18 @@ class _OperadoresCajaScreenState extends ConsumerState<OperadoresCajaScreen> {
   Widget build(BuildContext context) {
     const gold = Color(0xFFD4AF37);
     final esJefe = ref.watch(esRolJefeProvider);
+    if (!esJefe) _pinesAlaVista.clear();
     return Scaffold(
       appBar: AppBar(
         title: const Text('OPERADORES'),
         actions: [
+          // La lista con los PIN, para imprimir o mandar (2-dic-2026): solo el jefe.
+          IconButton(
+            key: const Key('operadores_imprimir'),
+            tooltip: esJefe ? 'Imprimir la lista con los PIN' : kSoloEnModoJefe,
+            onPressed: esJefe && _ops.isNotEmpty ? _imprimir : null,
+            icon: Icon(Icons.print_outlined, color: esJefe ? gold : null),
+          ),
           IconButton(
             key: const Key('operador_nuevo'),
             tooltip: esJefe ? 'Nuevo' : kSoloEnModoJefe,
@@ -218,9 +232,15 @@ class _OperadoresCajaScreenState extends ConsumerState<OperadoresCajaScreen> {
                       op.nombre,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
-                    subtitle: Text(
-                      textoDePermisos(permisos),
-                      key: Key('permisos_de_${op.id}'),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          textoDePermisos(permisos),
+                          key: Key('permisos_de_${op.id}'),
+                        ),
+                        _pin(op, esJefe),
+                      ],
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -244,6 +264,76 @@ class _OperadoresCajaScreenState extends ConsumerState<OperadoresCajaScreen> {
                 );
               },
             ),
+    );
+  }
+
+  /// **IMPRIMIR LA LISTA** (2-dic-2026): los operadores con su PIN y lo que puede cada uno,
+  /// en una hoja. Antes, un cartel: quien tenga la hoja puede entrar como cualquiera.
+  Future<void> _imprimir() async {
+    if (_frenaSinModoJefe()) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Imprimir la lista de operadores'),
+        content: const Text(
+          'La hoja tiene el PIN de cada operador: quien la tenga puede entrar como cualquiera '
+          'de ellos. Guardala en un lugar seguro.',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('operadores_imprimir_no'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('CANCELAR'),
+          ),
+          FilledButton(
+            key: const Key('operadores_imprimir_si'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('IMPRIMIR'),
+          ),
+        ],
+      ),
+    );
+    // Segunda llave: el modo jefe pudo vencer con el cartel abierto.
+    if (ok != true || !mounted || _frenaSinModoJefe()) return;
+    try {
+      final letras = await PdfService.fuentesOutfit();
+      final bytes = await ListaDeOperadoresPdf.construir(
+        operadores: [for (final op in _ops) (op, PermisosEfectivos.de(_permisos[op.id]))],
+        fecha: DateTime.now(),
+        letras: letras,
+      );
+      if (!mounted) return;
+      await ref.read(entregarListaDeOperadoresProvider)(bytes, 'Operadores.pdf', context);
+    } catch (e) {
+      _decirError(e);
+    }
+  }
+
+  /// "PIN ••••" con el ojito (2-dic-2026): en modo jefe se ve tocándolo, y se vuelve a
+  /// esconder con otro toque. Sin modo jefe, el ojito apagado con el motivo.
+  Widget _pin(OperadorCaja op, bool esJefe) {
+    final aLaVista = esJefe && _pinesAlaVista.contains(op.id);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          aLaVista ? 'PIN ${op.pin}' : 'PIN ••••',
+          key: Key('pin_de_${op.id}'),
+          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+        ),
+        IconButton(
+          key: Key('ver_pin_${op.id}'),
+          tooltip: !esJefe ? kSoloEnModoJefe : (aLaVista ? 'Esconder el PIN' : 'Ver el PIN'),
+          visualDensity: VisualDensity.compact,
+          iconSize: 18,
+          onPressed: esJefe
+              ? () => setState(() {
+                    if (!_pinesAlaVista.remove(op.id)) _pinesAlaVista.add(op.id);
+                  })
+              : null,
+          icon: Icon(aLaVista ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+        ),
+      ],
     );
   }
 }
@@ -277,6 +367,9 @@ class _FichaOperador extends StatefulWidget {
 class _FichaOperadorState extends State<_FichaOperador> {
   late final _nombre = TextEditingController(text: widget.existente?.nombre ?? '');
   late final _pin = TextEditingController(text: widget.existente?.pin ?? '');
+
+  /// El ojito del PIN (2-dic-2026): la ficha se abre solo en modo jefe.
+  var _verPin = false;
   late bool _cobros = widget.permisos.cobros;
   late bool _entradas = widget.permisos.tiene(PermisoOperador.entradas);
   late bool _vende = widget.permisos.vendeEntradas;
@@ -363,10 +456,18 @@ class _FichaOperadorState extends State<_FichaOperador> {
               TextField(
                 key: const Key('operador_pin'),
                 controller: _pin,
-                decoration: const InputDecoration(labelText: 'PIN (mín. 4)'),
+                decoration: InputDecoration(
+                  labelText: 'PIN (mín. 4)',
+                  suffixIcon: IconButton(
+                    key: const Key('operador_ver_pin'),
+                    tooltip: _verPin ? 'Esconder el PIN' : 'Ver el PIN',
+                    onPressed: () => setState(() => _verPin = !_verPin),
+                    icon: Icon(_verPin ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                  ),
+                ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                obscureText: true,
+                obscureText: !_verPin,
               ),
               const SizedBox(height: 16),
               Text('PERMISOS', style: Theme.of(context).textTheme.labelMedium),

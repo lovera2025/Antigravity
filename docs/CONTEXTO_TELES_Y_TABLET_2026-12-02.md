@@ -1,0 +1,147 @@
+# Las teles ocupadas, Recepción en la tablet y el PIN de los operadores (2-dic-2026)
+
+**SIN PUBLICAR. No se publica hasta que el usuario lo diga** ("todo se hace, pero no publiques solamente"). Va a
+ser la **6.9.12**, sin SQL ni migración. Plan aprobado:
+`C:\Users\lover\.claude\plans\donde-nos-quedamos-aguardame-humble-treasure-of-10a174b9-3d7f-40a9-944c-6af685c39cf3.md`.
+
+## Para retomar en otro chat
+
+**Dónde quedó (2-dic, a la tarde, ~70 % del plan):** las cuatro cosas pedidas están **programadas y probadas**, con
+commit y push. Falta la segunda vuelta de pruebas, la revisión independiente y publicar cuando él diga.
+
+**Lo que pidió el usuario (2-dic)**, con dos videos de la tablet del 1-dic (`VID_20261201_175551`, `…180947`):
+1. **Recepción en la tablet**, parada y acostada. Acostada, el encabezado ocupaba casi toda la pantalla, INGRESAR se
+   veía cortado y la lista pasaba por encima de los filtros. Además, después de DESHACER se abría el teclado solo, y
+   pidió los botones de la familia más compactos. Que no cambie la lógica ni los textos.
+2. **Tele 1 y Tele 2**: explicar cómo se vinculan con el QR y por qué una sesión vieja traba. Después:
+   - Libre / Ocupada;
+   - LIBERAR;
+   - el último que escanea manda.
+3. **CONFIGURACIÓN en la tele**: "no tiene scroll para bajar… para buscar una nueva actualización"; que se mire en
+   los demás aparatos.
+4. **OPERADORES**: ver el PIN con un ojito en modo jefe, e imprimir la lista con los PIN (PDF o papel).
+
+**Lo que contestó y quedó decidido:**
+- **Dos recepcionistas, cada una con su celular (Android o iPhone): una en la Tele 1 y otra en la Tele 2.**
+- **Nada se suelta solo**: no van los 45 s. La tele es del que escaneó hasta que se desvincula o la tele lo libera.
+- LIBERAR y el Libre / Ocupada van **en el menú de la tele y en la página del celular**. En Recepción de la app no.
+- **La tablet en la Técnica (sin internet): con la página del QR**, como un celular. La app entera marca en su
+  base y la tele no se entera (la app no se conecta a la central de la tele). Lo entendió: "si escanea con la tablet
+  iba a hacer lo mismo".
+- Le preguntó si con esto "filtra bien" y se ve quién llegó. La respuesta: la ocupación no toca la lista, los
+  ingresos ni los saludos. Cada ingreso lleva su tele y su escuela. Está probado con una toma en medio.
+- **"Hoy ya hay que verificar todo"**: todo hoy, sin maqueta aparte; las capturas se le mandan a medida que salen.
+- El ojito del PIN y la hoja: le pareció bien con los dos cuidados (solo modo jefe y un cartel antes de imprimir).
+
+**Lo hecho (commits en `feature/v4.6-cierre-por-sesiones`):**
+
+`93fbeb9` y `d2940cf`: **las teles ocupadas.**
+- **La única cuenta** es `OcupacionDeLasTeles` (`recepcion/central/ocupacion_de_las_teles.dart`). En el mismo
+  archivo están `TeleOcupada` y los textos `textoDeLaTele` y `textoDeLaQueOcupo`, que usan la tele y el celular.
+- **Tomar**:
+  - solo con un escaneo (`tomar=1`: la página lo manda si el link trae `t=` y no viene del salto; después borra `t`
+    con `cambiarLaDireccionSinRecargar`), con TU TELE o con VOLVER A TOMAR;
+  - **volver a conectarse no le saca la tele a nadie**;
+  - al que se la sacan le llega `desvinculado` (el cartel tapa la lista). Su conexión sigue, así no se pierde lo
+    que tenía sin mandar.
+- **La pestaña** se guarda en `sessionStorage` (`pestanaDeEstaPagina`), así una recarga es la misma pestaña.
+  - En la tele, una pestaña vieja no saca a la vigente; solo la saca un escaneo o USAR ESTA (`usarEsta`).
+  - En la notebook sigue como siempre ("queda la última").
+- **LIBERAR ESTA TELE**, en el menú de la tele, con SÍ · NO:
+  - la Tele 1 llama a `CentralDeLaPuerta.liberarTele`;
+  - la Tele 2 manda `liberar` por `/tele` (`ClienteDeLaTele.liberar`).
+- **DESVINCULARME** está en la hoja TU TELE del celular (`desvincularme`).
+  - Con cosas sin mandar no se hace.
+  - Si se hace, olvida el código, el nombre y la tele, deja la lista vacía y no se vuelve a conectar solo.
+- **El indicador**:
+  - en la tele, abajo a la izquierda y chico: "Tele 1 · Juli · desde las 21:40";
+  - en el menú de la tele: "Ocupada por …" o "Libre";
+  - en el celular: "Ocupás la Tele 1…" y "Tele 2 (la tiene Caro)".
+- **Guardado por noche** en la tele (`OcupacionGuardada`): reiniciar la Tele 1 no la deja libre.
+- **La Tele 1 que pasó a Tele 2 vuelve a ser la Tele 1 la noche siguiente** (`VueltaComoTele2`,
+  `ponerComoTele2PorEstaNoche`). Antes, una prueba con la Tele 1 apagada más de 3 minutos dejaba **dos Tele 2**.
+- **La página abre rápido desde el segundo escaneo**: `ServirArchivos` contesta con ETag y 304.
+- Pruebas:
+  - `test/teles_ocupadas_test.dart` (25), con los datos y una toma en medio: nada se pierde ni se duplica, y cada
+    uno saluda en su tele;
+  - `test/servir_archivos_test.dart`, más lo sumado a `pantalla_tele_test` y `tele_central_provider_test`;
+  - capturas con `tool/teles_ocupadas_muestra_test.dart`, mandadas al usuario.
+
+`df86224`: **Recepción en la tablet.**
+- `CortesPantalla.acostadaBaja`: más ancha que alta, con 600 o más de ancho y menos de 640 de alto.
+- **Acostada**:
+  - el AppBar mide 44 y las pestañas van adentro (`_PestanasChicas`);
+  - la fiesta, al lado del contador (`PanelPuerta.alLadoDelContador`);
+  - `LineaSinInternet(compacta:)`;
+  - el buscador con Todos · Faltan · Adentro en la misma fila.
+  - En la tablet de los videos (853×533) la lista pasa de media tarjeta a ~2/3 de la pantalla.
+  - En la página del QR, la cabecera va en dos renglones.
+- **La lista** va debajo de una línea (`Divider`) y en un `ClipRect`. El `InkWell` de "a confirmar" tiene su
+  `Material`.
+- **El teclado** (`pantallaTactilProvider`, que las pruebas reemplazan):
+  - sin `autofocus` en la tablet, el celular y la web;
+  - tocar afuera suelta el teclado;
+  - `_soltarElBuscador()` antes de cada cartel, hoja o menú;
+  - **`GlobalKey` por fiesta**: girar la tablet no rehace el panel.
+- **Los botones de la familia**, con 600 o más de ancho, van debajo del nombre, compactos y en una fila (o en dos
+  columnas parejas). En el celular, como siempre.
+- **INGRESAR** se achica con `FittedBox` antes que salirse. En las pruebas no se reproduce el corte (853×533,
+  960×600 y 533×853, con la letra a 1 y a 1,3): puede haber sido el encuadre del video.
+- Pruebas: `test/recepcion_tablet_test.dart` (19). Capturas de antes y después con
+  `tool/recepcion_tablet_muestra_test.dart` (`build/capturas_recepcion_tablet/`), mandadas.
+
+`e6a8113`: **CONFIGURACIÓN.**
+- La hoja pasó **sin cambios** a `dashboard/widgets/configuracion_sheet.dart` (`ConfiguracionSheet`), para poder
+  probarla.
+- **No se reproduce el problema** (`test/configuracion_en_la_tele_test.dart`):
+  - en la tele (960×540), el puntero del control contra el borde de abajo baja hasta BUSCAR ACTUALIZACIÓN;
+  - en la tablet y el celular baja con el dedo;
+  - el menú de la tele se recorre entero con las flechas hasta "Versión nueva · INSTALAR" y "Volver al tótem"
+    (prueba nueva en `pantalla_tele_test`).
+
+**El commit de este corte: el PIN de los operadores.**
+- **El ojito** (`operadores_caja_screen.dart`):
+  - en la lista, "PIN ••••" y el ojito; solo en modo jefe, y si el modo jefe vence se esconde solo;
+  - en la ficha de Editar, el mismo ojito.
+- **IMPRIMIR LA LISTA**: el ícono de la impresora en OPERADORES, solo en modo jefe y con un cartel antes.
+  - La hoja es `ListaDeOperadoresPdf` (`caja_sesiones/services/lista_de_operadores_pdf.dart`): una A4 con el
+    nombre, el PIN y lo que puede cada uno, y el aviso.
+  - Se entrega con `entregarListaDeOperadoresProvider` (`PdfService.entregarPdf`), que las pruebas reemplazan.
+- Pruebas: `test/operadores_screen_test.dart` (28).
+
+**Lo que falta, en orden:**
+1. **Mandarle una muestra de la hoja de los operadores**: el PDF con la letra de la app, pasado a PNG con
+   `tool/pdf_a_png.ps1` (ruta entera).
+2. **Preguntarle dónde vio que CONFIGURACIÓN no baja.** En las pruebas sí baja. Las preguntas:
+   - ¿en qué pantalla (el menú del tótem o CONFIGURACIÓN del inicio, después de "Salir del modo tele")?;
+   - ¿qué apretó?;
+   - ¿con qué versión instalada en esa tele?
+   Con su respuesta, reproducirlo y arreglarlo. Si no se reproduce, proponerle poner ACERCA DE y BUSCAR
+   ACTUALIZACIÓN arriba de todo de la hoja.
+3. **Roturas a propósito** de las tres partes (`tool/roturas_teles_ocupadas.txt`,
+   `tool/roturas_recepcion_tablet.txt`, `tool/roturas_pin_operadores.txt`), con `bash tool/romper_una_regla.sh`.
+   Antes, mirar que no quede otra corrida viva (ver CLAUDE.md).
+4. **El sandbox de punta a punta de las teles**:
+   - `tool/tele_prueba.dart` (las dos teles) y pestañas del navegador de la app como celulares;
+   - A toma la Tele 1, B escanea, LIBERAR, DESVINCULARME, la pestaña vieja y la Tele 1 reiniciada;
+   - `python -I tool/huella_de_la_base.py` antes y después.
+5. **La suite entera** (`bash tool/suite_por_tandas.sh`).
+6. **Una revisión independiente** de las tres partes (lo que encuentre se arregla, con su prueba).
+7. **Publicar la 6.9.12 solo cuando él lo diga**: sin SQL, la foto de la mora antes, el Setup, los dos APK y la web.
+   **Las dos teles se actualizan juntas** desde su menú con el PIN: una Tele 2 vieja no tiene LIBERAR. Los celulares
+   bajan la página de la tele solos.
+8. Sigue pendiente de la 6.9.11: que la instale en lo que falta (la PC habitual del operario, la de la casa, las
+   notebooks, las tablets y las teles) y la foto de la mora "después de 6.9.11" (ver
+   `docs/CONTEXTO_EXCEPCION_ENTRADAS_2026-12-02.md`).
+
+**Para la Técnica del 4-dic, aunque no se publique a tiempo** (se le dijo):
+- con la 6.9.11, mirar en el menú de cada tele que una diga Tele 1 y la otra Tele 2;
+- que en el salón no quede abierta la página en ningún celular usado en pruebas;
+- que cada recepcionista escanee el QR de su tele recién ahí, con el wifi del salón.
+
+**Cómo se explicó el vínculo (para no volver a buscarlo):**
+- La Tele 1 es la central. Quién está conectado vive en su memoria, no en la nube.
+- Cada celular guarda en su navegador el id, el nombre, el código y la tele.
+- El código dura de mediodía a mediodía.
+- Antes de este cambio, "La maneja" eran todos los celulares de esa tele, sin candado, y nada se soltaba por falta de
+  uso. Por eso un celular de la prueba seguía "manejando".

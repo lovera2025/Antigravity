@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,9 +9,11 @@ import 'package:arguello_events/features/caja_sesiones/models/permisos_operador.
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
 import 'package:arguello_events/features/caja_sesiones/repositories/operadores_caja_repository.dart';
 import 'package:arguello_events/features/caja_sesiones/repositories/permisos_operador_repository.dart';
+import 'package:arguello_events/features/caja_sesiones/services/lista_de_operadores_pdf.dart';
 import 'package:arguello_events/features/caja_sesiones/services/pin_de_operador.dart';
 import 'package:arguello_events/features/caja_sesiones/widgets/operadores_caja_screen.dart';
 
+import 'helpers/leer_pdf.dart';
 import 'helpers/operadores_en_memoria.dart';
 
 const _maxi = 'a0000000-0000-4000-8000-000000000001';
@@ -389,4 +393,130 @@ void main() {
       }
     });
   });
+
+  group('el PIN con el ojito y la lista para imprimir (2-dic-2026)', () {
+    late OperadoresEnMemoria operadores;
+    late PermisosEnMemoria permisos;
+    late List<(Uint8List, String)> entregadas;
+
+    setUp(() {
+      operadores = OperadoresEnMemoria([operadorDePrueba(_maxi, 'Maxi', '1234'), operadorDePrueba(_juan, 'Juan', '4321')]);
+      permisos = PermisosEnMemoria();
+      entregadas = [];
+    });
+
+    Future<ProviderContainer> abrir(WidgetTester tester, {bool jefe = true}) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          operadoresCajaRepositoryProvider.overrideWithValue(operadores),
+          permisosOperadorRepositoryProvider.overrideWithValue(permisos),
+          _jefe.overrideWith(() => _Jefe(jefe)),
+          esRolJefeProvider.overrideWith((ref) => ref.watch(_jefe)),
+          entregarListaDeOperadoresProvider.overrideWithValue((bytes, nombre, _) async {
+            entregadas.add((bytes, nombre));
+          }),
+        ],
+        child: const MaterialApp(home: OperadoresCajaScreen()),
+      ));
+      await tester.pumpAndSettle();
+      return ProviderScope.containerOf(tester.element(find.byType(OperadoresCajaScreen)));
+    }
+
+    testWidgets('sin modo jefe, el PIN no se ve y el ojito está apagado con el motivo', (tester) async {
+      await abrir(tester, jefe: false);
+      expect(find.text('PIN ••••'), findsNWidgets(2));
+      expect(find.text('PIN 1234'), findsNothing);
+      final ojo = tester.widget<IconButton>(find.byKey(const Key('ver_pin_$_maxi')));
+      expect(ojo.onPressed, isNull);
+      expect(ojo.tooltip, 'Solo en modo jefe');
+      final imprimir = tester.widget<IconButton>(find.byKey(const Key('operadores_imprimir')));
+      expect(imprimir.onPressed, isNull);
+    });
+
+    testWidgets('en modo jefe, el ojito lo muestra y lo vuelve a esconder; uno por vez', (tester) async {
+      await abrir(tester);
+      expect(find.text('PIN 1234'), findsNothing, reason: 'sin tocar el ojito, nunca se ve');
+      await tester.tap(find.byKey(const Key('ver_pin_$_maxi')));
+      await tester.pump();
+      expect(find.text('PIN 1234'), findsOneWidget);
+      expect(find.text('PIN 4321'), findsNothing, reason: 'el de Juan sigue escondido');
+      await tester.tap(find.byKey(const Key('ver_pin_$_maxi')));
+      await tester.pump();
+      expect(find.text('PIN 1234'), findsNothing);
+    });
+
+    testWidgets('si el modo jefe vence con un PIN a la vista, se esconde solo', (tester) async {
+      final c = await abrir(tester);
+      await tester.tap(find.byKey(const Key('ver_pin_$_maxi')));
+      await tester.pump();
+      expect(find.text('PIN 1234'), findsOneWidget);
+      c.read(_jefe.notifier).poner(false);
+      await tester.pump();
+      expect(find.text('PIN 1234'), findsNothing);
+      // Y vuelve el modo jefe: sigue escondido hasta tocar el ojito.
+      c.read(_jefe.notifier).poner(true);
+      await tester.pump();
+      expect(find.text('PIN 1234'), findsNothing);
+    });
+
+    testWidgets('en la ficha, el PIN tiene su ojito', (tester) async {
+      await abrir(tester);
+      final fila = find.ancestor(of: find.text('Maxi'), matching: find.byType(ListTile));
+      await tester.tap(find.descendant(of: fila, matching: find.byIcon(Icons.edit_outlined)));
+      await tester.pumpAndSettle();
+      EditableText campo() => tester.widget<EditableText>(
+            find.descendant(of: find.byKey(const Key('operador_pin')), matching: find.byType(EditableText)),
+          );
+      expect(campo().obscureText, isTrue);
+      await tester.tap(find.byKey(const Key('operador_ver_pin')));
+      await tester.pump();
+      expect(campo().obscureText, isFalse);
+    });
+
+    testWidgets('IMPRIMIR: primero el cartel; con CANCELAR no sale nada, con IMPRIMIR sale la hoja',
+        (tester) async {
+      await abrir(tester);
+      await tester.tap(find.byKey(const Key('operadores_imprimir')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('quien la tenga puede entrar'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('operadores_imprimir_no')));
+      await tester.pumpAndSettle();
+      expect(entregadas, isEmpty);
+      await tester.tap(find.byKey(const Key('operadores_imprimir')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('operadores_imprimir_si')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pumpAndSettle();
+      expect(entregadas, hasLength(1));
+      expect(entregadas.single.$2, 'Operadores.pdf');
+      expect(entregadas.single.$1, isNotEmpty);
+    });
+
+    test('la hoja: cada operador con su PIN y lo que puede, por nombre, y el aviso', () async {
+      final bytes = await ListaDeOperadoresPdf.construir(
+        operadores: [
+          (operadorDePrueba(_maxi, 'Maxi', '1234'), PermisosEfectivos.soloCobros),
+          (operadorDePrueba(_juan, 'Juan', '4321'), const PermisosEfectivos(cobros: true, entradas: true)),
+        ],
+        fecha: DateTime(2026, 12, 2, 15, 40),
+      );
+      final palabras = [for (final p in palabrasDelPdf(bytes)) p.texto];
+      expect(palabras, containsAll(['OPERADORES', 'Maxi', '1234', 'Juan', '4321', 'Entradas', '02/12/2026']));
+      expect(palabras.indexOf('Juan'), lessThan(palabras.indexOf('Maxi')), reason: 'por nombre');
+      expect(palabras, contains('seguro.'));
+    });
+  });
 }
+
+class _Jefe extends Notifier<bool> {
+  _Jefe([this.inicial = true]);
+  final bool inicial;
+  @override
+  bool build() => inicial;
+  void poner(bool v) => state = v;
+}
+
+final _jefe = NotifierProvider<_Jefe, bool>(_Jefe.new);

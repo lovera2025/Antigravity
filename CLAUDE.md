@@ -1127,6 +1127,32 @@ el plan en `docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, la maqueta aprobada 
 - **Toda ventana o prueba que ponga la entrega en memoria a mano pone también
   `entregasPorExcepcionRepositoryProvider`** (`test/arneses_sin_base_test.dart`; `EntregaEnMemoria.reemplazos` ya lo trae).
 
+**2-dic (tarde), programado y probado, SIN PUBLICAR (va a ser la 6.9.12, sin SQL; no se publica hasta que el usuario
+diga): las teles ocupadas, Recepción en la tablet y el PIN de los operadores.** Entrada: "Para retomar en otro chat" de
+`docs/CONTEXTO_TELES_Y_TABLET_2026-12-02.md` (lo hecho, lo que falta en orden, y la pregunta sobre CONFIGURACIÓN).
+- **Cada tele la ocupa el celular que escaneó su QR** (una recepcionista por tele).
+  - La única cuenta es `OcupacionDeLasTeles` (`recepcion/central/ocupacion_de_las_teles.dart`), y los textos salen
+    de ahí.
+  - **Se toma solo con un escaneo (`tomar=1`), con TU TELE o con VOLVER A TOMAR; volver a conectarse no le saca la
+    tele a nadie.**
+  - Nada se suelta solo: LIBERAR ESTA TELE (en el menú de la tele) o DESVINCULARME (en el celular).
+  - Al que se la sacan no se le corta la conexión, así lo que tenía sin mandar llega igual.
+  - Se guarda por noche en la tele (`OcupacionGuardada`).
+  - La pestaña va en `sessionStorage` (`pestanaDeEstaPagina`): en la tele, una pestaña vieja no saca a la vigente.
+  - **Las dos teles se actualizan juntas.**
+- **La Tele 1 que pasó a Tele 2 una noche vuelve a ser la Tele 1 la siguiente** (`VueltaComoTele2`): ya no amanecen
+  dos Tele 2. `ServirArchivos` contesta con ETag y 304.
+- **Recepción acostada y baja** (`CortesPantalla.acostadaBaja`): lo de arriba compacto y la lista con ~2/3 del alto.
+  - Con el dedo (`pantallaTactilProvider`, que las pruebas reemplazan), el buscador no toma el foco solo y lo suelta
+    antes de cada cartel (`_soltarElBuscador`). **Un cartel, hoja o menú nuevo del panel tiene que soltarlo igual.**
+  - `PanelPuerta` lleva una `GlobalKey` por fiesta: girar no lo rehace.
+  - La lista va en un `ClipRect`, debajo de una línea.
+- **Para la Técnica, la tablet de la puerta va con la página del QR**, no con la app entera: sin internet, la app no
+  le avisa a la tele.
+- CONFIGURACIÓN es `dashboard/widgets/configuracion_sheet.dart`.
+- OPERADORES: el PIN con un ojito, y la lista con los PIN para imprimir (`ListaDeOperadoresPdf`, con
+  `entregarListaDeOperadoresProvider`). Las dos cosas solo en modo jefe, y la lista con un cartel antes.
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo
