@@ -6,6 +6,8 @@ import 'package:arguello_events/core/services/app_update_checker.dart';
 import 'package:arguello_events/features/dashboard/widgets/configuracion_sheet.dart';
 import 'package:arguello_events/features/tele/puntero_de_la_tele.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:flutter/gestures.dart' show HitTestResult;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +84,15 @@ void main() {
     expect(tester.getRect(_buscar).bottom, greaterThan(540), reason: 'al abrir queda abajo, fuera de la vista');
     await mantenerAbajo(tester);
     expect(tester.getRect(_buscar).bottom, lessThanOrEqualTo(540), reason: 'el control la baja hasta el botón');
+  });
+
+  testWidgets('el borde de abajo de la pantalla cae sobre lo que se desliza, no sobre un margen quieto '
+      '(así baja también sin buscar la lista más arriba)', (tester) async {
+    await abrir(tester, const Size(960, 540), esTele: true);
+    final resultado = HitTestResult();
+    tester.binding.hitTestInView(resultado, const Offset(480, 539), tester.view.viewId);
+    final enLaHoja = resultado.path.any((e) => e.target is RenderAbstractViewport);
+    expect(enLaHoja, isTrue);
   });
 
   for (final (nombre, tamano) in [('la tablet acostada', const Size(853, 533)), ('el celular', const Size(390, 844))]) {

@@ -123,13 +123,16 @@ class _ConfiguracionSheetState extends ConsumerState<ConfiguracionSheet> {
         color: isDark ? const Color(0xFF141414) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 32,
-      ),
+      // El margen va adentro de lo que se desliza (2-dic-2026): en la tele, el puntero del
+      // control contra el borde de abajo cae sobre la hoja que baja, no sobre un margen quieto
+      // (con una versión anterior a la 6.9.10 no bajaba hasta BUSCAR ACTUALIZACIÓN).
       child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: 24,
+          right: 24,
+          top: 24,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 32,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

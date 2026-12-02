@@ -112,12 +112,14 @@ commit y push. Falta la segunda vuelta de pruebas, la revisión independiente y 
 **Lo que falta, en orden:**
 1. **Mandarle una muestra de la hoja de los operadores**: el PDF con la letra de la app, pasado a PNG con
    `tool/pdf_a_png.ps1` (ruta entera).
-2. **Preguntarle dónde vio que CONFIGURACIÓN no baja.** En las pruebas sí baja. Las preguntas:
-   - ¿en qué pantalla (el menú del tótem o CONFIGURACIÓN del inicio, después de "Salir del modo tele")?;
-   - ¿qué apretó?;
-   - ¿con qué versión instalada en esa tele?
-   Con su respuesta, reproducirlo y arreglarlo. Si no se reproduce, proponerle poner ACERCA DE y BUSCAR
-   ACTUALIZACIÓN arriba de todo de la hoja.
+2. ~~Preguntarle dónde vio que CONFIGURACIÓN no baja~~ **Hecho (2-dic):** contestó "En CONFIGURACIÓN" (la del
+   inicio).
+   - La causa probable: la tele tenía una versión anterior a la 6.9.10. Ahí el puntero contra el borde de abajo
+     caía en el margen quieto de la hoja (`padding` del `Container`) y no bajaba.
+   - Desde la 6.9.10 busca la lista más arriba (`dondeDesplazar`). Igual, **el margen pasó adentro del
+     `SingleChildScrollView`**: el borde de abajo cae sobre lo que se desliza, en cualquier versión.
+   - La prueba del borde (`configuracion_en_la_tele_test`) falla con la hoja vieja y pasa con la nueva.
+   - **Cuando instale, que pruebe en la tele CONFIGURACIÓN → bajar hasta BUSCAR ACTUALIZACIÓN.**
 3. **Roturas a propósito** de las tres partes (`tool/roturas_teles_ocupadas.txt`,
    `tool/roturas_recepcion_tablet.txt`, `tool/roturas_pin_operadores.txt`), con `bash tool/romper_una_regla.sh`.
    Antes, mirar que no quede otra corrida viva (ver CLAUDE.md).
