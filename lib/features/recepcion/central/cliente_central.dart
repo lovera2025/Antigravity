@@ -188,6 +188,11 @@ class ClienteCentral extends ChangeNotifier {
     _tele = null;
     _perdio = null;
     _perdioPor = null;
+    // Lo de la tele ya no es de este celular: ni la lista ni quién ocupa cada una.
+    _teles = const [];
+    _lista = null;
+    _puertaArmada = null;
+    _sucia = true;
     await _guardado.guardar(_kCodigo, null);
     await _guardado.guardar(_kNombre, null);
     await _guardado.guardar(_kTele, null);

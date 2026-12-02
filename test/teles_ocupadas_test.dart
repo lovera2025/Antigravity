@@ -279,6 +279,8 @@ void main() {
       await _hasta(() => juli.laOcupo(1));
       expect(await juli.desvincularme(), isNull);
       expect(juli.estado, EstadoDelPuesto.desvinculado);
+      expect(juli.teles, isEmpty, reason: 'nada de las teles queda a la vista');
+      expect(juli.puerta, isNull);
       await _hasta(() => central.ocupadas[1] == null, 'libre');
       expect(navegador.datos.containsKey('puesto_codigo'), isFalse);
       expect(navegador.datos.containsKey('puesto_nombre'), isFalse);

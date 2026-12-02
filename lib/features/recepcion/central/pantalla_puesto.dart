@@ -168,7 +168,8 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
 
   Widget _cabeza() {
     final nombre = _c.nombre?.trim() ?? '';
-    final conLista = _c.puerta != null;
+    // Desvinculado (2-dic-2026): ya no es de ninguna tele, no se muestra nada de ellas.
+    final conLista = _c.puerta != null && _c.estado != EstadoDelPuesto.desvinculado;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
       child: Column(
