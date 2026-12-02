@@ -8,6 +8,7 @@ import 'package:arguello_events/features/eventos/repositories/contratos_reposito
 import 'package:arguello_events/features/eventos/repositories/sillas_reparto_repository.dart';
 import 'package:arguello_events/features/recepcion/central/central_provider.dart';
 import 'package:arguello_events/features/recepcion/central/codigo_central.dart';
+import 'package:arguello_events/features/recepcion/central/ocupacion_de_las_teles.dart';
 import 'package:arguello_events/features/recepcion/providers/recepcion_provider.dart';
 import 'package:arguello_events/features/recepcion/repositories/invitados_repository.dart';
 import 'package:arguello_events/features/recepcion/repositories/como_lo_nombran_repository.dart';
@@ -159,6 +160,42 @@ void main() {
     expect(pedidos, ['tele-2026-11-25', 'tele-2026-11-26']);
     expect(estado().prendida, isTrue);
     expect(estado().eventoId, eventoParticular);
+  });
+
+  test('quién ocupa la tele queda guardado esa noche: apagada y prendida, sigue siendo de Juli; '
+      'LIBERAR la deja libre (2-dic)', () async {
+    Future<void> hasta(Future<bool> Function() listo, String que) async {
+      final limite = DateTime.now().add(const Duration(seconds: 5));
+      while (!await listo()) {
+        if (DateTime.now().isAfter(limite)) throw StateError('no pasó: $que');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    await central().prender(eventoMasivo, comoTele: true);
+    final juli = await celular('Juli');
+    await juli.espera('puerta');
+    await hasta(() async => estado().ocupadas[1]?.nombre == 'Juli', 'Juli la ocupa');
+    expect(estado().ocupadas[1]!.conectado, isTrue);
+    await hasta(
+      () async => (await OcupacionGuardada.leer('tele-2026-11-25'))?.de(1)?.nombre == 'Juli',
+      'guardada',
+    );
+    await central().apagar();
+    await central().prender(eventoMasivo, comoTele: true);
+    expect(estado().ocupadas[1]!.nombre, 'Juli', reason: 'reiniciada esa noche, no queda libre');
+    expect(estado().ocupadas[1]!.conectado, isFalse);
+    expect(central().liberarTele(1), isTrue);
+    expect(estado().ocupadas, isEmpty);
+    await hasta(
+      () async => (await OcupacionGuardada.leer('tele-2026-11-25'))?.todas.isEmpty ?? false,
+      'guardada libre',
+    );
+    // Otra noche, nada.
+    await central().apagar();
+    ahora = DateTime(2026, 11, 26, 18);
+    await central().prender(eventoMasivo, comoTele: true);
+    expect(estado().ocupadas, isEmpty);
   });
 
   test('apagar mientras se prende no deja ninguna central abierta (revisión del 26-nov)',

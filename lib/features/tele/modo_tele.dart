@@ -190,6 +190,45 @@ class ModoTeleNotifier extends Notifier<ModoTele?> {
   Future<void> poner(ModoTele? modo) async {
     state = modo;
     await ModoTeleGuardado.guardar(modo);
+    // Un papel puesto a mano (o por la toma) vale: ya no es "Tele 2 solo por esta noche".
+    await VueltaComoTele2.borrar();
+  }
+
+  /// **La Tele 1 que vuelve y ve que otra tomó su lista** se pone como Tele 2 **solo por
+  /// esa noche** ([noche], la del código) (2-dic-2026): la noche siguiente vuelve sola a ser
+  /// la Tele 1 ([VueltaComoTele2]). Antes quedaba Tele 2 para siempre y, después de una
+  /// prueba, las dos teles amanecían como Tele 2.
+  Future<void> ponerComoTele2PorEstaNoche(ModoTele modo, String noche) async {
+    await poner(modo);
+    await VueltaComoTele2.anotar(noche);
+  }
+}
+
+/// **"Tele 2 solo por esta noche"** (2-dic-2026): la noche en que la Tele 1 pasó a Tele 2
+/// porque otra tele tenía su lista. Otra noche, vuelve a ser la Tele 1.
+abstract final class VueltaComoTele2 {
+  static const clave = 'tele_vuelta_como_tele2_v1';
+
+  static Future<void> anotar(String noche) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(clave, noche);
+    } catch (e) {
+      debugPrint('VueltaComoTele2.anotar: $e');
+    }
+  }
+
+  static Future<String?> leer() async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(clave);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> borrar() async {
+    try {
+      await (await SharedPreferences.getInstance()).remove(clave);
+    } catch (_) {}
   }
 }
 

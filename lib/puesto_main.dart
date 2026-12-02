@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'features/recepcion/central/cliente_central.dart';
 import 'features/recepcion/central/cliente_locutor.dart';
+import 'features/recepcion/central/ir_a_otra_pagina.dart';
 import 'features/recepcion/central/pantalla_locutor.dart';
 import 'features/recepcion/central/pantalla_puesto.dart';
 import 'features/recepcion/central/salto_a_la_tele_2.dart';
@@ -37,14 +38,29 @@ void main() {
     guardado: GuardadoEnElNavegador(),
   );
   // `&t=2`: el QR de la Tele 2 (la tele es el tótem, 24-nov-2026) deja este
-  // celular con "Tu tele: Tele 2".
+  // celular con "Tu tele: Tele 2". **Escanear el QR de una tele la toma** (2-dic-2026), aunque
+  // la tenga otro celular; el salto a la Tele 2 no (cada uno vuelve a la suya si está libre).
+  final escaneo = q['t'] != null && !deLaTele1;
   cliente.iniciar(
     codigoDelEnlace: q['c'],
     teleDelEnlace: q['t'],
     celularDelEnlace: q['id'],
     nombreDelEnlace: q['p'],
     deLaTele1: deLaTele1,
+    tomar: escaneo,
   );
+  // Se saca la tele de la dirección: recargar la página no la vuelve a tomar (una pestaña
+  // vieja que se recarga no le saca la tele a la que se está usando).
+  if (escaneo) {
+    final resto = Map.of(q)..remove('t');
+    cambiarLaDireccionSinRecargar(Uri(
+      scheme: Uri.base.scheme,
+      host: Uri.base.host,
+      port: Uri.base.port,
+      path: Uri.base.path,
+      queryParameters: resto.isEmpty ? null : resto,
+    ));
+  }
   runApp(PuestoApp(cliente: cliente));
 }
 

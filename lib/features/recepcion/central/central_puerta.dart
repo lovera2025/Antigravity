@@ -11,6 +11,7 @@ import '../../totem/services/tiempos_a_mano.dart';
 import '../chat/mensaje_de_puesto.dart';
 import '../services/lista_del_locutor.dart';
 import '../services/puerta_del_evento.dart';
+import 'ocupacion_de_las_teles.dart';
 import 'pedidos_de_la_puerta.dart';
 import 'resolvedor_de_pedidos.dart';
 import 'salto_a_la_tele_2.dart';
@@ -115,7 +116,9 @@ class CentralPuerta {
     this.paginaDelCelular,
     DateTime Function()? ahora,
     this.esTele = false,
+    OcupacionDeLasTeles? ocupacion,
   })  : _codigo = codigo,
+        _ocupacion = ocupacion ?? OcupacionDeLasTeles(),
         _codigoLocutor = codigoLocutor,
         _pc = pc,
         _resolvedorDe = resolvedorDe,
@@ -124,6 +127,11 @@ class CentralPuerta {
         _ahora = ahora ?? DateTime.now {
     _escuelas[eventoId] = _Escuela(eventoId, resolvedor ?? _nuevoResolvedor(eventoId));
     _deLaTele[1] = eventoId;
+    // Lo ocupado que se guardó (la Tele 1 reiniciada esa noche): la pestaña con que se
+    // tomó cada tele sigue siendo la que vale.
+    for (final o in _ocupacion.todas.values) {
+      if (o.pestana != null) _pestanaVigente[o.celular] = o.pestana!;
+    }
   }
 
   /// La escuela de la central: la de la notebook o la que muestra la Tele 1.
@@ -160,6 +168,130 @@ class CentralPuerta {
   final _puestos = <String, PuestoConectado>{};
   final _errores = <String, List<DateTime>>{};
   final _cambiosDePuestos = StreamController<List<PuestoConectado>>.broadcast();
+
+  // ── Quién ocupa cada tele (2-dic-2026) ────────────────────────────────────
+
+  /// La tele la ocupa el celular que escaneó su QR ([OcupacionDeLasTeles]).
+  final OcupacionDeLasTeles _ocupacion;
+
+  /// La pestaña del navegador que vale para cada celular: la última que escaneó o tocó USAR
+  /// ESTA. Una pestaña vieja que se despierta no saca a la que se está usando.
+  final _pestanaVigente = <String, String>{};
+
+  /// Cambió quién ocupa alguna tele: quien prendió la central la guarda en la tele
+  /// ([OcupacionGuardada]), así reiniciarla esa noche no la deja libre.
+  void Function(OcupacionDeLasTeles ocupacion)? alCambiarOcupacion;
+
+  /// Cómo está cada tele ocupada (las libres no están), para la tele y su menú.
+  Map<int, TeleOcupada> get ocupadas => {
+        for (final e in _ocupacion.todas.entries) e.key: _teleOcupada(e.value),
+      };
+
+  TeleOcupada _teleOcupada(OcupanteDeTele o) {
+    final conectado = _conexiones.any((c) => c.celular == o.celular);
+    final puesto = _puestos[o.celular];
+    return TeleOcupada(
+      nombre: o.nombre,
+      celular: o.celular,
+      desde: o.desde,
+      conectado: conectado,
+      sinSenalDesde: conectado ? null : puesto?.ultimaVez,
+    );
+  }
+
+  /// **LIBERAR ESTA TELE** (desde el menú de la tele, con el control): queda libre ya, y al
+  /// celular que la tenía se le dice. Devuelve si estaba ocupada.
+  bool liberarTele(int n) {
+    if (!esTele) return false;
+    final antes = _ocupacion.liberar(n);
+    if (antes == null) return false;
+    _sacarA(antes.celular, n, por: null);
+    _cambioLaOcupacion();
+    return true;
+  }
+
+  /// [c] quiere su tele: la toma ([tomar], el último que escanea manda) o, si se volvió a
+  /// conectar, la recupera solo si está libre o sigue siendo suya. Si es de otro, queda
+  /// desvinculado ([_Conexion.perdio]); su conexión sigue, así lo que tenía sin mandar
+  /// llega igual. [avisar]: decírselo ya (al conectarse se le dice después de la lista).
+  void _ocupar(_Conexion c, {required bool tomar, bool avisar = true}) {
+    final tele = c.tele;
+    if (!esTele || tele == null) return;
+    final r = _ocupacion.ocupar(
+      celular: c.celular,
+      nombre: c.nombre,
+      tele: tele,
+      tomar: tomar,
+      ahora: _ahora(),
+      pestana: c.pestana,
+    );
+    // "Las dos" y una la tiene otro: se queda con la que consiguió.
+    if (tele == kLasDosTeles && r.quedo.length == 1) {
+      c.tele = r.quedo.single;
+      if (avisar) {
+        c.mandar(jsonEncode({'t': 'tu_tele', 'n': c.tele}));
+        _mandarEscuelaA(c);
+      }
+    }
+    if (r.quedo.isEmpty && r.deOtro.isNotEmpty) {
+      final perdida = r.deOtro.entries.first;
+      c.perdio = perdida.key;
+      c.perdioPor = perdida.value.nombre;
+      if (avisar) _decirQuePerdio(c);
+    } else {
+      c.perdio = null;
+      c.perdioPor = null;
+    }
+    for (final e in r.sacadas.entries) {
+      _sacarA(e.value.celular, e.key, por: c.nombre);
+    }
+    _cambioLaOcupacion();
+  }
+
+  void _decirQuePerdio(_Conexion c) {
+    final n = c.perdio;
+    if (n == null) return;
+    c.mandar(jsonEncode({'t': 'desvinculado', 'tele': n, 'por': ?c.perdioPor}));
+  }
+
+  /// Al celular [celular] le sacaron la tele [n] ([por]: quién la tomó; null: la liberó la
+  /// tele). Con "Las dos" se queda con la otra; si no, queda desvinculado.
+  void _sacarA(String celular, int n, {required String? por}) {
+    for (final o in _conexiones.where((x) => x.celular == celular)) {
+      if (o.tele == kLasDosTeles) {
+        final queda = n == 1 ? 2 : 1;
+        o.tele = queda;
+        o.mandar(jsonEncode({'t': 'tu_tele', 'n': queda}));
+        _mandarEscuelaA(o);
+        o.mandar(jsonEncode({
+          't': 'aviso',
+          'texto': por == null
+              ? 'La ${nombreDeLaTele(n)} quedó libre: seguís con la ${nombreDeLaTele(queda)}.'
+              : '$por tomó la ${nombreDeLaTele(n)}: seguís con la ${nombreDeLaTele(queda)}.',
+        }));
+      } else if (o.tele == n) {
+        o.perdio = n;
+        o.perdioPor = por;
+        _decirQuePerdio(o);
+      }
+    }
+  }
+
+  /// [c] pasa a la tele [n]: deja libres las que tenía y ya no son suyas.
+  void _ponerTele(_Conexion c, int n) {
+    final antes = c.tele;
+    c.tele = n;
+    if (antes == null) return;
+    final ahora = OcupacionDeLasTeles.telesDe(n);
+    for (final t in OcupacionDeLasTeles.telesDe(antes)) {
+      if (!ahora.contains(t)) _ocupacion.dejar(t, c.celular);
+    }
+  }
+
+  void _cambioLaOcupacion() {
+    alCambiarOcupacion?.call(_ocupacion);
+    _mandarManejan();
+  }
 
   // ── Las escuelas de la tele (25-nov-2026) ─────────────────────────────────
 
@@ -581,22 +713,26 @@ class CentralPuerta {
       '${f.estadoIngreso.name}|${f.updatedAt?.toIso8601String()}|'
       '${f.numeroMesa}|${f.nombreCompleto}';
 
-  /// Lo que la Tele 2 tiene que saber de los celulares: quién la maneja.
+  /// Lo que la Tele 2 tiene que saber de los celulares: quién la ocupa.
   void _mandarManejan() {
     for (final t in _teles.values) {
       t.mandar(jsonEncode({
         't': 'maneja',
         'nombres': _quienesManejan(t.numero),
+        'ocupa': ?_ocupaDe(t.numero),
       }));
     }
     _avisarTeles();
   }
 
-  /// Los nombres de los celulares conectados que eligieron la tele [n].
-  List<String> _quienesManejan(int n) => [
-    for (final c in _conexiones)
-      if (c.tele == n || c.tele == kLasDosTeles) c.nombre,
-  ];
+  /// Quién ocupa la tele [n] (2-dic-2026): uno solo, el último que escaneó su QR. Antes
+  /// eran todos los celulares conectados que la habían elegido.
+  List<String> _quienesManejan(int n) => [?_ocupacion.de(n)?.nombre];
+
+  Map<String, Object?>? _ocupaDe(int n) {
+    final o = _ocupacion.de(n);
+    return o == null ? null : _teleOcupada(o).toJson();
+  }
 
   /// Las teles para el celular: cuáles hay, quién maneja cada una, qué escuela
   /// muestra, y las escuelas que se pueden elegir.
@@ -607,6 +743,7 @@ class CentralPuerta {
         'n': 1,
         'conectada': true,
         'maneja': _quienesManejan(1),
+        'ocupa': ?_ocupaDe(1),
         'evento': eventoId,
         'titulo': _tituloDe(eventoId),
       },
@@ -615,6 +752,7 @@ class CentralPuerta {
           'n': t.numero,
           'conectada': t.conectada,
           'maneja': _quienesManejan(t.numero),
+          'ocupa': ?_ocupaDe(t.numero),
           if (t.evento != null) 'evento': t.evento,
           if (t.evento != null) 'titulo': _tituloDe(t.evento!),
           // La de la Tele 1 que se apagó (29-nov): el celular dice "Sin tele".
@@ -820,7 +958,7 @@ class CentralPuerta {
     // esta tele.
     for (final c in _conexiones) {
       if (c.tele == kLasDosTeles) {
-        c.tele = n;
+        _ponerTele(c, n);
         c.mandar(jsonEncode({'t': 'tu_tele', 'n': n}));
       }
       if (_escuelaDe(c) == evento && (c.tele == n || (c.tele == null && n == 1))) {
@@ -939,7 +1077,8 @@ class CentralPuerta {
       c.mandar(jsonEncode({'t': 'pregunta_cerrada', 'id': id}));
       return;
     }
-    if (c.tele != p.tele) return;
+    // La contesta quien ocupa esa tele: no un celular al que se la tomaron.
+    if (c.tele != p.tele || c.perdio != null) return;
     _cerrarPregunta(id, '${c.nombre} eligió ${cambiar ? 'CAMBIAR' : 'MANTENER'}.');
     if (cambiar) cambiarEscuelaDeTele(p.tele, p.evento, por: c.nombre);
   }
@@ -955,6 +1094,10 @@ class CentralPuerta {
     final viejas = _conexiones.toList();
     _conexiones.clear();
     _puestos.clear();
+    // Todos vuelven a escanear: ninguna tele queda ocupada.
+    _ocupacion.vaciar();
+    _pestanaVigente.clear();
+    alCambiarOcupacion?.call(_ocupacion);
     for (final c in viejas) {
       c.mandar(jsonEncode({'t': 'codigo'}));
       await c.cerrar(4001, 'codigo');
@@ -1074,6 +1217,26 @@ class CentralPuerta {
       return;
     }
 
+    // La pestaña (2-dic-2026), en la tele: cada pestaña del navegador tiene su id (una recarga
+    // sigue siendo la misma). Una pestaña vieja de este celular que se despierta no saca a la
+    // que se está usando; la saca un escaneo (`tomar`) o USAR ESTA. Sin pestaña (una página
+    // de antes) o en la notebook, como siempre: queda la última.
+    final pestana = datos['k']?.trim();
+    final conPestana = pestana != null && pestana.isNotEmpty && pestana.length <= 64;
+    final tomar = datos['tomar'] == '1';
+    final usar = tomar || datos['usar'] == '1';
+    if (esTele && conPestana) {
+      final vigente = _pestanaVigente[celular];
+      final vigenteViva =
+          vigente != null && _conexiones.any((c) => c.celular == celular && c.pestana == vigente);
+      if (!usar && vigente != pestana && vigenteViva) {
+        ws.add(jsonEncode({'t': 'otra_pestana'}));
+        await ws.close(4003, 'otra pestaña');
+        return;
+      }
+      _pestanaVigente[celular] = pestana;
+    }
+
     // Si el mismo celular vuelve (se cortó el wifi y se reconectó), la conexión
     // vieja puede seguir colgada un rato: se cierra.
     for (final vieja
@@ -1091,6 +1254,7 @@ class CentralPuerta {
       celular,
       nombre,
       tele: esTele && tele != null && esTeleValida(tele) ? tele : null,
+      pestana: conPestana ? pestana : null,
     );
     // "Las dos" va solo con la misma escuela en las dos teles.
     if (conexion.tele == kLasDosTeles && !_mismaEscuela) conexion.tele = 1;
@@ -1100,6 +1264,9 @@ class CentralPuerta {
       conexion.tele = 1;
     }
     _conexiones.add(conexion);
+    // Su tele (2-dic-2026): la toma si escaneó; si se volvió a conectar, solo si sigue siendo
+    // suya o está libre. Lo que pasó se le dice después de la lista.
+    if (esTele && conexion.tele != null) _ocupar(conexion, tomar: tomar, avisar: false);
     _anotarPuesto(conexion, conectado: true, salvo: conexion);
     final escuela = _escuelas[_escuelaDe(conexion)];
     conexion.mandar(escuela?.lista ??
@@ -1123,6 +1290,8 @@ class CentralPuerta {
       if (tele != null && conexion.tele != null && conexion.tele != tele) {
         conexion.mandar(jsonEncode({'t': 'tu_tele', 'n': conexion.tele}));
       }
+      // Su tele la tiene otro: se le dice (el cartel tapa la lista).
+      _decirQuePerdio(conexion);
       _mandarManejan();
     }
 
@@ -1217,11 +1386,26 @@ class CentralPuerta {
           return;
         }
         final antes = _escuelaDe(conexion);
-        conexion.tele = n;
+        _ponerTele(conexion, n);
         // Otra tele con otra escuela: lo de esa escuela.
         if (_escuelaDe(conexion) != antes) _mandarEscuelaA(conexion);
+        // Elegirla en TU TELE es tomarla (2-dic-2026): si la tenía otro, ahora es de este.
+        _ocupar(conexion, tomar: true);
         _anotarPuesto(conexion, conectado: true);
-        _mandarManejan();
+      case 'tomar':
+        // VOLVER A TOMAR LA TELE (2-dic-2026): se la habían tomado o liberado.
+        if (!esTele || conexion.tele == null) return;
+        _ocupar(conexion, tomar: true);
+      case 'soltar':
+        // DESVINCULARME (2-dic-2026): sus teles quedan libres y el celular se va.
+        if (!esTele) return;
+        final suyas = _ocupacion.soltar(conexion.celular);
+        _pestanaVigente.remove(conexion.celular);
+        conexion
+          ..perdio = null
+          ..perdioPor = null
+          ..mandar(jsonEncode({'t': 'soltado'}));
+        if (suyas.isNotEmpty) _cambioLaOcupacion();
       case 'escuela':
         // CAMBIAR LA ESCUELA de una tele, desde el celular (sin PIN).
         final n = json['tele'];
@@ -1364,7 +1548,7 @@ class CentralPuerta {
     if (antes != evento) {
       for (final c in _conexiones) {
         if (c.tele == kLasDosTeles && !_mismaEscuela) {
-          c.tele = 1;
+          _ponerTele(c, 1);
           c.mandar(jsonEncode({'t': 'tu_tele', 'n': 1}));
         }
         if (c.tele == numero) _mandarEscuelaA(c);
@@ -1425,6 +1609,9 @@ class CentralPuerta {
           t.mandar(jsonEncode({'t': 'aviso', 'texto': 'La Tele 1 no tiene esa escuela.'}));
         }
         t.mandar(jsonEncode({'t': 'escuelas', 'escuelas': atiende}));
+      case 'liberar':
+        // LIBERAR ESTA TELE desde el menú de la Tele 2 (2-dic-2026).
+        liberarTele(t.numero);
     }
   }
 
@@ -1473,7 +1660,7 @@ class _Pregunta {
 }
 
 class _Conexion {
-  _Conexion(this.ws, this.celular, this.nombre, {this.tele});
+  _Conexion(this.ws, this.celular, this.nombre, {this.tele, this.pestana});
 
   final WebSocket ws;
   final String celular;
@@ -1481,6 +1668,16 @@ class _Conexion {
 
   /// "Tu tele": la que eligió el celular.
   int? tele;
+
+  /// La pestaña del navegador (2-dic-2026), o null con una página de antes.
+  final String? pestana;
+
+  /// La tele que le tomaron o liberaron (2-dic-2026): su celular muestra el cartel hasta
+  /// VOLVER A TOMAR. Null: la ocupa (o no eligió).
+  int? perdio;
+
+  /// Quién se la tomó (null: la liberó la tele).
+  String? perdioPor;
 
   void mandar(String mensaje) {
     try {

@@ -14,6 +14,7 @@ import '../barra/services/pantalla_despierta.dart';
 import '../common/providers/admin_provider.dart';
 import '../recepcion/central/central_provider.dart';
 import '../recepcion/central/codigo_central.dart';
+import '../recepcion/central/ocupacion_de_las_teles.dart';
 import '../recepcion/central/pedidos_de_la_puerta.dart';
 import '../recepcion/providers/recepcion_provider.dart';
 import '../recepcion/providers/sin_internet_provider.dart';
@@ -86,7 +87,7 @@ class PantallaTele extends ConsumerStatefulWidget {
   ConsumerState<PantallaTele> createState() => _PantallaTeleState();
 }
 
-enum _Vista { menu, celulares, fiestas, confirmarEscuela, girar, pin, direccion, dosRedes }
+enum _Vista { menu, celulares, fiestas, confirmarEscuela, girar, pin, direccion, dosRedes, liberar }
 
 class _PantallaTeleState extends ConsumerState<PantallaTele> {
   final _foco = FocusNode(debugLabel: 'tele');
@@ -158,7 +159,11 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     if (modo == null || modo.papel != PapelDeLaTele.principal) return;
     ref.read(otraTeleTomoLaListaProvider.notifier).olvidar();
     await TomaGuardada.borrar();
-    await ref.read(modoTeleProvider.notifier).poner(ModoTele(PapelDeLaTele.segunda, fondoQuieto: modo.fondoQuieto));
+    // Solo por esta noche (2-dic-2026): la siguiente vuelve a ser la Tele 1 ([_mirarLaVuelta]).
+    await ref.read(modoTeleProvider.notifier).ponerComoTele2PorEstaNoche(
+          ModoTele(PapelDeLaTele.segunda, fondoQuieto: modo.fondoQuieto),
+          CodigoCentral.claveDeLaNoche(widget.ahora()),
+        );
     if (!mounted) return;
     _mostrarAviso('Otra tele ya tenía la lista: esta pasó a ser la Tele 2.');
   }
@@ -176,6 +181,22 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     await ref.read(modoTeleProvider.notifier).poner(ModoTele(PapelDeLaTele.segunda, fondoQuieto: modo.fondoQuieto));
     if (!mounted) return;
     _mostrarAviso('La Tele 1 estaba andando: esta le devolvió la lista y vuelve a ser la Tele 2.');
+  }
+
+  /// **La Tele 1 que pasó a Tele 2 una noche** (otra tele tenía su lista) **vuelve a ser la
+  /// Tele 1 la noche siguiente** (2-dic-2026). Sin esto, después de una prueba con la Tele 1
+  /// apagada más de 3 minutos, las dos teles amanecían como Tele 2 y ninguna tenía la lista.
+  Future<void> _mirarLaVuelta() async {
+    final noche = await VueltaComoTele2.leer();
+    if (!mounted || noche == null) return;
+    final modo = ref.read(modoTeleProvider);
+    if (modo == null || modo.papel != PapelDeLaTele.segunda) {
+      await VueltaComoTele2.borrar();
+      return;
+    }
+    // Esa misma noche sigue de Tele 2: la otra tiene la lista.
+    if (noche == CodigoCentral.claveDeLaNoche(widget.ahora())) return;
+    await ref.read(modoTeleProvider.notifier).poner(ModoTele(PapelDeLaTele.principal, fondoQuieto: modo.fondoQuieto));
   }
 
   /// Lo que tomó esta tele, guardado (29-nov-2026): reiniciada esa noche, lo vuelve a tomar; la
@@ -264,6 +285,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     _mirarFluidez = Timer.periodic(const Duration(seconds: 5), (_) => _mirar());
     _mirarLaToma = Timer.periodic(const Duration(seconds: 1), (_) => _mirarSiTomaLaLista());
     unawaited(_mirarLaTomaGuardada());
+    unawaited(_mirarLaVuelta());
     if (widget.conDiagnostico) {
       unawaited(AparatoDeLaTele.leer().then((a) {
         if (mounted) setState(() => _aparato = a);
@@ -430,6 +452,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
       case _Vista.girar:
       case _Vista.direccion:
       case _Vista.dosRedes:
+      case _Vista.liberar:
         _abrir(_Vista.menu);
     }
   }
@@ -473,9 +496,9 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
 
     final central = ref.watch(centralDeLaPuertaProvider);
     final segunda = ref.watch(teleSegundaProvider);
-    final manejan = modo.papel == PapelDeLaTele.principal
-        ? central.manejan(1)
-        : (segunda?.manejan ?? const <String>[]);
+    // Quién ocupa esta tele (2-dic-2026): el último celular que escaneó su QR.
+    final ocupada = modo.papel == PapelDeLaTele.principal ? central.ocupadas[1] : segunda?.ocupada;
+    final manejan = [?ocupada?.nombre];
     _avisarSiCambianLosQueManejan(manejan);
 
     // El puntero de la tele no va acá: el menú del tótem se maneja con las flechas y
@@ -516,7 +539,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
                 Positioned(
                   left: 24,
                   bottom: 18,
-                  child: _estadoAbajo(modo, central, segunda),
+                  child: _estadoAbajo(modo, central, segunda, ocupada),
                 ),
                 if (_aviso != null && _vista == null)
                   Positioned(
@@ -536,7 +559,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
                     top: 18,
                     right: 24,
                     child: _Pastilla(
-                      texto: '${modo.papel.nombre} · la maneja ${manejan.join(', ')}',
+                      texto: '${modo.papel.nombre} · ocupada por ${manejan.join(', ')}',
                       color: _verde,
                     ),
                   ),
@@ -554,7 +577,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
                         ),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: _panelDe(_vista!, modo, evento, fiesta, central, segunda, manejan),
+                          child: _panelDe(_vista!, modo, evento, fiesta, central, segunda, ocupada),
                         ),
                       ],
                     ),
@@ -613,9 +636,10 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
         ),
       );
 
-  /// Abajo a la izquierda, chico: solo lo que necesita atención (la ayuda del
-  /// principio, la Tele 2 sin la Tele 1, la central que no abrió).
-  Widget _estadoAbajo(ModoTele modo, EstadoCentral central, ClienteDeLaTele? segunda) {
+  /// Abajo a la izquierda, chico: lo que necesita atención (la ayuda del principio, la Tele 2
+  /// sin la Tele 1, la central que no abrió) y, si no hay nada de eso, **quién ocupa esta
+  /// tele** (2-dic-2026), apenas visible: "Tele 1 · Juli · desde las 21:40" o "Tele 1 · libre".
+  Widget _estadoAbajo(ModoTele modo, EstadoCentral central, ClienteDeLaTele? segunda, TeleOcupada? ocupada) {
     String? texto;
     var color = _ambar;
     final falta = _faltaParaTomar;
@@ -638,7 +662,18 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
       texto = '${modo.papel.nombre} · apretá OK en el control para el menú';
       color = Colors.white70;
     }
-    if (texto == null) return const SizedBox.shrink();
+    if (texto == null) {
+      // Sin la central (la Tele 1 sin prender, la Tele 2 sin la Tele 1) no se sabe.
+      final sabe = modo.papel == PapelDeLaTele.principal
+          ? central.prendida
+          : segunda?.estado == EstadoDeLaSegunda.conectada;
+      if (!sabe) return const SizedBox.shrink();
+      return Text(
+        textoDeLaTele(modo.papel.numero, ocupada),
+        key: const ValueKey('tele_ocupada_abajo'),
+        style: _letra(14, color: Colors.white38),
+      );
+    }
     return _Pastilla(texto: texto, color: color);
   }
 
@@ -651,10 +686,11 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     FiestaDeLaTele fiesta,
     EstadoCentral central,
     ClienteDeLaTele? segunda,
-    List<String> manejan,
+    TeleOcupada? ocupada,
   ) {
     final Widget hijo = switch (vista) {
-      _Vista.menu => _menu(modo, evento, central, segunda, manejan),
+      _Vista.menu => _menu(modo, evento, central, segunda, ocupada),
+      _Vista.liberar => _liberar(modo, ocupada),
       _Vista.celulares => _celulares(modo, central, segunda),
       _Vista.fiestas => _fiestas(fiesta, evento),
       _Vista.confirmarEscuela => _confirmarEscuela(modo, evento),
@@ -689,9 +725,12 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     Evento? evento,
     EstadoCentral central,
     ClienteDeLaTele? segunda,
-    List<String> manejan,
+    TeleOcupada? ocupada,
   ) {
     final principal = modo.papel == PapelDeLaTele.principal;
+    // LIBERAR, con la central a mano: la Tele 2, solo conectada a la Tele 1.
+    final sePuedeLiberar =
+        ocupada != null && (principal ? central.prendida : segunda?.estado == EstadoDeLaSegunda.conectada);
     final quieto = modo.fondoQuieto || _ajuste.fondo == FondoDeLaTele.quieto;
     final otra = principal
         ? (central.teles.any((t) => t.conectada)
@@ -717,8 +756,9 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
         ),
         const SizedBox(height: 4),
         Text(
-          manejan.isEmpty ? 'Ningún celular la maneja todavía' : 'La maneja: ${manejan.join(', ')}',
-          style: _letra(16, color: manejan.isEmpty ? Colors.white54 : _verde),
+          ocupada == null ? 'Libre · ningún celular la ocupa' : 'Ocupada por ${textoDeQuienLaOcupa(ocupada)}',
+          key: const ValueKey('tele_ocupada_menu'),
+          style: _letra(16, color: ocupada == null ? Colors.white54 : (ocupada.conectado ? _verde : _ambar)),
         ),
         Text(otra, style: _letra(16, color: Colors.white54)),
         const SizedBox(height: 18),
@@ -729,6 +769,16 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
           autofocus: true,
           alElegir: evento == null ? null : () => _abrir(_Vista.celulares),
         ),
+        // LIBERAR ESTA TELE (2-dic-2026): suelta al celular que la ocupa (uno de una prueba,
+        // uno que quedó colgado); el próximo que escanee el QR la toma.
+        if (ocupada != null)
+          _Opcion(
+            key: const ValueKey('tele_liberar'),
+            icono: Icons.link_off_rounded,
+            texto: 'Liberar esta tele',
+            detalle: sePuedeLiberar ? null : 'Sin la Tele 1 no se puede: el próximo que escanee el QR la toma igual.',
+            alElegir: sePuedeLiberar ? () => _abrir(_Vista.liberar) : null,
+          ),
         _Opcion(
           key: const ValueKey('tele_fiesta'),
           icono: Icons.celebration_outlined,
@@ -822,6 +872,54 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
           icono: Icons.close_rounded,
           texto: 'Volver al tótem',
           alElegir: () => _abrir(null),
+        ),
+      ],
+    );
+  }
+
+  /// "¿Liberar la Tele 1?" (2-dic-2026): SÍ · NO, para que el control no la libere sin
+  /// querer.
+  Widget _liberar(ModoTele modo, TeleOcupada? ocupada) {
+    final tele = modo.papel.nombre;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('LIBERAR ESTA TELE', style: _letra(26, color: _oro, negrita: true)),
+        const SizedBox(height: 10),
+        Text(
+          ocupada == null ? 'La $tele ya está libre.' : '¿Liberar la $tele?',
+          style: _letra(20, negrita: true),
+        ),
+        const SizedBox(height: 8),
+        if (ocupada != null)
+          Text(
+            '${ocupada.nombre} queda desvinculada: en su celular le sale un cartel, y lo que '
+            'tenía sin mandar llega igual. El próximo que escanee el QR la toma.',
+            style: _letra(16, color: Colors.white70),
+          ),
+        const SizedBox(height: 16),
+        if (ocupada != null)
+          _Opcion(
+            key: const ValueKey('tele_liberar_si'),
+            icono: Icons.link_off_rounded,
+            texto: 'Sí, liberarla',
+            alElegir: () {
+              final hecho = modo.papel == PapelDeLaTele.principal
+                  ? ref.read(centralDeLaPuertaProvider.notifier).liberarTele(1)
+                  : (ref.read(teleSegundaProvider)?.liberar() ?? false);
+              _abrir(null);
+              _mostrarAviso(hecho
+                  ? 'La $tele quedó libre: el próximo que escanee el QR la toma.'
+                  : 'No se pudo liberar: probá de nuevo con la Tele 1 conectada.');
+            },
+          ),
+        _Opcion(
+          key: const ValueKey('tele_liberar_no'),
+          icono: Icons.arrow_back_rounded,
+          texto: ocupada == null ? 'Volver' : 'No',
+          autofocus: true,
+          alElegir: () => _abrir(_Vista.menu),
         ),
       ],
     );

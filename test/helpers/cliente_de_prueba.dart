@@ -156,6 +156,44 @@ class ClienteDePrueba extends ClienteCentral {
     return true;
   }
 
+  /// Quién ocupa cada tele (2-dic-2026): este celular es [yo]; la que le tomaron, [perdio].
+  String yo = 'cel-yo';
+  int? perdio;
+  String? perdioPor;
+  var vueltasATomar = 0;
+  var pestanasUsadas = 0;
+
+  /// Lo que contesta DESVINCULARME (null: hecho) y cuántas veces se pidió.
+  String? desvincularDice;
+  var desvinculaciones = 0;
+
+  @override
+  String get celular => yo;
+  @override
+  int? get teleQuePerdio => perdio;
+  @override
+  String? get quienLaTomo => perdioPor;
+  @override
+  void volverATomar() {
+    vueltasATomar++;
+    notifyListeners();
+  }
+
+  @override
+  void usarEsta() {
+    pestanasUsadas++;
+    reconectar();
+  }
+  @override
+  Future<String?> desvincularme() async {
+    desvinculaciones++;
+    if (desvincularDice == null) {
+      e = EstadoDelPuesto.desvinculado;
+      notifyListeners();
+    }
+    return desvincularDice;
+  }
+
   /// Sin conexión: la respuesta no sale.
   var contestarSale = true;
 

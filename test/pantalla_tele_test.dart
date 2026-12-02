@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/features/recepcion/central/central_provider.dart';
 import 'package:arguello_events/features/recepcion/central/codigo_central.dart';
+import 'package:arguello_events/features/recepcion/central/ocupacion_de_las_teles.dart';
 import 'package:arguello_events/core/services/app_update_checker.dart';
 import 'package:arguello_events/features/tele/actualizar_la_tele.dart';
 import 'package:arguello_events/features/tele/calidad_de_la_tele.dart';
@@ -780,6 +781,68 @@ void main() {
     expect((await TomaGuardada.leer())?.escuela, eventoMasivo);
   });
 
+  testWidgets('la Tele 1 que pasó a Tele 2 lo anota solo por esta noche (2-dic)', (tester) async {
+    await abrir(tester);
+    final contenedor = ProviderScope.containerOf(tester.element(find.byType(PantallaTele)));
+    contenedor.read(otraTeleTomoLaListaProvider.notifier).vio();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(modo.puestos.last?.papel, PapelDeLaTele.segunda);
+    expect(await VueltaComoTele2.leer(), CodigoCentral.claveDeLaNoche(_hoy));
+  });
+
+  testWidgets('la noche siguiente vuelve sola a ser la Tele 1: nunca quedan dos Tele 2 (2-dic)',
+      (tester) async {
+    await abrir(tester,
+        papel: PapelDeLaTele.segunda, preferencias: {VueltaComoTele2.clave: 'tele-2026-12-04'});
+    await tester.pump(const Duration(seconds: 1));
+    expect(modo.puestos.last?.papel, PapelDeLaTele.principal);
+  });
+
+  testWidgets('esa misma noche sigue de Tele 2: la otra tiene la lista (2-dic)', (tester) async {
+    await abrir(tester,
+        papel: PapelDeLaTele.segunda,
+        preferencias: {VueltaComoTele2.clave: CodigoCentral.claveDeLaNoche(_hoy)});
+    await tester.pump(const Duration(seconds: 1));
+    expect(modo.puestos, isEmpty);
+  });
+
+  testWidgets('quién la ocupa: abajo, apenas visible, y en el menú; LIBERAR con SÍ · NO (2-dic)',
+      (tester) async {
+    final central = _CentralOcupada();
+    await abrir(tester, central: () => central);
+    // La ayuda del principio se va y queda quién la ocupa, chico.
+    await tester.pump(const Duration(seconds: 13));
+    expect(find.text('Tele 1 · Juli · desde las 21:40'), findsOneWidget);
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(find.text('Ocupada por Juli · desde las 21:40'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('tele_liberar')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('tele_liberar')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('¿Liberar la Tele 1?'), findsOneWidget);
+    expect(find.textContaining('Juli queda desvinculada'), findsOneWidget);
+    // NO: no pasa nada.
+    await tester.tap(find.byKey(const ValueKey('tele_liberar_no')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(central.liberadas, isEmpty);
+    await tester.ensureVisible(find.byKey(const ValueKey('tele_liberar')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('tele_liberar')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('tele_liberar_si')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(central.liberadas, [1]);
+    expect(find.textContaining('La Tele 1 quedó libre'), findsOneWidget);
+    expect(find.text('Tele 1 · libre'), findsOneWidget);
+  });
+
+  testWidgets('libre: lo dice y no ofrece LIBERAR (2-dic)', (tester) async {
+    await abrir(tester);
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(find.text('Libre · ningún celular la ocupa'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tele_liberar')), findsNothing);
+  });
+
   testWidgets('tomar la lista a mano pide el PIN si la Tele 2 nunca encontró a la Tele 1 (29-nov)',
       (tester) async {
     await abrir(tester, papel: PapelDeLaTele.segunda);
@@ -843,6 +906,37 @@ class _CentralConLocutor extends _CentralQuieta {
       esTele: comoTele,
       atiende: [eventoId],
     );
+  }
+}
+
+/// Una central con la Tele 1 ocupada por Juli (2-dic-2026), que anota lo que se libera.
+class _CentralOcupada extends _CentralQuieta {
+  final liberadas = <int>[];
+
+  @override
+  Future<void> prender(String eventoId, {bool comoTele = false}) async {
+    await super.prender(eventoId, comoTele: comoTele);
+    state = EstadoCentral(
+      eventoId: eventoId,
+      codigo: '4821',
+      puerto: 8787,
+      direcciones: const ['192.168.0.10'],
+      esTele: comoTele,
+      ocupadas: {1: TeleOcupada(nombre: 'Juli', desde: DateTime(2026, 12, 12, 21, 40), conectado: true)},
+    );
+  }
+
+  @override
+  bool liberarTele(int n) {
+    liberadas.add(n);
+    state = EstadoCentral(
+      eventoId: state.eventoId,
+      codigo: state.codigo,
+      puerto: state.puerto,
+      direcciones: state.direcciones,
+      esTele: state.esTele,
+    );
+    return true;
   }
 }
 

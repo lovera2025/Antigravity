@@ -44,6 +44,17 @@ abstract final class ServirArchivos {
     return File([raiz.path, ...partes].join(Platform.pathSeparator));
   }
 
+  /// La marca de [archivo] (su tamaño y su fecha): cambia si cambia el archivo. Null si no
+  /// se puede leer.
+  static Future<String?> etagDe(File archivo) async {
+    try {
+      final s = await archivo.stat();
+      return '"${s.size.toRadixString(16)}-${s.modified.millisecondsSinceEpoch.toRadixString(16)}"';
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> servir(HttpRequest pedido, Directory? raiz) async {
     final respuesta = pedido.response;
     final archivo = archivoDe(raiz, pedido.uri);
@@ -58,6 +69,20 @@ abstract final class ServirArchivos {
     respuesta.headers
       ..set(HttpHeaders.contentTypeHeader, tipos[extension] ?? 'application/octet-stream')
       ..set(HttpHeaders.cacheControlHeader, sinGuardar.contains(extension) ? 'no-cache' : 'max-age=86400');
+    // **La segunda vez no se baja de nuevo** (2-dic-2026): el celular pregunta si cambió
+    // (`If-None-Match`) y, si es el mismo archivo, se contesta "igual" sin mandarlo. Antes
+    // cada escaneo bajaba la página entera (3,75 MB) de la tele. Un APK nuevo cambia el
+    // archivo, su tamaño o su fecha, y se baja el nuevo.
+    final etag = await etagDe(archivo);
+    if (etag != null) {
+      respuesta.headers.set(HttpHeaders.etagHeader, etag);
+      final pide = pedido.headers.value(HttpHeaders.ifNoneMatchHeader);
+      if (pide != null && pide.split(',').map((e) => e.trim()).contains(etag)) {
+        respuesta.statusCode = HttpStatus.notModified;
+        await respuesta.close();
+        return;
+      }
+    }
     if (pedido.method == 'HEAD') {
       await respuesta.close();
       return;

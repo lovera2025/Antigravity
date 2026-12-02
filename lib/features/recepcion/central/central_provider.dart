@@ -31,6 +31,7 @@ import '../repositories/invitados_repository.dart';
 import '../repositories/sillas_puerta_repository.dart';
 import '../services/puerta_del_evento.dart';
 import 'central_puerta.dart';
+import 'ocupacion_de_las_teles.dart';
 import 'pedidos_de_la_puerta.dart';
 import 'codigo_central.dart';
 import 'direcciones_red.dart';
@@ -240,6 +241,9 @@ class EstadoCentral {
   final String? codigoLocutor;
   final int locutores;
 
+  /// Quién ocupa cada tele (2-dic-2026): las libres no están.
+  final Map<int, TeleOcupada> ocupadas;
+
   const EstadoCentral({
     this.eventoId,
     this.codigo,
@@ -254,13 +258,11 @@ class EstadoCentral {
     this.atiende = const [],
     this.aviso,
     this.avisos = 0,
+    this.ocupadas = const {},
   });
 
-  /// Los celulares conectados que eligieron la tele [n] (o las dos).
-  List<String> manejan(int n) => [
-        for (final p in puestos)
-          if (p.conectado && (p.tele == n || p.tele == kLasDosTeles)) p.nombre,
-      ];
+  /// Quién ocupa la tele [n] (2-dic-2026): uno solo, el último que escaneó su QR.
+  List<String> manejan(int n) => [?ocupadas[n]?.nombre];
 
   bool get prendida => puerto != null;
 
@@ -294,6 +296,7 @@ class EstadoCentral {
     List<TeleConectada>? teles,
     List<String>? atiende,
     String? aviso,
+    Map<int, TeleOcupada>? ocupadas,
   }) =>
       EstadoCentral(
         eventoId: eventoId ?? this.eventoId,
@@ -309,6 +312,7 @@ class EstadoCentral {
         atiende: atiende ?? this.atiende,
         aviso: aviso ?? this.aviso,
         avisos: aviso == null ? avisos : avisos + 1,
+        ocupadas: ocupadas ?? this.ocupadas,
       );
 }
 
@@ -540,6 +544,9 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     // a escanear.
     final codigo = await ref.read(codigoCentralProvider)(noche ?? eventoId);
     final codigoLocutor = await ref.read(codigoLocutorProvider)(noche ?? eventoId, codigo);
+    // Quién ocupaba cada tele esta noche (2-dic-2026): reiniciada, no queda libre.
+    final ocupacion = noche == null ? null : await OcupacionGuardada.leer(noche);
+    if (vuelta != _vuelta) return;
     final central = CentralPuerta(
       eventoId: eventoId,
       codigo: codigo,
@@ -549,6 +556,7 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
       resolvedorDe: _resolvedorDe,
       paginaDelCelular: ref.read(paginaDelCelularProvider),
       esTele: comoTele,
+      ocupacion: ocupacion,
     );
     try {
       await central.arrancar(
@@ -592,7 +600,7 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     _chat = chat;
     _puestos = central.cambiosDePuestos.listen((puestos) {
       _chat?.ponerPuestos(central.puestosDelChat);
-      if (identical(_central, central)) state = state._con(puestos: puestos);
+      if (identical(_central, central)) state = state._con(puestos: puestos, ocupadas: central.ocupadas);
     });
     _locutores = central.cambiosDeLocutores.listen((n) {
       if (identical(_central, central)) state = state._con(locutores: n);
@@ -628,6 +636,11 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
         }
         unawaited(ref.read(fiestaDeLaTeleProvider.notifier).elegir(id));
       };
+      // Quién ocupa cada tele, guardado por noche (2-dic-2026).
+      central.alCambiarOcupacion = (o) {
+        if (!identical(_central, central) || noche == null) return;
+        unawaited(OcupacionGuardada.guardar(noche, o));
+      };
       central.alGirarTele1 = (como) {
         if (!identical(_central, central)) return;
         final giro = ref.read(giroDeLaTeleProvider);
@@ -650,7 +663,7 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
       };
       _teles = central.cambiosDeTeles.listen((teles) {
         if (identical(_central, central)) {
-          state = state._con(teles: teles, atiende: central.atiende);
+          state = state._con(teles: teles, atiende: central.atiende, ocupadas: central.ocupadas);
         }
       });
       final responde = RespondeLaTele1(
@@ -691,7 +704,19 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
       esTele: comoTele,
       teles: central.teles,
       atiende: comoTele ? central.atiende : const [],
+      ocupadas: central.ocupadas,
     );
+  }
+
+  /// **LIBERAR ESTA TELE**, con el control de la Tele 1 (2-dic-2026): el celular que la
+  /// ocupaba queda desvinculado y el próximo que escanee el QR la toma. Devuelve si estaba
+  /// ocupada.
+  bool liberarTele(int n) {
+    final central = _central;
+    if (central == null || !central.esTele) return false;
+    final hecho = central.liberarTele(n);
+    if (identical(_central, central)) state = state._con(ocupadas: central.ocupadas);
+    return hecho;
   }
 
   /// La tele [n] pasa a la escuela [eventoId], pedido desde esta tele (la

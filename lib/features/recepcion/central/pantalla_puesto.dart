@@ -14,6 +14,7 @@ import '../services/plano_de_la_puerta.dart';
 import '../services/puerta_del_evento.dart';
 import '../widgets/panel_puerta.dart';
 import 'cliente_central.dart';
+import 'ocupacion_de_las_teles.dart';
 import 'pedidos_de_la_puerta.dart' show kLasDosTeles, nombreDeLaTele;
 
 /// El celular de la puerta: la misma lista de Recepción, que marca en la
@@ -327,6 +328,7 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
             builder: (hoja, _) => _HojaTuTele(
               cliente: _c,
               confirmar: (n, e) => _confirmarEscuela(hoja, n, e),
+              desvincular: () => _desvincular(hoja),
             ),
           ),
         ),
@@ -368,6 +370,54 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
     if (hoja.mounted) Navigator.of(hoja).pop();
   }
 
+  /// **DESVINCULARME** (2-dic-2026): se pregunta, y la tele queda libre. Con algo sin mandar
+  /// no se hace: se dice por qué.
+  Future<void> _desvincular(BuildContext hoja) async {
+    final n = _c.teleQueManeja;
+    final ok = await showDialog<bool>(
+      context: hoja,
+      builder: (d) => AlertDialog(
+        backgroundColor: const Color(0xFF16161A),
+        title: Text('¿Desvincularte de la ${nombreDeLaTele(n)}?', style: _letra(size: 17, negrita: true)),
+        content: Text(
+          'La tele queda libre: el próximo que escanee su QR la toma. Para volver, escaneá el '
+          'QR de nuevo.',
+          style: _letra(size: 14, color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('desvincular_no'),
+            onPressed: () => Navigator.of(d).pop(false),
+            child: const Text('NO'),
+          ),
+          FilledButton(
+            key: const ValueKey('desvincular_si'),
+            onPressed: () => Navigator.of(d).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+            child: const Text('SÍ, DESVINCULARME'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final problema = await _c.desvincularme();
+    if (problema != null) {
+      if (!hoja.mounted) return;
+      await showDialog<void>(
+        context: hoja,
+        builder: (d) => AlertDialog(
+          backgroundColor: const Color(0xFF16161A),
+          content: Text(problema, style: _letra(size: 15)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('ENTENDIDO')),
+          ],
+        ),
+      );
+      return;
+    }
+    if (hoja.mounted) Navigator.of(hoja).pop();
+  }
+
   /// "Tu tele: Tele 1 · Tele 2 · Las dos".
   Widget _tuTele() {
     final elegida = _c.tele;
@@ -380,6 +430,9 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           ((n != kLasDosTeles && n != 1 && !(tele?.conectada ?? false)) ||
               (n == kLasDosTeles && !_c.lasDosSePuede));
       final on = elegida == n;
+      // La tiene otro celular (2-dic-2026): tocarla es tomarla.
+      final deOtro = n == kLasDosTeles || on ? null : _c.ocupadaDe(n);
+      final laTieneOtro = deOtro != null && deOtro.celular != _c.celular;
       return Padding(
         padding: const EdgeInsets.only(right: 6, bottom: 4),
         child: ChoiceChip(
@@ -391,6 +444,8 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
                 ? (n == kLasDosTeles
                     ? 'Las dos (otra escuela)'
                     : '${nombreDeLaTele(n)} (apagada)')
+                : laTieneOtro
+                ? '${nombreDeLaTele(n)} (la tiene ${deOtro.nombre})'
                 : nombreDeLaTele(n),
             style: _letra(
               size: 13,
@@ -428,6 +483,14 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
             key: const ValueKey('tu_tele_sin_tele'),
             style: _letra(size: 12, color: _ambar),
           ),
+        // La que ocupa este celular (2-dic-2026): "Ocupás la Tele 1 desde las 21:40".
+        for (final t in _c.teles)
+          if (_c.laOcupo(t.numero))
+            Text(
+              textoDeLaQueOcupo(t.numero, t.ocupada!),
+              key: ValueKey('tu_tele_ocupas_${t.numero}'),
+              style: _letra(size: 12, color: _verde),
+            ),
       ],
     );
   }
@@ -554,11 +617,34 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
         return _mensaje(
           'Este celular se abrió en otra pestaña.',
           'Seguí en esa, o tocá abajo para usar esta.',
-          boton: ('USAR ESTA', _c.reconectar),
+          boton: ('USAR ESTA', _c.usarEsta),
+        );
+      case EstadoDelPuesto.desvinculado:
+        return _mensaje(
+          'Te desvinculaste de la tele.',
+          'La tele quedó libre. Para volver, escaneá el QR de una tele.',
         );
       case EstadoDelPuesto.conectando:
       case EstadoDelPuesto.conectado:
       case EstadoDelPuesto.sinConexion:
+        // Otro celular escaneó el QR de su tele, o la tele la liberó (2-dic-2026): el cartel
+        // tapa la lista hasta VOLVER A TOMAR. Lo que tenía sin mandar se manda igual.
+        final perdio = _c.teleQuePerdio;
+        if (perdio != null && puerta != null) {
+          final por = _c.quienLaTomo;
+          final faltan = _c.pendientes.length;
+          return KeyedSubtree(
+            key: const ValueKey('celular_desvinculado'),
+            child: _mensaje(
+              por == null
+                  ? 'La ${nombreDeLaTele(perdio)} te desvinculó.'
+                  : '$por tomó la ${nombreDeLaTele(perdio)} desde otro celular.',
+              '${faltan == 0 ? 'Lo que marcaste ya está en la tele.' : faltan == 1 ? 'Se está mandando 1 cosa que marcaste.' : 'Se están mandando $faltan cosas que marcaste.'} '
+                  'Para seguir en esta tele, tocá abajo.',
+              boton: ('VOLVER A TOMAR LA ${nombreDeLaTele(perdio).toUpperCase()}', _c.volverATomar),
+            ),
+          );
+        }
         if (puerta == null || eventoId == null) {
           // La central puede ser la notebook o la Tele 1 (24-nov-2026).
           return _mensaje(
@@ -792,9 +878,12 @@ class _DatosState extends State<_Datos> {
 
 /// La hoja TU TELE: la escuela de la tele de este celular y su giro.
 class _HojaTuTele extends StatefulWidget {
-  const _HojaTuTele({required this.cliente, required this.confirmar});
+  const _HojaTuTele({required this.cliente, required this.confirmar, required this.desvincular});
   final ClienteCentral cliente;
   final Future<void> Function(int tele, EscuelaDelCelular escuela) confirmar;
+
+  /// DESVINCULARME (2-dic-2026).
+  final Future<void> Function() desvincular;
 
   @override
   State<_HojaTuTele> createState() => _HojaTuTeleState();
@@ -893,6 +982,40 @@ class _HojaTuTeleState extends State<_HojaTuTele> {
             'Sin PIN: la tele está con la cuenta del jefe. Lo que cambies se avisa '
             'en los celulares de esa tele.',
             style: _letra(size: 12, color: Colors.white38),
+          ),
+          // Quién ocupa cada tele y DESVINCULARME (2-dic-2026).
+          const SizedBox(height: 16),
+          Text('LAS TELES', style: _titulo(size: 12, color: Colors.white54)),
+          const SizedBox(height: 4),
+          for (final t in _c.teles)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                _c.laOcupo(t.numero)
+                    ? textoDeLaQueOcupo(t.numero, t.ocupada!)
+                    : textoDeLaTele(t.numero, t.ocupada),
+                key: ValueKey('hoja_ocupada_${t.numero}'),
+                style: _letra(
+                  size: 13,
+                  color: _c.laOcupo(t.numero)
+                      ? _verde
+                      : t.ocupada == null
+                      ? Colors.white54
+                      : Colors.white70,
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const ValueKey('desvincularme'),
+            onPressed: widget.desvincular,
+            icon: const Icon(Icons.link_off_rounded),
+            label: Text('DESVINCULARME DE ESTA TELE', style: _letra(size: 14, negrita: true)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.redAccent,
+              side: const BorderSide(color: Colors.redAccent),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
           ),
         ],
       ),

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../barra/central/buscar_central.dart';
+import '../recepcion/central/ocupacion_de_las_teles.dart';
 import '../recepcion/central/pedidos_de_la_puerta.dart';
 import '../totem/services/tiempos_a_mano.dart';
 import 'red_de_la_tele.dart';
@@ -144,9 +145,22 @@ class ClienteDeLaTele extends ChangeNotifier {
   String? _codigoLocutor;
   String? get codigoLocutor => _codigoLocutor;
 
-  /// Quién maneja esta tele: los celulares que la eligieron.
+  /// Quién maneja esta tele: el celular que la ocupa (2-dic-2026).
   List<String> _manejan = const [];
   List<String> get manejan => _manejan;
+
+  /// Quién ocupa esta tele (2-dic-2026), como lo dice la Tele 1. Null: libre.
+  TeleOcupada? _ocupada;
+  TeleOcupada? get ocupada => _ocupada;
+
+  /// **LIBERAR ESTA TELE** desde el menú de la Tele 2 (2-dic-2026): se lo pide a la Tele 1,
+  /// que tiene la lista de quién ocupa cada una. Sin la Tele 1 no se puede: devuelve si se
+  /// mandó.
+  bool liberar() {
+    if (_estado != EstadoDeLaSegunda.conectada || _canal == null) return false;
+    _mandar({'t': 'liberar'});
+    return true;
+  }
 
   /// Los ids que se copiaron de la Tele 1 esta noche: si la Tele 1 se apaga y
   /// esta pasa a principal, se suben. [copiadasDe]: por escuela (la Tele 1
@@ -330,6 +344,7 @@ class ClienteDeLaTele extends ChangeNotifier {
       case 'maneja':
         final n = json['nombres'];
         _manejan = n is List ? [for (final x in n) if (x is String) x] : const [];
+        _ocupada = TeleOcupada.fromJson(json['ocupa']);
         if (!_cerrado) notifyListeners();
       case 'escuelas':
         _leerEscuelas(json['escuelas']);

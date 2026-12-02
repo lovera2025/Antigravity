@@ -15,6 +15,7 @@ import '../services/como_lo_nombran.dart';
 import '../services/plano_de_la_puerta.dart';
 import '../services/puerta_del_evento.dart';
 import 'ir_a_otra_pagina.dart';
+import 'ocupacion_de_las_teles.dart';
 import 'pedidos_de_la_puerta.dart';
 import 'salto_a_la_tele_2.dart';
 
@@ -109,6 +110,90 @@ class ClienteCentral extends ChangeNotifier {
   String _celular = '';
   String? _nombre;
   String? _codigo;
+
+  // ── Quién ocupa cada tele (2-dic-2026) ────────────────────────────────────
+
+  /// Esta pestaña del navegador: cada vez que se abre la página es otra. Una pestaña vieja
+  /// de este celular que se despierta no le saca la tele a la que se está usando.
+  final String _pestana = pestanaDeEstaPagina(const Uuid().v4());
+
+  /// La próxima conexión toma la tele: se escaneó su QR, se eligió en TU TELE sin conexión,
+  /// o VOLVER A TOMAR. Se apaga al llegar a la central.
+  var _tomarAlConectar = false;
+
+  /// USAR ESTA (la pestaña): la próxima conexión saca a la otra pestaña.
+  var _usarAlConectar = false;
+
+  /// DESVINCULARME: este celular se fue y no se vuelve a conectar solo.
+  var _soltado = false;
+
+  /// La tele que le tomaron (otro celular escaneó su QR) o liberó la tele, o null.
+  int? _perdio;
+  int? get teleQuePerdio => _perdio;
+
+  /// Quién la tomó; null si la liberó la tele.
+  String? _perdioPor;
+  String? get quienLaTomo => _perdioPor;
+
+  /// El id de este celular (la central lo usa para decir quién ocupa cada tele).
+  String get celular => _celular;
+
+  /// Quién ocupa la tele [n], o null si está libre (o la central no lo dice).
+  TeleOcupada? ocupadaDe(int n) => teles.where((t) => t.numero == n).firstOrNull?.ocupada;
+
+  /// Si la tele [n] la ocupa este celular.
+  bool laOcupo(int n) {
+    final o = ocupadaDe(n);
+    return o != null && o.celular == celular;
+  }
+
+  /// **VOLVER A TOMAR LA TELE**: se la habían tomado o la liberó la tele. Ya conectado, en el
+  /// momento; sin conexión, al volver.
+  void volverATomar() {
+    if (_estado == EstadoDelPuesto.conectado && _canal != null) {
+      _mandar({'t': 'tomar'});
+    } else {
+      _tomarAlConectar = true;
+      reconectar();
+    }
+  }
+
+  /// USAR ESTA: este celular se abrió en otra pestaña y se sigue en esta.
+  void usarEsta() {
+    _usarAlConectar = true;
+    reconectar();
+  }
+
+  /// **DESVINCULARME** (2-dic-2026): la tele queda libre y este celular se olvida del código,
+  /// el nombre y la tele, así no se vuelve a conectar solo y el próximo escaneo pide el nombre
+  /// de nuevo. Con algo sin mandar no se hace (no se pierde ningún ingreso): devuelve qué
+  /// decir. Null: hecho.
+  Future<String?> desvincularme() async {
+    final faltan = _pendientes.length;
+    if (faltan > 0) {
+      return faltan == 1
+          ? 'Hay 1 cosa sin mandar a la tele: esperá que se mande.'
+          : 'Hay $faltan cosas sin mandar a la tele: esperá que se manden.';
+    }
+    _mandar({'t': 'soltar'});
+    _soltado = true;
+    _reintento?.cancel();
+    _latidos?.cancel();
+    final canal = _canal;
+    _canal = null;
+    unawaited(_escucha?.cancel());
+    unawaited(canal?.sink.close());
+    _codigo = null;
+    _nombre = null;
+    _tele = null;
+    _perdio = null;
+    _perdioPor = null;
+    await _guardado.guardar(_kCodigo, null);
+    await _guardado.guardar(_kNombre, null);
+    await _guardado.guardar(_kTele, null);
+    _poner(EstadoDelPuesto.desvinculado);
+    return null;
+  }
   String? get nombre => _nombre;
   String? get codigo => _codigo;
 
@@ -161,6 +246,8 @@ class ClienteCentral extends ChangeNotifier {
   Future<void> elegirTele(int n) async {
     if (!esTeleValida(n)) return;
     _tele = n;
+    // Elegirla es tomarla (2-dic-2026): sin conexión, al volver.
+    if (_estado != EstadoDelPuesto.conectado || _canal == null) _tomarAlConectar = true;
     // La pregunta era para la otra tele (revisión del 26-nov).
     if (_pregunta != null && _pregunta!.tele != n) _pregunta = null;
     await _guardado.guardar(_kTele, '$n');
@@ -185,8 +272,15 @@ class ClienteCentral extends ChangeNotifier {
             evento: j['evento'] is String ? j['evento'] as String : null,
             titulo: j['titulo'] is String ? j['titulo'] as String : null,
             sinTele: j['sinTele'] == true,
+            ocupada: TeleOcupada.fromJson(j['ocupa']),
           ),
     ];
+    // La volvió a tomar (o la recuperó al volver): el cartel se va.
+    final perdio = _perdio;
+    if (perdio != null && laOcupo(perdio)) {
+      _perdio = null;
+      _perdioPor = null;
+    }
     final escuelas = m['escuelas'];
     _escuelas = [
       if (escuelas is List)
@@ -311,12 +405,16 @@ class ClienteCentral extends ChangeNotifier {
   /// Desde la Tele 2 (29-nov-2026, el salto): [celularDelEnlace] y [nombreDelEnlace] traen
   /// el mismo puesto que estaba en la Tele 1 (lo guardado en el navegador es de cada
   /// dirección), y [deLaTele1] prende el cartel de llegada.
+  ///
+  /// [tomar] (2-dic-2026): se escaneó el QR de una tele: la toma aunque la tenga otro
+  /// celular (el último que escanea manda).
   Future<void> iniciar({
     String? codigoDelEnlace,
     String? teleDelEnlace,
     String? celularDelEnlace,
     String? nombreDelEnlace,
     bool deLaTele1 = false,
+    bool tomar = false,
   }) async {
     final celularDelLink = celularDelEnlace?.trim() ?? '';
     if (celularDelLink.isNotEmpty && celularDelLink.length <= 64) {
@@ -334,10 +432,13 @@ class ClienteCentral extends ChangeNotifier {
       await _guardado.guardar(_kNombre, nombreDelLink);
     }
     llegoDeLaTele1 = deLaTele1;
+    // El salto a la Tele 2 recarga la misma pestaña: sigue siendo la que se usa.
+    if (deLaTele1) _usarAlConectar = true;
     _nombre = await _guardado.leer(_kNombre);
     final teleDelQr = int.tryParse(teleDelEnlace ?? '');
     if (teleDelQr != null && esTeleValida(teleDelQr)) {
       _tele = teleDelQr;
+      _tomarAlConectar = tomar;
       await _guardado.guardar(_kTele, '$teleDelQr');
     } else {
       final guardada = int.tryParse(await _guardado.leer(_kTele) ?? '');
@@ -575,6 +676,9 @@ class ClienteCentral extends ChangeNotifier {
     if (nuevo == EstadoDelPuesto.conectado) {
       _salto.cortadaDesde = null;
       _tele2ConOtroCodigo = false;
+      // Ya llegó a la central: tomar y USAR ESTA eran para esta conexión.
+      _tomarAlConectar = false;
+      _usarAlConectar = false;
     }
     _chat?.puedeMandar = nuevo == EstadoDelPuesto.conectado;
     _sucia = true;
@@ -614,7 +718,7 @@ class ClienteCentral extends ChangeNotifier {
       );
 
   void _conectar() {
-    if (_cerrado) return;
+    if (_cerrado || _soltado) return;
     _reintento?.cancel();
     _latidos?.cancel();
     unawaited(_escucha?.cancel());
@@ -637,6 +741,9 @@ class ClienteCentral extends ChangeNotifier {
         'id': _celular,
         'p': _nombre!,
         if (tele != null) 't': '$tele',
+        'k': _pestana,
+        if (_tomarAlConectar) 'tomar': '1',
+        if (_usarAlConectar) 'usar': '1',
       },
     );
     final WebSocketChannel canal;
@@ -675,7 +782,7 @@ class ClienteCentral extends ChangeNotifier {
   }
 
   void _seCorto(int? codigoDeCierre) {
-    if (_cerrado) return;
+    if (_cerrado || _soltado) return;
     _canal = null;
     _latidos?.cancel();
     _enCamino.clear();
@@ -780,6 +887,15 @@ class ClienteCentral extends ChangeNotifier {
           unawaited(_guardado.guardar(_kTele, '$n'));
           if (!_cerrado) notifyListeners();
         }
+      case 'desvinculado':
+        // Otro celular escaneó el QR de su tele, o la tele la liberó (2-dic-2026).
+        final n = json['tele'];
+        final por = json['por'];
+        if (n is int && esTeleValida(n)) {
+          _perdio = n;
+          _perdioPor = por is String && por.isNotEmpty ? por : null;
+          if (!_cerrado) notifyListeners();
+        }
       case 'pregunta':
         _recibirPregunta(json);
       case 'pregunta_cerrada':
@@ -787,6 +903,8 @@ class ClienteCentral extends ChangeNotifier {
       case 'codigo':
       case 'espera':
       case 'nombre':
+      case 'otra_pestana':
+      case 'soltado':
         // Llega antes del cierre, que es el que dice qué hacer.
         break;
     }
@@ -930,6 +1048,9 @@ enum EstadoDelPuesto {
 
   /// El mismo celular se abrió en otra pestaña, que quedó a cargo.
   otraPestana,
+
+  /// DESVINCULARME (2-dic-2026): se fue de la tele y no se vuelve a conectar solo.
+  desvinculado,
 }
 
 /// Algo que se tocó en el celular y la central todavía no contestó.
@@ -1047,6 +1168,9 @@ class TeleDelCelular {
   /// pero ninguna tele lo saluda. El celular dice "Sin tele", no "Tele 2 (apagada)": si
   /// no, la recepcionista tocaba "Tele 1" y pasaba a la lista de la otra escuela.
   final bool sinTele;
+
+  /// Quién la ocupa (2-dic-2026), o null: libre.
+  final TeleOcupada? ocupada;
   const TeleDelCelular({
     required this.numero,
     required this.conectada,
@@ -1054,6 +1178,7 @@ class TeleDelCelular {
     this.evento,
     this.titulo,
     this.sinTele = false,
+    this.ocupada,
   });
 }
 
