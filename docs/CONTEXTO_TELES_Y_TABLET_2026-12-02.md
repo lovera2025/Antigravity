@@ -1,10 +1,33 @@
 # Las teles ocupadas, Recepción en la tablet y el PIN de los operadores (2-dic-2026)
 
-**SIN PUBLICAR. No se publica hasta que el usuario lo diga** ("todo se hace, pero no publiques solamente"). Va a
-ser la **6.9.12**, sin SQL ni migración. Plan aprobado:
+**PUBLICADA el 2-dic-2026 como la 6.9.12** (ver "Para retomar"), sin SQL ni migración. Plan aprobado:
 `C:\Users\lover\.claude\plans\donde-nos-quedamos-aguardame-humble-treasure-of-10a174b9-3d7f-40a9-944c-6af685c39cf3.md`.
 
 ## Para retomar en otro chat
+
+**PUBLICADA el 2-dic a las ~16 hs, con el usuario** ("Pública si"). Cómo se publicó:
+- Foto de la mora "antes de 6.9.12": `701c4f22…` (656). Contra "antes de 6.9.11" (`f85284b3…`): un solo cambio, un
+  perdón hecho desde la app a las 11:59 (mora $117.300 → 0, eximición hasta 31/12). Nada revivió.
+- Sin SQL ni migración (la base sigue en la 88).
+- Ningún nombre real en lo agregado desde `v6.9.11` (5.396 renglones contra la lista de 127; solo un apellido
+  común en un nombre inventado de las pruebas que ya estaba).
+- El armado de cero (antes se cerró la ventana de prueba y se borraron `build\windows`, `buildlutter_assets`,
+  `build\puesto`, `buildarra_pagina` y `.dart_toollutter_build`): sin `kernel_blob.bin`, las dos páginas con 146
+  archivos cada una y sus letras; `Setup Junior Eventos v6.9.12.exe` (42.782.399) y los dos APK firmados (88.407.898
+  y 87.891.178). Registro en `build/armado_6912/`.
+- Commit de la versión `f0974d2` (`6.9.12+87`), tag `v6.9.12`, release "Junior Eventos 6.9.12" (el último) con
+  `Setup.Junior.Eventos.v6.9.12.exe`, `Junior.Eventos.v6.9.12.apk` y `Junior.Eventos.v6.9.12.32.bits.apk`; novedades
+  "Teles: cada recepcionista ocupa su tele y se libera desde el menú; Recepción más cómoda en la tablet, y nuevas
+  capacidades en el modo jefe".
+- La web: `build\web` (151) a `.vercel\output\static`, `npx vercel deploy --prebuilt --prod`; `version.json` dice
+  6.9.12 / 87.
+
+**Lo que falta, en orden (después de publicar):**
+1. Que la instale (las PCs, las notebooks, las tablets y **las dos teles juntas**, desde su menú con el PIN: una Tele 2
+   vieja no tiene LIBERAR) y avise.
+2. En la tele: CONFIGURACIÓN → bajar hasta BUSCAR ACTUALIZACIÓN.
+3. La foto de la mora "después de 6.9.12" contra `701c4f22…` (cubre también la 6.9.11 en lo que no la tenía).
+4. Lo que quedaba de la 6.9.11 (ver `docs/CONTEXTO_EXCEPCION_ENTRADAS_2026-12-02.md`).
 
 **Dónde quedó (2-dic, a la noche, ~95 % del plan):** las cuatro cosas pedidas están **programadas y probadas**, con
 la segunda vuelta hecha: la muestra de la hoja de los operadores (mandada), las roturas a propósito de las tres partes,

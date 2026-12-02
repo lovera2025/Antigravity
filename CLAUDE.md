@@ -1127,12 +1127,15 @@ el plan en `docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, la maqueta aprobada 
 - **Toda ventana o prueba que ponga la entrega en memoria a mano pone también
   `entregasPorExcepcionRepositoryProvider`** (`test/arneses_sin_base_test.dart`; `EntregaEnMemoria.reemplazos` ya lo trae).
 
-**2-dic (tarde y noche), programado y probado, SIN PUBLICAR (va a ser la 6.9.12, sin SQL; no se publica hasta que el
-usuario diga): las teles ocupadas, Recepción en la tablet y el PIN de los operadores.** Entrada: "Para retomar en otro
+**La 6.9.12: las teles ocupadas, Recepción en la tablet y el PIN de los operadores — PUBLICADA el 2-dic a las ~16 hs,
+con el usuario** ("Pública si"; sin SQL ni migración; foto de la mora "antes de 6.9.12" `701c4f22…`, nada revivió; tag
+`v6.9.12` en `f0974d2`, release con el Setup y los dos APK, novedades "Teles: cada recepcionista ocupa su tele y se
+libera desde el menú; Recepción más cómoda en la tablet, y nuevas capacidades en el modo jefe", y la web 6.9.12 / 87).
+**Falta que la instale (las dos teles juntas) y avise, y la foto "después de 6.9.12".** Entrada: "Para retomar en otro
 chat" de `docs/CONTEXTO_TELES_Y_TABLET_2026-12-02.md`. A la noche: las roturas de las tres partes, una revisión
 independiente con 10 arreglos (con sus roturas, `tool/roturas_revision_teles_2dic.txt`) y el sandbox de punta a punta
 (`tool/teles_ocupadas_sandbox_test.dart`: la central de verdad de la Tele 1 sin pantalla, y los celulares en el
-navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redibujaba) y la suite entera, 7.601 en verde: falta solo publicar cuando él diga.
+navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redibujaba) y la suite entera, 7.601 en verde.
 - **Cada tele la ocupa el celular que escaneó su QR** (una recepcionista por tele).
   - La única cuenta es `OcupacionDeLasTeles` (`recepcion/central/ocupacion_de_las_teles.dart`), y los textos salen
     de ahí.
