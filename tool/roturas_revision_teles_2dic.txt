@@ -160,3 +160,9 @@ test/operadores_screen_test.dart
     if (ok != true || !mounted || _frenaSinModoJefe()) return;
     if (ok != true || !mounted) return;
 ---
+la Tele 2 no se redibuja al saber quién la ocupa
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    _escucharLaSegunda(segunda);
+
+---

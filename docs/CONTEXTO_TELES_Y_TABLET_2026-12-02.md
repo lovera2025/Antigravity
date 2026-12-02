@@ -9,7 +9,7 @@ ser la **6.9.12**, sin SQL ni migración. Plan aprobado:
 **Dónde quedó (2-dic, a la noche, ~95 % del plan):** las cuatro cosas pedidas están **programadas y probadas**, con
 la segunda vuelta hecha: la muestra de la hoja de los operadores (mandada), las roturas a propósito de las tres partes,
 **la revisión independiente con sus 10 arreglos** (ver "La revisión del 2-dic (noche)", abajo), las roturas de esos
-arreglos (27 de 27), **el sandbox de punta a punta de las teles** (abajo, capturas mandadas) y **la suite entera:
+arreglos (28 de 28), **el sandbox de punta a punta de las teles** (abajo, capturas mandadas) y **la suite entera:
 7.600 de 7.600** (la primera vuelta dio una falla de tiempo en `pagina_de_la_barra_test`, que leía las ventas antes de
 que llegaran; arreglada en `b14cb97`). **Lo único que falta es publicar, cuando él diga.**
 
@@ -25,10 +25,17 @@ que llegaran; arreglada en `b14cb97`). **Lo único que falta es publicar, cuando
   recargando, no la retoma sola; Caro la toma y **la Tele 1 se reinicia**: sigue de Caro, con CEIBO adentro; una
   pestaña nueva del mismo celular no saca a la que se usa, y USAR ESTA la cambia; DESVINCULARME deja la tele libre.
 - La huella de la base: IGUAL antes y después. Capturas en `build/capturas_teles_sandbox/` (mandadas).
-- **No se recorrió con la tele de verdad** (ni la Tele 2 en pantalla ni el menú con el control): eso lo cubren
-  `pantalla_tele_test` y `cliente_de_la_tele_test`, y queda para cuando instale.
-- La ventana `tool/tele_prueba.dart` se compiló en debug y quedó abierta (no se pudo cerrar desde acá): **antes de
-  armar el instalador, borrar `build\windows`** (ver CLAUDE.md: si no, se cuela `kernel_blob.bin`).
+- **Después, con el permiso del usuario, el recorrido con el mouse en `tool/tele_prueba.dart`** (las dos teles de
+  verdad, la central en 127.0.0.1:8787, código 4821; capturas en `build/capturas_teles_mouse/`, mandadas): el menú
+  de la Tele 1 libre (sin LIBERAR) y ocupada por Juli; LIBERAR con SÍ · NO desde la Tele 1 y desde la Tele 2 (le llega
+  el cartel a cada celular); y las recepcionistas cambiando de tele desde el celular, con las dos teles al día solas.
+- **El recorrido encontró un error más, arreglado:** la Tele 2 guardaba quién la ocupa (se lo dice la Tele 1) pero
+  su pantalla no se volvía a dibujar, así que abajo seguía "Tele 2 · libre" con Caro adentro (y el aviso "ocupada
+  por…" no salía) hasta abrir el menú. Ahora `PantallaTele` escucha a la Tele 2 (`_escucharLaSegunda`) y se redibuja
+  cuando cambia quién la ocupa o la conexión. Prueba en `pantalla_tele_test` (con una Tele 2 de mentira,
+  `_SegundaDePrueba`) y su rotura en `tool/roturas_revision_teles_2dic.txt` (28).
+- La ventana `tool/tele_prueba.dart` se compiló en debug: **antes de armar el instalador, borrar `build\windows`**
+  (ver CLAUDE.md: si no, se cuela `kernel_blob.bin`).
 
 ### La revisión del 2-dic (noche): lo que encontró y cómo quedó
 

@@ -8,6 +8,7 @@ import 'package:arguello_events/features/recepcion/central/ocupacion_de_las_tele
 import 'package:arguello_events/core/services/app_update_checker.dart';
 import 'package:arguello_events/features/tele/actualizar_la_tele.dart';
 import 'package:arguello_events/features/tele/calidad_de_la_tele.dart';
+import 'package:arguello_events/features/tele/cliente_de_la_tele.dart';
 import 'package:arguello_events/features/tele/giro_de_la_tele.dart';
 import 'package:arguello_events/features/tele/modo_tele.dart';
 import 'package:arguello_events/features/tele/pantalla_tele.dart';
@@ -870,6 +871,20 @@ void main() {
     expect(find.text('Tele 1 · libre'), findsOneWidget);
   });
 
+  testWidgets('la Tele 2: cuando la Tele 1 le dice quién la ocupa, lo muestra en el momento '
+      '(revisión del 2-dic)', (tester) async {
+    final segunda = _SegundaDePrueba();
+    await abrir(tester,
+        papel: PapelDeLaTele.segunda, otros: [teleSegundaProvider.overrideWith(() => _SegundaFija(segunda))]);
+    await tester.pump(const Duration(seconds: 13));
+    expect(find.text('Tele 2 · libre'), findsOneWidget);
+    // Caro escaneó el QR de la Tele 2: la Tele 1 se lo cuenta, y la tele lo dice sin que nadie la toque.
+    segunda.poner(TeleOcupada(nombre: 'Caro', desde: DateTime(2026, 12, 4, 21, 40), conectado: true));
+    await tester.pump();
+    expect(find.text('Tele 2 · Caro · desde las 21:40'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 13));
+  });
+
   testWidgets('libre: lo dice y no ofrece LIBERAR (2-dic)', (tester) async {
     await abrir(tester);
     await tecla(tester, LogicalKeyboardKey.select);
@@ -991,4 +1006,41 @@ class _CentralQuieta extends CentralDeLaPuerta {
 
   @override
   Future<void> apagar() async => state = const EstadoCentral();
+}
+
+/// La Tele 2 enganchada a una Tele 1 de mentira: lo que la Tele 1 le cuenta, lo pone la prueba.
+class _SegundaDePrueba extends ClienteDeLaTele {
+  _SegundaDePrueba()
+      : super(
+          eventoId: eventoMasivo,
+          numero: 2,
+          alRecibirFilas: (_) async {},
+          alRecibirBienvenidas: (_) {},
+          direccionAMano: '127.0.0.1:1',
+        );
+
+  TeleOcupada? _o;
+
+  @override
+  TeleOcupada? get ocupada => _o;
+
+  @override
+  EstadoDeLaSegunda get estado => EstadoDeLaSegunda.conectada;
+
+  void poner(TeleOcupada? o) {
+    _o = o;
+    notifyListeners();
+  }
+}
+
+class _SegundaFija extends TeleSegunda {
+  _SegundaFija(this._cliente);
+  final ClienteDeLaTele _cliente;
+
+  @override
+  ClienteDeLaTele? build() => _cliente;
+
+  /// Ya está enganchada a la Tele 1 de mentira: no se busca otra.
+  @override
+  void conectar(String eventoId, {String? direccionAMano, int numero = 2}) {}
 }

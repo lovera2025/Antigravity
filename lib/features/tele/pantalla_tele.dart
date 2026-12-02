@@ -124,6 +124,33 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
   Duration? _faltaParaTomar;
   var _tomando = false;
 
+  /// **La Tele 2 se vuelve a dibujar cuando la Tele 1 le cuenta quién la ocupa** o cambia
+  /// cómo está su conexión (revisión del 2-dic): el cliente guardaba el dato pero la pantalla
+  /// no se enteraba, y abajo seguía "Tele 2 · libre" con una recepcionista adentro.
+  ClienteDeLaTele? _segundaEscuchada;
+  (TeleOcupada?, EstadoDeLaSegunda)? _segundaVista;
+
+  void _escucharLaSegunda(ClienteDeLaTele? s) {
+    if (identical(s, _segundaEscuchada)) return;
+    try {
+      _segundaEscuchada?.removeListener(_cambioLaSegunda);
+    } catch (_) {
+      // Ya se soltó (la Tele 2 se desenganchó): no queda nada que escuchar.
+    }
+    _segundaEscuchada = s;
+    _segundaVista = s == null ? null : (s.ocupada, s.estado);
+    s?.addListener(_cambioLaSegunda);
+  }
+
+  void _cambioLaSegunda() {
+    final s = _segundaEscuchada;
+    if (!mounted || s == null) return;
+    final ahora = (s.ocupada, s.estado);
+    if (ahora == _segundaVista) return;
+    _segundaVista = ahora;
+    setState(() {});
+  }
+
   /// Cada segundo, en la Tele 2: la cuenta y, al llegar a cero, pasa a principal sola.
   void _mirarSiTomaLaLista() {
     if (!mounted) return;
@@ -312,6 +339,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
 
   @override
   void dispose() {
+    _escucharLaSegunda(null);
     unawaited(PantallaDespierta.mantener(false));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _fluidez.dispose();
@@ -496,6 +524,7 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
 
     final central = ref.watch(centralDeLaPuertaProvider);
     final segunda = ref.watch(teleSegundaProvider);
+    _escucharLaSegunda(segunda);
     // Quién ocupa esta tele (2-dic-2026): el último celular que escaneó su QR.
     final ocupada = modo.papel == PapelDeLaTele.principal ? central.ocupadas[1] : segunda?.ocupada;
     final manejan = [?ocupada?.nombre];
