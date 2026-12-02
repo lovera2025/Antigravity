@@ -59,6 +59,22 @@
 // Con `--dart-define=ventas=muchas`, la caja de Maxi trae 700 ventas más (para ver el
 // cartel Todo junto · Por hojas de IMPRIMIR HISTORIAL).
 //
+// **El caso de diciembre** (1-dic-2026, [armarLados] con `conElCasoDeDiciembre`; en la
+// ventana, siempre): Carla tiene dos fiestas, PUERTO VIEJO y ROTONDA
+// ([laOtraFiestaDeCarla], sin alumnos: ahí se le vende a alguien de afuera), y la noche
+// trae un número mal anotado. Maxi le vendió a CHAJÁ, IVÁN sus 8 sin descuento y quedó
+// anotado "13 al 20" de las ANTICIPADAS, pero el papel salió del talonario de
+// BONIFICADOS (que es uno solo para todas las fiestas): ahí faltan justo 8, del 114 al
+// 121, entre dos ventas de ROTONDA (106 al 113 y 122 al 129, de la caja de Rocío).
+// Para recorrer:
+// - Carla le vende la anticipada 13 a alguien de afuera: avisa en rojo y, al cobrar,
+//   TENGO EL PAPEL: VENDER IGUAL;
+// - el jefe, en VENTAS: "1 número para revisar" → REVISAR Y CORREGIR, con la sugerencia
+//   (la de CHAJÁ, Bonificados 114 al 121), EDITAR y VOLVER A LO ANOTADO AL VENDER;
+// - Carla vende también en ROTONDA (la caja se abre sola: el cambio se pide una vez) y,
+//   desde el inicio, CERRAR CAJA cierra las dos juntas;
+// - el aviso de quienes agregaron después sale una sola vez.
+//
 // Lo que no es como en la app:
 // - las entregas sin cargo se comparten al instante entre los dos lados (con o sin
 //   internet); lo que va y viene con la subida es la venta de entradas;
@@ -152,6 +168,7 @@ Future<void> main() async {
   GoogleFonts.config.allowRuntimeFetching = false;
   final lados = await armarLados(
     conLosDeDespues: true,
+    conElCasoDeDiciembre: true,
     hoy: () => DateTime.utc(2026, 11, 20, 12),
     papeles: PapelesDeLaPrueba(
       carpeta: carpetaEnBuild('venta_entradas_prueba'),
@@ -886,14 +903,20 @@ Future<LadosDeLaVenta> armarLados({
   DateTime Function()? relojDelJefe,
   PapelesDeLaPrueba? papeles,
   bool conLosDeDespues = false,
+  bool conElCasoDeDiciembre = false,
 }) async {
   final entrega = EntregaEnMemoria();
-  sumarLaNoche(entrega, conLosDeDespues: conLosDeDespues);
+  // El caso de diciembre es de CHAJÁ: necesita a los de después.
+  sumarLaNoche(entrega, conLosDeDespues: conLosDeDespues || conElCasoDeDiciembre);
   final carla = entrega.operador(vende: true);
   final losPapeles = papeles ?? PapelesDeLaPrueba();
   final tablet = EntradasDeUnEquipo(equipo: 'tablet-carla');
   final pc = EntradasDeUnEquipo(equipo: 'pc-oficina');
-  final cajaDeMaxi = await _armarLaNoche(pc: pc, tablet: tablet);
+  final cajaDeMaxi = await _armarLaNoche(
+    pc: pc,
+    tablet: tablet,
+    conElCasoDeDiciembre: conElCasoDeDiciembre,
+  );
 
   final nube = NubeDeLaPrueba(entrega.conexion, demora: demoraDeSubida);
   nube.tablet = LadoDeLaVenta('tablet', tablet, entrega.motor);
@@ -901,9 +924,18 @@ Future<LadosDeLaVenta> armarLados({
   tablet.nube = nube;
   pc.nube = nube;
 
-  // La fiesta, para el inicio de Entradas y para el cierre de caja (BARRA y ENTRADAS).
-  final fiestas = [fiestaDeLaEntrega];
-  final barra = BarraEnPrueba()..eventos.addAll(fiestas);
+  // Las fiestas, para el inicio de Entradas y para ENTRADAS del cierre de caja; con el
+  // caso de diciembre, también ROTONDA. BARRA del cierre, solo PUERTO VIEJO.
+  final fiestas = [fiestaDeLaEntrega, if (conElCasoDeDiciembre) laOtraFiestaDeCarla];
+  final barra = BarraEnPrueba()..eventos.add(fiestaDeLaEntrega);
+  if (conElCasoDeDiciembre) {
+    // Para "…, en ROTONDA": los nombres, sin abrir la base.
+    for (final base in [tablet, pc]) {
+      for (final f in fiestas) {
+        base.nombresDeLasFiestas[f.id] = f.encabezadoEvento ?? '';
+      }
+    }
+  }
 
   List<Override> comunes(LadoDeLaVenta lado) => [
         ...entrega.operadores.reemplazos,
@@ -933,7 +965,7 @@ Future<LadosDeLaVenta> armarLados({
         // ENTRADAS del cierre, por día (6.9.10): la fiesta de la prueba, en los dos
         // lados. Sin esto, el lado del jefe iba a buscar las fiestas a la base del
         // equipo (cerrada en la prueba) y ENTRADAS quedaba cargando, sin nada.
-        fiestasDeEntradasDelDiaProvider.overrideWith((ref) async => [fiestaDeLaEntrega]),
+        fiestasDeEntradasDelDiaProvider.overrideWith((ref) async => fiestas),
         enLaWebProvider.overrideWithValue(false),
         if (hoy != null) hoyEnArgentinaProvider.overrideWithValue(hoy),
         // PRECIOS → "¿Poner estos precios también en otras fiestas?" (22-nov-2026):
@@ -1001,6 +1033,15 @@ final Evento otraFiestaDeLosPrecios = fiestaDePrueba(
   'e0000000-0000-4000-8000-000000000002',
   'BAHÍA SERENA',
   DateTime(2026, 12, 12),
+);
+
+/// La segunda fiesta de Carla en el caso de diciembre (1-dic-2026): con precio y sin
+/// alumnos. Ahí vende a alguien de afuera, y su caja se junta con la de PUERTO VIEJO
+/// en la sesión. Los bonificados que Rocío vendió ahí son del mismo talonario.
+final Evento laOtraFiestaDeCarla = fiestaDePrueba(
+  'e0000000-0000-4000-8000-0000000000b0',
+  'ROTONDA',
+  DateTime(2026, 12, 11),
 );
 
 // ── Las familias de la noche ────────────────────────────────────────────────
@@ -1195,6 +1236,7 @@ const _conMuchasVentas = String.fromEnvironment('ventas') == 'muchas';
 Future<CajaEntradas> _armarLaNoche({
   required EntradasDeUnEquipo pc,
   required EntradasDeUnEquipo tablet,
+  bool conElCasoDeDiciembre = false,
 }) async {
   final precio = pc.conPrecio(idFiestaEntrega, anticipada: 8000, hasta: '2026-11-28');
   tablet.ponerDeOtroEquipo(precio);
@@ -1255,6 +1297,31 @@ Future<CajaEntradas> _armarLaNoche({
       );
     }
   }
+  if (conElCasoDeDiciembre) {
+    // El número mal anotado: a alguien de afuera, del 9 al 12; y media hora después
+    // CHAJÁ compra sus 8 sin descuento, que quedan anotadas "13 al 20" de las
+    // anticipadas (el número propuesto) cuando el papel salió del de bonificados.
+    await maxi.vender(
+      caja: caja,
+      compradorNombre: 'MOLINA, RAÚL',
+      renglones: [anticipadas(4).conNumeros('9-12')],
+      medio: MedioBarra.efectivo,
+      efectivo: 32000,
+      numeros: '9-12',
+      quien: 'Maxi',
+    );
+    maxi.adelantar(const Duration(minutes: 30));
+    await maxi.vender(
+      caja: caja,
+      contratoAlumnoId: NocheDeLaVenta.chaja,
+      compradorNombre: 'CHAJÁ, IVÁN',
+      renglones: [anticipadas(8).conNumeros('13-20')],
+      medio: MedioBarra.efectivo,
+      efectivo: 64000,
+      numeros: '13-20',
+      quien: 'Maxi',
+    );
+  }
   await maxi.anular(sosa, motivo: 'se cargó dos veces', devueltas: true, quien: 'Jefe');
   await maxi.verificar(ruiz, verificado: true, quien: 'Jefe');
   // Contó $ 500 menos de lo que tenía que haber.
@@ -1279,7 +1346,59 @@ Future<CajaEntradas> _armarLaNoche({
       base.ponerDeOtroEquipo(fila);
     }
   }
+  if (conElCasoDeDiciembre) await _armarRotonda(pc: pc, tablet: tablet);
   return cerrada;
+}
+
+/// ROTONDA, para el caso de diciembre: su precio y la caja de Rocío (otra tablet), ya
+/// cerrada y sin diferencia, con dos ventas de BONIFICADOS a familias de esa fiesta:
+/// del 106 al 113 a las 9:10 y del 122 al 129 a las 9:50. Entre las dos faltan justo
+/// 8, del 114 al 121: el papel que Maxi le dio a CHAJÁ a las 9:30 en PUERTO VIEJO.
+Future<void> _armarRotonda({
+  required EntradasDeUnEquipo pc,
+  required EntradasDeUnEquipo tablet,
+}) async {
+  final id = laOtraFiestaDeCarla.id;
+  final precio = pc.conPrecio(id);
+  tablet.ponerDeOtroEquipo(precio);
+  final rocio = EntradasEnMemoria(
+    equipo: 'tablet-rocio',
+    ahora: DateTime.utc(2026, 11, 20, 12, 10),
+  )..configs[id] = precio;
+  final caja = await rocio.abrirCaja(
+    eventoId: id,
+    operadorId: 'a0000000-0000-4000-8000-000000000203',
+    operadorNombre: 'Rocío',
+    cambioInicial: 1000,
+  );
+  Future<void> bonificadas(String familia, String comprador, String numeros) => rocio.vender(
+        caja: caja,
+        contratoAlumnoId: familia,
+        compradorNombre: comprador,
+        renglones: [
+          RenglonEntradas.lugar(
+            nombre: 'Entrada de lugar adicional (50 %)',
+            precioLista: 10000,
+            descuentoPct: 50,
+            cantidad: 8,
+          ).conNumeros(numeros),
+        ],
+        medio: MedioBarra.efectivo,
+        efectivo: 40000,
+        numeros: numeros,
+        quien: 'Rocío',
+      );
+  await bonificadas('a0000000-0000-4000-8000-000000000501', 'SAUCE, SILVANA', '106-113');
+  rocio.adelantar(const Duration(minutes: 40));
+  await bonificadas('a0000000-0000-4000-8000-000000000502', 'PINO, FÁTIMA', '122-129');
+  final ventas = await rocio.ventasDeLaCaja(caja.id);
+  final esperado = CierreDeEntradas.de(caja, ventas, const []).efectivoEsperado;
+  await rocio.cerrarCaja(caja, efectivoContado: esperado, diferencia: 0, quien: 'Rocío');
+  for (final base in [pc, tablet]) {
+    for (final fila in <Object>[...rocio.listaCajas, ...rocio.listaVentas]) {
+      base.ponerDeOtroEquipo(fila);
+    }
+  }
 }
 
 // ── La ventana ──────────────────────────────────────────────────────────────

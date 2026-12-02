@@ -1267,4 +1267,265 @@ void main() {
     expect(avisos, 2);
     expect(lados.entrega.conexion.currentStatus, AppConnectivity.online);
   });
+
+  // El caso de diciembre (1-dic-2026), como con el mouse y entre los dos equipos:
+  // el número repetido que avisa y no frena, REVISAR Y CORREGIR del jefe con su
+  // sugerencia, EDITAR y VOLVER, Carla vende en dos fiestas y cierra la sesión
+  // desde el inicio, y el aviso de quienes agregaron después, una sola vez.
+  group('el caso de diciembre, de punta a punta (1-dic-2026)', () {
+    final rotonda = laOtraFiestaDeCarla.id;
+
+    setUp(() async {
+      lados.dispose();
+      lados = await armarLados(
+        demoraDeSubida: Duration.zero,
+        hoy: () => DateTime.utc(2026, 11, 20, 12),
+        relojDelJefe: () => DateTime(2026, 11, 20, 12),
+        conElCasoDeDiciembre: true,
+      );
+    });
+
+    VentaEntradas deChaja() => lados.pc.listaVentas
+        .firstWhere((v) => v.contratoAlumnoId == NocheDeLaVenta.chaja);
+
+    testWidgets('la noche trae las dos fiestas y el número mal anotado, en las dos bases',
+        (tester) async {
+      await abrir(tester);
+      expect(find.byKey(const Key('vender_$idFiestaEntrega')), findsOneWidget);
+      expect(find.byKey(Key('vender_$rotonda')), findsOneWidget);
+      for (final base in [lados.tablet, lados.pc]) {
+        expect(base.configs[rotonda], isNotNull, reason: 'ROTONDA tiene precio');
+        expect(
+          TramoTalonario.deTexto(
+              base.listaVentas.firstWhere((v) => v.compradorNombre == 'CHAJÁ, IVÁN').numeros),
+          const [TramoTalonario(13, 20)],
+        );
+        expect(
+          [for (final v in base.listaVentas) if (v.eventoId == rotonda) v.numeros],
+          ['106-113', '122-129'],
+        );
+        // Las cajas de Maxi y de Rocío, cerradas; ninguna abierta.
+        expect(base.listaCajas.where((c) => c.abierta), isEmpty);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Carla vende la anticipada 13 con el papel en la mano; el jefe la ve para '
+        'revisar, corrige la de CHAJÁ con la sugerencia, la edita y vuelve a lo anotado',
+        (tester) async {
+      await abrir(tester, alto: 1800);
+
+      // Carla: el aviso (con CHAJÁ), la caja y la anticipada 13 a alguien de afuera.
+      await tocar(tester, 'vender_$idFiestaEntrega');
+      expect(find.byKey(Key('agregaron_${NocheDeLaVenta.chaja}')), findsOneWidget);
+      await tocar(tester, 'agregaron_entendido');
+      await poner(tester, 'abrir_caja_cambio', '5000');
+      await tocar(tester, 'abrir_caja_abrir');
+      await aAlguienDeAfuera(tester);
+      await tocar(tester, 'vender_sueltas_mas');
+      await poner(tester, 'vender_comprador', 'ZORZAL, ANA');
+      await poner(tester, 'vender_del', '13');
+      // Avisa en rojo y no frena.
+      expect(texto(tester, 'vender_repetido'), contains('El 13 figura dado a CHAJÁ, IVÁN'));
+      expect(find.byKey(const Key('vender_falta')), findsNothing);
+      expect(apagado(tester, 'vender_efectivo'), isFalse);
+      // Al cobrar pregunta: TENGO EL PAPEL: VENDER IGUAL.
+      await tocar(tester, 'vender_efectivo');
+      expect(find.byKey(const Key('repetido_titulo')), findsOneWidget);
+      expect(ventasDeCarla(), isEmpty, reason: 'todavía no vendió');
+      await tocar(tester, 'repetido_vender_igual');
+      await tocar(tester, 'cobro_confirmar');
+      final zorzal = ventasDeCarla().single;
+      expect(TramoTalonario.deTexto(zorzal.numeros), const [TramoTalonario(13, 13)]);
+      expect(lados.pc.listaVentas.map((v) => v.id), contains(zorzal.id),
+          reason: 'subió y el jefe la tiene');
+
+      // El jefe: VENTAS dice que hay un número para revisar.
+      await tocar(tester, 'entradas_ventas');
+      expect(texto(tester, 'ventas_para_revisar_texto'), '1 número para revisar.');
+      await tocar(tester, 'ventas_revisar');
+      expect(texto(tester, 'revisar_resumen'), '1 número para revisar.');
+      expect(texto(tester, 'caso_titulo_0'),
+          'El 13 de ANTICIPADAS de PUERTO VIEJO está en dos ventas');
+      // La sugerencia: el hueco justo de los bonificados, entre dos ventas de ROTONDA.
+      expect(
+        texto(tester, 'caso_sugerencia_0'),
+        allOf(
+          startsWith('Sugerencia · muy probable. Corregir la de CHAJÁ, IVÁN: Bonificados '
+              '114 al 121.'),
+          contains('faltan justo 8 números, del 114 al 121'),
+        ),
+      );
+
+      // El editor viene con la sugerencia; GUARDAR.
+      await tocar(tester, 'caso_corregir_0');
+      expect(tester.widget<TextField>(find.byKey(const Key('corregir_del_0'))).controller!.text,
+          '114');
+      expect(texto(tester, 'corregir_al_calculado_0'), 'al 121');
+      final antes = deChaja().toMap();
+      await tocar(tester, 'corregir_guardar');
+      expect(texto(tester, 'revisar_resumen'), isNot(contains('1 número')));
+      expect(deChaja().toMap(), antes, reason: 'la venta no se toca');
+      final correccion = lados.pc.listaCorrecciones.single;
+      expect(correccion.ventaId, deChaja().id);
+      expect(correccion.renglones.single,
+          const NumerosCorregidos(talonario: NumerosCorregidos.bonificada, numeros: '114-121'));
+      // La corrección subió: la tablet de Carla la tiene.
+      expect(lados.pc.pendientes, isEmpty);
+      expect(lados.tablet.listaCorrecciones.map((c) => c.id), [correccion.id]);
+      expect(texto(tester, 'corregida_ahora_${deChaja().id}'),
+          'Ahora: Bonificada 114 al 121 (corregido)');
+
+      // EDITAR: lo cambia al 115; y VOLVER A LO ANOTADO AL VENDER deshace.
+      await tocar(tester, 'editar_${deChaja().id}');
+      expect(texto(tester, 'corregir_titulo'), 'Editar los números');
+      await poner(tester, 'corregir_del_0', '115');
+      await tocar(tester, 'corregir_guardar');
+      expect(texto(tester, 'corregida_ahora_${deChaja().id}'),
+          'Ahora: Bonificada 115 al 122 (corregido)');
+      await tocar(tester, 'editar_${deChaja().id}');
+      await tocar(tester, 'corregir_volver');
+      expect(lados.pc.listaCorrecciones, hasLength(3));
+      expect(lados.pc.listaCorrecciones.last.esVuelta, isTrue);
+      expect(texto(tester, 'revisar_resumen'), '1 número para revisar.');
+      expect(lados.tablet.listaCorrecciones, hasLength(3), reason: 'las tres subieron');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('con la corrección del jefe, a Carla el 13 ya no le figura repetido, y el '
+        'bonificado que sigue es el de la venta más nueva de cualquier fiesta', (tester) async {
+      await abrir(tester, alto: 1800);
+      // El jefe corrige la de CHAJÁ por su base (como REVISAR Y CORREGIR).
+      await tester.runAsync(() => lados.pc.corregirNumeros(
+            deChaja(),
+            renglones: const [
+              NumerosCorregidos(talonario: NumerosCorregidos.bonificada, numeros: '114-121'),
+            ],
+            motivo: 'El papel salió del talonario de bonificados',
+            quien: 'Jefe',
+          ));
+      await asentar(tester);
+      expect(lados.tablet.listaCorrecciones, hasLength(1));
+
+      await tocar(tester, 'vender_$idFiestaEntrega');
+      await tocar(tester, 'agregaron_entendido');
+      await poner(tester, 'abrir_caja_cambio', '0');
+      await tocar(tester, 'abrir_caja_abrir');
+      await aAlguienDeAfuera(tester);
+      await tocar(tester, 'vender_sueltas_mas');
+      await poner(tester, 'vender_comprador', 'ZORZAL, ANA');
+      await poner(tester, 'vender_del', '13');
+      expect(find.byKey(const Key('vender_repetido')), findsNothing,
+          reason: 'el 13 quedó libre: la de CHAJÁ ahora es de bonificados');
+      // Y en bonificados el 114 sí figura, de CHAJÁ.
+      final unAlumno = find.descendant(
+        of: find.byKey(const Key('vender_a_quien')),
+        matching: find.text('Un alumno de la fiesta'),
+      );
+      await tester.ensureVisible(unAlumno);
+      await tester.pump();
+      await tester.tap(unAlumno);
+      await asentar(tester);
+      // ACOSTA: su mesa adicional, las 8 con descuento, del talonario de bonificados.
+      await elegir(tester, NocheDeLaVenta.acosta, filtro: 'vender_filtro_puede');
+      expect(
+        tester.widget<TextField>(find.byKey(const Key('vender_bon_del'))).controller!.text,
+        '130',
+        reason: 'el que sigue a la venta más nueva de bonificados (122 al 129, en ROTONDA)',
+      );
+      await poner(tester, 'vender_bon_del', '125');
+      expect(texto(tester, 'vender_bon_repetido'),
+          allOf(contains('El 125 figura dado a PINO, FÁTIMA'), contains('ROTONDA')));
+      await poner(tester, 'vender_bon_del', '114');
+      expect(texto(tester, 'vender_bon_repetido'), contains('El 114 figura dado a CHAJÁ, IVÁN'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Carla vende en las dos fiestas (el cambio se pide una vez) y CERRAR CAJA, '
+        'desde el inicio, cierra las dos juntas; el jefe las ve cerradas; y el aviso no '
+        'vuelve a salir', (tester) async {
+      await abrir(tester, alto: 1800);
+      expect(find.byKey(const Key('entradas_sesion')), findsNothing, reason: 'sin caja abierta');
+
+      // PUERTO VIEJO: el aviso, el cambio y una anticipada a alguien de afuera.
+      await tocar(tester, 'vender_$idFiestaEntrega');
+      await tocar(tester, 'agregaron_entendido');
+      await poner(tester, 'abrir_caja_cambio', '5000');
+      await tocar(tester, 'abrir_caja_abrir');
+      await aAlguienDeAfuera(tester);
+      await tocar(tester, 'vender_sueltas_mas');
+      await poner(tester, 'vender_comprador', 'GÓMEZ, CARLA');
+      await poner(tester, 'vender_del', '21');
+      await tocar(tester, 'vender_efectivo');
+      await tocar(tester, 'cobro_confirmar');
+      await cerrarPantalla(tester, VenderEntradasScreen);
+
+      // ROTONDA: sin familias no hay aviso, y la caja se abre sola, sin otro cambio.
+      await tocar(tester, 'vender_$rotonda');
+      expect(find.byKey(const Key('agregaron_entendido')), findsNothing);
+      expect(find.byKey(const Key('abrir_caja_abrir')), findsNothing,
+          reason: 'el cambio se pide una vez por sesión');
+      expect(find.byType(VenderEntradasScreen), findsOneWidget);
+      final deRotonda = lados.tablet.listaCajas
+          .singleWhere((c) => c.eventoId == rotonda && c.operadorNombre == 'Carla');
+      expect(deRotonda.abierta, isTrue);
+      expect(deRotonda.cambioInicial, 0);
+      await aAlguienDeAfuera(tester);
+      await tocar(tester, 'vender_sueltas_mas');
+      await tocar(tester, 'vender_sueltas_mas');
+      await poner(tester, 'vender_comprador', 'RUIZ, PEDRO');
+      await poner(tester, 'vender_del', '501');
+      await tocar(tester, 'vender_efectivo');
+      await tocar(tester, 'cobro_confirmar');
+      expect(ventasDeCarla(), hasLength(2));
+      await cerrarPantalla(tester, VenderEntradasScreen);
+
+      // El inicio: la caja abierta en dos fiestas, y CERRAR CAJA junta todo.
+      expect(texto(tester, 'entradas_caja_abierta'), startsWith('Caja abierta desde las'));
+      expect(texto(tester, 'entradas_caja_fiestas'), startsWith('En 2 fiestas.'));
+      await tocar(tester, 'entradas_cerrar_caja');
+      expect(texto(tester, 'sesion_alcance'), '2 fiestas · Carla');
+      expect(texto(tester, 'sesion_vendido_$idFiestaEntrega'), r'$ 8.000');
+      expect(texto(tester, 'sesion_vendido_$rotonda'), r'$ 20.000');
+      expect(texto(tester, 'sesion_vendido'), r'$ 28.000');
+      await tocar(tester, 'sesion_si_cerrar');
+      expect(texto(tester, 'sesion_tiene_que_haber'), r'$ 33.000',
+          reason: r'$ 5.000 de cambio más $ 28.000 en efectivo');
+      await poner(tester, 'sesion_contado', '33000');
+      await tocar(tester, 'sesion_confirmar');
+      final deCarla = [
+        for (final c in lados.tablet.listaCajas)
+          if (c.operadorNombre == 'Carla') c,
+      ];
+      expect(deCarla, hasLength(2));
+      expect(deCarla.every((c) => !c.abierta), isTrue);
+      expect(deCarla.map((c) => c.cerradaAt).toSet(), hasLength(1), reason: 'la misma hora');
+      expect(deCarla.fold<double>(0, (s, c) => s + (c.efectivoContado ?? 0)), 33000);
+      expect(deCarla.map((c) => c.diferencia), everyElement(0));
+      // Subieron las dos: el jefe las tiene cerradas.
+      expect(lados.tablet.pendientes, isEmpty);
+      for (final c in deCarla) {
+        expect(lados.pc.listaCajas.firstWhere((x) => x.id == c.id).abierta, isFalse);
+      }
+      await tocar(tester, 'sesion_listo');
+      expect(find.byKey(const Key('entradas_sesion')), findsNothing);
+
+      // El jefe, en Cierre de caja → ENTRADAS: las cajas del día, de las dos fiestas.
+      await tocar(tester, 'prueba_jefe_cierre');
+      await tocar(tester, 'cierre_sector_entradas');
+      for (final c in deCarla) {
+        expect(find.byKey(Key('cierre_entradas_caja_${c.id}')), findsOneWidget);
+      }
+      expect(find.textContaining('ROTONDA · abrió'), findsNWidgets(2),
+          reason: 'la de Rocío y la de Carla');
+
+      // Carla vuelve a entrar a PUERTO VIEJO: el aviso ya lo vio; el cambio, sí
+      // (es otra sesión).
+      await tocar(tester, 'vender_$idFiestaEntrega');
+      expect(find.byKey(const Key('agregaron_entendido')), findsNothing,
+          reason: 'el aviso sale una sola vez');
+      expect(find.text('Abrir la caja de entradas'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
