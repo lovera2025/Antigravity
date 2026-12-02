@@ -1018,11 +1018,12 @@ instale y avise, y la foto "después de 6.9.10"**. El detalle, en "EMPEZAR POR A
 
 **1-dic, en la rama, SIN PUBLICAR: el número repetido no frena, REVISAR Y CORREGIR, el aviso una vez y CERRAR CAJA
 afuera de las fiestas** (`docs/CONTEXTO_ENTRADAS_2026-12-01.md`, que empieza con "Para retomar en otro chat": ahí
-está **lo que falta, en orden**). Las cuatro etapas están hechas, con la suite entera en verde (7.452) y las roturas
-atrapadas (36 de 36). **Lo primero al retomar: arreglar el editor de CORREGIR NÚMEROS en el celular** (los
-desplegables se cortan), volver a sacar las capturas (`tool/entradas_dic_muestra_test.dart`) y **mandárselas: todavía
-no las vio**; después, el recorrido con el mouse. **No se publica hasta que el usuario diga: va junto con lo que
-venga.** La versión no tiene número todavía.
+está **lo que falta, en orden**). **Al 2-dic está todo hecho y probado**: las cuatro etapas, el editor de CORREGIR
+NÚMEROS arreglado en el celular, **el papel único del cierre de la sesión**, la suite entera en verde
+(7.469), las roturas atrapadas (46 de 46) y **el recorrido con el mouse** en la ventana de prueba. Las
+capturas (`tool/entradas_dic_muestra_test.dart`: 15 imágenes y el PDF del papel) **se le mandaron el 2-dic; contestó
+solo "sí" al papel único**. Falta lo de antes de publicar (la v87 sobre una copia, el SQL, la foto de la mora).
+**No se publica hasta que el usuario diga: va junto con lo que venga.** La versión no tiene número todavía.
 - **CERRAR CAJA de entradas, afuera de las fiestas y por sesión, solo para quien vende** (pedido del usuario: "como
   pasa en cobros"). **La sesión son las cajas abiertas de esa persona en ese equipo, de cualquier fiesta**; por debajo
   sigue habiendo una caja por fiesta (sin columnas ni tablas nuevas). El botón está arriba de la lista de fiestas
@@ -1032,7 +1033,24 @@ venga.** La versión no tiene número todavía.
   transacción, con la misma hora, y reparte lo contado (`SesionDeEntradas.repartir`: lo que sobra a la primera, lo que
   falta en cascada). **El cambio se pide una vez por sesión**: con una caja abierta hoy en otra fiesta, la de esta se
   abre sola (`SesionDeEntradas.hayUnaDeHoy`). **La caja del jefe no cambió** (lo decidió él: una por fiesta, y se
-  cierra sola a la medianoche). Cada fiesta de la sesión tiene su hoja; **el papel único de la sesión no se hizo**.
+  cierra sola a la medianoche). Cada fiesta de la sesión tiene su hoja, la de siempre.
+- **El papel único del cierre de la sesión** (2-dic, pedido del usuario; **con su botón, nunca solo**): en "Caja de
+  entradas cerrada", **IMPRIMIR EL CIERRE DE LA SESIÓN** (`pdf/cierre_sesion_entradas_pdf.dart`, una hoja A4): la
+  sesión (una línea por fiesta y el total), **el efectivo una sola vez** y cada fiesta **solo con los bloques que
+  tuvieron algo**; sin el detalle venta por venta, que está en la hoja de cada fiesta. **La única suma de la sesión es
+  `TotalDeLaSesion`** (`cuentas/total_de_la_sesion.dart`): la leen la pantalla y el papel. Lo abre
+  `abrirCierreDeLaSesionProvider`, y **una ventana de prueba donde se vende y que llega al inicio de Entradas, a
+  VENDER o al cierre de la sesión lo reemplaza** (`test/arneses_sin_base_test.dart`). En la pantalla, cada fiesta
+  sigue mostrando sus cuatro bloques aunque estén en cero: se le preguntó y no contestó, **no volver a preguntarlo**.
+- **El editor de CORREGIR NÚMEROS se lee entero en un celular** (2-dic): cada opción de un desplegable va en dos
+  renglones (`_opcion`), con **`itemHeight: null` e `isDense: false`** (un `DropdownButtonFormField` viene denso: el
+  botón mide un renglón y la opción de dos se desborda). **Un desplegable nuevo con texto largo, igual**, y su prueba
+  a 360 de ancho mira `didExceedMaxLines`.
+- **`tool/venta_entradas_prueba.dart` trae "el caso de diciembre"** (`conElCasoDeDiciembre`; en la ventana, siempre;
+  está en su cabecera): Carla con dos fiestas (PUERTO VIEJO y ROTONDA) y el 13 mal anotado, para recorrer con el
+  mouse el número repetido, REVISAR Y CORREGIR y el cierre de la sesión. **El permiso de computer-use por
+  `arguello_events.exe` solo resuelve con el exe ya corriendo.** `tool/pdf_a_png.ps1` necesita **la ruta entera**
+  del PDF y de la carpeta: con una relativa falla.
 - **Los talonarios, confirmados el 1-dic:** las **anticipadas, uno por fiesta** (la gente de afuera, lo dado para
   rendir **y lo sin descuento de una familia**); **los bonificados, uno solo para todas las fiestas**. Por eso los
   ocupados y el número propuesto de la bonificada miran las ventas de todas las fiestas de la temporada

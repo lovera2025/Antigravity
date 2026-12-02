@@ -5,36 +5,10 @@ este, los iremos juntando para publicar todo junto". La versión no tiene númer
 
 ## Para retomar en otro chat
 
-**LO ÚLTIMO (2-dic, 0:10 hs; el chat se cortó por el tope de uso):** de "Lo que falta", **hechos los puntos 1, 2, 4
-y 5** (commits `1a12afa` y `01a7f91`):
-- **1. El editor en el celular, arreglado:** cada opción de los dos desplegables en dos renglones (`_opcion`: arriba
-  la venta o "Bonificados"/"Anticipadas" con "← sugerida", abajo chico la fecha y cuántas, o "Uno solo, para todas las
-  fiestas"/"De <fiesta>"; `itemHeight: null` **e `isDense: false`**, sin eso el botón mide un renglón y se desborda),
-  el motivo hasta 3 renglones y la ventana casi de borde a borde en un celular. `nombreDelTalonario` ya no existe:
-  `tituloDelTalonario` y `detalleDelTalonario`. Prueba nueva a 360 y 400 de ancho; roturas 37 a 40 (40 de 40).
-- **2. Las 15 capturas, rehechas y MANDADAS al usuario** (2-dic, 0:00). **No contestó todavía.**
-- **4. El recorrido con el mouse, HECHO** en `tool/venta_entradas_prueba.dart`, que ahora trae **el caso de
-  diciembre** (`conElCasoDeDiciembre`; está explicado en su cabecera): dos fiestas para Carla (PUERTO VIEJO y ROTONDA),
-  CHAJÁ con "13 al 20" mal anotado y el hueco 114 al 121 de bonificados entre dos ventas de ROTONDA. Recorrido: el 13
-  avisa en rojo, TENGO EL PAPEL: VENDER IGUAL, el jefe ve "1 número para revisar", la sugerencia, GUARDAR, EDITAR,
-  VOLVER A LO ANOTADO; ROTONDA abre la caja sola; CERRAR CAJA desde el inicio con las dos fiestas ($ 33.000, faltan
-  $ 500); el jefe las ve cerradas en Cierre de caja → ENTRADAS; y el aviso no vuelve a salir. **Todo anduvo.** La
-  huella de la base, antes y después: IGUAL. El mismo recorrido está en 4 pruebas
-  (`test/venta_entradas_prueba_test.dart`, grupo "el caso de diciembre").
-- **5. Las tres roturas viejas, al día** (23, 64 y 66 de `roturas_6.9.3.txt`). La 23 mostró un hueco: nadie vigilaba
-  que ENTRADAS del cierre mostrara la caja de entregas; ahora `test/cierre_por_sector_test.dart` lo mira.
-
-**Lo que quedó sin hacer el 2-dic:** **la suite entera no se volvió a correr** después de estos cambios (sí las
-pruebas de cada archivo tocado y `flutter analyze`); **no se subió a GitHub** (falta `git push`); y la hoja del cierre
-que salió en el recorrido (`build/venta_entradas_prueba/000708_carla_Cierre_entradas_…pdf`) no se llegó a mirar
-(`tool/pdf_a_png.ps1` falló con ruta relativa: pasarle la ruta entera). Visto y sin tocar: en Cierre de caja, el
-título "CIERRE DE CAJA" queda encima de lo que se desliza. **Siguen los puntos 3 (preguntarle por el papel único de
-la sesión y por los bloques en cero), 6 y 7.**
-
-**Dónde estamos (1-dic, a la noche):** **las 4 etapas de código están hechas, probadas y guardadas en la rama**
-(subidas). La suite entera pasó (**7.452 pruebas, 0 fallas**) y las roturas a propósito también (**36 de 36** de lo
-nuevo, y las 17 de los talonarios). Las capturas están sacadas pero **el usuario todavía no las vio**: al mirarlas
-apareció un defecto en el celular (el punto 1 de abajo), y ahí se cortó el chat.
+**Dónde estamos (2-dic-2026, a la tarde):** **todo lo de esta tanda está programado, probado y guardado en la rama
+(subido). SIN PUBLICAR**: sale junto con lo que venga, cuando el usuario diga. La suite entera pasó
+(**7.469 pruebas, 0 fallas**) y las roturas a propósito también (**46 de 46** de lo nuevo). El recorrido con el mouse está hecho
+y las capturas, mandadas.
 
 | Etapa | Qué | Estado | Commit |
 |---|---|---|---|
@@ -42,47 +16,38 @@ apareció un defecto en el celular (el punto 1 de abajo), y ahí se cortó el ch
 | 2 | **REVISAR Y CORREGIR**, del jefe (tabla nueva v87) | Hecha y probada | `8f6795c` |
 | 3 | **CERRAR CAJA afuera de las fiestas, por sesión** (solo quien vende) | Hecha y probada | `578410b`, `e6b4ce5` |
 | 4 | El aviso de "agregaron después" **una sola vez** | Hecha y probada | `64849cc` |
-| 5 | Suite entera y roturas | Hechas | — |
-| 6 | Capturas para el usuario, y el recorrido con el mouse | **Falta** | — |
+| 5 | Suite entera y roturas | Hechas (1 y 2-dic) | — |
+| 6 | El editor en el celular, las capturas y el recorrido con el mouse | Hechos (2-dic) | `1a12afa`, `01a7f91` |
+| 7 | **El papel único del cierre de la sesión** | Hecho y probado (2-dic) | el de este contexto |
 
 **El plan aprobado** está en
 `C:\Users\lover\.claude\plans\en-ventas-de-entradas-tender-moore-of-883dc6d9-adb2-421c-8384-a903555a31a5.md`
 (la etapa 3 salió más chica que en el plan: ver "Etapa 3", abajo).
 
 **Lo que falta, en orden:**
-1. **Arreglar el editor en el celular** (lo único que quedó a medio hacer; no se tocó código todavía). En
-   `widgets/corregir_numeros_dialog.dart`, a 360-400 px de ancho los dos desplegables se cortan ("CEIBO, MARCOS ·
-   30/11/2…", "Bonificados (uno solo, par…": no se llega a leer "← sugerida") y el motivo también. Arreglo pensado:
-   cada opción en **dos renglones** (arriba el nombre y "← sugerida"; abajo, chico, la fecha y cuántas entradas; para
-   el talonario, arriba "Bonificados" / "Anticipadas" y abajo "Uno solo, para todas las fiestas" / "De <fiesta>"), con
-   `itemHeight: null` en el `DropdownButtonFormField`, y el motivo con `maxLines: 3`. **Cambian dos textos que mira
-   `test/numeros_para_revisar_test.dart`** ("Bonificados (uno solo, para todas las fiestas)" y "← sugerida").
-2. **Volver a sacar las capturas y mandárselas**: `flutter test tool/entradas_dic_muestra_test.dart
-   --dart-define=salida=<carpeta>` (15 imágenes, PC y celular; hoy están en `build/capturas_entradas_dic/`, fuera de
-   git). Las demás se ven bien: VENDER con el aviso rojo y la ventana "TENGO EL PAPEL", VENTAS con "3 números para
-   revisar", REVISAR Y CORREGIR, el inicio con CERRAR CAJA, el cierre de la sesión y el aviso con NUEVO. Un detalle para
-   pensar: en el cierre de la sesión cada fiesta muestra sus cuatro bloques aunque estén en cero (es el
-   `ResumenDelCierre` de siempre) y con varias fiestas queda largo.
-3. **Preguntarle por el papel de la sesión**: hoy, cerrada la sesión de varias fiestas, **cada fiesta tiene su hoja
-   del cierre** (la de siempre, con su botón) y la pantalla dice el total. El plan decía "un solo papel A4 con el total
-   y un bloque por fiesta": no se hizo (hay que rehacer `CierreCajaEntradasPdf.armar`, que es por caja). Y en **Cierre
-   de caja → ENTRADAS** (el del jefe) las cajas de una sesión se siguen viendo **una por fiesta**, sin agrupar.
-4. **El recorrido con el mouse** en la ventana de prueba (`tool/venta_entradas_prueba.dart`): precargar el caso del
-   13 y una bonificada vendida en otra fiesta, y recorrer: vender con VENDER IGUAL, REVISAR Y CORREGIR desde el jefe,
-   EDITAR, Carla vende en dos fiestas y cierra desde el inicio, el aviso una vez. `python -I
-   tool/huella_de_la_base.py` antes y después. **La ventana de prueba no se tocó para esto** (solo se le sumaron las
-   correcciones y el cierre de la sesión a `EntradasDeUnEquipo`).
-5. **Tres roturas viejas de `tool/roturas_6.9.3.txt` ya no encuentran su renglón** (los casos 23, 64 y 66: vienen de
-   la 6.9.10, no de esto). Se ve con el chequeo de los renglones; conviene actualizarlas.
-6. **Antes de publicar** (cuando él diga): la migración **v87 sobre una copia de la base real**
+1. **Que el usuario diga qué le parecen las capturas.** Se le mandaron el 2-dic las 15 de las pantallas (con el
+   editor ya arreglado en el celular), y después la muestra del papel de la sesión y la caja cerrada con su botón.
+   Lo único que contestó fue **"sí" al papel único de la sesión** (hecho). Están en `build/capturas_entradas_dic/`
+   (fuera de git); se rehacen con `flutter test tool/entradas_dic_muestra_test.dart --dart-define=salida=<carpeta>`
+   (15 imágenes y `Dic_13_papel_de_la_sesion.pdf`; a imagen, con `tool/pdf_a_png.ps1` **y la ruta entera**: con una
+   relativa falla).
+2. **Antes de publicar** (cuando él diga): la migración **v87 sobre una copia de la base real**
    (`tool/verificar_migracion_v87_test.dart`, no existe: copiar el de la v86), **correr el SQL**
-   `supabase/migrations/20261201120000_entradas_correcciones.sql` con su OK, la foto de la mora antes y después.
-7. Con la versión instalada: **el jefe corrige con REVISAR Y CORREGIR lo mal cargado de verdad** (ver "El caso").
+   `supabase/migrations/20261201120000_entradas_correcciones.sql` con su OK, la foto de la mora antes y después, y
+   ponerle número de versión y novedades.
+3. Con la versión instalada: **el jefe corrige con REVISAR Y CORREGIR lo mal cargado de verdad** (ver "El caso").
    **Hasta entonces, en las PCs (6.9.10) el 13 de esa fiesta sigue frenado.**
 
-**No se hizo y estaba en el plan:** el renglón "N números para revisar" en ENTRADAS de la fiesta
-(`RetiroEntradasScreen`): hoy el aviso está solo en VENTAS; y el CERRAR CAJA del jefe, que **él no quiso** (ver
-"Etapa 3").
+**Quedó como está, a propósito (no volver a preguntarlo; si lo pide, se hace):**
+- **En la pantalla del cierre de la sesión cada fiesta muestra sus cuatro bloques aunque estén en cero** (es el
+  `ResumenDelCierre` de siempre). Se le preguntó el 2-dic si esconder los que están en cero y no lo contestó. **El
+  papel sí los saca**: lleva solo los bloques con algo.
+- En **Cierre de caja → ENTRADAS** (el del jefe) las cajas de una sesión se siguen viendo **una por fiesta**, sin
+  agrupar.
+- El renglón "N números para revisar" en ENTRADAS de la fiesta (`RetiroEntradasScreen`): el aviso está solo en
+  VENTAS. Y el CERRAR CAJA del jefe, que **él no quiso** (ver "Etapa 3").
+- Visto en el recorrido y sin tocar (no es de esta tanda): en Cierre de caja, el título "CIERRE DE CAJA" queda
+  encima de lo que se desliza.
 
 ## El caso (lo que pasó de verdad)
 
@@ -192,7 +157,8 @@ esa fiesta, y se cierra sola a la medianoche.
 - **`cerrarLaCajaDeEntradas`** (`widgets/cerrar_sesion_entradas_screen.dart`) decide: con la caja en **una sola
   fiesta**, el cierre de siempre (`CerrarCajaEntradasScreen`, idéntico, con su hoja que se abre sola); con **varias**,
   `CerrarSesionEntradasScreen`: lo de cada fiesta y el total, **un** "en el cajón tiene que haber", lo contado opcional
-  una sola vez y la nota. Cerrada, **cada fiesta tiene su hoja** (IMPRIMIR EL CIERRE; ninguna se abre sola).
+  una sola vez y la nota. Cerrada, **cada fiesta tiene su hoja** (IMPRIMIR EL CIERRE; ninguna se abre sola), y **un solo papel
+  de toda la sesión** (IMPRIMIR EL CIERRE DE LA SESIÓN, 2-dic: ver abajo).
 - **`cerrarSesion`** cierra todas en **una transacción y con la misma hora** (así se reconoce la sesión), y reparte lo
   contado (`SesionDeEntradas.repartir`): a cada caja lo suyo, **lo que sobra entero a la primera, lo que falta en
   cascada** (ninguna con lo contado en negativo). Siempre: suma de contado = lo contado; contado − diferencia = lo
@@ -207,6 +173,68 @@ esa fiesta, y se cierra sola a la medianoche.
   y `_pedirCaja` a la regla del permiso de vender; el equipo de la ventana de prueba (`EntradasDeUnEquipo`) sube una
   fila por caja.
 
+## 2-dic — el editor en el celular, el recorrido con el mouse y el papel de la sesión (hechos)
+
+**El editor de CORREGIR NÚMEROS en un celular** (`widgets/corregir_numeros_dialog.dart`, commit `1a12afa`). A
+360-400 px los dos desplegables se cortaban y no se llegaba a leer "← sugerida"; el motivo también.
+- Cada opción va **en dos renglones** (`_opcion`): arriba la venta, o "Bonificados" / "Anticipadas", con "← sugerida";
+  abajo, chico, la fecha y cuántas entradas, o "Uno solo, para todas las fiestas" / "De <fiesta>". Nada se recorta:
+  si no entra, baja de renglón.
+- **`itemHeight: null` y además `isDense: false`**: `DropdownButtonFormField` viene denso, y así el botón mide un
+  renglón y la opción de dos se desborda (30 px).
+- El motivo, de 1 a 3 renglones; y en un celular la ventana va casi de borde a borde (`insetPadding` 12).
+- `RevisionDeNumeros.nombreDelTalonario` ya no existe: `tituloDelTalonario` y `detalleDelTalonario`.
+- Prueba a 360 y 400 de ancho en `test/numeros_para_revisar_test.dart` (mira `didExceedMaxLines` de cada texto de
+  los dos desplegables, el menú abierto y que el motivo se vea entero).
+
+**La ventana de prueba trae "el caso de diciembre"** (`tool/venta_entradas_prueba.dart`, `armarLados` con
+`conElCasoDeDiciembre`; en la ventana, siempre; explicado en su cabecera; commit `01a7f91`): Carla tiene **dos
+fiestas** (PUERTO VIEJO y ROTONDA, `laOtraFiestaDeCarla`, con precio y sin alumnos) y la noche trae un número mal
+anotado: Maxi le vendió a CHAJÁ sus 8 sin descuento y quedó "13 al 20" de las anticipadas, y en bonificados faltan
+justo 8 (114 al 121) entre dos ventas de ROTONDA de la caja de Rocío (106 al 113 y 122 al 129).
+
+**El recorrido con el mouse, hecho el 2-dic** en esa ventana (permiso por `arguello_events.exe` **con el exe ya
+corriendo**; la huella de la base, antes y después: IGUAL):
+- Carla, en PUERTO VIEJO: el aviso de quienes agregaron después, el cambio, la anticipada **13** a alguien de afuera:
+  avisa en rojo, y al cobrar **TENGO EL PAPEL: VENDER IGUAL**;
+- el jefe: VENTAS dice "1 número para revisar", REVISAR Y CORREGIR trae la sugerencia "muy probable" (la de CHAJÁ,
+  Bonificados 114 al 121), los dos desplegables abiertos se leen enteros, GUARDAR, EDITAR y **VOLVER A LO ANOTADO AL
+  VENDER**;
+- Carla entra a ROTONDA: **la caja se abre sola**, sin otro cambio; vende; desde el inicio, **CERRAR CAJA** junta las
+  dos fiestas ("tiene que haber $ 33.000", faltan $ 500), IMPRIMIR EL CIERRE de una fiesta abre su hoja;
+- el jefe, en Cierre de caja → ENTRADAS: las cuatro cajas del día, las de Carla cerradas;
+- Carla vuelve a entrar a PUERTO VIEJO: **el aviso no vuelve a salir** y le pregunta el cambio (es otra sesión).
+**Todo anduvo.** El mismo recorrido está en 4 pruebas (`test/venta_entradas_prueba_test.dart`, grupo "el caso de
+diciembre"), con el papel de la sesión al final.
+
+**El papel único del cierre de la sesión** (pedido del usuario el 2-dic: "sí" a "un solo papel con el total y un
+bloque por fiesta"; **además** de la hoja de cada fiesta, que no cambió).
+- **Cómo se llega:** cerrada la caja en varias fiestas (CERRAR CAJA del inicio de Entradas o el candado de VENDER),
+  en "Caja de entradas cerrada": **IMPRIMIR EL CIERRE DE LA SESIÓN** (`sesion_imprimir_todo`), arriba de las fiestas.
+  **Con su botón: no sale solo.** Con la caja en una sola fiesta sigue siendo el cierre de siempre, con su hoja.
+- **El papel** (`pdf/cierre_sesion_entradas_pdf.dart`, `CierreSesionEntradasPdf`, A4): arriba "Caja de <quien>", el
+  día, cuántas fiestas, cuándo abrió y cerró; **LA SESIÓN** (una línea por fiesta: entradas, efectivo,
+  transferencia y total, y el total); **EL EFECTIVO una sola vez** (el cambio, el efectivo de cada fiesta que lo
+  tuvo, tenía que haber, contado y diferencia); y **cada fiesta con solo los bloques que tuvieron algo**, con sus
+  números ("Sin ventas en esta sesión." si no tuvo nada; las anuladas, en un renglón). La nota y las dos firmas.
+  **No lleva el detalle venta por venta** (lo dice: está en la hoja de cada fiesta). Con muchas fiestas sigue en
+  otra hoja, y un nombre largo baja de renglón.
+- **La única suma de la sesión: `TotalDeLaSesion`** (`cuentas/total_de_la_sesion.dart`, pura; `FiestaDeLaSesion` es
+  una caja con su `CierrePorBloques.deLaCaja` y el nombre de su fiesta). **La leen la pantalla y el papel**, así
+  dicen lo mismo. "Tenía que haber" de una caja cerrada y contada es lo de ese momento (`esperadoAlCerrar`): lo
+  anulado después va aparte (`anuladoDespuesDeContar`).
+- **`abrirCierreDeLaSesionProvider`** (`pdf/papeles_de_entradas.dart`) lo arma con las letras de la app y lo entrega
+  como los demás. **Una ventana de prueba donde se vende y que llega al inicio de Entradas, a VENDER o al cierre de
+  la sesión lo reemplaza** (`test/arneses_sin_base_test.dart` lo exige; en la de la venta, `PapelesDeLaPrueba.sesiones`).
+- De paso: la hoja de una caja decía "1 venta · 1 entradas"; ahora "1 entrada".
+- Pruebas: `test/cierre_sesion_entradas_pdf_test.dart` (la suma y el papel: una hoja, sin ceros, nueve fiestas con
+  nombres largos sin salirse del margen) y `test/cerrar_sesion_entradas_test.dart` (el botón, y que el papel diga lo
+  mismo que la pantalla). Roturas 41 a 46 de `tool/roturas_entradas_dic.txt`.
+
+**Las roturas viejas, al día** (`tool/roturas_6.9.3.txt`, casos 23, 64 y 66, que ya no encontraban su renglón). La
+23 mostró un hueco: nadie vigilaba que ENTRADAS del cierre mostrara la caja de entregas; ahora
+`test/cierre_por_sector_test.dart` lo mira.
+
 ## Lo probado
 
 Corridos y en verde, juntos: `talonarios_de_entradas`, `entradas_numeros`, `para_rendir`, `para_rendir_pantalla`,
@@ -219,12 +247,20 @@ Corridos y en verde, juntos: `talonarios_de_entradas`, `entradas_numeros`, `para
 y el jefe). Con la etapa 3: `cerrar_caja_entradas`, `caja_abierta_de_una_fiesta_pasada`, `retomar_la_caja`,
 `modo_entradas_cerrado`.
 
-**La suite entera:** `bash tool/suite_por_tandas.sh` → **7.452 pruebas, 0 fallas** (1-dic, con las cuatro etapas).
-**Las roturas a propósito:** `tool/roturas_entradas_dic.txt`, **36 de 36** atrapadas; `tool/roturas_talonarios.txt`,
-17 de 17 (se actualizaron dos renglones que cambiaron, y uno de `roturas_6.9.3.txt`).
+Con lo del 2-dic: `cierre_sesion_entradas_pdf` (nuevo), `cierre_por_sector`, y el recorrido del caso de diciembre en
+`venta_entradas_prueba`.
+
+**La suite entera:** `bash tool/suite_por_tandas.sh` → **7.469 pruebas, 0 fallas** (2-dic, con todo lo de arriba; el 1-dic,
+con las cuatro etapas, 7.452).
+**Las roturas a propósito:** `tool/roturas_entradas_dic.txt`, **46 de 46** atrapadas (36 del 1-dic, 4 del editor en
+el celular y 6 del papel de la sesión); `tool/roturas_talonarios.txt`, 17 de 17; y las tres viejas de
+`roturas_6.9.3.txt` (23, 64 y 66), al día.
+
+**Probado con el mouse** (2-dic), en la ventana de prueba: ver "2-dic", arriba.
 
 **Lo que NO se probó:**
-- **con el mouse**, en la ventana de prueba, y en un celular de verdad;
+- **en un celular de verdad** (el editor en el celular se miró en la captura a 400 de ancho y en su prueba);
+- el papel de la sesión **impreso** (se miró el PDF pasado a imagen);
 - **la migración v87 sobre una copia de la base real**;
 - **el SQL en la nube** (no se corrió);
 - dos equipos corrigiendo la misma venta a la vez (vale la última por hora; si coinciden, por id);
