@@ -321,6 +321,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  testWidgets('con el control se baja por todo el menú hasta la versión nueva y Volver al tótem: '
+      'lo que tiene el foco siempre se ve (2-dic-2026)', (tester) async {
+    final central = _CentralOcupada();
+    await abrir(tester, central: () => central, otros: [
+      versionNuevaEnLaTeleProvider.overrideWith((ref) async => nueva),
+    ]);
+    await tecla(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 300));
+    final alto = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final vistos = <String>{};
+    for (var i = 0; i < 20; i++) {
+      final foco = FocusManager.instance.primaryFocus!;
+      final r = foco.rect;
+      expect(r.top, greaterThanOrEqualTo(-0.5), reason: 'lo que tiene el foco se ve (arriba)');
+      expect(r.bottom, lessThanOrEqualTo(alto + 0.5), reason: 'lo que tiene el foco se ve (abajo)');
+      final clave = foco.context?.findAncestorWidgetOfExactType<Padding>()?.key ??
+          foco.context?.widget.key;
+      if (clave is ValueKey<String>) vistos.add(clave.value);
+      for (final e in [foco.context!]) {
+        e.visitAncestorElements((a) {
+          final k = a.widget.key;
+          if (k is ValueKey<String> && k.value.startsWith('tele_')) {
+            vistos.add(k.value);
+            return false;
+          }
+          return true;
+        });
+      }
+      await tecla(tester, LogicalKeyboardKey.arrowDown);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(vistos, containsAll(['tele_liberar', 'tele_instalar', 'tele_cerrar']));
+  });
+
   testWidgets('sin versión nueva, el menú no tiene el renglón de instalar', (tester) async {
     await abrir(tester);
     await tecla(tester, LogicalKeyboardKey.select);
