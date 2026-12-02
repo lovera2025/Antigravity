@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · Entregar por excepción</title>
+<style>
+  :root {
+    --fondo:#f2f0eb; --papel:#faf9f6; --oro:#6b5410; --oro-claro:#f0e3bf; --borde:#dcd6c6;
+    --rojo:#d32f2f; --rojo-suave:#fbeaea; --rojo-borde:#eeb3b3;
+    --ambar:#a85d00; --ambar-suave:#fff3df; --ambar-borde:#f0c27a; --ambar-boton:#c77700;
+    --verde:#2e7d32; --verde-suave:#e6f3e7; --verde-borde:#a9d5ac;
+    --gris:#5f6368; --gris-claro:#eceae4;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e9e6de; color:#1f1f1f; font-family:"Outfit","Segoe UI",Roboto,Arial,sans-serif; font-size:15px; line-height:1.4; }
+  .pagina { max-width:860px; margin:0 auto; padding:18px 16px 40px; }
+  h1 { font-size:22px; margin:4px 0 4px; }
+  .nota { color:var(--gris); font-size:13.5px; margin:0 0 6px; }
+  .paso { font-size:12.5px; font-weight:800; letter-spacing:.06em; color:var(--oro); margin:30px 0 4px; text-transform:uppercase; }
+  .explica { font-size:14px; color:#333; margin:0 0 10px; }
+  .pantalla { background:var(--fondo); border:1px solid #cfc9b8; border-radius:14px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.07); }
+  .cabeza { text-align:center; padding:12px 14px 6px; position:relative; }
+  .cabeza b { font-size:19px; font-weight:800; display:block; }
+  .cabeza small { letter-spacing:.08em; font-size:12px; }
+  .cabeza .acciones { position:absolute; right:14px; top:14px; color:var(--oro); font-size:13px; letter-spacing:.03em; }
+  .cuerpo { padding:8px 16px 16px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; border-radius:12px; padding:2px 9px; font-size:12px; font-weight:800; white-space:nowrap; }
+  .chip.rojo { background:var(--rojo-suave); color:var(--rojo); border:1px solid var(--rojo-borde); }
+  .chip.ambar { background:var(--ambar-suave); color:var(--ambar); border:1px solid var(--ambar-borde); cursor:pointer; }
+  .chip.verde { background:var(--verde-suave); color:var(--verde); border:1px solid var(--verde-borde); cursor:pointer; }
+  .chip.gris { background:#eef0f2; color:#4a5560; border:1px solid #c6ccd2; }
+  .chip.azul { background:#e8f1fd; color:#1565c0; border:1px solid #a9c8ef; font-weight:600; font-size:11px; padding:1px 7px; border-radius:6px; }
+  .tarjeta { background:var(--papel); border-radius:16px; padding:12px; }
+  .encabezado { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .encabezado .quien { font-weight:800; font-size:16px; }
+  .encabezado .quien span.det { font-weight:400; font-size:14px; color:#333; }
+  .encabezado .cambiar { color:var(--oro); font-size:14px; }
+  .gratis { border:1px solid var(--rojo-borde); background:var(--rojo-suave); border-radius:10px; padding:12px; margin-top:10px; }
+  .gratis.ok { border-color:var(--ambar-borde); background:var(--ambar-suave); }
+  .gratis .titulo { display:flex; justify-content:space-between; font-weight:800; color:var(--rojo); letter-spacing:.02em; }
+  .gratis.ok .titulo { color:var(--ambar); }
+  .gratis .sub { font-size:13px; color:#444; margin-top:2px; }
+  .gratis .porque { color:var(--rojo); font-weight:700; margin-top:8px; font-size:14.5px; }
+  .botones { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px; align-items:center; }
+  .btn { display:inline-block; border-radius:22px; padding:10px 20px; font-weight:700; font-size:14px; letter-spacing:.02em; border:0; white-space:nowrap; }
+  .btn.oro { background:var(--oro); color:#fff; }
+  .btn.verde { background:var(--verde); color:#fff; }
+  .btn.ambar { background:var(--ambar-boton); color:#fff; }
+  .btn.borde-ambar { background:#fff; color:var(--ambar); border:1.5px solid var(--ambar-boton); }
+  .btn.borde { background:#fff; color:#1f1f1f; border:1px solid #bdb6a2; }
+  .btn.apagado { background:#d9d6cf; color:#9a968c; }
+  .btn small { display:block; font-weight:500; font-size:11px; opacity:.85; letter-spacing:0; }
+  .parte { background:#fff; border:1px solid #e3ded2; border-radius:10px; padding:10px 12px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .parte b { font-weight:700; }
+  .parte .det { font-size:13px; color:#555; }
+  .nuevo { outline:3px dashed #1565c0; outline-offset:3px; border-radius:24px; }
+  .etiqueta-nuevo { color:#1565c0; font-size:12px; font-weight:800; letter-spacing:.04em; }
+  /* La ventana */
+  .velo { background:rgba(40,36,28,.45); padding:26px 14px; display:flex; justify-content:center; gap:18px; flex-wrap:wrap; }
+  .ventana { background:#fff; border-radius:18px; padding:20px; width:420px; max-width:100%; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+  .ventana h3 { margin:0 0 8px; font-size:19px; }
+  .ventana .debe { background:var(--rojo-suave); border:1px solid var(--rojo-borde); border-radius:10px; padding:9px 11px; color:var(--rojo); font-weight:700; font-size:14.5px; }
+  .ventana p { font-size:14px; color:#333; margin:10px 0; }
+  .campo { margin-top:12px; }
+  .campo label { display:block; font-size:12.5px; font-weight:700; color:var(--gris); margin-bottom:4px; }
+  .entrada { border:1px solid #9a9a9a; border-radius:10px; padding:11px 12px; font-size:16px; background:#fff; }
+  .entrada.pin { letter-spacing:.35em; font-weight:800; }
+  .entrada.error { border:2px solid var(--rojo); }
+  .entrada.vacia { color:#9a9a9a; font-size:14.5px; }
+  .error-texto { color:var(--rojo); font-size:13px; font-weight:700; margin-top:4px; }
+  .ayuda { font-size:12px; color:var(--gris); margin-top:3px; }
+  .ventana .botones { justify-content:space-between; margin-top:16px; }
+  .rotulo-ventana { color:#fff; font-size:12px; font-weight:700; letter-spacing:.05em; text-align:center; margin-bottom:6px; }
+  /* Lista */
+  .fila { display:flex; justify-content:space-between; align-items:center; padding:11px 4px; border-bottom:1px solid #d8d2c2; }
+  .fila .n { font-weight:800; }
+  .fila .d { color:#444; font-size:14px; }
+  .fila .s { font-size:13px; color:#555; margin-top:2px; }
+  .filtros { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 6px; }
+  .filtros span { border:1px solid #c9c2aa; border-radius:8px; padding:7px 12px; font-size:13.5px; background:#fffdf7; }
+  .filtros span.sel { background:var(--oro-claro); border-color:var(--oro-claro); }
+  /* Detalle de la marca */
+  .detalle { background:#fff; border-radius:14px; padding:16px; width:380px; max-width:100%; box-shadow:0 8px 24px rgba(0,0,0,.2); font-size:14px; }
+  .detalle h4 { margin:0 0 8px; font-size:16px; display:flex; align-items:center; gap:8px; }
+  .detalle table { width:100%; border-collapse:collapse; }
+  .detalle td { padding:5px 0; border-bottom:1px solid #f0ece0; vertical-align:top; }
+  .detalle td:first-child { color:var(--gris); width:42%; }
+  /* Grilla */
+  .grilla { background:#fff; border:1px solid #d7d7d7; border-radius:10px; overflow:hidden; font-size:13px; }
+  .grilla table { width:100%; border-collapse:collapse; }
+  .grilla th { background:#f4f4f4; text-align:left; padding:8px 10px; font-size:12px; color:#555; font-weight:700; }
+  .grilla td { padding:8px 10px; border-top:1px solid #eee; vertical-align:middle; }
+  .grilla .alumno b { display:block; font-size:13px; }
+  .grilla .alumno .marcas { display:flex; gap:5px; align-items:center; flex-wrap:wrap; margin-top:3px; }
+  .grilla .reg { font-size:10px; color:#aaa; margin-top:2px; }
+  .lado-a-lado { display:flex; gap:16px; flex-wrap:wrap; }
+  .lado-a-lado > div { flex:1 1 300px; }
+  .que-cambia { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:12px 14px; font-size:14px; }
+  .que-cambia ul { margin:6px 0 0; padding-left:18px; }
+  .que-cambia li { margin:4px 0; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <h1>Maqueta · Entregar por excepción (con el PIN del jefe)</h1>
+  <p class="nota">Lo que está con <span class="etiqueta-nuevo">borde azul punteado</span> es lo nuevo; lo demás es como se ve hoy. Nombres inventados.</p>
+
+  <div class="que-cambia">
+    <b>La idea, en cuatro pasos:</b>
+    <ul>
+      <li>La familia debe y hoy VENDER no le entrega. Aparece un botón nuevo, <b>ENTREGAR POR EXCEPCIÓN</b>.</li>
+      <li>Para usarlo hace falta <b>el PIN del jefe</b> (el del modo jefe de ese equipo; anda sin internet). Se puede dejar una observación.</li>
+      <li>Con el PIN se entregan las pulseras y las generales como siempre, y queda anotado <b>quién autorizó, cuándo, cuánto debía y la observación</b>.</li>
+      <li>La familia queda con una <b>marca ámbar</b> en VENDER y en la grilla del evento. Cuando termina de pagar en caja, la marca <b>pasa sola a verde</b>.</li>
+    </ul>
+  </div>
+
+  <!-- 1 -->
+  <div class="paso">1 · VENDER: la familia debe → el botón nuevo</div>
+  <p class="explica">Abajo de "Debe $ 33.333…", al lado de MANDAR A CAJA. Sale <b>solo cuando lo que frena es la deuda</b>: si la ficha y los pagos no coinciden, o falta la mesa, sigue como hoy ("pedile al jefe que lo revise").</p>
+  <div class="pantalla">
+    <div class="cabeza"><b>Vender entradas</b><small>PUERTO VIEJO</small><span class="acciones">HISTORIAL &nbsp; VENTAS &nbsp; CERRAR CAJA</span></div>
+    <div class="cuerpo">
+      <div class="tarjeta">
+        <div class="encabezado">
+          <div class="quien">BENÍTEZ, TOMÁS <span class="det">· 5° B · mesa 18-19</span> <span class="chip rojo">⊘ Debe $ 33.333</span></div>
+          <span class="cambiar">CAMBIAR</span>
+        </div>
+        <div class="gratis">
+          <div class="titulo"><span>GRATIS · TODAVÍA NO SE ENTREGA</span><span>$ 0</span></div>
+          <div class="sub">Por contrato: 8 de su mesa. Cada parte se entrega cuando llega.</div>
+          <div class="porque">Debe $ 33.333 de su contrato: cuotas y extras $ 33.333. Primero pasa por caja a saldar todo. Cuando pague, se destraba solo.</div>
+          <div class="botones">
+            <span class="btn borde-ambar nuevo">ENTREGAR POR EXCEPCIÓN<small>requiere el PIN del jefe</small></span>
+            <span class="btn oro">MANDAR A CAJA</span>
+          </div>
+          <div class="parte"><div><b>Pulseras VIP con cena · 2</b><div class="det">El egresado · BENÍTEZ, CLARA</div></div><span class="chip gris">Pendiente</span></div>
+          <div class="parte"><div><b>Entradas generales · 6</b><div class="det">Completan las 8 de la mesa del contrato.</div></div><span class="chip gris">Pendiente</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="paso">2 · La ventana del PIN</div>
+  <p class="explica">Dice cuánto debe y para qué es. El PIN va oculto. La observación es opcional. Con un PIN mal puesto no avanza. <b>Si ese equipo ya está en modo jefe, no pide el PIN</b> (el jefe está ahí): queda solo la observación.</p>
+  <div class="velo">
+    <div>
+      <div class="rotulo-ventana">LA DE QUIEN VENDE</div>
+      <div class="ventana nuevo">
+        <h3>Entregar por excepción</h3>
+        <div class="debe">BENÍTEZ, TOMÁS debe $ 33.333 de su contrato.</div>
+        <p>Se le entregan igual las pulseras y las generales. Queda anotado quién lo autorizó, cuándo y cuánto debía. Cuando termine de pagar, se marca solo.</p>
+        <div class="campo">
+          <label>PIN del jefe</label>
+          <div class="entrada pin">••••</div>
+        </div>
+        <div class="campo">
+          <label>Observación (opcional)</label>
+          <div class="entrada vacia">Ej.: paga el lunes; el jefe lo conoce</div>
+        </div>
+        <div class="botones"><span class="btn borde">VOLVER</span><span class="btn ambar">AUTORIZAR</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="rotulo-ventana">PIN MAL PUESTO</div>
+      <div class="ventana">
+        <h3>Entregar por excepción</h3>
+        <div class="debe">BENÍTEZ, TOMÁS debe $ 33.333 de su contrato.</div>
+        <div class="campo">
+          <label>PIN del jefe</label>
+          <div class="entrada pin error">•••</div>
+          <div class="error-texto">PIN incorrecto.</div>
+        </div>
+        <div class="campo">
+          <label>Observación (opcional)</label>
+          <div class="entrada">paga el lunes</div>
+        </div>
+        <div class="botones"><span class="btn borde">VOLVER</span><span class="btn ambar">AUTORIZAR</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div class="paso">3 · Autorizado: se entrega como siempre</div>
+  <p class="explica">El bloque pasa a ámbar y las dos partes se pueden entregar, con su botón de siempre (en naranja: "por excepción"). Vale <b>para esta visita</b>: si vuelve otro día por la otra parte, se pide el PIN de nuevo.</p>
+  <div class="pantalla">
+    <div class="cuerpo">
+      <div class="tarjeta">
+        <div class="encabezado">
+          <div class="quien">BENÍTEZ, TOMÁS <span class="det">· 5° B · mesa 18-19</span> <span class="chip ambar nuevo">⚠ Excepción · debe $ 33.333</span></div>
+          <span class="cambiar">CAMBIAR</span>
+        </div>
+        <div class="gratis ok nuevo">
+          <div class="titulo"><span>GRATIS · POR EXCEPCIÓN</span><span>$ 0</span></div>
+          <div class="sub">Autorizó el jefe a las 21:40 · debía $ 33.333 · "paga el lunes"</div>
+          <div class="parte"><div><b>Pulseras VIP con cena · 2</b><div class="det">El egresado · BENÍTEZ, CLARA</div></div><span class="btn ambar">ENTREGAR</span></div>
+          <div class="parte"><div><b>Entradas generales · 6</b><div class="det">Completan las 8 de la mesa del contrato.</div></div><span class="btn ambar">ENTREGAR</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="paso">4 · La marca en la lista de VENDER: ámbar, y verde cuando paga</div>
+  <p class="explica">Al lado del nombre. Mientras debe, <b>ámbar</b>; cuando termina de pagar en caja, pasa sola a <b>verde</b>. Si después se anula ese pago, vuelve a ámbar. Tocándola se ve el detalle (abajo).</p>
+  <div class="pantalla">
+    <div class="cuerpo">
+      <div class="filtros"><span>Pagó todo: puede retirar (6)</span><span>Debe: a caja (2)</span><span class="sel">Ya retiró (3)</span><span>Todos (11)</span></div>
+      <div class="fila"><div><div><span class="n">BENÍTEZ, TOMÁS</span> <span class="d">· 5° B · mesa 18-19</span> <span class="chip ambar nuevo">⚠ Excepción · debe $ 33.333</span></div><div class="s">2 VIP con cena + 6 generales · entregadas</div></div><span>›</span></div>
+      <div class="fila"><div><div><span class="n">CEIBO, ANA</span> <span class="d">· 5° A · mesa 7</span> <span class="chip verde nuevo">✓ Excepción saldada</span></div><div class="s">1 VIP con cena + 7 generales · entregadas</div></div><span>›</span></div>
+      <div class="fila"><div><div><span class="n">GÓMEZ, LUIS</span> <span class="d">· 5° B · mesa 3</span></div><div class="s">2 VIP con cena + 6 generales · entregadas</div></div><span>›</span></div>
+    </div>
+  </div>
+
+  <div class="paso">El detalle al tocar la marca</div>
+  <div class="velo">
+    <div class="detalle nuevo">
+      <h4><span class="chip ambar">⚠ Excepción</span> BENÍTEZ, TOMÁS</h4>
+      <table>
+        <tr><td>Autorizó</td><td>el jefe, con su PIN</td></tr>
+        <tr><td>Cuándo</td><td>02/12/2026 · 21:40 hs</td></tr>
+        <tr><td>Entregó</td><td>Carla</td></tr>
+        <tr><td>Debía al entregar</td><td><b>$ 33.333</b></td></tr>
+        <tr><td>Debe hoy</td><td><b style="color:var(--ambar)">$ 33.333</b></td></tr>
+        <tr><td>Observación</td><td>paga el lunes</td></tr>
+      </table>
+    </div>
+    <div class="detalle nuevo">
+      <h4><span class="chip verde">✓ Excepción saldada</span> CEIBO, ANA</h4>
+      <table>
+        <tr><td>Autorizó</td><td>el jefe (modo jefe)</td></tr>
+        <tr><td>Cuándo</td><td>28/11/2026 · 19:05 hs</td></tr>
+        <tr><td>Entregó</td><td>Romi</td></tr>
+        <tr><td>Debía al entregar</td><td><b>$ 70.000</b></td></tr>
+        <tr><td>Saldó</td><td>cobró Maxi el 01/12/2026 · 10:15 hs</td></tr>
+        <tr><td>Observación</td><td>—</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="paso">5 · La grilla del evento masivo (la oficina)</div>
+  <p class="explica">La misma marca, debajo del nombre, al lado de la división. Solo la tiene quien se llevó algo por excepción. Tocándola, el mismo detalle.</p>
+  <div class="grilla">
+    <table>
+      <tr><th style="width:38%">ALUMNO</th><th>MESA</th><th>CONTRATO</th><th>SALDO</th></tr>
+      <tr><td class="alumno"><b>BENÍTEZ, TOMÁS</b><div class="marcas"><span class="chip azul">5° B</span><span class="chip ambar nuevo">⚠ Excepción · debe $ 33.333</span></div><div class="reg">Reg: 3/4/26</div></td><td>18 y 19 (1 extra)</td><td>$ 600.000</td><td style="color:var(--rojo);font-weight:700">$ 33.333</td></tr>
+      <tr><td class="alumno"><b>CEIBO, ANA</b><div class="marcas"><span class="chip azul">5° A</span><span class="chip verde nuevo">✓ Excepción saldada</span></div><div class="reg">Reg: 10/4/26</div></td><td>7</td><td>$ 480.000</td><td style="color:var(--verde);font-weight:700">$ 0</td></tr>
+      <tr><td class="alumno"><b>GÓMEZ, LUIS</b><div class="marcas"><span class="chip azul">5° B</span></div><div class="reg">Reg: 12/4/26</div></td><td>3</td><td>$ 480.000</td><td style="color:var(--verde);font-weight:700">$ 0</td></tr>
+    </table>
+  </div>
+
+  <div class="paso">Lo que no cambia</div>
+  <div class="que-cambia">
+    <ul>
+      <li>La entrega de siempre, para quien pagó todo, sigue igual (sin PIN ni marca).</li>
+      <li>Quién cobra no cambia: Cobros y el jefe en modo jefe. Quien vende entradas no cobra cuotas.</li>
+      <li>El cierre de caja, la caja de entregas y la planilla ven la entrega como una más.</li>
+      <li>Nada se imprime solo.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
