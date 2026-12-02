@@ -193,7 +193,7 @@ void main() {
     expect(fila.hechoPor, 'Carla');
     expect(fila.deudaCentavos, 7000000);
     // La marca va en lugar de "Debe $ 70.000".
-    expect(_marca(tester, 'vender_familia_excepcion'), r'⚠ Excepción · debe $ 70.000');
+    expect(_marca(tester, 'vender_familia_excepcion'), r'Excepción · debe $ 70.000');
     expect(find.byKey(const Key('vender_familia_estado')), findsNothing);
 
     // La otra parte, en la misma visita, sin volver a pedir el PIN.
@@ -218,13 +218,13 @@ void main() {
     await _entregarParte(tester, ParteEntrega.generales);
     await _tocar(tester, 'vender_cambiar_familia');
     await _tocar(tester, 'vender_filtro_ya');
-    expect(_marca(tester, 'vender_excepcion_$_perez'), r'⚠ Excepción · debe $ 70.000');
+    expect(_marca(tester, 'vender_excepcion_$_perez'), r'Excepción · debe $ 70.000');
     expect(find.byKey(const Key('vender_estado_$_perez')), findsNothing);
 
     // La otra PC cobra la mesa: baja, VENDER relee y la marca cambia sola.
     e.cobrar(_perez, 70000);
     await tester.pumpAndSettle();
-    expect(_marca(tester, 'vender_excepcion_$_perez'), '✓ Excepción saldada');
+    expect(_marca(tester, 'vender_excepcion_$_perez'), 'Excepción saldada');
   });
 
   testWidgets('en modo jefe no pide el PIN, y queda "Modo jefe"', (tester) async {

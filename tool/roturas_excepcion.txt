@@ -1,0 +1,156 @@
+1. por excepción se entrega aunque falte la mesa (tiene que frenar)
+lib/features/eventos/services/entrega_por_excepcion.dart
+test/entrega_por_excepcion_test.dart
+      RetiroEntradas.bloqueoDeLaVenta(a, deuda) == BloqueoRetiro.ninguno;
+      true;
+---
+2. la autorización vale aunque cambie lo que debe
+lib/features/eventos/services/entrega_por_excepcion.dart
+test/entrega_por_excepcion_test.dart
+      ExcepcionDeEntrega.aCentavos(a.deuda) == ExcepcionDeEntrega.aCentavos(deuda.total);
+      true;
+---
+3. la autorización vale para otra familia
+lib/features/eventos/services/entrega_por_excepcion.dart
+test/entrega_por_excepcion_test.dart
+      a.contratoAlumnoId == alumnoId &&
+
+---
+4. la marca nunca pasa a verde
+lib/features/eventos/services/entrega_por_excepcion.dart
+test/entrega_por_excepcion_test.dart test/vender_por_excepcion_test.dart
+    final pago = deuda?.pagoTodo ?? false;
+    final pago = false;
+---
+5. una "saldada" de antes de la última autorización cuenta
+lib/features/eventos/services/entrega_por_excepcion.dart
+test/entrega_por_excepcion_test.dart
+      if (f.esSaldada && ExcepcionDeEntrega.enOrden(f, ultima) > 0) saldada = f;
+      if (f.esSaldada) saldada = f;
+---
+6. la "saldada" se anota aunque todavía deba
+lib/features/eventos/services/entrega_por_excepcion.dart
+test/entrega_por_excepcion_test.dart
+    if (!deuda.pagoTodo) return false;
+
+---
+7. EntregarParte entrega por excepción sin mirar las mesas
+lib/features/eventos/services/entregar_parte.dart
+test/entrega_por_excepcion_test.dart
+      if (!EntregarPorExcepcion.sePuede(a, deuda)) {
+      if (false) {
+---
+8. EntregarParte entrega aunque la deuda no sea la que vio el jefe
+lib/features/eventos/services/entregar_parte.dart
+test/entrega_por_excepcion_test.dart
+      if (!EntregarPorExcepcion.sigueValiendo(excepcion, alumnoId: a.id, deuda: deuda)) {
+      if (false) {
+---
+9. la entrega por excepción no anota su fila
+lib/features/eventos/services/entregar_parte.dart
+test/entrega_por_excepcion_test.dart test/entregar_parte_en_la_base_test.dart
+    await _puertos.guardar(renglones, retiro: fila, excepcion: filaExcepcion);
+    await _puertos.guardar(renglones, retiro: fila);
+---
+10. la fila no dice lo que debía al entregar
+lib/features/eventos/services/entregar_parte.dart
+test/entrega_por_excepcion_test.dart
+            deuda: deuda.total,
+            deuda: 0,
+---
+11. la app no guarda la fila en la transacción de la entrega
+lib/features/eventos/repositories/entregar_parte_de_la_app.dart
+test/entrega_por_excepcion_test.dart
+      if (excepcion != null) await _excepciones.agregarEn(txn, [excepcion]);
+
+---
+12. VENDER no le pasa la autorización a la entrega
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_por_excepcion_test.dart
+            excepcion: aut,
+
+---
+13. cambiar de familia no borra la autorización
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_por_excepcion_test.dart
+        if (id != _familiaId) _autorizacion = null;
+
+---
+14. el botón sale aunque falte la mesa
+lib/features/entradas/widgets/vender_gratis.dart
+test/vender_por_excepcion_test.dart
+            if (sePuedePorExcepcion && alPedirExcepcion != null)
+            if (alPedirExcepcion != null)
+---
+15. la marca no va en lugar de "Debe"
+lib/features/entradas/widgets/vender_lista.dart
+test/vender_por_excepcion_test.dart
+                      if (!info.marcaEnLugarDelChip)
+                      if (true)
+---
+16. VENDER no relee cuando baja una fila de la excepción
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/sync_tablas_v88_test.dart
+    'entregas_por_excepcion',
+
+---
+17. cualquier PIN autoriza
+lib/features/entradas/widgets/autorizar_excepcion_dialog.dart
+test/vender_por_excepcion_test.dart
+      if (!bien) {
+      if (false) {
+---
+18. en modo jefe igual pide el PIN
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_por_excepcion_test.dart
+      enModoJefe: ref.read(esRolJefeProvider),
+      enModoJefe: false,
+---
+19. el cobro no anota quién saldó
+lib/features/eventos/detalle_evento_masivo_screen.dart
+test/entrega_por_excepcion_test.dart
+                                    'la entrega por excepción',
+                                    'otra cosa',
+---
+20. la "saldada" puede quedar antes de la autorización (hora atrasada)
+lib/features/eventos/repositories/entrega_por_excepcion_de_la_app.dart
+test/entrega_por_excepcion_test.dart
+        ahora = f.createdAt.toUtc().add(const Duration(milliseconds: 1));
+
+---
+21. la tabla sube antes que su renglón de la entrega
+lib/core/services/sync_engine.dart
+test/sync_tablas_v88_test.dart
+      if (table == 'entregas_por_excepcion') return 5;
+
+---
+22. la migración no crea la tabla
+lib/core/database/local_database.dart
+test/sync_tablas_v88_test.dart
+    if (oldVersion < 88 && newVersion >= 88) {
+    if (oldVersion < 88 && newVersion >= 89) {
+---
+23. la grilla no relee cuando baja una fila de la excepción
+lib/features/eventos/detalle_evento_masivo_screen.dart
+test/sync_tablas_v88_test.dart
+          tablas.contains('entregas_por_excepcion')) {
+          false) {
+---
+24. "Todo subido" no cuenta la fila de la excepción
+lib/features/eventos/repositories/entradas_entregas_repository.dart
+test/sync_tablas_v88_test.dart
+            WHERE q.tabla = 'entregas_por_excepcion'
+            WHERE q.tabla = 'otra'
+---
+25. la marca verde no dice "saldada"
+lib/features/eventos/widgets/marca_de_excepcion.dart
+test/entrega_por_excepcion_test.dart test/vender_por_excepcion_test.dart
+  if (e.estado == EstadoDeExcepcion.saldada) return 'Excepción saldada';
+
+---
+26. la ventana de la venta lee la excepción de la base
+tool/venta_entradas_prueba.dart
+test/arneses_sin_base_test.dart
+        entregasPorExcepcionRepositoryProvider.overrideWithValue(entrega.excepciones),
+
+---

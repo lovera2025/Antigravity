@@ -129,13 +129,13 @@ void main() {
       final pendiente = EntregarPorExcepcion.estadoDe([_autorizada(_perez, t)], deuda: _deuda(70000));
       expect(pendiente.estado, EstadoDeExcepcion.pendiente);
       expect(pendiente.debeHoy, 70000);
-      expect(textoDeExcepcion(pendiente), r'⚠ Excepción · debe $ 70.000');
+      expect(textoDeExcepcion(pendiente), r'Excepción · debe $ 70.000');
 
       // Pagó en otro equipo (sin la fila "saldada"): verde igual, sin quién.
       final sinFila = EntregarPorExcepcion.estadoDe([_autorizada(_perez, t)], deuda: _deuda(0));
       expect(sinFila.estado, EstadoDeExcepcion.saldada);
       expect(sinFila.saldada, isNull);
-      expect(textoDeExcepcion(sinFila), '✓ Excepción saldada');
+      expect(textoDeExcepcion(sinFila), 'Excepción saldada');
 
       // Con la fila "saldada" después: quién cobró.
       final conFila = EntregarPorExcepcion.estadoDe(

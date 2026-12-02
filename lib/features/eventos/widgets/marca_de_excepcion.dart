@@ -10,12 +10,17 @@ Color colorDeExcepcion(EstadoDeExcepcion e) => e == EstadoDeExcepcion.saldada
     ? Colors.green.shade700
     : const Color(0xFFA85D00);
 
-/// "⚠ Excepción · debe $ 33.333" o "✓ Excepción saldada".
+/// "Excepción · debe $ 33.333" o "Excepción saldada". El ícono va aparte
+/// ([iconoDeExcepcion]): la letra de la app no trae el "⚠" (salía un cuadradito).
 String textoDeExcepcion(ExcepcionDeLaFamilia e) {
-  if (e.estado == EstadoDeExcepcion.saldada) return '✓ Excepción saldada';
+  if (e.estado == EstadoDeExcepcion.saldada) return 'Excepción saldada';
   final debe = e.debeHoy;
-  return debe == null ? '⚠ Excepción' : '⚠ Excepción · debe ${pesos(debe)}';
+  return debe == null ? 'Excepción' : 'Excepción · debe ${pesos(debe)}';
 }
+
+/// El ícono de la marca: el aviso mientras debe, el tilde cuando ya no.
+IconData iconoDeExcepcion(EstadoDeExcepcion e) =>
+    e == EstadoDeExcepcion.saldada ? Icons.check : Icons.warning_amber_rounded;
 
 /// La marca de una familia a la que se le entregó algo por excepción, con el PIN
 /// del jefe (2-dic-2026): **ámbar mientras debe, verde cuando termina de
@@ -59,13 +64,24 @@ class MarcaDeExcepcion extends StatelessWidget {
             border: Border.all(color: color.withValues(alpha: 0.55)),
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Text(
-            textoDeExcepcion(excepcion),
-            style: TextStyle(
-              fontSize: compacta ? 10.5 : 12,
-              fontWeight: FontWeight.w800,
-              color: color,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(iconoDeExcepcion(excepcion.estado), size: compacta ? 11 : 13, color: color),
+              const SizedBox(width: 3),
+              // Flexible: en un celular angosto el texto baja de renglón en vez de
+              // salirse.
+              Flexible(
+                child: Text(
+                  textoDeExcepcion(excepcion),
+                  style: TextStyle(
+                    fontSize: compacta ? 10.5 : 12,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -134,11 +150,18 @@ Future<void> mostrarDetalleDeExcepcion(
                   border: Border.all(color: color.withValues(alpha: 0.55)),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(
-                  excepcion.estado == EstadoDeExcepcion.saldada
-                      ? '✓ Excepción saldada'
-                      : '⚠ Excepción',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(iconoDeExcepcion(excepcion.estado), size: 13, color: color),
+                    const SizedBox(width: 3),
+                    Text(
+                      excepcion.estado == EstadoDeExcepcion.saldada
+                          ? 'Excepción saldada'
+                          : 'Excepción',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: color),
+                    ),
+                  ],
                 ),
               ),
               Text(alumno, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
