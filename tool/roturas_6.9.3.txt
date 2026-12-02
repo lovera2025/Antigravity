@@ -247,8 +247,8 @@ test/cierre_de_entradas_test.dart
 43. VENDER no mira los bloques: vende un número que alguien tiene para rendir
 lib/features/entradas/widgets/vender_entradas_screen.dart
 test/vender_entradas_pantalla_test.dart
-        _paraRendir?.bloques ?? const [],
-        const [],
+      NumerosDeEntradas.ocupadosParaRendir(_paraRendir?.bloques ?? const []);
+      const {};
 ---
 44. lo devuelto no queda libre: sigue ocupado por el bloque
 lib/features/entradas/cuentas/para_rendir.dart

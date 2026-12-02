@@ -7,8 +7,8 @@ test/talonarios_de_entradas_test.dart
 2. dentro de la bonificada se puede repetir un número
 lib/features/entradas/cuentas/numeros_de_entradas.dart
 test/talonarios_de_entradas_test.dart
-      _ocupados(ventas, anulaciones, TalonarioDeEntradas.bonificada, salvo: salvo);
-      <String, List<TramoTalonario>>{};
+        TalonarioDeEntradas.bonificada,
+        TalonarioDeEntradas.anticipadas,
 ---
 3. VENDER no le pasa al pedido lo ocupado de la bonificada
 lib/features/entradas/widgets/vender_entradas_screen.dart
@@ -23,10 +23,10 @@ test/venta_entradas_prueba_test.dart
     _bonificada.proponer(siguiente, siguiente);
 ---
 5. el propuesto de la bonificada no mira su talonario
-lib/features/entradas/widgets/vender_entradas_screen.dart
-test/venta_entradas_prueba_test.dart
-            talonario: TalonarioDeEntradas.bonificada,
-
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+      final tramos = deLaVenta(v, TalonarioDeEntradas.bonificada);
+      final tramos = deLaVenta(v, TalonarioDeEntradas.anticipadas);
 ---
 6. se vende la mesa adicional sin el número de la bonificada
 lib/features/entradas/cuentas/pedido_de_entradas.dart

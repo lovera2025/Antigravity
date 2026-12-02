@@ -5,24 +5,28 @@ este, los iremos juntando para publicar todo junto". La versión no tiene númer
 
 ## Para retomar en otro chat
 
-**Dónde estamos:** de 4 etapas de código, **3 hechas, probadas y guardadas** (1, 2 y 4); **falta la 3 (cerrar caja
-por sesión)** y el cierre de todo (la suite entera, las roturas, el sandbox con el mouse, las capturas).
+**Dónde estamos:** **las 4 etapas de código están hechas, probadas y guardadas**. Falta el cierre de todo (las
+roturas, el sandbox con el mouse, las capturas) y lo de antes de publicar.
 
 | Etapa | Qué | Estado | Commit |
 |---|---|---|---|
 | 1 | Un número que figura en otra venta **no frena** la venta | Hecha y probada | `e70c6ab` |
 | 2 | **REVISAR Y CORREGIR**, del jefe (tabla nueva v87) | Hecha y probada | `8f6795c` |
-| 3 | **CERRAR CAJA afuera de las fiestas, por sesión** | **SIN EMPEZAR** (diseño decidido, abajo) | — |
+| 3 | **CERRAR CAJA afuera de las fiestas, por sesión** (solo quien vende) | Hecha y probada | `578410b`, `e6b4ce5` |
 | 4 | El aviso de "agregaron después" **una sola vez** | Hecha y probada | `64849cc` |
-| 5 | Suite entera, roturas, sandbox, capturas | **Falta** | — |
+| 5 | Roturas, sandbox, capturas | **Falta** | — |
 
 **El plan aprobado** está en
-`C:\Users\lover\.claude\plans\en-ventas-de-entradas-tender-moore-of-883dc6d9-adb2-421c-8384-a903555a31a5.md`.
+`C:\Users\lover\.claude\plans\en-ventas-de-entradas-tender-moore-of-883dc6d9-adb2-421c-8384-a903555a31a5.md`
+(la etapa 3 salió más chica que en el plan: ver "Etapa 3", abajo).
 
 **Lo que falta, en orden:**
-1. **Etapa 3** (ver "La etapa 3, como quedó decidida", abajo).
-2. **Las roturas a propósito**: `tool/roturas_entradas_dic.txt` (no existe todavía) con los casos de las etapas 1, 2 y
-   4 (y los de la 3), y `bash tool/romper_una_regla.sh`. **Y actualizar los renglones que cambiaron** en
+1. **Preguntarle por el papel de la sesión**: hoy, cerrada la sesión de varias fiestas, **cada fiesta tiene su hoja
+   del cierre** (la de siempre, con su botón) y la pantalla dice el total. El plan decía "un solo papel A4 con el total
+   y un bloque por fiesta": no se hizo (hay que rehacer `CierreCajaEntradasPdf.armar`, que es por caja). Y en **Cierre
+   de caja → ENTRADAS** (el del jefe) las cajas de una sesión se siguen viendo **una por fiesta**, sin agrupar.
+2. **Las roturas a propósito**: `tool/roturas_entradas_dic.txt` (no existe todavía) con los casos de las cuatro
+   etapas, y `bash tool/romper_una_regla.sh`. **Y actualizar los renglones que cambiaron** en
    `tool/roturas_talonarios.txt` (casos 4 y 5: `errorDeLosNumeros` ya no recibe lo vendido) y en
    `tool/roturas_agregaron_despues.txt` (la variable `avisa` de `_cargar` ahora se llama `avisaAlEntrar`; el renglón
    `!_yaEntro && widget.familiaId == null && agregaron.hay && puede;` quedó igual a propósito).
@@ -131,37 +135,38 @@ editar por las dudas": por eso EDITAR y VOLVER A LO ANOTADO).
   van primero y marcadas **NUEVO** (si son todas, sin marca).
 - **VER lo abre siempre.** Si se cierra el programa sin poner ENTENDIDO, a la próxima vuelve a salir.
 
-## La etapa 3, como quedó decidida (SIN PROGRAMAR)
+## Etapa 3 — CERRAR CAJA afuera de las fiestas, por sesión (hecha)
 
 Pedido: "un botón afuera de las fiestas que englobe todo lo vendido en esa sesión; abre a la mañana, vende y cierra al
 mediodía, después abre a la tarde y cierra a la noche, como pasa en cobros".
 
-- **La sesión** = todas las cajas **abiertas** de esa persona (operador, o null = jefe) en **este equipo**, de cualquier
-  fiesta. Por debajo siguen las filas por fiesta de `entradas_cajas` (**sin columnas ni tablas nuevas**; una 6.9.10 las
-  sigue leyendo).
-- **Abrir:** la primera vez que entra a VENDER de cualquier fiesta sin caja abierta pregunta el cambio (como hoy). Con
-  una caja abierta **hoy** en otra fiesta, la de esta se abre sola con cambio 0.
-- **Cerrar:** tarjeta arriba en `EntradasHomeScreen` ("Caja abierta desde las HH:MM · N fiestas" y CERRAR CAJA); para
-  el jefe, en Cierre de caja → ENTRADAS; el candado de VENDER abre el mismo cierre. Una pantalla con todo, **un** "tiene
-  que haber", lo contado opcional una vez, **un** papel A4 con un bloque por fiesta. Todas las cajas se cierran en una
-  transacción, con la misma hora.
-- **Lo contado, por caja:** sin contar, todo vacío; con sobrante, entero a la primera caja; con faltante, baja en
-  cascada (ninguna con contado negativo). Suma de contado = lo contado; contado − diferencia = lo esperado de cada caja.
-- **Supuestos puestos en el plan (él no los objetó):** el jefe cierra solo su propia sesión; la caja de la noche de la
-  fiesta (abierta hasta el mediodía) entra en el CERRAR CAJA de la mañana siguiente pero no hace que otra fiesta se abra
-  sola; la nota va en todas las cajas.
-- **Cuidados que encontró el diseño:**
-  - `test/modo_entradas_cerrado_test.dart` lee `entradas_home_screen.dart` crudo: **la cadena `cierre_caja` no puede
-    aparecer ahí, ni en un comentario ni en una clave**;
-  - `test/entrada_operador_test.dart` monta `EntradasHomeScreen` sin la venta en memoria: si el inicio lee la sesión,
-    hay que sumarle `EntradasEnMemoria().reemplazos`;
-  - `test/solo_modo_jefe_test.dart` tiene fijo el conjunto de funciones que cierran una caja: sumar `cerrarSesion` a
-    propósito;
-  - `cerrarCajasDeOtroDia` sella las cajas a las 23:59:59: **las que se cerraron solas no se agrupan** por la hora;
-  - `cerrada_at` se compara como instante, no como texto (lo que baja de la nube cambia de formato);
-  - `avisarQueCambioLaVenta` es por fiesta: al cerrar la sesión, una vez por cada una;
-  - lo sin cargo de la sesión cuenta desde que empezó la sesión, no desde que se abrió la caja de esa fiesta;
-  - en `EntradasDeUnEquipo` (la ventana de prueba) un cierre de varias cajas encola una fila por caja.
+**Es solo para quien vende. La caja del jefe queda como estaba** (decisión del usuario, 1-dic, al preguntarle si le
+ponía el botón en Cierre de caja → ENTRADAS: "solo para quien vende; el jefe… se cierra a las 00:00 automático, ese me
+gusta como está actualmente"): una caja por fiesta, VENDER le pregunta el cambio en cada una, su candado cierra la de
+esa fiesta, y se cierra sola a la medianoche.
+
+- **La sesión** = todas las cajas **abiertas** de esa persona en **este equipo**, de cualquier fiesta
+  (`EntradasDeLaCaja.cajasAbiertasDeEsteEquipo`, `sesionAbiertaDeEntradasProvider`). Por debajo siguen las filas por
+  fiesta de `entradas_cajas`: **sin columnas ni tablas nuevas**, y una 6.9.10 las sigue leyendo, cada una coherente.
+- **El botón:** arriba de la lista de fiestas (`EntradasHomeScreen`, tarjeta `entradas_sesion`): "Caja abierta desde
+  las HH:MM", en cuántas fiestas, y **CERRAR CAJA**. El candado de VENDER abre el mismo cierre.
+- **`cerrarLaCajaDeEntradas`** (`widgets/cerrar_sesion_entradas_screen.dart`) decide: con la caja en **una sola
+  fiesta**, el cierre de siempre (`CerrarCajaEntradasScreen`, idéntico, con su hoja que se abre sola); con **varias**,
+  `CerrarSesionEntradasScreen`: lo de cada fiesta y el total, **un** "en el cajón tiene que haber", lo contado opcional
+  una sola vez y la nota. Cerrada, **cada fiesta tiene su hoja** (IMPRIMIR EL CIERRE; ninguna se abre sola).
+- **`cerrarSesion`** cierra todas en **una transacción y con la misma hora** (así se reconoce la sesión), y reparte lo
+  contado (`SesionDeEntradas.repartir`): a cada caja lo suyo, **lo que sobra entero a la primera, lo que falta en
+  cascada** (ninguna con lo contado en negativo). Siempre: suma de contado = lo contado; contado − diferencia = lo
+  esperado de cada caja (`CierreDeEntradas.esperadoAlCerrar` sigue bien). La nota va en todas. **Solo cajas de este
+  equipo** (filtra por `deviceId`, no alcanza con que la fila esté en la base).
+- **El cambio, una vez por sesión:** con una caja abierta **hoy** en otra fiesta, al entrar a VENDER la de esta se abre
+  sola con cambio 0 (`SesionDeEntradas.hayUnaDeHoy`, en `_pedirCaja`; avisa con un cartelito). **La caja de la noche de
+  una fiesta de ayer no cuenta**: a la mañana siguiente pregunta el cambio.
+- `avisarQueCambioLaVenta` invalida también la sesión; al cerrar se llama una vez por cada fiesta.
+- **Cuidados que siguen valiendo:** `entradas_home_screen.dart` no puede tener la cadena `cierre_caja`
+  (`test/modo_entradas_cerrado_test.dart` lo lee crudo); `test/solo_modo_jefe_test.dart` ya tiene sumados `cerrarSesion`
+  y `_pedirCaja` a la regla del permiso de vender; el equipo de la ventana de prueba (`EntradasDeUnEquipo`) sube una
+  fila por caja.
 
 ## Lo probado
 
@@ -170,7 +175,10 @@ Corridos y en verde, juntos: `talonarios_de_entradas`, `entradas_numeros`, `para
 `vender_entradas_pantalla`, `venta_entradas_prueba`, `ventas_de_entradas`, `historial_de_entradas`,
 `cierre_por_bloques`, `cierre_de_entradas`, `retiro_entradas_screen`, `entrada_operador`, `solo_modo_jefe`,
 `arneses_sin_base`, `venta_entradas_no_toca`, `borrados_de_otra_pc`, `sync_tablas_v80/v82/v86`, y los nuevos
-`sugerencia_de_numeros`, `entradas_correcciones`, `sync_tablas_v87`, `numeros_para_revisar`, `agregaron_vistos`.
+`sugerencia_de_numeros`, `entradas_correcciones`, `sync_tablas_v87`, `numeros_para_revisar`, `agregaron_vistos`,
+`sesiones_de_entradas` (el reparto y los tres repositorios) y `cerrar_sesion_entradas` (la pantalla, el inicio, VENDER
+y el jefe). Con la etapa 3: `cerrar_caja_entradas`, `caja_abierta_de_una_fiesta_pasada`, `retomar_la_caja`,
+`modo_entradas_cerrado`.
 
 **Lo que NO se probó:**
 - **la suite entera** (5.700 y pico): puede haber un test lejano que lea la versión de la base o una lista de tablas;

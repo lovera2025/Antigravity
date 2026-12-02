@@ -1016,10 +1016,20 @@ instale y avise, y la foto "después de 6.9.10"**. El detalle, en "EMPEZAR POR A
   `cajaDeEntregasDeLaFiestaProvider`** (`reemplazosDelCierre` lo hace).
 - En la tele, el puntero contra el borde busca la lista más cercana (`dondeDesplazar`).
 
-**1-dic, en la rama, SIN PUBLICAR: el número repetido no frena, REVISAR Y CORREGIR, y el aviso una vez**
-(`docs/CONTEXTO_ENTRADAS_2026-12-01.md`, que empieza con "Para retomar en otro chat": ahí está **lo que falta, en
-orden**; falta la etapa 3, **CERRAR CAJA afuera de las fiestas, por sesión**, decidida y sin programar). **No se
-publica hasta que el usuario diga: va junto con lo que venga.** La versión no tiene número todavía.
+**1-dic, en la rama, SIN PUBLICAR: el número repetido no frena, REVISAR Y CORREGIR, el aviso una vez y CERRAR CAJA
+afuera de las fiestas** (`docs/CONTEXTO_ENTRADAS_2026-12-01.md`, que empieza con "Para retomar en otro chat": ahí
+está **lo que falta, en orden**: las roturas, el recorrido con el mouse, las capturas y lo de antes de publicar). **No
+se publica hasta que el usuario diga: va junto con lo que venga.** La versión no tiene número todavía.
+- **CERRAR CAJA de entradas, afuera de las fiestas y por sesión, solo para quien vende** (pedido del usuario: "como
+  pasa en cobros"). **La sesión son las cajas abiertas de esa persona en ese equipo, de cualquier fiesta**; por debajo
+  sigue habiendo una caja por fiesta (sin columnas ni tablas nuevas). El botón está arriba de la lista de fiestas
+  (`EntradasHomeScreen`) y el candado de VENDER abre el mismo cierre (`cerrarLaCajaDeEntradas`,
+  `widgets/cerrar_sesion_entradas_screen.dart`): con una sola fiesta, el de siempre; con varias,
+  `CerrarSesionEntradasScreen` (un "tiene que haber", lo contado una vez). `cerrarSesion` las cierra en una
+  transacción, con la misma hora, y reparte lo contado (`SesionDeEntradas.repartir`: lo que sobra a la primera, lo que
+  falta en cascada). **El cambio se pide una vez por sesión**: con una caja abierta hoy en otra fiesta, la de esta se
+  abre sola (`SesionDeEntradas.hayUnaDeHoy`). **La caja del jefe no cambió** (lo decidió él: una por fiesta, y se
+  cierra sola a la medianoche). Cada fiesta de la sesión tiene su hoja; **el papel único de la sesión no se hizo**.
 - **Los talonarios, confirmados el 1-dic:** las **anticipadas, uno por fiesta** (la gente de afuera, lo dado para
   rendir **y lo sin descuento de una familia**); **los bonificados, uno solo para todas las fiestas**. Por eso los
   ocupados y el número propuesto de la bonificada miran las ventas de todas las fiestas de la temporada

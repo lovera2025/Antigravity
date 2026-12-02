@@ -1,0 +1,216 @@
+1. lo vendido vuelve a frenar la venta (el número repetido tiene que avisar, no frenar)
+lib/features/entradas/cuentas/pedido_de_entradas.dart
+test/entradas_numeros_test.dart
+      ocupados: reservados,
+      ocupados: {...reservados, ...ocupados},
+---
+2. se guarda un número repetido sin que quien vende lo haya aceptado
+lib/features/entradas/cuentas/pedido_de_entradas.dart
+test/entradas_numeros_test.dart
+    if (repetidosSinAceptar) {
+    if (false) {
+---
+3. lo que alguien tiene para rendir deja de frenar
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+      reservados: _reservados,
+
+---
+4. lo aceptado vale para siempre, aunque cambie el número
+lib/features/entradas/cuentas/pedido_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+    return firma.isNotEmpty && firma != repetidosAceptados;
+    return firma.isNotEmpty && repetidosAceptados == null;
+---
+5. VENDER no pregunta: vende el repetido sin la ventana
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+      final igual = await confirmarNumeroRepetido(context, pedido.repetidos);
+      const igual = true;
+---
+6. la bonificada mira solo esta fiesta (es un solo talonario para todas)
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+        [..._ventas, ..._ventasDeOtras],
+        _ventas,
+---
+7. el aviso de la bonificada no dice de qué fiesta es
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+        fiesta: _fiestaDe,
+
+---
+8. el propuesto de la bonificada es el número más alto, no el que sigue a la última
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+      if (ultima == null || v.createdAt.compareTo(ultima.createdAt) > 0) {
+      if (ultima == null || tramos.last.hasta > susTramos.last.hasta) {
+---
+9. la temporada no corta: lo vendido el año pasado sigue ocupando
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/talonarios_de_entradas_test.dart
+    return !m.toUtc().isBefore(desde(hoyAr));
+    return true;
+---
+10. a la familia sin descuento no se le dice de qué talonario sale el papel
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+        if (!esBonificada && p.familiaId != null && p.sueltasQueVan > 0)
+        if (false)
+---
+11. la base no pone la corrección en la venta al leerla
+lib/features/entradas/datos/entradas_local.dart
+test/entradas_correcciones_test.dart
+        vigentes.containsKey(v.id) ? v.conCorreccion(vigentes[v.id]) : v,
+        v,
+---
+12. vale la primera corrección, no la última
+lib/features/entradas/datos/correccion_entradas.dart
+test/entradas_correcciones_test.dart
+      if (ya == null || _esMasNueva(c, ya)) out[c.ventaId] = c;
+      if (ya == null) out[c.ventaId] = c;
+---
+13. la venta corregida ocupa el talonario equivocado
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/entradas_correcciones_test.dart
+          if (r.talonario == talonario.name) ...r.tramos,
+          if (r.talonario != talonario.name) ...r.tramos,
+---
+14. se corrige sin motivo
+lib/features/entradas/datos/correccion_entradas.dart
+test/entradas_correcciones_test.dart
+    if (m.isEmpty) no('corregir lleva motivo');
+
+---
+15. se corrige con menos números que entradas
+lib/features/entradas/datos/correccion_entradas.dart
+test/entradas_correcciones_test.dart
+      if (cuantos != lleva) {
+      if (false) {
+---
+16. la sugerencia no mira la hora del hueco
+lib/features/entradas/cuentas/sugerencia_de_numeros.dart
+test/sugerencia_de_numeros_test.dart
+        if (ha.isAfter(hora) || hb.isBefore(hora)) continue;
+
+---
+17. una venta sin repetir se sugiere mover igual
+lib/features/entradas/cuentas/sugerencia_de_numeros.dart
+test/sugerencia_de_numeros_test.dart
+        puntos: 70,
+        puntos: 1,
+---
+18. una venta anulada con las entradas devueltas arma un caso
+lib/features/entradas/cuentas/sugerencia_de_numeros.dart
+test/sugerencia_de_numeros_test.dart
+  bool _cuenta(VentaEntradas v) => !(_anuladas[v.id]?.devueltas ?? false);
+  bool _cuenta(VentaEntradas v) => true;
+---
+19. "está bien así" queda marcada como corregida
+lib/features/entradas/cuentas/numeros_de_entradas.dart
+test/numeros_para_revisar_test.dart
+      if (antes != ahora) return true;
+      return true;
+---
+20. la tabla de las correcciones no baja para la tablet que vende sin internet
+lib/core/services/sync_engine.dart
+test/sync_tablas_v87_test.dart
+    'entradas_correcciones',
+
+---
+21. el cierre de la sesión deja una caja abierta
+lib/features/entradas/datos/entradas_local.dart
+test/sesiones_de_entradas_test.dart
+          in SesionDeEntradas.repartir(conLoSuyo, contado: efectivoContado)) {
+          in SesionDeEntradas.repartir(conLoSuyo, contado: efectivoContado).take(1)) {
+---
+22. el cierre de la sesión cierra una caja de otro equipo
+lib/features/entradas/datos/entradas_local.dart
+test/sesiones_de_entradas_test.dart
+        if (CajaEntradas.fromMap(f).deviceId == equipo) CajaEntradas.fromMap(f),
+        CajaEntradas.fromMap(f),
+---
+23. lo que falta deja una caja con lo contado en negativo
+lib/features/entradas/cuentas/sesiones_de_entradas.dart
+test/sesiones_de_entradas_test.dart
+          final quita = min(falta, suyo[i]);
+          final quita = falta;
+---
+24. lo que sobra no se anota en ninguna caja
+lib/features/entradas/cuentas/sesiones_de_entradas.dart
+test/sesiones_de_entradas_test.dart
+        suyo[0] += total - suma;
+
+---
+25. con la caja abierta hoy en otra fiesta, VENDER vuelve a pedir el cambio
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/cerrar_sesion_entradas_test.dart
+      if (SesionDeEntradas.hayUnaDeHoy(abiertas, ref.read(hoyEnArgentinaProvider)())) {
+      if (false) {
+---
+26. la caja de anoche abre sola la de otra fiesta
+lib/features/entradas/cuentas/sesiones_de_entradas.dart
+test/sesiones_de_entradas_test.dart
+      if (ar.year == hoyAr.year && ar.month == hoyAr.month && ar.day == hoyAr.day) {
+      if (true) {
+---
+27. al jefe también se le abre sola la caja de otra fiesta
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/cerrar_sesion_entradas_test.dart
+          ? const <CajaEntradas>[]
+          ? await entradas.cajasAbiertasDeEsteEquipo()
+---
+28. el candado del jefe cierra todas sus cajas
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/cerrar_sesion_entradas_test.dart
+      cerrada = operadorId == null
+      cerrada = false
+---
+29. ENTENDIDO no anota a quiénes se avisó
+lib/features/entradas/services/agregaron_vistos.dart
+test/vender_entradas_pantalla_test.dart
+          'familias': agregaron.loAvisado,
+          'familias': const <String, String>{},
+---
+30. lo visto no es por persona
+lib/features/entradas/services/agregaron_vistos.dart
+test/agregaron_vistos_test.dart
+      'entradas.agregaron_vistos.$eventoId.$persona';
+      'entradas.agregaron_vistos.$eventoId';
+---
+31. lo visto no es por fiesta
+lib/features/entradas/services/agregaron_vistos.dart
+test/agregaron_vistos_test.dart
+      'entradas.agregaron_vistos.$eventoId.$persona';
+      'entradas.agregaron_vistos.$persona';
+---
+32. una familia nueva no vuelve a avisar
+lib/features/eventos/services/agregaron_despues.dart
+test/agregaron_vistos_test.dart
+        out.add(f.id);
+
+---
+33. una familia que agregó más no vuelve a avisar
+lib/features/eventos/services/agregaron_despues.dart
+test/agregaron_vistos_test.dart
+      if (f.mesas > mesas || f.sillas > sillas) out.add(f.id);
+
+---
+34. con otro sorteo no vuelve a avisar
+lib/features/eventos/services/agregaron_despues.dart
+test/agregaron_vistos_test.dart
+    if (vistas.isNotEmpty && sorteoVisto != sorteoComoTexto) {
+    if (false) {
+---
+35. el aviso sale siempre, aunque ya se haya puesto ENTENDIDO
+lib/features/entradas/widgets/vender_entradas_screen.dart
+test/vender_entradas_pantalla_test.dart
+      final avisa = avisaAlEntrar && sinAvisar.isNotEmpty;
+      final avisa = avisaAlEntrar;
+---
+36. las familias nuevas no van primero en el aviso
+lib/features/entradas/widgets/agregaron_despues_dialog.dart
+test/vender_entradas_pantalla_test.dart
+          for (final f in agregaron.familias) if (nuevas.contains(f.id)) f,
+          for (final f in agregaron.familias) if (!nuevas.contains(f.id)) f,
+---
