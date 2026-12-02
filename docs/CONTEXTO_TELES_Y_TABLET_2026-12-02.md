@@ -6,10 +6,28 @@ ser la **6.9.12**, sin SQL ni migración. Plan aprobado:
 
 ## Para retomar en otro chat
 
-**Dónde quedó (2-dic, a la noche, ~90 % del plan):** las cuatro cosas pedidas están **programadas y probadas**, con
+**Dónde quedó (2-dic, a la noche, ~95 % del plan):** las cuatro cosas pedidas están **programadas y probadas**, con
 la segunda vuelta hecha: la muestra de la hoja de los operadores (mandada), las roturas a propósito de las tres partes,
-**la revisión independiente con sus 10 arreglos** (ver "La revisión del 2-dic (noche)", abajo) y las roturas de esos
-arreglos. Falta el sandbox de punta a punta de las teles, la suite entera y publicar cuando él diga.
+**la revisión independiente con sus 10 arreglos** (ver "La revisión del 2-dic (noche)", abajo), las roturas de esos
+arreglos (27 de 27) y **el sandbox de punta a punta de las teles** (abajo, capturas mandadas). Falta la suite entera
+(ver "Lo que falta") y publicar cuando él diga.
+
+### El sandbox de punta a punta (2-dic, noche)
+
+- **No hubo permiso para manejar la ventana de prueba con el mouse** (se pidió una vez y se negó; no se volvió a pedir).
+  Se hizo sin pantalla de tele: `tool/teles_ocupadas_sandbox_test.dart` prende **la central de verdad de la Tele 1**
+  (`esTele: true`, puerto 8801, código 4821, sin base ni nube) y sirve `build/puesto`. Lo que haría el control de la
+  tele se pide con un archivo en `build/sandbox_teles/` (`liberar`, `reiniciar`), y la salida dice quién ocupa cada
+  tele (`OCUPA …`). Los celulares, en el navegador de la app: Juli en `127.0.0.1:8801`, Caro en `localhost:8801`.
+- **Recorrido, todo bien:** Juli escanea y ocupa; Caro escanea y a Juli le sale el cartel; Juli recarga y sigue con
+  el cartel (no se la saca a Caro); Caro ingresa a CEIBO y Juli lo ve; VOLVER A TOMAR; LIBERAR ESTA TELE y Juli,
+  recargando, no la retoma sola; Caro la toma y **la Tele 1 se reinicia**: sigue de Caro, con CEIBO adentro; una
+  pestaña nueva del mismo celular no saca a la que se usa, y USAR ESTA la cambia; DESVINCULARME deja la tele libre.
+- La huella de la base: IGUAL antes y después. Capturas en `build/capturas_teles_sandbox/` (mandadas).
+- **No se recorrió con la tele de verdad** (ni la Tele 2 en pantalla ni el menú con el control): eso lo cubren
+  `pantalla_tele_test` y `cliente_de_la_tele_test`, y queda para cuando instale.
+- La ventana `tool/tele_prueba.dart` se compiló en debug y quedó abierta (no se pudo cerrar desde acá): **antes de
+  armar el instalador, borrar `build\windows`** (ver CLAUDE.md: si no, se cuela `kernel_blob.bin`).
 
 ### La revisión del 2-dic (noche): lo que encontró y cómo quedó
 
@@ -148,8 +166,8 @@ una con su prueba y su rotura (`tool/roturas_revision_teles_2dic.txt`):
 - Pruebas: `test/operadores_screen_test.dart` (28).
 
 **Lo que falta, en orden:**
-1. **Mandarle una muestra de la hoja de los operadores**: el PDF con la letra de la app, pasado a PNG con
-   `tool/pdf_a_png.ps1` (ruta entera).
+1. ~~La muestra de la hoja de los operadores~~ **Hecho (2-dic, noche):** `tool/lista_de_operadores_muestra_test.dart`,
+   mandada en PNG (`build/capturas_pin_operadores/`).
 2. ~~Preguntarle dónde vio que CONFIGURACIÓN no baja~~ **Hecho (2-dic):** contestó "En CONFIGURACIÓN" (la del
    inicio).
    - La causa probable: la tele tenía una versión anterior a la 6.9.10. Ahí el puntero contra el borde de abajo
@@ -158,15 +176,12 @@ una con su prueba y su rotura (`tool/roturas_revision_teles_2dic.txt`):
      `SingleChildScrollView`**: el borde de abajo cae sobre lo que se desliza, en cualquier versión.
    - La prueba del borde (`configuracion_en_la_tele_test`) falla con la hoja vieja y pasa con la nueva.
    - **Cuando instale, que pruebe en la tele CONFIGURACIÓN → bajar hasta BUSCAR ACTUALIZACIÓN.**
-3. **Roturas a propósito** de las tres partes (`tool/roturas_teles_ocupadas.txt`,
-   `tool/roturas_recepcion_tablet.txt`, `tool/roturas_pin_operadores.txt`), con `bash tool/romper_una_regla.sh`.
-   Antes, mirar que no quede otra corrida viva (ver CLAUDE.md).
-4. **El sandbox de punta a punta de las teles**:
-   - `tool/tele_prueba.dart` (las dos teles) y pestañas del navegador de la app como celulares;
-   - A toma la Tele 1, B escanea, LIBERAR, DESVINCULARME, la pestaña vieja y la Tele 1 reiniciada;
-   - `python -I tool/huella_de_la_base.py` antes y después.
-5. **La suite entera** (`bash tool/suite_por_tandas.sh`).
-6. **Una revisión independiente** de las tres partes (lo que encuentre se arregla, con su prueba).
+3. ~~Roturas a propósito~~ **Hechas (2-dic, noche):** las tres listas, todas atrapadas después de sumar las pruebas
+   que faltaban, más `tool/roturas_revision_teles_2dic.txt` (27 de 27) para los arreglos de la revisión.
+4. ~~El sandbox de punta a punta de las teles~~ **Hecho (2-dic, noche):** ver "El sandbox de punta a punta".
+5. **La suite entera** (`bash tool/suite_por_tandas.sh`), con lo de la revisión adentro. Antes, mirar que no quede
+   vivo el `flutter_tester` del sandbox (puerto 8801).
+6. ~~Una revisión independiente~~ **Hecha (2-dic, noche):** ver "La revisión del 2-dic (noche)".
 7. **Publicar la 6.9.12 solo cuando él lo diga**: sin SQL, la foto de la mora antes, el Setup, los dos APK y la web.
    **Las dos teles se actualizan juntas** desde su menú con el PIN: una Tele 2 vieja no tiene LIBERAR. Los celulares
    bajan la página de la tele solos.

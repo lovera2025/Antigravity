@@ -1127,14 +1127,21 @@ el plan en `docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, la maqueta aprobada 
 - **Toda ventana o prueba que ponga la entrega en memoria a mano pone también
   `entregasPorExcepcionRepositoryProvider`** (`test/arneses_sin_base_test.dart`; `EntregaEnMemoria.reemplazos` ya lo trae).
 
-**2-dic (tarde), programado y probado, SIN PUBLICAR (va a ser la 6.9.12, sin SQL; no se publica hasta que el usuario
-diga): las teles ocupadas, Recepción en la tablet y el PIN de los operadores.** Entrada: "Para retomar en otro chat" de
-`docs/CONTEXTO_TELES_Y_TABLET_2026-12-02.md` (lo hecho, lo que falta en orden, y la pregunta sobre CONFIGURACIÓN).
+**2-dic (tarde y noche), programado y probado, SIN PUBLICAR (va a ser la 6.9.12, sin SQL; no se publica hasta que el
+usuario diga): las teles ocupadas, Recepción en la tablet y el PIN de los operadores.** Entrada: "Para retomar en otro
+chat" de `docs/CONTEXTO_TELES_Y_TABLET_2026-12-02.md`. A la noche: las roturas de las tres partes, una revisión
+independiente con 10 arreglos (con sus roturas, `tool/roturas_revision_teles_2dic.txt`) y el sandbox de punta a punta
+(`tool/teles_ocupadas_sandbox_test.dart`: la central de verdad de la Tele 1 sin pantalla, y los celulares en el
+navegador). Falta la suite entera.
 - **Cada tele la ocupa el celular que escaneó su QR** (una recepcionista por tele).
   - La única cuenta es `OcupacionDeLasTeles` (`recepcion/central/ocupacion_de_las_teles.dart`), y los textos salen
     de ahí.
   - **Se toma solo con un escaneo (`tomar=1`), con TU TELE o con VOLVER A TOMAR; volver a conectarse no le saca la
     tele a nadie.**
+  - **El cartel "te tomaron la tele" es solo para aquel a quien se la sacaron** (un escaneo de otro o LIBERAR:
+    `OcupacionDeLasTeles.sacadas`, guardado por noche; revisión del 2-dic). Otro celular que llega sin escanear a una
+    tele ocupada (el salto a la Tele 2 con la misma escuela) **marca sin quedársela**: nadie queda trabado. Escanear
+    la otra tele suelta la de antes, y DESVINCULARME no se hace sin conexión.
   - Nada se suelta solo: LIBERAR ESTA TELE (en el menú de la tele) o DESVINCULARME (en el celular).
   - Al que se la sacan no se le corta la conexión, así lo que tenía sin mandar llega igual.
   - Se guarda por noche en la tele (`OcupacionGuardada`).
@@ -1145,7 +1152,8 @@ diga): las teles ocupadas, Recepción en la tablet y el PIN de los operadores.**
 - **Recepción acostada y baja** (`CortesPantalla.acostadaBaja`): lo de arriba compacto y la lista con ~2/3 del alto.
   - Con el dedo (`pantallaTactilProvider`, que las pruebas reemplazan), el buscador no toma el foco solo y lo suelta
     antes de cada cartel (`_soltarElBuscador`). **Un cartel, hoja o menú nuevo del panel tiene que soltarlo igual.**
-  - `PanelPuerta` lleva una `GlobalKey` por fiesta: girar no lo rehace.
+  - `PanelPuerta` lleva una `GlobalKey` por fiesta, **de cada pantalla de Recepción** (dos a la vez no chocan):
+    girar no lo rehace. Sin lista (cargando o sin poder leerla), el selector de la fiesta sigue arriba.
   - La lista va en un `ClipRect`, debajo de una línea.
 - **Para la Técnica, la tablet de la puerta va con la página del QR**, no con la app entera: sin internet, la app no
   le avisa a la tele.
