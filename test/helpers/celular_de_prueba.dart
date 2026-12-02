@@ -38,6 +38,8 @@ class CelularDePrueba {
     int? tele,
     // El locutor (28-nov-2026): `r=locutor`.
     String? rol,
+    // Como la página al escanear el QR (2-dic-2026): toma la tele aunque la tenga otro.
+    bool tomar = false,
   }) async {
     final q = Uri(queryParameters: {
       'c': codigo,
@@ -45,6 +47,7 @@ class CelularDePrueba {
       'p': nombre,
       if (tele != null) 't': '$tele',
       if (rol != null) 'r': rol,
+      if (tomar) 'tomar': '1',
     }).query;
     return CelularDePrueba._(
       await WebSocket.connect('ws://127.0.0.1:$puerto/vivo?$q'),

@@ -1,0 +1,144 @@
+volver a conectarse le saca la tele a otro
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+      } else if (tomar) {
+      } else if (true) {
+---
+el que escanea no le saca la tele al de antes
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+      } else if (tomar) {
+      } else if (false) {
+---
+el mismo celular pierde la hora en que la tomó
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+          desde: antes?.desde ?? ahora,
+          desde: ahora,
+---
+dejar una tele libera la de otro celular
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+    if (_de[n]?.celular != celular) return false;
+    if (false) return false;
+---
+lo guardado de otra noche vale
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+      if (j is! Map || j['noche'] != noche) return null;
+      if (j is! Map) return null;
+---
+la línea de la tele no dice desde cuándo
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+    ? '${o.nombre} · desde las ${_hora(o.desde)}'
+    ? '${o.nombre}'
+---
+la central toma la tele sin escaneo
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+    final tomar = datos['tomar'] == '1';
+    final tomar = true;
+---
+la pestaña vieja saca a la que se usa
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+      if (!usar && vigente != pestana && vigenteViva) {
+      if (false) {
+---
+LIBERAR no libera
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+    final antes = _ocupacion.liberar(n);
+    final antes = _ocupacion.de(n);
+---
+LIBERAR desde la Tele 2 no llega
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+        liberarTele(t.numero);
+
+---
+al que le sacan la tele no se le dice
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+        _decirQuePerdio(o);
+
+---
+DESVINCULARME no deja la tele libre
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+        final suyas = _ocupacion.soltar(conexion.celular);
+        final suyas = <int>[];
+---
+contesta la pregunta un celular al que le tomaron la tele
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    if (c.tele != p.tele || c.perdio != null) return;
+    if (c.tele != p.tele) return;
+---
+otro código deja las teles ocupadas
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+    _ocupacion.vaciar();
+
+---
+el celular no pide tomar al escanear
+lib/features/recepcion/central/cliente_central.dart
+test/teles_ocupadas_test.dart
+        if (_tomarAlConectar) 'tomar': '1',
+
+---
+DESVINCULARME con algo sin mandar se hace igual
+lib/features/recepcion/central/cliente_central.dart
+test/teles_ocupadas_test.dart
+    if (faltan > 0) {
+    if (false) {
+---
+DESVINCULARME no olvida el código
+lib/features/recepcion/central/cliente_central.dart
+test/teles_ocupadas_test.dart
+    await _guardado.guardar(_kCodigo, null);
+
+---
+reiniciada la Tele 1, no lee quién ocupaba
+lib/features/recepcion/central/central_provider.dart
+test/tele_central_provider_test.dart
+    final ocupacion = noche == null ? null : await OcupacionGuardada.leer(noche);
+    final ocupacion = noche == null ? null : await OcupacionGuardada.leer('otra-noche');
+---
+la ocupación no se guarda en la tele
+lib/features/recepcion/central/central_provider.dart
+test/tele_central_provider_test.dart
+        unawaited(OcupacionGuardada.guardar(noche, o));
+
+---
+la Tele 1 que pasó a Tele 2 no anota la noche
+lib/features/tele/modo_tele.dart
+test/pantalla_tele_test.dart
+    await VueltaComoTele2.anotar(noche);
+
+---
+la noche siguiente no vuelve a ser la Tele 1
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    if (noche == CodigoCentral.claveDeLaNoche(widget.ahora())) return;
+    return;
+---
+la Tele 2 no pide LIBERAR a la Tele 1
+lib/features/tele/cliente_de_la_tele.dart
+test/cliente_de_la_tele_test.dart
+    _mandar({'t': 'liberar'});
+
+---
+LIBERAR se ofrece con la tele libre
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+        if (ocupada != null)
+        if (true)
+---
+la página se baja entera cada vez
+lib/core/red/servir_archivos.dart
+test/servir_archivos_test.dart
+      if (pide != null && pide.split(',').map((e) => e.trim()).contains(etag)) {
+      if (false) {
+---

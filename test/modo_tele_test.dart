@@ -1,5 +1,6 @@
 import 'package:arguello_events/features/tele/modo_tele.dart';
 import 'package:arguello_events/models/evento.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -110,6 +111,35 @@ void main() {
         ).ninguna,
         isTrue,
       );
+    });
+  });
+
+  group('"Tele 2 solo por esta noche" (revisión del 2-dic)', () {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await ModoTeleGuardado.cargar();
+    });
+
+    test('el fondo quieto o la dirección escrita de la Tele 1 no borran la marca: al otro día '
+        'vuelve a ser la Tele 1', () async {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final notifier = c.read(modoTeleProvider.notifier);
+      await notifier.ponerComoTele2PorEstaNoche(const ModoTele(PapelDeLaTele.segunda), 'tele-2026-12-04');
+      expect(await VueltaComoTele2.leer(), 'tele-2026-12-04');
+      final modo = c.read(modoTeleProvider)!;
+      await notifier.poner(modo.con(fondoQuieto: true));
+      await notifier.poner(c.read(modoTeleProvider)!.con(direccionAMano: '192.168.0.10:8787'));
+      expect(await VueltaComoTele2.leer(), 'tele-2026-12-04');
+    });
+
+    test('cambiar el papel a mano sí la borra', () async {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final notifier = c.read(modoTeleProvider.notifier);
+      await notifier.ponerComoTele2PorEstaNoche(const ModoTele(PapelDeLaTele.segunda), 'tele-2026-12-04');
+      await notifier.poner(const ModoTele(PapelDeLaTele.principal));
+      expect(await VueltaComoTele2.leer(), isNull);
     });
   });
 }

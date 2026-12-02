@@ -1,0 +1,162 @@
+contesta la pregunta un celular al que le tomaron la tele
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    if (c.tele != p.tele || c.perdio != null) return;
+    if (c.tele != p.tele) return;
+---
+otro código deja las teles ocupadas
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+    _ocupacion.vaciar();
+
+---
+otro código no se lo dice a la Tele 2
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+    // La Tele 2 deja de mostrar a quien la ocupaba (revisión del 2-dic).
+    if (false)
+---
+la Tele 2 no pide LIBERAR a la Tele 1
+lib/features/tele/cliente_de_la_tele.dart
+test/cliente_de_la_tele_test.dart
+    _mandar({'t': 'liberar'});
+
+---
+el cartel a cualquiera que llega a una tele ocupada
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+      } else if (suyasSacadas != null && suyasSacadas.contains(n)) {
+      } else if (antes != null || (suyasSacadas != null && suyasSacadas.contains(n))) {
+---
+LIBERAR no anota a quién se la sacó
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+    if (antes != null) _sacar(antes.celular, n);
+
+---
+el escaneo no anota a quién se la sacó
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+          _sacar(antes.celular, n);
+
+---
+escanear la otra tele no suelta la de antes
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+      _de.remove(n);
+      continue;
+---
+lo sacado no se guarda
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+        if (_sacadas.isNotEmpty)
+        if (false)
+---
+DESVINCULARME no olvida lo sacado
+lib/features/recepcion/central/ocupacion_de_las_teles.dart
+test/teles_ocupadas_test.dart
+    _sacadas.remove(celular);
+
+---
+al que se la sacaron no le vuelve el cartel
+lib/features/recepcion/central/central_puerta.dart
+test/teles_ocupadas_test.dart
+    if (r.quedo.isEmpty && r.perdidas.isNotEmpty) {
+    if (false) {
+---
+"Las dos" en una sola tele no se guarda
+lib/features/recepcion/central/central_puerta.dart
+test/tele_dos_escuelas_test.dart
+    if (dejo) alCambiarOcupacion?.call(_ocupacion);
+
+---
+elegir otra tele no saca el cartel
+lib/features/recepcion/central/cliente_central.dart
+test/teles_ocupadas_test.dart
+    _sinCartel();
+
+---
+DESVINCULARME sin conexión se hace igual
+lib/features/recepcion/central/cliente_central.dart
+test/teles_ocupadas_test.dart
+      return 'Sin conexión con la tele: esperá que vuelva para desvincularte.';
+      ;
+---
+la pestaña vieja no avisa lo sin mandar
+lib/features/recepcion/central/pantalla_puesto.dart
+test/teles_ocupadas_test.dart
+          sinMandar == 0
+          true
+---
+"Las dos": el botón dice una sola tele
+lib/features/recepcion/central/pantalla_puesto.dart
+test/teles_ocupadas_test.dart
+                _c.tele == kLasDosTeles
+                false
+---
+el fondo o la dirección borran la marca de la Tele 2
+lib/features/tele/modo_tele.dart
+test/modo_tele_test.dart
+    if (modo?.papel != papelAntes) await VueltaComoTele2.borrar();
+    await VueltaComoTele2.borrar();
+---
+la pregunta en dos líneas da un error
+lib/core/red/servir_archivos.dart
+test/servir_archivos_test.dart
+      final pide = pedido.headers[HttpHeaders.ifNoneMatchHeader]?.join(',');
+      final pide = pedido.headers.value(HttpHeaders.ifNoneMatchHeader);
+---
+el buscador nunca suelta el foco
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+    if (ref.read(pantallaTactilProvider)) _foco.unfocus();
+    if (false) _foco.unfocus();
+---
+DESHACER no suelta el buscador
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+  Future<void> _deshacer(PersonaPuerta persona) async {
+  Future<void> _deshacer(PersonaPuerta persona) async { final _soltarElBuscador = () {};
+---
+el menú "Más" no suelta el buscador
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+      onOpened: _soltarElBuscador,
+      onOpened: null,
+---
+los botones de la familia compactos también en el celular
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+  bool get _ancha => !CortesPantalla.esCelular(MediaQuery.sizeOf(context).width);
+  bool get _ancha => true;
+---
+la barra de arriba no se achica
+lib/features/recepcion/recepcion_unified_screen.dart
+test/recepcion_tablet_test.dart
+        toolbarHeight: compacta ? 44 : null,
+        toolbarHeight: null,
+---
+sin lista, no hay cómo cambiar de fiesta
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+      error: (_, _) => _conElSelector(_sinLista()),
+      error: (_, _) => _sinLista(),
+---
+girar la tablet rehace el panel
+lib/features/recepcion/recepcion_unified_screen.dart
+test/recepcion_tablet_test.dart
+              key: widget.llaveDelPanel?.call(selectedEventId) ?? ValueKey(selectedEventId),
+              key: ValueKey(selectedEventId),
+---
+dos pantallas comparten las llaves del panel
+lib/features/recepcion/recepcion_unified_screen.dart
+test/recepcion_tablet_test.dart
+  final _llaveDelPanel = _llavesDelPanel();
+  static final _llaveDelPanel = _llavesDelPanel();
+---
+el modo jefe vencido con el cartel abierto imprime igual
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+    if (ok != true || !mounted || _frenaSinModoJefe()) return;
+    if (ok != true || !mounted) return;
+---

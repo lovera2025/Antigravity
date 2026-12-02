@@ -1,0 +1,84 @@
+el PIN se ve sin el ojito
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+          aLaVista ? 'PIN ${op.pin}' : 'PIN ••••',
+          'PIN ${op.pin}',
+---
+el PIN se ve sin modo jefe
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+    final aLaVista = esJefe && _pinesAlaVista.contains(op.id);
+    final aLaVista = !esJefe || _pinesAlaVista.contains(op.id);
+---
+el ojito no muestra nada
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+                    if (!_pinesAlaVista.remove(op.id)) _pinesAlaVista.add(op.id);
+
+---
+al vencer el modo jefe el PIN queda a la vista
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+    if (!esJefe) _pinesAlaVista.clear();
+
+---
+el ojito de la ficha no hace nada
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+                    onPressed: () => setState(() => _verPin = !_verPin),
+                    onPressed: () {},
+---
+la ficha muestra el PIN sin el ojito
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+                obscureText: !_verPin,
+                obscureText: false,
+---
+imprimir sin modo jefe
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+            onPressed: esJefe && _ops.isNotEmpty ? _imprimir : null,
+            onPressed: _imprimir,
+---
+CANCELAR imprime igual
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+    if (ok != true || !mounted || _frenaSinModoJefe()) return;
+    if (!mounted || _frenaSinModoJefe()) return;
+---
+el modo jefe vencido con el cartel abierto imprime igual
+lib/features/caja_sesiones/widgets/operadores_caja_screen.dart
+test/operadores_screen_test.dart
+    if (ok != true || !mounted || _frenaSinModoJefe()) return;
+    if (ok != true || !mounted) return;
+---
+la hoja sin el PIN
+lib/features/caja_sesiones/services/lista_de_operadores_pdf.dart
+test/operadores_screen_test.dart
+                    celda(op.pin, negrita: true),
+                    celda('••••', negrita: true),
+---
+la hoja sin ordenar por nombre
+lib/features/caja_sesiones/services/lista_de_operadores_pdf.dart
+test/operadores_screen_test.dart
+      ..sort((a, b) => a.$1.nombre.toLowerCase().compareTo(b.$1.nombre.toLowerCase()));
+      ;
+---
+la hoja sin el aviso
+lib/features/caja_sesiones/services/lista_de_operadores_pdf.dart
+test/operadores_screen_test.dart
+          pw.Text(aviso, style: const pw.TextStyle(fontSize: 10, color: gris)),
+
+---
+la hoja sin lo que puede cada uno
+lib/features/caja_sesiones/services/lista_de_operadores_pdf.dart
+test/operadores_screen_test.dart
+                    celda(textoDePermisos(permisos)),
+                    celda(''),
+---
+CONFIGURACIÓN con el margen quieto afuera de lo que se desliza
+lib/features/dashboard/widgets/configuracion_sheet.dart
+test/configuracion_en_la_tele_test.dart
+      child: SingleChildScrollView(
+      padding: const EdgeInsets.all(32), child: SingleChildScrollView(
+---

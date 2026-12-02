@@ -6,6 +6,7 @@ import 'package:arguello_events/features/common/utils/cortes_pantalla.dart';
 import 'package:arguello_events/features/common/utils/pantalla_tactil.dart';
 import 'package:arguello_events/features/recepcion/central/cliente_central.dart';
 import 'package:arguello_events/features/recepcion/central/pantalla_puesto.dart';
+import 'package:arguello_events/features/recepcion/providers/recepcion_provider.dart' show puertaDelEventoProvider;
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
 import 'package:arguello_events/features/recepcion/recepcion_unified_screen.dart';
 import 'package:arguello_events/features/recepcion/widgets/panel_puerta.dart';
@@ -14,6 +15,8 @@ import 'package:arguello_events/features/totem/estilos/fuentes_totem.dart';
 import 'package:arguello_events/features/totem/repositories/totem_config_repository.dart';
 import 'package:arguello_events/models/totem_config.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncValue;
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,6 +45,8 @@ Future<void> _abrir(
   required Size tamano,
   bool tactil = true,
   double letra = 1,
+  List<Override> extra = const [],
+  Widget home = const RecepcionUnifiedScreen(),
 }) async {
   final mundo = PuertaEnMemoria(_supabase, alumnos: alumnosDeLaFicha());
   tester.view.physicalSize = tamano;
@@ -53,11 +58,12 @@ Future<void> _abrir(
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
     mundo.recepcion(
-      const RecepcionUnifiedScreen(),
+      home,
       elegido: eventoMasivo,
       extra: [
         totemConfigRepositoryProvider.overrideWithValue(RepoTotemEnMemoria()),
         pantallaTactilProvider.overrideWithValue(tactil),
+        ...extra,
       ],
       config: const {eventoMasivo: TotemConfig(eventoId: eventoMasivo, titulo: 'PROMOCIÓN 2026')},
       tema: ThemeData(brightness: Brightness.dark, fontFamily: FuentesTotem.linea, useMaterial3: true),
@@ -124,8 +130,9 @@ void main() {
       final buscador = _rect(tester, find.descendant(of: find.byType(PanelPuerta), matching: find.byType(TextField)));
       final todos = _rect(tester, find.textContaining('Todos'));
       expect((todos.center.dy - buscador.center.dy).abs(), lessThan(14));
-      // Las pestañas, en la barra de arriba.
+      // Las pestañas, en la barra de arriba, que es más baja.
       expect(find.byKey(const ValueKey('pestana_chica_0')), findsOneWidget);
+      expect(tester.getSize(find.byType(AppBar).first).height, 44);
     });
   }
 
@@ -136,6 +143,7 @@ void main() {
     final todos = _rect(tester, find.textContaining('Todos'));
     expect(todos.top, greaterThan(buscador.bottom - 1));
     expect(find.byKey(const ValueKey('pestana_chica_0')), findsNothing);
+    expect(tester.getSize(find.byType(AppBar).first).height, 56, reason: 'la barra de siempre');
   });
 
   for (final tamano in [_acostada, _acostadaGrande, _parada]) {
@@ -156,6 +164,34 @@ void main() {
       });
     }
   }
+
+  testWidgets('acostada, si la lista no se puede leer, el selector de la fiesta sigue a la vista '
+      '(revisión del 2-dic)', (tester) async {
+    await _abrir(tester, tamano: _acostada, extra: [
+      puertaDelEventoProvider.overrideWith(
+        (ref, _) => AsyncValue<PuertaDelEvento>.error('no se pudo', StackTrace.empty),
+      ),
+    ]);
+    expect(tester.takeException(), isNull);
+    expect(find.text('No se pudo leer la lista de esta PC.'), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget, reason: 'para pasar a otra fiesta');
+  });
+
+  testWidgets('dos pantallas de Recepción a la vez (un doble toque en la tarjeta): cada una con '
+      'su panel, sin chocar (revisión del 2-dic)', (tester) async {
+    await _abrir(
+      tester,
+      tamano: const Size(1400, 800),
+      home: const Row(
+        children: [
+          Expanded(child: RecepcionUnifiedScreen()),
+          Expanded(child: RecepcionUnifiedScreen()),
+        ],
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PanelPuerta), findsNWidgets(2));
+  });
 
   testWidgets('la lista se recorta debajo de los filtros, con una línea que los separa', (tester) async {
     await _abrir(tester, tamano: _acostada);
@@ -191,6 +227,42 @@ void main() {
       await _asentar(tester);
       expect(_buscador(tester).focusNode.hasFocus, isFalse);
       expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    // Tocar afuera ya suelta el teclado (`onTapUpOutside`). Estas dos van sin ese toque (el
+    // botón se aprieta directo, como con un lápiz o un teclado): lo suelta `_soltarElBuscador`,
+    // antes de abrir el cartel o el menú.
+    testWidgets('DESHACER apretado sin tocar afuera: el cartel no le devuelve el foco', (tester) async {
+      await _abrir(tester, tamano: _acostada);
+      await tester.tap(find.widgetWithText(FilledButton, 'INGRESAR').first);
+      await _asentar(tester);
+      _buscador(tester).focusNode.requestFocus();
+      await _asentar(tester);
+      expect(_buscador(tester).focusNode.hasFocus, isTrue);
+      final deshacer = tester.widget<IconButton>(find
+          .ancestor(of: find.byTooltip('Deshacer el ingreso').first, matching: find.byType(IconButton))
+          .first);
+      deshacer.onPressed!();
+      await _asentar(tester);
+      await tester.tap(find.text('DESHACER'));
+      await _asentar(tester);
+      expect(_buscador(tester).focusNode.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('el menú "⋯" abierto sin tocar afuera tampoco le devuelve el foco', (tester) async {
+      await _abrir(tester, tamano: _acostada);
+      _buscador(tester).focusNode.requestFocus();
+      await _asentar(tester);
+      expect(_buscador(tester).focusNode.hasFocus, isTrue);
+      tester
+          .state<PopupMenuButtonState<String>>(
+              find.byWidgetPredicate((w) => w is PopupMenuButton<String> && w.tooltip == 'Más'))
+          .showButtonMenu();
+      await _asentar(tester);
+      await tester.tapAt(const Offset(5, 5));
+      await _asentar(tester);
+      expect(_buscador(tester).focusNode.hasFocus, isFalse);
     });
 
     testWidgets('el menú "⋯" tampoco le devuelve el foco', (tester) async {
@@ -272,5 +344,8 @@ void main() {
     expect(tester.takeException(), isNull);
     final a = _rect(tester, _boton('sumar_silla_'));
     expect(a.height, greaterThanOrEqualTo(36));
+    // Uno debajo del otro, como antes; compactos irían en la misma fila.
+    final b = _rect(tester, _boton('silla_suelta_'));
+    expect(b.top, greaterThanOrEqualTo(a.bottom - 1), reason: 'en el celular, uno debajo del otro');
   });
 }

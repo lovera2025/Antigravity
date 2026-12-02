@@ -495,6 +495,19 @@ void main() {
       expect(entregadas.single.$1, isNotEmpty);
     });
 
+    testWidgets('si el modo jefe vence con el cartel abierto, IMPRIMIR no saca la hoja', (tester) async {
+      final c = await abrir(tester);
+      await tester.tap(find.byKey(const Key('operadores_imprimir')));
+      await tester.pumpAndSettle();
+      // Mientras el cartel está abierto, el modo jefe vence.
+      c.read(_jefe.notifier).poner(false);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('operadores_imprimir_si')));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pumpAndSettle();
+      expect(entregadas, isEmpty, reason: 'la segunda llave, después del cartel');
+    });
+
     test('la hoja: cada operador con su PIN y lo que puede, por nombre, y el aviso', () async {
       final bytes = await ListaDeOperadoresPdf.construir(
         operadores: [

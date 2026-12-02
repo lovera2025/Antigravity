@@ -76,7 +76,8 @@ abstract final class ServirArchivos {
     final etag = await etagDe(archivo);
     if (etag != null) {
       respuesta.headers.set(HttpHeaders.etagHeader, etag);
-      final pide = pedido.headers.value(HttpHeaders.ifNoneMatchHeader);
+      // Todas las líneas que mande (`value` tira un error con más de una: daba un 500).
+      final pide = pedido.headers[HttpHeaders.ifNoneMatchHeader]?.join(',');
       if (pide != null && pide.split(',').map((e) => e.trim()).contains(etag)) {
         respuesta.statusCode = HttpStatus.notModified;
         await respuesta.close();

@@ -108,6 +108,64 @@ void main() {
       expect(o.todas, isEmpty);
     });
 
+    test('el cartel es solo para aquel a quien se la sacaron; otro que llega sin escanear marca '
+        'sin quedársela (revisión del 2-dic)', () {
+      final o = OcupacionDeLasTeles()
+        ..ocupar(celular: 'prueba', nombre: 'Prueba', tele: 1, tomar: true, ahora: _las21)
+        ..ocupar(celular: 'juli', nombre: 'Juli', tele: 1, tomar: true, ahora: _las21);
+      expect(o.sacadas('prueba'), {1});
+      // Prueba se vuelve a conectar: sigue con el cartel.
+      final r = o.ocupar(celular: 'prueba', nombre: 'Prueba', tele: 1, tomar: false, ahora: _las21);
+      expect(r.quedo, isEmpty);
+      expect(r.perdidas[1]!.nombre, 'Juli');
+      // Caro llega sin escanear (el salto a la Tele 2): marca, sin cartel y sin quedársela.
+      final caro = o.ocupar(celular: 'caro', nombre: 'Caro', tele: 1, tomar: false, ahora: _las21);
+      expect(caro.quedo, isEmpty);
+      expect(caro.perdidas, isEmpty);
+      expect(o.de(1)!.nombre, 'Juli');
+      // VOLVER A TOMAR: Prueba la toma y ya no tiene nada sacado; ahora a Juli sí.
+      o.ocupar(celular: 'prueba', nombre: 'Prueba', tele: 1, tomar: true, ahora: _las21);
+      expect(o.sacadas('prueba'), isEmpty);
+      expect(o.sacadas('juli'), {1});
+    });
+
+    test('LIBERAR: el liberado que vuelve no la vuelve a ocupar solo; otro sí', () {
+      final o = OcupacionDeLasTeles()
+        ..ocupar(celular: 'prueba', nombre: 'Prueba', tele: 1, tomar: true, ahora: _las21);
+      expect(o.liberar(1)!.nombre, 'Prueba');
+      final r = o.ocupar(celular: 'prueba', nombre: 'Prueba', tele: 1, tomar: false, ahora: _las21);
+      expect(r.quedo, isEmpty);
+      expect(r.perdidas.containsKey(1), isTrue);
+      expect(r.perdidas[1], isNull, reason: 'la liberó la tele: nadie la tiene');
+      expect(o.de(1), isNull);
+      final juli = o.ocupar(celular: 'juli', nombre: 'Juli', tele: 1, tomar: false, ahora: _las21);
+      expect(juli.quedo, [1]);
+    });
+
+    test('escanear el QR de la otra tele suelta la de antes', () {
+      final o = OcupacionDeLasTeles()
+        ..ocupar(celular: 'juli', nombre: 'Juli', tele: 1, tomar: true, ahora: _las21);
+      final r = o.ocupar(celular: 'juli', nombre: 'Juli', tele: 2, tomar: true, ahora: _las21);
+      expect(r.dejadas, [1]);
+      expect(o.de(1), isNull);
+      expect(o.de(2)!.nombre, 'Juli');
+    });
+
+    test('lo sacado se guarda y se lee; DESVINCULARME y otro código lo olvidan', () {
+      final o = OcupacionDeLasTeles()
+        ..ocupar(celular: 'prueba', nombre: 'Prueba', tele: 1, tomar: true, ahora: _las21)
+        ..ocupar(celular: 'juli', nombre: 'Juli', tele: 1, tomar: true, ahora: _las21);
+      final leida = OcupacionDeLasTeles.fromJson(jsonDecode(jsonEncode(o.toJson())));
+      expect(leida.sacadas('prueba'), {1});
+      expect(leida.de(1)!.nombre, 'Juli');
+      // Una versión anterior lee lo guardado igual (la clave no es un número).
+      expect(OcupacionDeLasTeles.fromJson({'sacadas': 'roto', '1': o.de(1)!.toJson()}).de(1)!.nombre, 'Juli');
+      leida.soltar('prueba');
+      expect(leida.sacadas('prueba'), isEmpty);
+      o.vaciar();
+      expect(o.sacadas('prueba'), isEmpty);
+    });
+
     test('se guarda y se lee (con la pestaña); lo que no se entiende queda libre', () {
       final o = OcupacionDeLasTeles()
         ..ocupar(celular: 'juli', nombre: 'Juli', tele: 1, tomar: true, ahora: _las21, pestana: 'p1');
@@ -335,18 +393,115 @@ void main() {
     });
 
     test('reiniciada la Tele 1 esa noche, la tele sigue de quien la tenía', () async {
+      final navegadorDePrueba = _Navegador();
+      final prueba = await escanea('Prueba', navegador: navegadorDePrueba);
+      await _hasta(() => prueba.laOcupo(1));
+      final juli = await escanea('Juli');
+      await _hasta(() => juli.laOcupo(1) && prueba.teleQuePerdio == 1);
+      expect(guardada!.de(1)!.nombre, 'Juli');
+      for (final c in [juli, prueba]) {
+        c.dispose();
+        clientes.remove(c);
+      }
+      await central.cerrar();
+      await prender(ocupacion: guardada);
+      // El celular de la prueba se vuelve a conectar (sin escanear): sigue con el cartel.
+      final otraVez = await escanea('Prueba', navegador: navegadorDePrueba, tomar: false);
+      await _hasta(() => otraVez.teleQuePerdio == 1, 'Prueba sigue desvinculada');
+      expect(otraVez.quienLaTomo, 'Juli');
+      // Otro que llega sin escanear (a ese no se la sacó nadie): marca sin quedársela.
+      final otro = await escanea('Caro', tomar: false);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(otro.teleQuePerdio, isNull);
+      expect(otro.laOcupo(1), isFalse);
+      expect(central.ocupadas[1]!.nombre, 'Juli');
+    });
+
+    test('el salto a la Tele 2 con la misma escuela: las dos recepcionistas siguen marcando '
+        '(revisión del 2-dic)', () async {
+      // Llegan sin escanear (el salto no toma) a la misma tele: ninguna queda trabada.
+      final caro = await escanea('Caro', tomar: false);
+      final juli = await escanea('Juli', tomar: false);
+      await _hasta(() => caro.laOcupo(1), 'Caro la ocupa');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(juli.teleQuePerdio, isNull, reason: 'sin cartel');
+      expect(caro.teleQuePerdio, isNull);
+      await juli.ingresar(juli.puerta!.personas.firstWhere((p) => p.id == 'p1'));
+      await caro.ingresar(caro.puerta!.personas.firstWhere((p) => p.id == 'p2'));
+      await _hasta(() => pc.ingresos.any((i) => i.$1 == 'p1') && pc.ingresos.any((i) => i.$1 == 'p2'));
+      expect(central.marcasDe(_a)!.bienvenida('p1')!.tele, 1);
+      expect(central.marcasDe(_a)!.bienvenida('p2')!.tele, 1);
+    });
+
+    test('LIBERAR: el celular liberado que se corta y vuelve sigue con el cartel; no la retoma '
+        'solo (revisión del 2-dic)', () async {
+      final prueba = await escanea('Prueba');
+      await _hasta(() => prueba.laOcupo(1));
+      expect(central.liberarTele(1), isTrue);
+      await _hasta(() => prueba.teleQuePerdio == 1, 'el cartel');
+      prueba.reconectar();
+      await _hasta(() => prueba.estado == EstadoDelPuesto.conectado, 'vuelve');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(central.ocupadas[1], isNull, reason: 'sigue libre');
+      expect(prueba.teleQuePerdio, 1, reason: 'sigue con el cartel');
+      // El próximo que escanea la toma.
+      final juli = await escanea('Juli');
+      await _hasta(() => juli.laOcupo(1), 'Juli la toma');
+    });
+
+    test('perdió la Tele 1 y elige la 2 en TU TELE: el cartel se va (revisión del 2-dic)', () async {
+      final t = await CelularDePrueba.conectarTele(puerto, evento: _a);
+      abiertos.add(t);
+      await t.espera('central');
+      final caro = await escanea('Caro');
+      final juli = await escanea('Juli');
+      await _hasta(() => juli.laOcupo(1) && caro.teleQuePerdio == 1);
+      await caro.elegirTele(2);
+      expect(caro.teleQuePerdio, isNull, reason: 'el cartel no tapa más la lista');
+      await _hasta(() => caro.laOcupo(2), 'Caro ocupa la 2');
+      expect(caro.teleQuePerdio, isNull);
+      expect(central.ocupadas[1]!.nombre, 'Juli');
+    });
+
+    test('escanear el QR de la otra tele suelta la primera (revisión del 2-dic)', () async {
+      final t = await CelularDePrueba.conectarTele(puerto, evento: _a);
+      abiertos.add(t);
+      await t.espera('central');
       final navegador = _Navegador();
       final juli = await escanea('Juli', navegador: navegador);
       await _hasta(() => juli.laOcupo(1));
-      expect(guardada!.de(1)!.nombre, 'Juli');
       juli.dispose();
       clientes.remove(juli);
+      final otraVez = await escanea('Juli', tele: '2', navegador: navegador);
+      await _hasta(() => otraVez.laOcupo(2), 'Juli en la 2');
+      await _hasta(() => central.ocupadas[1] == null, 'la Tele 1 quedó libre');
+      expect(guardada!.de(1), isNull, reason: 'y queda guardado así');
+    });
+
+    test('DESVINCULARME sin conexión no se hace: la tele no se enteraría (revisión del 2-dic)',
+        () async {
+      final juli = await escanea('Juli');
+      await _hasta(() => juli.laOcupo(1));
       await central.cerrar();
+      await _hasta(() => juli.estado != EstadoDelPuesto.conectado, 'se corta');
+      expect(await juli.desvincularme(), contains('Sin conexión'));
+      expect(juli.estado, isNot(EstadoDelPuesto.desvinculado));
       await prender(ocupacion: guardada);
-      // Otro celular de antes se vuelve a conectar (sin escanear): no se la saca.
-      final otro = await escanea('Prueba', tomar: false);
-      await _hasta(() => otro.teleQuePerdio == 1, 'Prueba ve que la tiene Juli');
-      expect(central.ocupadas[1]!.nombre, 'Juli');
+    });
+
+    test('otro código: ninguna tele queda ocupada y la Tele 2 deja de mostrarlo', () async {
+      final t = await CelularDePrueba.conectarTele(puerto, evento: _a);
+      abiertos.add(t);
+      await t.espera('central');
+      final caro = await escanea('Caro', tele: '2');
+      await _hasta(() => caro.laOcupo(2));
+      await t.espera('maneja', cumple: (m) => m['ocupa'] != null);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      t.darPorMiradoLoQueLlego();
+      await central.cambiarCodigo('5555');
+      expect(central.ocupadas, isEmpty);
+      expect(guardada!.todas, isEmpty);
+      await t.espera('maneja', cumple: (m) => m['ocupa'] == null);
     });
 
     test('"Las dos": si otra la toma, se queda con la otra tele y se le avisa', () async {
@@ -489,9 +644,33 @@ void main() {
     testWidgets('otra pestaña: USAR ESTA saca a la otra', (tester) async {
       cliente.e = EstadoDelPuesto.otraPestana;
       await abrir(tester);
+      expect(find.text('Seguí en esa, o tocá abajo para usar esta.'), findsOneWidget);
       await tester.tap(find.text('USAR ESTA'));
       await tester.pump();
       expect(cliente.pestanasUsadas, 1);
+    });
+
+    testWidgets('otra pestaña con algo sin mandar: lo dice (revisión del 2-dic)', (tester) async {
+      cliente
+        ..e = EstadoDelPuesto.otraPestana
+        ..pend = [
+          for (final id in ['p1', 'p2'])
+            PedidoPendiente(
+              PedidoPuerta(id: 'x$id', que: QuePide.ingresar, personaId: id),
+              marcado: DateTime.utc(2026, 12, 5, 0, 40),
+            ),
+        ];
+      await abrir(tester);
+      expect(find.text('En esta quedaron 2 cosas sin mandar: tocá USAR ESTA para mandarlas.'), findsOneWidget);
+    });
+
+    testWidgets('"Las dos": el botón dice que vuelve a tomar las dos (revisión del 2-dic)', (tester) async {
+      cliente
+        ..miTele = kLasDosTeles
+        ..perdio = 1
+        ..perdioPor = 'Caro';
+      await abrir(tester);
+      expect(find.text('VOLVER A TOMAR LAS DOS TELES'), findsOneWidget);
     });
   });
 }

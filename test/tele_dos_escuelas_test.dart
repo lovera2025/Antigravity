@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:arguello_events/features/barra/central/buscar_central.dart';
 import 'package:arguello_events/features/recepcion/central/central_puerta.dart';
+import 'package:arguello_events/features/recepcion/central/ocupacion_de_las_teles.dart';
 import 'package:arguello_events/features/recepcion/central/pedidos_de_la_puerta.dart';
 import 'package:arguello_events/features/recepcion/services/puerta_del_evento.dart';
 import 'package:arguello_events/features/tele/busqueda_de_la_tele.dart';
@@ -230,6 +231,23 @@ void main() {
   });
 
   group('cambiar la escuela de una tele, sin desconectar a nadie', () {
+    test('"Las dos" que queda en una sola tele: lo ocupado queda guardado así (revisión del '
+        '2-dic)', () async {
+      OcupacionDeLasTeles? guardada;
+      central.alCambiarOcupacion = (o) => guardada = OcupacionDeLasTeles.fromJson(o.toJson());
+      final t = await tele2(_a);
+      await t.espera('central');
+      final juli = await celular('Juli', tele: kLasDosTeles);
+      await juli.espera('puerta');
+      await _hasta(() => central.ocupadas.length == 2);
+      expect(guardada!.de(1)!.nombre, 'Juli');
+      // La Tele 2 pasa a la B: Juli queda solo en la Tele 2, y la Tele 1 libre.
+      central.cambiarEscuelaDeTele(2, _b);
+      await _hasta(() => central.ocupadas[1] == null);
+      expect(guardada!.de(1), isNull, reason: 'reiniciada esa noche, no vuelve "Las dos"');
+      expect(guardada!.de(2)!.nombre, 'Juli');
+    });
+
     test('la Tele 1 pasa a la B: sus celulares pasan solos, con aviso y el mismo código',
         () async {
       final juli = await celular('Juli', tele: 1);
@@ -311,6 +329,30 @@ void main() {
       final cerrada = await mili.espera('pregunta_cerrada', cumple: (m) => m['texto'] != null);
       expect(cerrada['texto'], 'Caro eligió CAMBIAR.');
       expect(central.escuelaDeTele(2), _b);
+    });
+
+    test('no contesta un celular al que le tomaron la tele: vale lo que elige quien la ocupa '
+        '(2-dic-2026)', () async {
+      final t = await tele2(_a);
+      await t.espera('central');
+      final caro = await celular('Caro', tele: 2);
+      await caro.espera('puerta');
+      // Mili escanea el QR de la Tele 2: se la toma a Caro.
+      final mili = await CelularDePrueba.conectar(puerto, codigo: _codigo, id: 'cel-Mili', nombre: 'Mili', tele: 2, tomar: true);
+      abiertos.add(mili);
+      await mili.espera('puerta');
+      await caro.espera('desvinculado');
+      central.cambiarEscuelaDeTele(1, _b, yaCambio: true);
+      final p = await mili.espera('pregunta');
+      // Caro, con el cartel puesto, contesta primero: no vale.
+      caro.mandar({'t': 'contesta', 'id': p['id'], 'cambiar': true});
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(central.escuelaDeTele(2), _a);
+      mili.mandar({'t': 'contesta', 'id': p['id'], 'cambiar': false});
+      final cerrada = await mili.espera('pregunta_cerrada', cumple: (m) => m['texto'] != null);
+      expect(cerrada['texto'], 'Mili eligió MANTENER.');
+      expect(central.escuelaDeTele(2), _a);
+      expect(t.cuantos('escuela'), 0);
     });
 
     test('MANTENER: la otra tele sigue con la suya', () async {

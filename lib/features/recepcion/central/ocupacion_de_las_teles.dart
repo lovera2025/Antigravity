@@ -16,15 +16,36 @@ import 'pedidos_de_la_puerta.dart' show kLasDosTeles, kTelesDeLaNoche, nombreDeL
 ///   su conexión sigue: lo que tenía sin mandar llega igual.
 /// - **Volver a conectarse no toma nada** (se cortó el wifi, se apagó la pantalla): si la tele
 ///   sigue siendo suya, sigue; si es de otro, no se la saca; si está libre, la vuelve a ocupar.
+/// - **El cartel ("te tomaron la tele") es solo para aquel a quien se la sacaron** (revisión
+///   del 2-dic): con un escaneo de otro celular o con LIBERAR ESTA TELE ([sacadas]). Al
+///   volver a conectarse sigue con el cartel hasta VOLVER A TOMAR, aunque la tele haya quedado
+///   libre (si no, un celular liberado la volvía a ocupar solo). Otro celular que llega sin
+///   escanear a una tele ocupada (el salto a la Tele 2, con las dos teles en la misma escuela)
+///   **sigue marcando sin quedársela**: nadie queda trabado.
+/// - **Escanear el QR de la otra tele suelta la de antes** ([AlOcupar.dejadas]).
 ///
 /// Solo cuentas: sin pantalla ni red. La usan la central (`CentralPuerta`) y, para decir lo
 /// mismo en todos lados, la tele y el celular ([TeleOcupada]).
 class OcupacionDeLasTeles {
-  OcupacionDeLasTeles([Map<int, OcupanteDeTele>? de]) {
+  OcupacionDeLasTeles([Map<int, OcupanteDeTele>? de, Map<String, Set<int>>? sacadas]) {
     if (de != null) _de.addAll(de);
+    if (sacadas != null) {
+      for (final e in sacadas.entries) {
+        if (e.value.isNotEmpty) _sacadas[e.key] = {...e.value};
+      }
+    }
   }
 
   final _de = <int, OcupanteDeTele>{};
+
+  /// A qué celular se le sacó qué tele (un escaneo de otro, o LIBERAR), hasta que la vuelve a
+  /// tomar o se desvincula.
+  final _sacadas = <String, Set<int>>{};
+
+  /// Las teles que se le sacaron a [celular] y no volvió a tomar.
+  Set<int> sacadas(String celular) => Set.unmodifiable(_sacadas[celular] ?? const <int>{});
+
+  void _sacar(String celular, int n) => (_sacadas[celular] ??= <int>{}).add(n);
 
   /// Quién ocupa la tele [n], o null: libre.
   OcupanteDeTele? de(int n) => _de[n];
@@ -40,7 +61,8 @@ class OcupacionDeLasTeles {
   ///
   /// [tomar]: la eligió recién (escaneó su QR, la tocó en TU TELE o VOLVER A TOMAR): se le da
   /// aunque la tenga otro. Sin [tomar] (se volvió a conectar) solo la que está libre o ya es
-  /// suya. Lo de quien ya la tenía (el momento en que la tomó) no cambia.
+  /// suya, y nunca una que se le sacó ([AlOcupar.perdidas]). Lo de quien ya la tenía (el
+  /// momento en que la tomó) no cambia. Las teles de este celular que no pide quedan libres.
   AlOcupar ocupar({
     required String celular,
     required String nombre,
@@ -52,25 +74,57 @@ class OcupacionDeLasTeles {
     final quedo = <int>[];
     final sacadas = <int, OcupanteDeTele>{};
     final deOtro = <int, OcupanteDeTele>{};
-    for (final n in telesDe(tele)) {
+    final perdidas = <int, OcupanteDeTele?>{};
+    final pide = telesDe(tele);
+    // Escaneó el QR de la otra tele (o se volvió a conectar con otra): la de antes queda libre.
+    final dejadas = [
+      for (final e in _de.entries)
+        if (e.value.celular == celular && !pide.contains(e.key)) e.key,
+    ];
+    for (final n in dejadas) {
+      _de.remove(n);
+    }
+    final suyasSacadas = _sacadas[celular];
+    for (final n in pide) {
       final antes = _de[n];
-      if (antes == null || antes.celular == celular) {
+      final esSuya = antes != null && antes.celular == celular;
+      if (tomar) {
+        suyasSacadas?.remove(n);
+        if (antes == null || esSuya) {
+          _de[n] = OcupanteDeTele(
+            celular: celular,
+            nombre: nombre,
+            desde: antes?.desde ?? ahora,
+            pestana: pestana ?? antes?.pestana,
+          );
+        } else {
+          sacadas[n] = antes;
+          _sacar(antes.celular, n);
+          _de[n] = OcupanteDeTele(celular: celular, nombre: nombre, desde: ahora, pestana: pestana);
+        }
+        quedo.add(n);
+      } else if (esSuya) {
         _de[n] = OcupanteDeTele(
           celular: celular,
           nombre: nombre,
-          desde: antes?.desde ?? ahora,
-          pestana: pestana ?? antes?.pestana,
+          desde: antes.desde,
+          pestana: pestana ?? antes.pestana,
         );
         quedo.add(n);
-      } else if (tomar) {
-        sacadas[n] = antes;
+      } else if (suyasSacadas != null && suyasSacadas.contains(n)) {
+        // Se la sacaron: sigue con el cartel, aunque haya quedado libre.
+        perdidas[n] = antes;
+        if (antes != null) deOtro[n] = antes;
+      } else if (antes == null) {
         _de[n] = OcupanteDeTele(celular: celular, nombre: nombre, desde: ahora, pestana: pestana);
         quedo.add(n);
       } else {
+        // La tiene otro y a este no se la sacaron: marca sin quedársela.
         deOtro[n] = antes;
       }
     }
-    return AlOcupar(quedo: quedo, sacadas: sacadas, deOtro: deOtro);
+    if (suyasSacadas != null && suyasSacadas.isEmpty) _sacadas.remove(celular);
+    return AlOcupar(quedo: quedo, sacadas: sacadas, deOtro: deOtro, perdidas: perdidas, dejadas: dejadas);
   }
 
   /// El celular dejó la tele [n] (eligió otra en TU TELE): queda libre, solo si era suya.
@@ -89,30 +143,58 @@ class OcupacionDeLasTeles {
     for (final n in suyas) {
       _de.remove(n);
     }
+    _sacadas.remove(celular);
     return suyas;
   }
 
-  /// LIBERAR ESTA TELE, desde el menú de la tele: devuelve quién la tenía.
-  OcupanteDeTele? liberar(int n) => _de.remove(n);
+  /// LIBERAR ESTA TELE, desde el menú de la tele: devuelve quién la tenía. A ese celular le
+  /// sigue el cartel hasta VOLVER A TOMAR, aunque se vuelva a conectar.
+  OcupanteDeTele? liberar(int n) {
+    final antes = _de.remove(n);
+    if (antes != null) _sacar(antes.celular, n);
+    return antes;
+  }
 
   /// Otro código (todos vuelven a escanear): ninguna queda ocupada.
-  void vaciar() => _de.clear();
+  void vaciar() {
+    _de.clear();
+    _sacadas.clear();
+  }
 
   Map<String, Object?> toJson() => {
         for (final e in _de.entries) '${e.key}': e.value.toJson(),
+        if (_sacadas.isNotEmpty)
+          'sacadas': {
+            for (final e in _sacadas.entries) e.key: [...e.value]..sort(),
+          },
       };
 
-  /// Lo guardado en la tele. Lo que no se entiende, libre.
+  /// Lo guardado en la tele. Lo que no se entiende, libre. (`sacadas` va con una clave que no
+  /// es un número: una versión anterior la saltea.)
   static OcupacionDeLasTeles fromJson(Object? j) {
     final de = <int, OcupanteDeTele>{};
+    final sacadas = <String, Set<int>>{};
     if (j is Map) {
       for (final e in j.entries) {
         final n = int.tryParse('${e.key}');
         final o = OcupanteDeTele.fromJson(e.value);
         if (n != null && n >= 1 && n <= kTelesDeLaNoche && o != null) de[n] = o;
       }
+      final s = j['sacadas'];
+      if (s is Map) {
+        for (final e in s.entries) {
+          final celular = e.key;
+          final lista = e.value;
+          if (celular is! String || celular.isEmpty || celular.length > 64 || lista is! List) continue;
+          final teles = {
+            for (final x in lista)
+              if (x is int && x >= 1 && x <= kTelesDeLaNoche) x,
+          };
+          if (teles.isNotEmpty) sacadas[celular] = teles;
+        }
+      }
     }
-    return OcupacionDeLasTeles(de);
+    return OcupacionDeLasTeles(de, sacadas);
   }
 }
 
@@ -165,7 +247,13 @@ class OcupanteDeTele {
 /// Lo que pasó al ocupar.
 @immutable
 class AlOcupar {
-  const AlOcupar({required this.quedo, required this.sacadas, required this.deOtro});
+  const AlOcupar({
+    required this.quedo,
+    required this.sacadas,
+    required this.deOtro,
+    this.perdidas = const {},
+    this.dejadas = const [],
+  });
 
   /// Las teles que el celular quedó ocupando.
   final List<int> quedo;
@@ -175,6 +263,13 @@ class AlOcupar {
 
   /// Las que quería y tiene otro: al volver a conectarse no se toma nada.
   final Map<int, OcupanteDeTele> deOtro;
+
+  /// Las que se le habían sacado a este celular (un escaneo de otro, o LIBERAR): le sigue el
+  /// cartel. Con quién la tiene ahora, o null si quedó libre.
+  final Map<int, OcupanteDeTele?> perdidas;
+
+  /// Las que tenía este celular y ya no pide (escaneó el QR de la otra tele): quedaron libres.
+  final List<int> dejadas;
 }
 
 /// **Cómo está una tele, para mostrarlo** (la tele, su menú y el celular dicen lo mismo):

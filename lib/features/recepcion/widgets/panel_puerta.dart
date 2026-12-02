@@ -145,10 +145,24 @@ class _PanelPuertaState extends ConsumerState<PanelPuerta> {
     final puerta = ref.watch(puertaDelEventoProvider(widget.eventoId));
     return puerta.when(
       data: _contenido,
-      loading: () => const Center(
+      loading: () => _conElSelector(const Center(
         child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
-      ),
-      error: (_, _) => _sinLista(),
+      )),
+      error: (_, _) => _conElSelector(_sinLista()),
+    );
+  }
+
+  /// Mientras la lista carga o si no se pudo leer, lo que va al lado del contador (el selector
+  /// de la fiesta, acostada y baja) sigue a la vista arriba (revisión del 2-dic): sin contador,
+  /// no había cómo pasar a otra fiesta.
+  Widget _conElSelector(Widget cuerpo) {
+    final al = widget.alLadoDelContador;
+    if (al == null) return cuerpo;
+    return Column(
+      children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 4), child: al),
+        Expanded(child: cuerpo),
+      ],
     );
   }
 

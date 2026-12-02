@@ -663,9 +663,16 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           'Esperá un minuto: vuelve a probar solo.',
         );
       case EstadoDelPuesto.otraPestana:
+        // Con algo sin mandar en esta pestaña, se dice (revisión del 2-dic): si se cierra sin
+        // USAR ESTA, eso no llega a la tele.
+        final sinMandar = _c.pendientes.length;
         return _mensaje(
           'Este celular se abrió en otra pestaña.',
-          'Seguí en esa, o tocá abajo para usar esta.',
+          sinMandar == 0
+              ? 'Seguí en esa, o tocá abajo para usar esta.'
+              : sinMandar == 1
+                  ? 'En esta quedó 1 cosa sin mandar: tocá USAR ESTA para mandarla.'
+                  : 'En esta quedaron $sinMandar cosas sin mandar: tocá USAR ESTA para mandarlas.',
           boton: ('USAR ESTA', _c.usarEsta),
         );
       case EstadoDelPuesto.desvinculado:
@@ -690,7 +697,13 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
                   : '$por tomó la ${nombreDeLaTele(perdio)} desde otro celular.',
               '${faltan == 0 ? 'Lo que marcaste ya está en la tele.' : faltan == 1 ? 'Se está mandando 1 cosa que marcaste.' : 'Se están mandando $faltan cosas que marcaste.'} '
                   'Para seguir en esta tele, tocá abajo.',
-              boton: ('VOLVER A TOMAR LA ${nombreDeLaTele(perdio).toUpperCase()}', _c.volverATomar),
+              // Con "Las dos", volver a tomar toma las dos (revisión del 2-dic): lo dice.
+              boton: (
+                _c.tele == kLasDosTeles
+                    ? 'VOLVER A TOMAR LAS DOS TELES'
+                    : 'VOLVER A TOMAR LA ${nombreDeLaTele(perdio).toUpperCase()}',
+                _c.volverATomar,
+              ),
             ),
           );
         }

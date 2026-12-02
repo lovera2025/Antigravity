@@ -29,10 +29,13 @@ const kListaSinActualizar =
 
 /// **El panel de cada fiesta conserva lo suyo al girar la tablet** (2-dic-2026): parada va
 /// solo y acostada en pestañas, y sin esta llave se armaba de nuevo (se perdían la búsqueda
-/// y el filtro, y se abría el teclado).
-final _llavesDelPanel = <String, GlobalKey>{};
-GlobalKey _llaveDelPanel(String eventoId) =>
-    _llavesDelPanel.putIfAbsent(eventoId, () => GlobalKey(debugLabel: 'panel_puerta_$eventoId'));
+/// y el filtro, y se abría el teclado). Las llaves son de cada pantalla de Recepción
+/// (revisión del 2-dic): dos a la vez (un doble toque en la tarjeta) no comparten una.
+GlobalKey Function(String eventoId) _llavesDelPanel() {
+  final llaves = <String, GlobalKey>{};
+  return (eventoId) =>
+      llaves.putIfAbsent(eventoId, () => GlobalKey(debugLabel: 'panel_puerta_$eventoId'));
+}
 
 class RecepcionUnifiedScreen extends ConsumerStatefulWidget {
   const RecepcionUnifiedScreen({super.key});
@@ -45,6 +48,8 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
   static const _perla = Color(0xFFE2E2E2);
 
   int _selectedTab = 0;
+
+  final _llaveDelPanel = _llavesDelPanel();
 
   @override
   void initState() {
@@ -137,7 +142,7 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
     if (!CortesPantalla.esCelular(ancho)) {
       return _buildTabsLayout(isDark, selectedEventId, compacta: compacta);
     }
-    return const OperadorViewContent();
+    return OperadorViewContent(llaveDelPanel: _llaveDelPanel);
   }
 
   // ── PC: lado a lado ────────────────────────────────────────────────────────
@@ -157,7 +162,7 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
                 ),
               ),
             ),
-            child: const OperadorViewContent(),
+            child: OperadorViewContent(llaveDelPanel: _llaveDelPanel),
           ),
         ),
         Expanded(
@@ -212,7 +217,7 @@ class _RecepcionUnifiedScreenState extends ConsumerState<RecepcionUnifiedScreen>
         // lista.
         Expanded(
           child: _selectedTab == 0
-              ? const OperadorViewContent()
+              ? OperadorViewContent(llaveDelPanel: _llaveDelPanel)
               : (selectedEventId != null
                   ? VistaDelTotem(eventoId: selectedEventId)
                   : _buildNoEventSelected()),
@@ -357,7 +362,10 @@ class _TabButton extends StatelessWidget {
 // ── OperadorViewContent (sin AppBar) ───────────────────────────────────────
 
 class OperadorViewContent extends ConsumerStatefulWidget {
-  const OperadorViewContent({super.key});
+  const OperadorViewContent({super.key, this.llaveDelPanel});
+
+  /// La llave del panel de cada fiesta, de la pantalla que lo muestra (al girar, el mismo).
+  final GlobalKey Function(String eventoId)? llaveDelPanel;
 
   @override
   ConsumerState<OperadorViewContent> createState() => _OperadorViewContentState();
@@ -381,7 +389,7 @@ class _OperadorViewContentState extends ConsumerState<OperadorViewContent> {
           // se rehace.
           Expanded(
             child: PanelPuerta(
-              key: _llaveDelPanel(selectedEventId),
+              key: widget.llaveDelPanel?.call(selectedEventId) ?? ValueKey(selectedEventId),
               alLadoDelContador: compacta ? _selectorDeLaFiesta(isDark, perla, compacta: true) : null,
               eventoId: selectedEventId,
               onActualizar: () => _refreshList(selectedEventId),

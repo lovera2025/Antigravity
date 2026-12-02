@@ -1,0 +1,96 @@
+la tablet acostada no se reconoce
+lib/features/common/utils/cortes_pantalla.dart
+test/recepcion_tablet_test.dart
+  static bool acostadaBaja(Size s) => s.width > s.height && s.width >= celular && s.height < bajo;
+  static bool acostadaBaja(Size s) => false;
+---
+la PC también se toma por tablet acostada
+lib/features/common/utils/cortes_pantalla.dart
+test/recepcion_tablet_test.dart
+  static bool acostadaBaja(Size s) => s.width > s.height && s.width >= celular && s.height < bajo;
+  static bool acostadaBaja(Size s) => s.width > s.height && s.width >= celular;
+---
+con el dedo el buscador toma el foco solo
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+                  autofocus: !tactil,
+                  autofocus: true,
+---
+en la PC el buscador no toma el foco
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+                  autofocus: !tactil,
+                  autofocus: false,
+---
+el buscador nunca suelta el foco
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+    if (ref.read(pantallaTactilProvider)) _foco.unfocus();
+    if (false) _foco.unfocus();
+---
+DESHACER no suelta el buscador
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+  Future<void> _deshacer(PersonaPuerta persona) async {
+  Future<void> _deshacer(PersonaPuerta persona) async { final _soltarElBuscador = () {};
+---
+el menú "Más" no suelta el buscador
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+      onOpened: _soltarElBuscador,
+      onOpened: null,
+---
+lo de arriba no va compacto
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+  bool get _compacta => CortesPantalla.acostadaBaja(MediaQuery.sizeOf(context));
+  bool get _compacta => false;
+---
+los filtros no van al lado del buscador
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+          _barra(p, filtrosAlLado: true),
+          _barra(p),
+---
+sin la línea debajo de lo fijo
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+        Divider(height: 1, thickness: 1, color: _borde),
+
+---
+la lista no se recorta
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+          child: ClipRect(
+          child: Padding(padding: EdgeInsets.zero,
+---
+los botones de la familia, como en el celular
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+  bool get _ancha => !CortesPantalla.esCelular(MediaQuery.sizeOf(context).width);
+  bool get _ancha => false;
+---
+los botones de la familia compactos también en el celular
+lib/features/recepcion/widgets/panel_puerta.dart
+test/recepcion_tablet_test.dart
+  bool get _ancha => !CortesPantalla.esCelular(MediaQuery.sizeOf(context).width);
+  bool get _ancha => true;
+---
+girar la tablet rehace el panel
+lib/features/recepcion/recepcion_unified_screen.dart
+test/recepcion_tablet_test.dart
+              key: widget.llaveDelPanel?.call(selectedEventId) ?? ValueKey(selectedEventId),
+              key: ValueKey(selectedEventId),
+---
+la barra de arriba no se achica
+lib/features/recepcion/recepcion_unified_screen.dart
+test/recepcion_tablet_test.dart
+        toolbarHeight: compacta ? 44 : null,
+        toolbarHeight: null,
+---
+la página del QR acostada como parada
+lib/features/recepcion/central/pantalla_puesto.dart
+test/recepcion_tablet_test.dart
+    final compacta = CortesPantalla.acostadaBaja(MediaQuery.sizeOf(context));
+    final compacta = false;
+---

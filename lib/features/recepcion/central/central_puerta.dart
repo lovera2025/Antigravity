@@ -233,10 +233,13 @@ class CentralPuerta {
         _mandarEscuelaA(c);
       }
     }
-    if (r.quedo.isEmpty && r.deOtro.isNotEmpty) {
-      final perdida = r.deOtro.entries.first;
+    // El cartel, solo si se la habían sacado (un escaneo de otro, o LIBERAR). Si la tiene otro
+    // y a este no se la sacaron (el salto a la Tele 2 con la misma escuela), marca sin
+    // quedársela: nadie queda trabado (revisión del 2-dic).
+    if (r.quedo.isEmpty && r.perdidas.isNotEmpty) {
+      final perdida = r.perdidas.entries.first;
       c.perdio = perdida.key;
-      c.perdioPor = perdida.value.nombre;
+      c.perdioPor = perdida.value?.nombre;
       if (avisar) _decirQuePerdio(c);
     } else {
       c.perdio = null;
@@ -283,9 +286,12 @@ class CentralPuerta {
     c.tele = n;
     if (antes == null) return;
     final ahora = OcupacionDeLasTeles.telesDe(n);
+    var dejo = false;
     for (final t in OcupacionDeLasTeles.telesDe(antes)) {
-      if (!ahora.contains(t)) _ocupacion.dejar(t, c.celular);
+      if (!ahora.contains(t) && _ocupacion.dejar(t, c.celular)) dejo = true;
     }
+    // Queda guardado (revisión del 2-dic): reiniciada esa noche, la tele no vuelve a lo de antes.
+    if (dejo) alCambiarOcupacion?.call(_ocupacion);
   }
 
   void _cambioLaOcupacion() {
@@ -1098,6 +1104,8 @@ class CentralPuerta {
     _ocupacion.vaciar();
     _pestanaVigente.clear();
     alCambiarOcupacion?.call(_ocupacion);
+    // La Tele 2 deja de mostrar a quien la ocupaba (revisión del 2-dic).
+    _mandarManejan();
     for (final c in viejas) {
       c.mandar(jsonEncode({'t': 'codigo'}));
       await c.cerrar(4001, 'codigo');
@@ -1399,13 +1407,14 @@ class CentralPuerta {
       case 'soltar':
         // DESVINCULARME (2-dic-2026): sus teles quedan libres y el celular se va.
         if (!esTele) return;
-        final suyas = _ocupacion.soltar(conexion.celular);
+        _ocupacion.soltar(conexion.celular);
         _pestanaVigente.remove(conexion.celular);
         conexion
           ..perdio = null
           ..perdioPor = null
           ..mandar(jsonEncode({'t': 'soltado'}));
-        if (suyas.isNotEmpty) _cambioLaOcupacion();
+        // Siempre, aunque no tuviera ninguna: se olvida también la que se le había sacado.
+        _cambioLaOcupacion();
       case 'escuela':
         // CAMBIAR LA ESCUELA de una tele, desde el celular (sin PIN).
         final n = json['tele'];

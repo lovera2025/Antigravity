@@ -6,8 +6,46 @@ ser la **6.9.12**, sin SQL ni migración. Plan aprobado:
 
 ## Para retomar en otro chat
 
-**Dónde quedó (2-dic, a la tarde, ~70 % del plan):** las cuatro cosas pedidas están **programadas y probadas**, con
-commit y push. Falta la segunda vuelta de pruebas, la revisión independiente y publicar cuando él diga.
+**Dónde quedó (2-dic, a la noche, ~90 % del plan):** las cuatro cosas pedidas están **programadas y probadas**, con
+la segunda vuelta hecha: la muestra de la hoja de los operadores (mandada), las roturas a propósito de las tres partes,
+**la revisión independiente con sus 10 arreglos** (ver "La revisión del 2-dic (noche)", abajo) y las roturas de esos
+arreglos. Falta el sandbox de punta a punta de las teles, la suite entera y publicar cuando él diga.
+
+### La revisión del 2-dic (noche): lo que encontró y cómo quedó
+
+Una revisión independiente (sin mis conclusiones, sobre lo guardado en git) encontró 11 cosas; 10 se arreglaron, cada
+una con su prueba y su rotura (`tool/roturas_revision_teles_2dic.txt`):
+1. **El cartel "te tomaron la tele" quedaba trabado** si la recepcionista elegía la otra tele en TU TELE: ahora
+   elegir una tele saca el cartel (`ClienteCentral._sinCartel`).
+2. **El salto a la Tele 2 con la misma escuela dejaba a una sola recepcionista**: las dos llegaban sin escanear a la
+   misma tele y a la segunda le salía el cartel, con VOLVER A TOMAR ida y vuelta. **Regla nueva: el cartel es solo
+   para aquel a quien se la sacaron** (un escaneo de otro o LIBERAR: `OcupacionDeLasTeles.sacadas`, guardado por
+   noche con la clave `sacadas`, que una versión anterior saltea). Otro celular que llega sin escanear a una tele
+   ocupada **marca sin quedársela**: nadie queda trabado. El último que escanea sigue mandando.
+3. **La marca "Tele 2 solo por esta noche" se borraba** al tocar el fondo quieto o escribir la dirección de la Tele 1
+   (y al otro día amanecían dos Tele 2): ahora `poner` la borra solo si cambia el papel.
+4. **Acostada y baja, sin lista (cargando o sin poder leerla) no había cómo cambiar de fiesta**: el selector va arriba
+   (`PanelPuerta._conElSelector`). Ojo: "acostada y baja" también es una notebook con poco alto útil (1366×768 al
+   125 %): ahí también va compacta, a propósito.
+5. **DESVINCULARME sin conexión** decía "la tele quedó libre" y la tele seguía ocupada: ahora no se hace sin conexión.
+6. **LIBERAR se deshacía sola** si el celular liberado se reconectaba: ahora le sigue el cartel (es un "sacado").
+7. **Escanear el QR de la otra tele no soltaba la primera**: ahora la suelta (`AlOcupar.dejadas`).
+8. **Una pestaña vieja rechazada con cosas sin mandar** no lo decía: ahora dice cuántas y que USAR ESTA las manda.
+   (Sigue el límite: las dos pestañas comparten lo guardado del navegador; con el aviso, la recepcionista lo ve.)
+9. **"Las dos"**: el botón dice VOLVER A TOMAR LAS DOS TELES.
+10. **Dos pantallas de Recepción a la vez** (doble toque en la tarjeta) chocaban por la llave del panel: ahora las
+    llaves son de cada pantalla.
+11. Menores: lo que cambia "Las dos" a una tele queda guardado (`_ponerTele`), otro código se lo dice a la Tele 2, y
+    el ETag aguanta la pregunta en dos líneas. **Lo que no se cambió, a propósito:** en la web, `pantallaTactilProvider`
+    da siempre "con el dedo" (una PC con la web no abre el buscador solo): en la web no se sabe bien si es una tablet,
+    y la que se usa es Android.
+- **Queda, sin arreglar (borde de un borde):** con la misma escuela en las dos teles, si la Tele 1 se apaga, la Tele 2
+  toma la lista y después la Tele 1 vuelve, la recepcionista de la Tele 1 vuelve marcando en la Tele 2 (le queda
+  guardada la Tele 1 como "su" tele del salto: `teleDespuesDelSalto`, del 29-nov). Marca igual, sin cartel; los
+  saludos salen en la otra tele. Ya pasaba antes del 2-dic.
+- Las roturas de las tres partes: `tool/roturas_teles_ocupadas.txt` (24), `tool/roturas_recepcion_tablet.txt` (16) y
+  `tool/roturas_pin_operadores.txt` (14). "INGRESAR no se achica" se sacó: el botón toma el ancho de su texto y el
+  `FittedBox` es una red que hoy nunca se activa (cambiarlo no cambia nada que se vea).
 
 **Lo que pidió el usuario (2-dic)**, con dos videos de la tablet del 1-dic (`VID_20261201_175551`, `…180947`):
 1. **Recepción en la tablet**, parada y acostada. Acostada, el encabezado ocupaba casi toda la pantalla, INGRESAR se

@@ -296,6 +296,18 @@ void main() {
     });
   });
 
+  test('LIBERAR ESTA TELE desde la Tele 2: se lo pide a la Tele 1 y queda libre (2-dic-2026)',
+      () async {
+    final t = laTele2();
+    await hasta(() => t.cliente.estado == EstadoDeLaSegunda.conectada);
+    final caro = await CelularDePrueba.conectar(puerto, codigo: _codigo, id: 'cel-caro', nombre: 'Caro', tele: 2, tomar: true);
+    abiertos.add(caro);
+    await hasta(() => central.ocupadas[2]?.nombre == 'Caro');
+    expect(t.cliente.liberar(), isTrue);
+    await hasta(() => central.ocupadas[2] == null);
+    await caro.espera('desvinculado');
+  });
+
   test('se corta la Tele 1: sigue con lo que tenía, y al volver se reengancha', () async {
     final t = laTele2();
     await hasta(() => t.copiadas.isNotEmpty);

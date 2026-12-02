@@ -188,10 +188,13 @@ class ModoTeleNotifier extends Notifier<ModoTele?> {
   ModoTele? build() => ModoTeleGuardado.leido;
 
   Future<void> poner(ModoTele? modo) async {
+    final papelAntes = state?.papel;
     state = modo;
     await ModoTeleGuardado.guardar(modo);
-    // Un papel puesto a mano (o por la toma) vale: ya no es "Tele 2 solo por esta noche".
-    await VueltaComoTele2.borrar();
+    // Un papel puesto a mano (o por la toma) vale: ya no es "Tele 2 solo por esta noche". Solo
+    // si cambió el papel (revisión del 2-dic): el fondo quieto o la dirección escrita de la
+    // Tele 1 no la borran, o al otro día amanecían dos Tele 2.
+    if (modo?.papel != papelAntes) await VueltaComoTele2.borrar();
   }
 
   /// **La Tele 1 que vuelve y ve que otra tomó su lista** se pone como Tele 2 **solo por

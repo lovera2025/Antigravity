@@ -175,6 +175,10 @@ class ClienteCentral extends ChangeNotifier {
           ? 'Hay 1 cosa sin mandar a la tele: esperá que se mande.'
           : 'Hay $faltan cosas sin mandar a la tele: esperá que se manden.';
     }
+    // Sin conexión, la tele no se enteraría y quedaría ocupada (revisión del 2-dic).
+    if (_estado != EstadoDelPuesto.conectado || _canal == null) {
+      return 'Sin conexión con la tele: esperá que vuelva para desvincularte.';
+    }
     _mandar({'t': 'soltar'});
     _soltado = true;
     _reintento?.cancel();
@@ -251,13 +255,21 @@ class ClienteCentral extends ChangeNotifier {
   Future<void> elegirTele(int n) async {
     if (!esTeleValida(n)) return;
     _tele = n;
-    // Elegirla es tomarla (2-dic-2026): sin conexión, al volver.
+    // Elegirla es tomarla (2-dic-2026): sin conexión, al volver. Si le habían tomado otra, el
+    // cartel se va: ahora está en esta (revisión del 2-dic: quedaba tapando la lista).
     if (_estado != EstadoDelPuesto.conectado || _canal == null) _tomarAlConectar = true;
+    _sinCartel();
     // La pregunta era para la otra tele (revisión del 26-nov).
     if (_pregunta != null && _pregunta!.tele != n) _pregunta = null;
     await _guardado.guardar(_kTele, '$n');
     _mandar({'t': 'tele', 'n': n});
     if (!_cerrado) notifyListeners();
+  }
+
+  /// Saca el cartel "te tomaron la tele".
+  void _sinCartel() {
+    _perdio = null;
+    _perdioPor = null;
   }
 
   void _recibirTeles(Map<String, dynamic> m) {

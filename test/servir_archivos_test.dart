@@ -54,6 +54,18 @@ void main() {
     expect(cuerpo, 'var a = 22;');
   });
 
+  test('con la pregunta en dos líneas no se rompe: si una es la marca, "igual"', () async {
+    final (_, marca, _) = await pedir();
+    // A mano, para que vayan en dos líneas de verdad (el cliente de Dart las junta en una).
+    final s = await Socket.connect('127.0.0.1', servidor.port);
+    s.write('GET /main.dart.js HTTP/1.1\r\nHost: 127.0.0.1\r\n'
+        'If-None-Match: "otra"\r\nIf-None-Match: $marca\r\nConnection: close\r\n\r\n');
+    await s.flush();
+    final respuesta = await utf8.decoder.bind(s).join();
+    s.destroy();
+    expect(respuesta.split('\r\n').first, contains('304'));
+  });
+
   test('con otra marca, o sin preguntar, se manda entero', () async {
     final (estado, _, cuerpo) = await pedir(siNoEs: '"otra"');
     expect(estado, HttpStatus.ok);
