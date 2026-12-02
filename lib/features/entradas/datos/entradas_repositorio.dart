@@ -91,6 +91,24 @@ abstract interface class EntradasDeLaCaja implements EntradasDeLaFiesta {
     required String quien,
   });
 
+  /// **La sesión**: todas las cajas abiertas de ese operador **en este
+  /// equipo**, de cualquier fiesta, la que se abrió primero adelante
+  /// (1-dic-2026: el cierre de caja va afuera de las fiestas y engloba todo lo
+  /// de la sesión, como cobros). [operadorId] null: las del jefe.
+  Future<List<CajaEntradas>> cajasAbiertasDeEsteEquipo({String? operadorId});
+
+  /// **Cierra la sesión entera**: todas las cajas abiertas de [operadorId] en
+  /// este equipo, **en una sola transacción y con la misma hora**. Lo contado
+  /// es de toda la sesión (opcional) y se reparte entre las cajas
+  /// (`SesionDeEntradas.repartir`); la nota va en todas. Devuelve las que
+  /// cerró (vacío si no había ninguna abierta: no escribe nada).
+  Future<List<CajaEntradas>> cerrarSesion({
+    String? operadorId,
+    double? efectivoContado,
+    String? nota,
+    required String quien,
+  });
+
   /// **Cierra solas las cajas de este equipo que quedaron abiertas de un día
   /// anterior** (6.9.10, como cobros): sin contar, selladas a las 23:59:59 (de
   /// Argentina) del último día en que tuvieron algo (abrirse o vender). Una caja

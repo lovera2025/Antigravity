@@ -290,6 +290,30 @@ class EntradasDeUnEquipo extends EntradasEnMemoria {
   Future<List<CajaEntradas>> cerrarCajasDeOtroDia() =>
       _sube('entradas_cajas', () => super.cerrarCajasDeOtroDia());
 
+  /// El cierre de la sesión (1-dic-2026): sube una fila por caja.
+  @override
+  Future<List<CajaEntradas>> cerrarSesion({
+    String? operadorId,
+    double? efectivoContado,
+    String? nota,
+    required String quien,
+  }) async {
+    final antes = escrituras;
+    final cerradas = await super.cerrarSesion(
+      operadorId: operadorId,
+      efectivoContado: efectivoContado,
+      nota: nota,
+      quien: quien,
+    );
+    if (escrituras != antes && nube != null) {
+      for (final c in cerradas) {
+        pendientes.add((tabla: 'entradas_cajas', fila: c));
+      }
+      nube!.escribio(this);
+    }
+    return cerradas;
+  }
+
   @override
   Future<CajaEntradas> anotarCierre(CajaEntradas caja, {String? nota, required String quien}) =>
       _sube('entradas_cajas', () => super.anotarCierre(caja, nota: nota, quien: quien));

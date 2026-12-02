@@ -7,6 +7,8 @@
 import 'dart:math' show max;
 
 import 'package:arguello_events/features/entradas/cuentas/caja_de_otro_dia.dart';
+import 'package:arguello_events/features/entradas/cuentas/cierre_de_entradas.dart';
+import 'package:arguello_events/features/entradas/cuentas/sesiones_de_entradas.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/models/entradas_retiro.dart' show TramoTalonario;
@@ -338,6 +340,58 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
         .sellada(hechoPor: quien, deviceId: equipo, ahora: ahora);
     _escribir();
     return listaCajas[i] = cerrada;
+  }
+
+  @override
+  Future<List<CajaEntradas>> cajasAbiertasDeEsteEquipo({String? operadorId}) async =>
+      SesionDeEntradas.enOrden([
+        for (final c in listaCajas)
+          if (c.abierta && c.operadorId == operadorId && c.deviceId == equipo) c,
+      ]);
+
+  /// Como `EntradasLocal`: todas juntas, con la misma hora, o ninguna.
+  @override
+  Future<List<CajaEntradas>> cerrarSesion({
+    String? operadorId,
+    double? efectivoContado,
+    String? nota,
+    required String quien,
+  }) async {
+    final abiertas = await cajasAbiertasDeEsteEquipo(operadorId: operadorId);
+    if (abiertas.isEmpty) return const [];
+    final partes = SesionDeEntradas.repartir(
+      [
+        for (final c in abiertas)
+          (
+            caja: c,
+            esperado: CierreDeEntradas.de(
+              c,
+              [for (final v in listaVentas) if (v.cajaEntradasId == c.id) v],
+              [for (final a in listaAnulaciones) if (a.cajaEntradasId == c.id) a],
+            ).efectivoEsperado,
+          ),
+      ],
+      contado: efectivoContado,
+    );
+    final ahora = reloj();
+    // Todo se arma antes de guardar nada: si algo no cierra, no queda nada.
+    final cerradas = [
+      for (final p in partes)
+        p.caja
+            .cerrada(
+              efectivoContado: p.contado,
+              diferencia: p.diferencia,
+              nota: nota,
+              ahora: ahora,
+            )
+            .sellada(hechoPor: quien, deviceId: equipo, ahora: ahora),
+    ];
+    _escribir();
+    for (final c in cerradas) {
+      listaCajas[_donde(c)] = c;
+    }
+    cambiosPendientes += cerradas.length;
+    return cerradas;
   }
 
   /// Cuántas veces se miraron las cajas de otro día.

@@ -9,6 +9,8 @@ import '../../../core/database/sync_queue.dart';
 import '../../../core/services/instalacion_id.dart';
 import '../../../models/entradas_retiro.dart' show TramoTalonario;
 import '../cuentas/caja_de_otro_dia.dart';
+import '../cuentas/cierre_de_entradas.dart';
+import '../cuentas/sesiones_de_entradas.dart';
 import 'entradas_repositorio.dart';
 
 /// La venta de entradas en este equipo — la base de la PC o de la tablet, y la
@@ -263,6 +265,93 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
           .sellada(hechoPor: quien, deviceId: equipo, ahora: ahora);
       await _guardar(txn, tablaCajas, cerrada.id, cerrada.toMap());
       return cerrada;
+    });
+  }
+
+  /// Las cajas abiertas de [operadorId] que se abrieron en [equipo], la más
+  /// vieja primero. **Mira en qué equipo se abrió** (no alcanza con que la fila
+  /// esté en esta base: las cajas también bajan de la nube).
+  Future<List<CajaEntradas>> _abiertasDe(
+    DatabaseExecutor db,
+    String? operadorId,
+    String? equipo,
+  ) async {
+    final filas = await db.query(
+      tablaCajas,
+      where: operadorId == null
+          ? 'cerrada_at IS NULL AND operador_id IS NULL'
+          : 'cerrada_at IS NULL AND operador_id = ?',
+      whereArgs: [?operadorId],
+    );
+    return SesionDeEntradas.enOrden([
+      for (final f in filas)
+        if (CajaEntradas.fromMap(f).deviceId == equipo) CajaEntradas.fromMap(f),
+    ]);
+  }
+
+  @override
+  Future<List<CajaEntradas>> cajasAbiertasDeEsteEquipo({String? operadorId}) async {
+    try {
+      return await _abiertasDe(await _abrir(), operadorId, await _equipo());
+    } catch (e) {
+      debugPrint('⚠️ Entradas: las cajas abiertas sin leer: $e');
+      return const [];
+    }
+  }
+
+  @override
+  Future<List<CajaEntradas>> cerrarSesion({
+    String? operadorId,
+    double? efectivoContado,
+    String? nota,
+    required String quien,
+  }) async {
+    final db = await _abrir();
+    final equipo = await _equipo();
+    return db.transaction((txn) async {
+      // Se vuelve a leer adentro: lo que se cierra es lo que está abierto
+      // ahora, de esta persona y de este equipo.
+      final abiertas = await _abiertasDe(txn, operadorId, equipo);
+      if (abiertas.isEmpty) return const <CajaEntradas>[];
+      final conLoSuyo = <({CajaEntradas caja, double esperado})>[];
+      for (final caja in abiertas) {
+        final ventas = [
+          for (final f in await txn.query(
+            tablaVentas,
+            where: 'caja_entradas_id = ?',
+            whereArgs: [caja.id],
+          ))
+            VentaEntradas.fromMap(f),
+        ];
+        final anulaciones = [
+          for (final f in await txn.query(
+            tablaAnulaciones,
+            where: 'caja_entradas_id = ?',
+            whereArgs: [caja.id],
+          ))
+            AnulacionEntradas.fromMap(f),
+        ];
+        conLoSuyo.add((
+          caja: caja,
+          esperado: CierreDeEntradas.de(caja, ventas, anulaciones).efectivoEsperado,
+        ));
+      }
+      final ahora = _reloj();
+      final cerradas = <CajaEntradas>[];
+      for (final parte
+          in SesionDeEntradas.repartir(conLoSuyo, contado: efectivoContado)) {
+        final cerrada = parte.caja
+            .cerrada(
+              efectivoContado: parte.contado,
+              diferencia: parte.diferencia,
+              nota: nota,
+              ahora: ahora,
+            )
+            .sellada(hechoPor: quien, deviceId: equipo, ahora: ahora);
+        await _guardar(txn, tablaCajas, cerrada.id, cerrada.toMap());
+        cerradas.add(cerrada);
+      }
+      return cerradas;
     });
   }
 
