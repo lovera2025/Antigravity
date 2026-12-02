@@ -1132,7 +1132,7 @@ usuario diga): las teles ocupadas, Recepción en la tablet y el PIN de los opera
 chat" de `docs/CONTEXTO_TELES_Y_TABLET_2026-12-02.md`. A la noche: las roturas de las tres partes, una revisión
 independiente con 10 arreglos (con sus roturas, `tool/roturas_revision_teles_2dic.txt`) y el sandbox de punta a punta
 (`tool/teles_ocupadas_sandbox_test.dart`: la central de verdad de la Tele 1 sin pantalla, y los celulares en el
-navegador). La suite entera, 7.600 en verde: falta solo publicar cuando él diga.
+navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redibujaba) y la suite entera, 7.601 en verde: falta solo publicar cuando él diga.
 - **Cada tele la ocupa el celular que escaneó su QR** (una recepcionista por tele).
   - La única cuenta es `OcupacionDeLasTeles` (`recepcion/central/ocupacion_de_las_teles.dart`), y los textos salen
     de ahí.

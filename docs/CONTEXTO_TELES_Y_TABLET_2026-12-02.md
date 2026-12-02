@@ -10,7 +10,7 @@ ser la **6.9.12**, sin SQL ni migración. Plan aprobado:
 la segunda vuelta hecha: la muestra de la hoja de los operadores (mandada), las roturas a propósito de las tres partes,
 **la revisión independiente con sus 10 arreglos** (ver "La revisión del 2-dic (noche)", abajo), las roturas de esos
 arreglos (28 de 28), **el sandbox de punta a punta de las teles** (abajo, capturas mandadas) y **la suite entera:
-7.600 de 7.600** (la primera vuelta dio una falla de tiempo en `pagina_de_la_barra_test`, que leía las ventas antes de
+7.601 de 7.601** con el arreglo de la Tele 2 (la primera vuelta dio una falla de tiempo en `pagina_de_la_barra_test`, que leía las ventas antes de
 que llegaran; arreglada en `b14cb97`). **Lo único que falta es publicar, cuando él diga.**
 
 ### El sandbox de punta a punta (2-dic, noche)
@@ -187,7 +187,7 @@ una con su prueba y su rotura (`tool/roturas_revision_teles_2dic.txt`):
 3. ~~Roturas a propósito~~ **Hechas (2-dic, noche):** las tres listas, todas atrapadas después de sumar las pruebas
    que faltaban, más `tool/roturas_revision_teles_2dic.txt` (27 de 27) para los arreglos de la revisión.
 4. ~~El sandbox de punta a punta de las teles~~ **Hecho (2-dic, noche):** ver "El sandbox de punta a punta".
-5. ~~La suite entera~~ **Hecha (2-dic, noche): 7.600 de 7.600.**
+5. ~~La suite entera~~ **Hecha (2-dic, noche): 7.601 de 7.601, con el arreglo de la Tele 2.**
 6. ~~Una revisión independiente~~ **Hecha (2-dic, noche):** ver "La revisión del 2-dic (noche)".
 7. **Publicar la 6.9.12 solo cuando él lo diga**: sin SQL, la foto de la mora antes, el Setup, los dos APK y la web.
    **Las dos teles se actualizan juntas** desde su menú con el PIN: una Tele 2 vieja no tiene LIBERAR. Los celulares
