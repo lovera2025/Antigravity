@@ -1,14 +1,38 @@
 # Entregar entradas por excepción, con el PIN del jefe (2-dic-2026)
 
-**SIN PUBLICAR.** Sale junto con lo de la venta de entradas del 1 y 2-dic
-(`docs/CONTEXTO_ENTRADAS_2026-12-01.md`) cuando el usuario diga. El plan aprobado está en
-`docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, y la maqueta que aprobó ("Sí, programala") en
-`docs/maqueta_entrega_por_excepcion_2026-12-02.html`.
+**PUBLICADA EN LA 6.9.11 (2-dic-2026, a la mañana), junto con lo de la venta de entradas del 1 y 2-dic**
+(`docs/CONTEXTO_ENTRADAS_2026-12-01.md`). El plan aprobado está en `docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, y la
+maqueta que aprobó ("Sí, programala") en `docs/maqueta_entrega_por_excepcion_2026-12-02.html`.
 
 ## Para retomar en otro chat
 
-**Dónde estamos (2-dic-2026, a la noche):** programado y probado. Falta lo que el usuario tiene que ver y lo
-de antes de publicar.
+**Cómo se publicó** (el usuario: "probá todo antes de publicar, porque lo haremos apenas termines"; "ya sabés que
+tenés mi ok"):
+- La suite entera: **7.513 en verde**; las 26 roturas de `tool/roturas_excepcion.txt`: **26 atrapadas**; el recorrido
+  con el mouse en `tool/venta_entradas_prueba.dart` (PIN mal puesto, PIN bueno, la entrega con la marca ámbar en la
+  tablet y en la PC del jefe, LA CAJA COBRA y la marca en verde sola), **huella de la base IGUAL**.
+- La migración **v86 → v88 sobre una copia** de la base de la PC de la casa: solo las dos tablas nuevas, vacías; lo
+  demás igual (123 tablas, índices y triggers); la vuelta a la 86 y de a un paso, igual. Ningún nombre real en lo
+  agregado desde `v6.9.10` (633 revisados).
+- Foto de la mora "antes de 6.9.11": `f85284b3…` (656). Contra "antes de 6.9.10": 2 moras que subieron, las dos por un
+  cobro del 30-nov y del 1-dic con el resto congelado. Nada revivió.
+- Los dos SQL: `20261201120000_entradas_correcciones.sql` y `20261202120000_entregas_por_excepcion.sql`, con los
+  conteos iguales (63 ventas, 241 entregas, 107 retiros, 656 contratos, 6.245 pagos); las dos tablas con RLS, su policy
+  y sus dos disparadores, fuera de Realtime; probadas con una escritura que se deshace sola (con usuario escribe, la
+  hora se pone sola, un anónimo no ve nada).
+- El armado de cero (el primero salió con `kernel_blob.bin` del `flutter run` del recorrido: 68,6 MB; ver CLAUDE.md):
+  `ISCC` con 431 archivos, las dos páginas con 146 cada una y sus letras; `Setup Junior Eventos v6.9.11.exe`
+  (42.754.921), los dos APK firmados (88.338.286 y 87.805.182). Registro en `build/armado_6911/`.
+- Commit de la versión `04c5874`, tag `v6.9.11`, release "Junior Eventos 6.9.11" (el último) con
+  `Setup.Junior.Eventos.v6.9.11.exe`, `Junior.Eventos.v6.9.11.apk` y `Junior.Eventos.v6.9.11.32.bits.apk`; novedades
+  "Entradas: entregar por excepción con el PIN del jefe, corregir números repetidos y cerrar caja por sesión".
+- La web: `build\web` (151) a `.vercel\output\static`, `npx vercel deploy --prebuilt --prod`; `version.json` dice 6.9.11 / 86.
+
+**Lo que falta, en orden:** que la instale (PCs, notebooks, tablets y teles) y avise; la foto de la mora "después de
+6.9.11" contra `f85284b3…`; con todos en la versión, el jefe corrige con REVISAR Y CORREGIR los números mal cargados de
+verdad (ver `docs/CONTEXTO_ENTRADAS_2026-12-01.md`). El usuario dijo que hay más cambios que vienen después.
+
+**Dónde estaba antes de publicar (2-dic-2026):** programado y probado.
 
 | Paso | Qué | Estado |
 |---|---|---|
@@ -55,8 +79,9 @@ de antes de publicar.
   deuda, deja de frenar si sigue siendo la que vio el jefe (`sigueValiendo`, al centavo). **La fila
   `autorizada` va en la misma transacción que el renglón de la entrega** (`PuertosDeLaEntrega.guardar(…,
   excepcion:)`), con lo que debía recién leído. Si al guardar ya pagó todo, es una entrega común y no se anota.
-- **La marca** (`eventos/widgets/marca_de_excepcion.dart`, `MarcaDeExcepcion`): **ámbar "⚠ Excepción · debe
-  $ X"** mientras debe, **verde "✓ Excepción saldada"** cuando ya no. En la lista de VENDER y en la tarjeta va
+- **La marca** (`eventos/widgets/marca_de_excepcion.dart`, `MarcaDeExcepcion`): **ámbar "Excepción · debe $ X"**
+  mientras debe, **verde "Excepción saldada"** cuando ya no, cada una con su ícono aparte (la letra de la app no trae
+  el "⚠": salía un cuadradito). En la lista de VENDER y en la tarjeta va
   **en lugar del chip** cuando dice lo mismo y más (`AlumnoDeVender.marcaEnLugarDelChip`). Tocándola, el
   detalle (`renglonesDelDetalle`): quién autorizó, cuándo, quién entregó, qué se llevó, cuánto debía, cuánto
   debe hoy o quién cobró, y la observación.

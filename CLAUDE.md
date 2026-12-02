@@ -539,8 +539,9 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v87 (1-dic: `entradas_correcciones`, sin publicar; las PCs tienen la 86): no correr
-  la app desde esta carpeta contra la base de verdad.** La v86 es del 30-nov (`lugares_vistos`, salió en la 6.9.8).
+- **La base del equipo va por la v88 (la v87, `entradas_correcciones`, y la v88, `entregas_por_excepcion`, salieron en
+  la 6.9.11; las PCs tienen la 86 hasta que la instalen): no correr la app desde esta carpeta contra la base de verdad.**
+  La v86 es del 30-nov (`lugares_vistos`, salió en la 6.9.8).
 - **La v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
   recetas de los tragos y los retiros y el cambio de la encargada): no correr la app desde esta carpeta contra la base
   de verdad** hasta que esta PC tenga instalada la versión con la v85. Los arneses que no abren la base sí.
@@ -1016,7 +1017,27 @@ instale y avise, y la foto "después de 6.9.10"**. El detalle, en "EMPEZAR POR A
   `cajaDeEntregasDeLaFiestaProvider`** (`reemplazosDelCierre` lo hace).
 - En la tele, el puntero contra el borde busca la lista más cercana (`dondeDesplazar`).
 
-**1-dic, en la rama, SIN PUBLICAR: el número repetido no frena, REVISAR Y CORREGIR, el aviso una vez y CERRAR CAJA
+**La 6.9.11: lo de la venta de entradas del 1 y 2-dic, los papeles sin firmas y entregar por excepción — PUBLICADA el
+2-dic a la mañana, con el usuario** ("probá todo antes de publicar"; "ya sabés que tenés mi ok"). Versión `6.9.11+86`, tag
+`v6.9.11`, release "Junior Eventos 6.9.11" con el Setup (42,75 MB) y los dos APK, novedades "Entradas: entregar por
+excepción con el PIN del jefe, corregir números repetidos y cerrar caja por sesión", y la web (`version.json` 6.9.11 /
+86). **Dos SQL corridos el 2-dic** (`20261201120000_entradas_correcciones.sql` y
+`20261202120000_entregas_por_excepcion.sql`): conteos iguales, las dos tablas con RLS, policy y sus dos disparadores, fuera
+de Realtime, probadas con una escritura que se deshace sola. Las PCs van de la **v86 a la v88** (probado sobre una copia,
+`tool/verificar_migracion_v88_test.dart`). Foto de la mora "antes de 6.9.11": `f85284b3…` (656); contra "antes de 6.9.10",
+2 moras que subieron, las dos por un cobro con el resto congelado (no revivió nada). **Falta que la instale (PCs,
+notebooks, tablets y teles) y avise, y la foto "después de 6.9.11".** Hasta que todos los equipos la tengan: no entregar
+por excepción ni corregir números desde un equipo con la 6.9.10. Lo que lleva, abajo (el 1-dic) y en
+`docs/CONTEXTO_EXCEPCION_ENTRADAS_2026-12-02.md`.
+- **Antes de armar el instalador después de un `flutter run` de una ventana de prueba, borrar `build\windows` y
+  `build\flutter_assets`** (además de `build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build`): si no, se cuela
+  `kernel_blob.bin` (127 MB, de la versión de prueba) y el Setup pasa de 43 a 69 MB. Se mira contando en el registro de
+  `ISCC` que no aparezca `kernel_blob`.
+- **`installer\build_installer.ps1` se corre desde Bash** (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File
+  installer/build_installer.ps1 > registro 2>&1`), en segundo plano: lanzado desde PowerShell con `*>`, el aviso "Wasm dry
+  run findings" de `flutter build web` se vuelve un error y corta el script.
+
+**1-dic (salió en la 6.9.11): el número repetido no frena, REVISAR Y CORREGIR, el aviso una vez y CERRAR CAJA
 afuera de las fiestas** (`docs/CONTEXTO_ENTRADAS_2026-12-01.md`, que empieza con "Para retomar en otro chat": ahí
 está **lo que falta, en orden**). **Al 2-dic está todo hecho y probado**: las cuatro etapas, el editor de CORREGIR
 NÚMEROS arreglado en el celular, **el papel único del cierre de la sesión**, la suite entera en verde
@@ -1084,12 +1105,27 @@ solo "sí" al papel único**. Falta lo de antes de publicar (la v87 sobre una co
   igual. Los tests lo vigilan (`isNot(contains('Firma'))`). Muestra de la constancia:
   `tool/constancia_para_rendir_muestra_test.dart`.
 
-**2-dic, en curso, SIN PUBLICAR: entregar por excepción con el PIN del jefe** (plan aprobado:
-`docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, que empieza con "Para retomar en otro chat"). La familia que debe se
-lleva igual las pulseras y las generales si el jefe pone su PIN; queda anotado en una tabla nueva (**v88**,
-`entregas_por_excepcion`, solo se agregan filas) y una marca ámbar pasa sola a verde cuando termina de pagar, en VENDER y
-en la grilla. **Primero la maqueta** (`docs/maqueta_entrega_por_excepcion_2026-12-02.html`) **y su OK**; nada
-programado todavía. Va encima de lo del 1-dic (v87).
+**2-dic (salió en la 6.9.11): entregar por excepción con el PIN del jefe** (`docs/CONTEXTO_EXCEPCION_ENTRADAS_2026-12-02.md`,
+el plan en `docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, la maqueta aprobada en
+`docs/maqueta_entrega_por_excepcion_2026-12-02.html`).
+- En VENDER, a la familia que debe, **ENTREGAR POR EXCEPCIÓN** (al lado de MANDAR A CAJA) **solo si lo único que frena
+  es la deuda** (`EntregarPorExcepcion.sePuede`: `bloqueo` da `debe` y `bloqueoDeLaVenta` da `ninguno`). Pide **el PIN
+  maestro de ese equipo** (sin internet anda; en modo jefe no lo pide) y una observación.
+- **La autorización vale para esa visita**: solo en la memoria de VENDER (`_autorizacion`); cambiar de familia o que
+  cambie lo que debe (al centavo, `sigueValiendo`) la borra. Se entrega por el `_entregar` de siempre: **una sola llamada
+  a `.entregar(`** en VENDER.
+- **`EntregarParte.entregar(excepcion:)`** vuelve a mirar todo y anota la fila `autorizada` de **`entregas_por_excepcion`
+  (v88, solo se agregan filas) en la misma transacción que el renglón de la entrega** (`PuertosDeLaEntrega.guardar(…,
+  excepcion:)`). La entrega es un renglón común de `entradas_entregas`. **La tabla la escriben solo
+  `entregar_parte_de_la_app.dart` y `entrega_por_excepcion_de_la_app.dart`** (la fila `saldada`, un paso de
+  `DespuesDeGuardarCobro` antes de la subida); `test/entrega_por_excepcion_test.dart` lo vigila.
+- **La marca** (`MarcaDeExcepcion`, `eventos/widgets/marca_de_excepcion.dart`): ámbar "Excepción · debe $ X" mientras
+  debe, verde "Excepción saldada" cuando ya no; en VENDER va en lugar del chip cuando dice lo mismo
+  (`marcaEnLugarDelChip`), y en la grilla debajo de la división. **Saldada es que hoy no debe nada** (`estadoDe`, con
+  `pagoTodo`): si se anula un pago vuelve a ámbar. **El ícono va aparte del texto: la letra de la app no trae "⚠"** (salía
+  un cuadradito).
+- **Toda ventana o prueba que ponga la entrega en memoria a mano pone también
+  `entregasPorExcepcionRepositoryProvider`** (`test/arneses_sin_base_test.dart`; `EntregaEnMemoria.reemplazos` ya lo trae).
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
@@ -1320,7 +1356,7 @@ En la historia de git y en las ramas viejas siguen los reales. Un caso nuevo va 
 ## Arquitectura
 
 **Offline-first.** SQLite local (`lib/core/database/local_database.dart`, va por
-la versión 87 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo y de las correcciones de los números de una venta; las PCs tienen la 86) es la fuente de verdad del escritorio; los cambios se encolan en
+la versión 88 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo, de las correcciones de los números de una venta y de la entrega por excepción; las PCs tienen la 86 hasta instalar la 6.9.11) es la fuente de verdad del escritorio; los cambios se encolan en
 `_sync_queue` y suben a Supabase cuando hay red. La web va directo a Supabase.
 
 - Escritorio/móvil: `InvitadosRepository` (SQLite + cola de sync).
