@@ -162,6 +162,20 @@ void main() {
           !s.contains('abrirCierreDeEntradasProvider.overrideWith')) {
         faltan.add('$n: abrirCierreDeEntradasProvider');
       }
+      // 2-dic-2026: quien vende cierra la sesión desde el inicio de Entradas (o
+      // con el candado de VENDER) y ahí está IMPRIMIR EL CIERRE DE LA SESIÓN. Una
+      // ventana donde se vende (reemplaza la hoja de una caja) y que llega a esas
+      // pantallas tiene que reemplazar también el papel de la sesión.
+      final llegaAlCierreDeLaSesion = [
+        'VenderEntradasScreen',
+        'EntradasHomeScreen(',
+        'CerrarSesionEntradasScreen(',
+      ].any(s.contains);
+      if (llegaAlCierreDeLaSesion &&
+          s.contains('abrirCierreDeEntradasProvider.overrideWith') &&
+          !s.contains('abrirCierreDeLaSesionProvider.overrideWith')) {
+        faltan.add('$n: abrirCierreDeLaSesionProvider');
+      }
       final muestraLaEntrega = [
         'VenderEntradasScreen',
         'RetiroEntradasScreen',

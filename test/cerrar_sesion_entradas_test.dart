@@ -10,8 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:arguello_events/features/barra/cuentas/pesos.dart';
 import 'package:arguello_events/features/caja_sesiones/models/permisos_operador.dart';
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
+import 'package:arguello_events/features/entradas/cuentas/total_de_la_sesion.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/entradas_home_screen.dart';
 import 'package:arguello_events/features/entradas/pdf/cierre_caja_entradas_pdf.dart';
@@ -59,7 +61,10 @@ class _Montada {
   final ProviderContainer c;
   final String? quien;
   final List<DatosDelCierreDeEntradas> hojas;
-  _Montada(this.e, this.entradas, this.c, this.quien, this.hojas);
+
+  /// Cada papel de la sesión entera que se pidió.
+  final List<TotalDeLaSesion> papeles;
+  _Montada(this.e, this.entradas, this.c, this.quien, this.hojas, this.papeles);
 
   Future<CajaEntradas> abrir(Evento fiesta, {double cambio = 0}) => entradas.abrirCaja(
         eventoId: fiesta.id,
@@ -98,6 +103,7 @@ Future<_Montada> _armar(WidgetTester tester, {bool jefe = false}) async {
     ..conPrecio(_puerto.id)
     ..nombresDeLasFiestas.addAll({_rotonda.id: 'ROTONDA', _puerto.id: 'PUERTO NUEVO'});
   final hojas = <DatosDelCierreDeEntradas>[];
+  final papelesDeLaSesion = <TotalDeLaSesion>[];
   final c = ProviderContainer(overrides: [
     ...e.reemplazos(jefe: jefe),
     ...entradas.reemplazos,
@@ -105,6 +111,8 @@ Future<_Montada> _armar(WidgetTester tester, {bool jefe = false}) async {
     hoyEnArgentinaProvider.overrideWithValue(() => _hoyAr),
     abrirCierreDeEntradasProvider
         .overrideWithValue((datos, {context}) async => hojas.add(datos)),
+    abrirCierreDeLaSesionProvider
+        .overrideWithValue((datos, {context}) async => papelesDeLaSesion.add(datos)),
   ]);
   addTearDown(c.dispose);
   final carla = e.operador(vende: true);
@@ -112,7 +120,7 @@ Future<_Montada> _armar(WidgetTester tester, {bool jefe = false}) async {
         carla,
         const PermisosEfectivos(entradas: true, vendeEntradas: true),
       );
-  return _Montada(e, entradas, c, jefe ? null : carla.id, hojas);
+  return _Montada(e, entradas, c, jefe ? null : carla.id, hojas, papelesDeLaSesion);
 }
 
 Future<void> _montar(WidgetTester tester, _Montada m, Widget pantalla) async {
@@ -190,9 +198,26 @@ void main() {
 
       // Cada fiesta tiene su hoja; ninguna se abre sola.
       expect(m.hojas, isEmpty);
+      expect(m.papeles, isEmpty, reason: 'el papel de la sesión tampoco sale solo');
       await _tocar(tester, 'sesion_imprimir_${_puerto.id}');
       expect(m.hojas.single.caja.eventoId, _puerto.id);
       expect(m.hojas.single.fiesta, 'PUERTO NUEVO');
+
+      // IMPRIMIR EL CIERRE DE LA SESIÓN (2-dic-2026): un solo papel con las dos
+      // fiestas, y dice lo mismo que la pantalla.
+      await _tocar(tester, 'sesion_imprimir_todo');
+      expect(m.hojas, hasLength(1), reason: 'no abre otra hoja de una fiesta');
+      final papel = m.papeles.single;
+      expect(papel.fiestas.map((f) => f.fiesta), ['ROTONDA', 'PUERTO NUEVO'],
+          reason: 'la principal (la del cambio) primero');
+      expect(papel.quien, 'Carla');
+      expect(papel.cerrada, isTrue);
+      expect(pesos(papel.vendido), _texto(tester, 'sesion_vendido'));
+      expect(pesos(papel.efectivo), _texto(tester, 'sesion_efectivo'));
+      expect(pesos(papel.contado!), _texto(tester, 'sesion_contaste'));
+      expect(pesos(papel.teniaQueHaber), _texto(tester, 'sesion_esperado'));
+      expect(papel.diferencia, -1000);
+      expect(papel.nota, 'faltó un billete');
 
       // LISTO: de vuelta en el inicio, sin la tarjeta.
       await _tocar(tester, 'sesion_listo');

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../common/services/pdf_service.dart';
+import '../cuentas/total_de_la_sesion.dart';
 import 'cierre_caja_entradas_pdf.dart';
+import 'cierre_sesion_entradas_pdf.dart';
 import 'comprobante_entradas_pdf.dart';
 import 'historial_entradas_pdf.dart';
 import 'para_rendir_pdf.dart';
@@ -91,6 +93,30 @@ final abrirCierreDeEntradasProvider = Provider<AbrirCierreDeEntradas>((ref) {
     await PdfService.entregarPdf(
       bytes,
       CierreCajaEntradasPdf.nombreDelArchivo(datos),
+      context: context,
+    );
+  };
+});
+
+/// Arma el papel del cierre de **la sesión** (2-dic-2026: una sola hoja A4 con
+/// el total y un bloque por fiesta) y lo entrega como los demás papeles. Sale
+/// con su botón, nunca solo. Los tests y las ventanas de prueba lo reemplazan.
+typedef AbrirCierreDeLaSesion = Future<void> Function(
+  TotalDeLaSesion datos, {
+  BuildContext? context,
+});
+
+final abrirCierreDeLaSesionProvider = Provider<AbrirCierreDeLaSesion>((ref) {
+  return (datos, {context}) async {
+    final bytes = await CierreSesionEntradasPdf.armar(
+      datos,
+      fuentes: await PdfService.fuentesOutfit(),
+      logo: await isotipoDeLosPapeles(),
+    );
+    if (context != null && !context.mounted) return;
+    await PdfService.entregarPdf(
+      bytes,
+      CierreSesionEntradasPdf.nombreDelArchivo(datos),
       context: context,
     );
   };

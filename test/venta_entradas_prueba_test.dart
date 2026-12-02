@@ -1507,6 +1507,15 @@ void main() {
       for (final c in deCarla) {
         expect(lados.pc.listaCajas.firstWhere((x) => x.id == c.id).abierta, isFalse);
       }
+      // El papel de la sesión entera: con su botón, una sola hoja con las dos.
+      expect(lados.papeles.sesiones, isEmpty, reason: 'ningún papel sale solo');
+      await tocar(tester, 'sesion_imprimir_todo');
+      final papel = lados.papeles.sesiones.single;
+      expect(papel.fiestas.map((f) => f.fiesta), ['PUERTO VIEJO', 'ROTONDA']);
+      expect(papel.vendido, 28000);
+      expect(papel.contado, 33000);
+      expect(papel.diferencia, 0);
+      expect(lados.papeles.cierres, isEmpty, reason: 'no abre la hoja de una fiesta');
       await tocar(tester, 'sesion_listo');
       expect(find.byKey(const Key('entradas_sesion')), findsNothing);
 

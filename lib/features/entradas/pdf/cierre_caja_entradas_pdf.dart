@@ -266,7 +266,8 @@ class CierreCajaEntradasPdf {
     // ── El detalle ──────────────────────────────────────────────────────────
     List<pw.Widget> detalleDe(TotalDelBloque t) => [
           titulo(t.bloque.titulo.toUpperCase(),
-              '${t.ventas == 1 ? '1 venta' : '${t.ventas} ventas'} · ${t.cantidad} entradas'),
+              '${t.ventas == 1 ? '1 venta' : '${t.ventas} ventas'} · '
+              '${t.cantidad == 1 ? '1 entrada' : '${t.cantidad} entradas'}'),
           pw.Table(
             columnWidths: const {
               0: pw.FixedColumnWidth(34),

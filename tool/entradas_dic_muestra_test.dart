@@ -34,8 +34,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arguello_events/features/caja_sesiones/models/permisos_operador.dart';
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
+import 'package:arguello_events/features/common/services/pdf_service.dart';
+import 'package:arguello_events/features/entradas/cuentas/total_de_la_sesion.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/entradas_home_screen.dart';
+import 'package:arguello_events/features/entradas/pdf/cierre_sesion_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/papeles_de_entradas.dart';
 import 'package:arguello_events/features/entradas/providers/entradas_providers.dart';
 import 'package:arguello_events/features/entradas/widgets/numeros_para_revisar_screen.dart';
@@ -139,6 +142,10 @@ void main() {
       : Directory.systemTemp.createTempSync('entradas_dic_muestra').path;
   Directory(carpeta).createSync(recursive: true);
 
+  // Cada papel de la sesión entera que pidió la pantalla (IMPRIMIR EL CIERRE DE
+  // LA SESIÓN): la muestra lo arma con las letras de la app y lo deja en PDF.
+  final papelesDeLaSesion = <TotalDeLaSesion>[];
+
   Future<void> letras() async {
     SharedPreferences.setMockInitialValues({});
     await cargarFuentesPlano();
@@ -186,6 +193,8 @@ void main() {
       abrirComprobanteDeEntradasProvider.overrideWithValue((datos, {context}) async {}),
       abrirHistorialDeEntradasProvider.overrideWithValue((datos, {context}) async {}),
       abrirCierreDeEntradasProvider.overrideWithValue((datos, {context}) async {}),
+      abrirCierreDeLaSesionProvider
+          .overrideWithValue((datos, {context}) async => papelesDeLaSesion.add(datos)),
       ...extra,
     ]);
     addTearDown(c.dispose);
@@ -362,20 +371,23 @@ void main() {
             operadorId: carla,
             operadorNombre: 'Carla',
           );
-          Future<void> vender(CajaEntradas caja, int n, MedioBarra medio) => entradas.vender(
+          Future<void> vender(CajaEntradas caja, int n, MedioBarra medio, String numeros) =>
+              entradas.vender(
                 caja: caja,
                 compradorNombre: 'AFUERA, UNO',
                 renglones: [
-                  RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: n),
+                  RenglonEntradas.suelta(nombre: 'Entrada', precioLista: 10000, cantidad: n)
+                      .conNumeros(numeros),
                 ],
                 medio: medio,
                 efectivo: medio == MedioBarra.efectivo ? 10000.0 * n : 0,
                 transferencia: medio == MedioBarra.transferencia ? 10000.0 * n : 0,
+                numeros: numeros,
                 quien: 'Carla',
               );
-          await vender(a, 2, MedioBarra.efectivo);
-          await vender(a, 4, MedioBarra.efectivo);
-          await vender(b, 3, MedioBarra.transferencia);
+          await vender(a, 2, MedioBarra.efectivo, '501-502');
+          await vender(a, 4, MedioBarra.efectivo, '503-506');
+          await vender(b, 3, MedioBarra.transferencia, '21-23');
         },
       );
       await guardar(tester, clave, 'Dic_08${sufijo}_inicio_cerrar_caja.png');
@@ -392,6 +404,21 @@ void main() {
       await tocar(tester, 'sesion_confirmar');
       expect(entradas.listaCajas.every((c) => !c.abierta), isTrue);
       await guardar(tester, clave, 'Dic_11_caja_cerrada.png');
+      // El papel de la sesión entera, con su botón: una sola hoja.
+      papelesDeLaSesion.clear();
+      await tocar(tester, 'sesion_imprimir_todo');
+      final papel = papelesDeLaSesion.single;
+      await tester.runAsync(() async {
+        final bytes = await CierreSesionEntradasPdf.armar(
+          papel,
+          fuentes: await PdfService.fuentesOutfit(),
+          logo: await isotipoDeLosPapeles(),
+          emitido: DateTime.utc(2026, 12, 2, 16, 5),
+        );
+        final archivo = File('$carpeta${Platform.pathSeparator}Dic_13_papel_de_la_sesion.pdf')
+          ..writeAsBytesSync(bytes);
+        print('── PDF en: ${archivo.path}');
+      });
     });
   }
 

@@ -238,3 +238,39 @@ test/numeros_para_revisar_test.dart
                   isDense: false,
                   isDense: true,
 ---
+41. el papel de la sesión sale solo al cerrar (ningún papel sale solo)
+lib/features/entradas/widgets/cerrar_sesion_entradas_screen.dart
+test/cerrar_sesion_entradas_test.dart
+    _decir('Caja cerrada.');
+    _decir('Caja cerrada.'); unawaited(_imprimirLaSesion());
+---
+42. el total de la sesión deja afuera lo cobrado por transferencia
+lib/features/entradas/cuentas/total_de_la_sesion.dart
+test/cierre_sesion_entradas_pdf_test.dart
+  double get vendido => deCentavos(_suma((f) => f.bloques.vendido));
+  double get vendido => deCentavos(_suma((f) => f.bloques.efectivo));
+---
+43. lo anulado después de cerrar cambia lo que tenía que haber la sesión
+lib/features/entradas/cuentas/total_de_la_sesion.dart
+test/cierre_sesion_entradas_pdf_test.dart
+        (f) => CierreDeEntradas.esperadoAlCerrar(f.caja) ?? f.bloques.tieneQueHaber,
+        (f) => f.bloques.tieneQueHaber,
+---
+44. el papel de la sesión gasta renglones en los bloques en cero
+lib/features/entradas/pdf/cierre_sesion_entradas_pdf.dart
+test/cierre_sesion_entradas_pdf_test.dart
+          if (!t.vacio) t,
+          t,
+---
+45. la ventana de la venta deja el papel de la sesión en la carpeta del programa
+tool/venta_entradas_prueba.dart
+test/arneses_sin_base_test.dart
+        abrirCierreDeLaSesionProvider.overrideWithValue((d, {context}) async {
+        abrirCierreDeLaSesionProvider.overrideCon((d, {context}) async {
+---
+46. lo contado de la sesión se lee de una sola caja
+lib/features/entradas/cuentas/total_de_la_sesion.dart
+test/cierre_sesion_entradas_pdf_test.dart
+      seConto ? deCentavos(_suma((f) => f.caja.efectivoContado ?? 0)) : null;
+      seConto ? fiestas.first.caja.efectivoContado : null;
+---

@@ -11,9 +11,9 @@ import '../../barra/widgets/pesos_enteros_formatter.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../../cierre_caja/providers/caja_de_entregas_provider.dart';
 import '../../common/utils/quien_opera.dart';
-import '../cuentas/cierre_de_entradas.dart';
 import '../cuentas/cierre_por_bloques.dart';
 import '../cuentas/sesiones_de_entradas.dart';
+import '../cuentas/total_de_la_sesion.dart';
 import '../datos/entradas_repositorio.dart';
 import '../pdf/cierre_caja_entradas_pdf.dart';
 import '../pdf/papeles_de_entradas.dart';
@@ -176,14 +176,17 @@ class _CerrarSesionEntradasScreenState
         ),
       );
 
-  int _suma(double Function(CierrePorBloques b) cual) =>
-      _cajas.fold(0, (s, c) => s + centavos(cual(_bloquesDe(c))));
+  /// La suma de la sesión: **la misma que lleva el papel** (`TotalDeLaSesion`).
+  TotalDeLaSesion get _total => TotalDeLaSesion([
+        for (final c in _cajas)
+          FiestaDeLaSesion(caja: c, bloques: _bloquesDe(c), fiesta: _fiesta(c.eventoId)),
+      ]);
 
-  double get _efectivo => deCentavos(_suma((b) => b.efectivo));
-  double get _transferencia => deCentavos(_suma((b) => b.transferencia));
-  double get _vendido => deCentavos(_suma((b) => b.vendido));
-  double get _cambio => deCentavos(_suma((b) => b.cambio));
-  double get _tieneQueHaber => deCentavos(_suma((b) => b.tieneQueHaber));
+  double get _efectivo => _total.efectivo;
+  double get _transferencia => _total.transferencia;
+  double get _vendido => _total.vendido;
+  double get _cambio => _total.cambio;
+  double get _tieneQueHaber => _total.tieneQueHaber;
 
   // ── La llave ─────────────────────────────────────────────────────────────
 
@@ -258,6 +261,20 @@ class _CerrarSesionEntradasScreenState
       );
     } catch (_) {
       _decir('No se pudo abrir la hoja del cierre. Probá de nuevo.', error: true);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  /// El papel de la sesión entera: una sola hoja con el total y un bloque por
+  /// fiesta (2-dic-2026). Con su botón: ningún papel sale solo.
+  Future<void> _imprimirLaSesion() async {
+    if (_ocupado || !mounted) return;
+    setState(() => _ocupado = true);
+    try {
+      await ref.read(abrirCierreDeLaSesionProvider)(_total, context: context);
+    } catch (_) {
+      _decir('No se pudo abrir el papel del cierre. Probá de nuevo.', error: true);
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -545,14 +562,11 @@ class _CerrarSesionEntradasScreenState
   /// su hoja.
   List<Widget> _elCierre() {
     final tema = Theme.of(context);
-    final seConto = _cajas.any((c) => c.efectivoContado != null);
-    final contado = _cajas.fold(0, (s, c) => s + centavos(c.efectivoContado ?? 0));
-    final diferencia = _cajas.fold(0, (s, c) => s + centavos(c.diferencia ?? 0));
-    final esperado = _cajas.fold(
-      0,
-      (s, c) =>
-          s + centavos(CierreDeEntradas.esperadoAlCerrar(c) ?? _bloquesDe(c).tieneQueHaber),
-    );
+    final total = _total;
+    final seConto = total.seConto;
+    final contado = centavos(total.contado ?? 0);
+    final diferencia = centavos(total.diferencia ?? 0);
+    final esperado = centavos(total.teniaQueHaber);
     final color = !seConto
         ? Colors.grey.shade700
         : diferencia == 0
@@ -560,7 +574,7 @@ class _CerrarSesionEntradasScreenState
             : diferencia < 0
                 ? tema.colorScheme.error
                 : Colors.orange.shade800;
-    final nota = (_cajas.first.notaCierre ?? '').trim();
+    final nota = total.nota;
     return [
       Card(
         key: const Key('sesion_resultado'),
@@ -598,8 +612,25 @@ class _CerrarSesionEntradasScreenState
         ),
       ],
       const SizedBox(height: 12),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FilledButton.tonalIcon(
+          key: const Key('sesion_imprimir_todo'),
+          onPressed: _ocupado ? null : _imprimirLaSesion,
+          icon: const Icon(Icons.print_outlined, size: 18),
+          label: const Text('IMPRIMIR EL CIERRE DE LA SESIÓN'),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          'Una sola hoja: el total y un bloque por fiesta.',
+          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+        ),
+      ),
+      const SizedBox(height: 14),
       Text(
-        'Cada fiesta tiene su hoja del cierre:',
+        'Y cada fiesta tiene su hoja, con el detalle venta por venta:',
         style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
       ),
       const SizedBox(height: 6),

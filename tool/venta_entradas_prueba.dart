@@ -122,9 +122,11 @@ import 'package:arguello_events/features/common/services/pdf_service.dart';
 import 'package:arguello_events/features/common/utils/subir_ya.dart';
 import 'package:arguello_events/features/common/widgets/operational_sync_coordinator.dart';
 import 'package:arguello_events/features/entradas/cuentas/cierre_de_entradas.dart';
+import 'package:arguello_events/features/entradas/cuentas/total_de_la_sesion.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/features/entradas/entradas_home_screen.dart';
 import 'package:arguello_events/features/entradas/pdf/cierre_caja_entradas_pdf.dart';
+import 'package:arguello_events/features/entradas/pdf/cierre_sesion_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/comprobante_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/historial_entradas_pdf.dart';
 import 'package:arguello_events/features/entradas/pdf/papeles_de_entradas.dart';
@@ -659,6 +661,9 @@ class PapelesDeLaPrueba {
   final bool abrirConElVisor;
   final comprobantes = <DatosDelComprobante>[];
   final cierres = <DatosDelCierreDeEntradas>[];
+
+  /// Cada papel del cierre de la sesión entera (2-dic-2026).
+  final sesiones = <TotalDeLaSesion>[];
   final historiales = <DatosDelHistorial>[];
 
   /// Cada constancia de las entradas para rendir (al DAR y con CONSTANCIA).
@@ -705,6 +710,19 @@ class PapelesDeLaPrueba {
             lado,
             CierreCajaEntradasPdf.nombreDelArchivo(d),
             () async => CierreCajaEntradasPdf.armar(
+              d,
+              fuentes: await PdfService.fuentesOutfit(),
+              logo: await isotipoDeLosPapeles(),
+            ),
+          );
+        }),
+        // El papel de la sesión entera: IMPRIMIR EL CIERRE DE LA SESIÓN.
+        abrirCierreDeLaSesionProvider.overrideWithValue((d, {context}) async {
+          sesiones.add(d);
+          await _guardar(
+            lado,
+            CierreSesionEntradasPdf.nombreDelArchivo(d),
+            () async => CierreSesionEntradasPdf.armar(
               d,
               fuentes: await PdfService.fuentesOutfit(),
               logo: await isotipoDeLosPapeles(),
