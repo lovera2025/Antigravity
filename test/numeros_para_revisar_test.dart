@@ -3,6 +3,7 @@
 // qué talonario; EDITAR y VOLVER A LO ANOTADO; y la llave del jefe. Montada de
 // verdad, con la venta en memoria. El caso es el que pasó (nombres inventados).
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -233,10 +234,16 @@ void main() {
       expect(find.textContaining('CEIBO, MARCOS'), findsWidgets);
       expect(find.textContaining('← sugerida'), findsOneWidget);
       expect(_texto(tester, 'corregir_anotado'), 'Anotado al vender: 13 al 21');
-      // El talonario sugerido y los números.
+      // El talonario sugerido (en dos renglones) y los números.
+      final talonario = find.byKey(const Key('corregir_talonario_0'));
       expect(
-        find.textContaining('Bonificados (uno solo, para todas las fiestas)'),
-        findsWidgets,
+        find.descendant(of: talonario, matching: find.textContaining('Bonificados  ← sugerido')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+            of: talonario, matching: find.text('Uno solo, para todas las fiestas')),
+        findsOneWidget,
       );
       expect(_campo(tester, 'corregir_del_0'), '114');
       expect(_texto(tester, 'corregir_al_calculado_0'), 'al 122');
@@ -342,6 +349,71 @@ void main() {
       expect(_campo(tester, 'corregir_del_0'), '275');
       expect(_apagado(tester, 'corregir_guardar'), isFalse);
     });
+
+    // 1-dic-2026: a 360 de ancho los dos desplegables se cortaban ("CEIBO,
+    // MARCOS · 30/11/2…") y no se llegaba a leer "← sugerida"; el motivo tampoco.
+    for (final ancho in [360.0, 400.0]) {
+      testWidgets('en un celular de ${ancho.toInt()} de ancho se lee entero: los dos '
+          'desplegables sin recortar y el motivo en más de un renglón', (tester) async {
+        await _montar(tester, tamano: Size(ancho, 3300));
+        await _tocar(tester, 'caso_corregir_$_casoDel13');
+        expect(tester.takeException(), isNull);
+
+        for (final clave in ['corregir_cual', 'corregir_talonario_0']) {
+          final textos = find.descendant(
+            of: find.byKey(Key(clave)),
+            matching: find.byType(RichText),
+          );
+          expect(textos, findsWidgets, reason: clave);
+          for (final e in textos.evaluate()) {
+            final p = e.renderObject! as RenderParagraph;
+            expect(p.didExceedMaxLines, isFalse,
+                reason: '$clave: "${p.text.toPlainText()}" sale recortado');
+            expect(p.size.width, lessThanOrEqualTo(ancho), reason: clave);
+          }
+        }
+        final cual = find.byKey(const Key('corregir_cual'));
+        expect(
+          find.descendant(of: cual, matching: find.textContaining('CEIBO, MARCOS  ← sugerida')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: cual, matching: find.textContaining('9 entradas')),
+          findsOneWidget,
+        );
+
+        // El motivo sugerido entra: el casillero crece hasta tres renglones.
+        final motivo = tester.widget<TextField>(find.byKey(const Key('corregir_motivo')));
+        expect(motivo.maxLines, 3);
+        final editable = tester
+            .state<EditableTextState>(find.descendant(
+              of: find.byKey(const Key('corregir_motivo')),
+              matching: find.byType(EditableText),
+            ))
+            .renderEditable;
+        final pintor = TextPainter(
+          text: TextSpan(text: motivo.controller!.text, style: editable.text!.style),
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: editable.size.width);
+        expect(pintor.computeLineMetrics().length, lessThanOrEqualTo(3));
+        expect(editable.size.height, greaterThanOrEqualTo(pintor.height - 0.5),
+            reason: 'el motivo se ve entero');
+
+        // Y la otra venta se puede elegir: el menú abre con las dos, enteras.
+        await tester.tap(cual);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('ZORZAL, ANA'), findsWidgets);
+        for (final e in find.byType(RichText).evaluate()) {
+          final p = e.renderObject! as RenderParagraph;
+          if (!p.text.toPlainText().contains('ZORZAL, ANA')) continue;
+          expect(p.didExceedMaxLines, isFalse);
+        }
+        await tester.tap(find.textContaining('ZORZAL, ANA').last);
+        await tester.pumpAndSettle();
+        expect(_campo(tester, 'corregir_del_0'), '22');
+      });
+    }
 
     testWidgets('sin motivo no se guarda', (tester) async {
       final m = await _montar(tester);

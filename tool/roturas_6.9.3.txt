@@ -127,8 +127,8 @@ test/caja_de_entregas_test.dart
 23. el cierre de ENTRADAS no muestra la caja de entregas
 lib/features/cierre_caja/widgets/sector_entradas.dart
 test/cierre_por_sector_test.dart
-            EntregasDelCierre(fiesta: fiesta, isDark: isDark),
-            const SizedBox.shrink(),
+          EntregasDelCierre(fiesta: f, isDark: isDark),
+          const SizedBox.shrink(),
 ---
 24. el TOTAL de familias cuenta dos veces a la familia que recibió cada parte de otra persona
 lib/features/eventos/services/caja_de_entregas.dart
@@ -370,11 +370,11 @@ test/vender_entradas_pantalla_test.dart
       rendida = hecha;
       rendida = hecha; if (hecha.venta != null) unawaited(_sacarComprobante(hecha.venta!.id, ({required copia}) => _datosDeLaRendicion(hecha, hecha.venta!, copia: copia)));
 ---
-64. ningún papel sale solo: CERRAR CAJA abre el papel del cierre al cerrar
+64. al cerrar la caja no se abre sola la hoja A4 del cierre (desde la 6.9.10 se abre, como la de cobros)
 lib/features/entradas/widgets/cerrar_caja_entradas_screen.dart
 test/cerrar_caja_entradas_test.dart
-    _decir('Caja cerrada.');
-    _decir('Caja cerrada.'); unawaited(_imprimir());
+    await _abrirLaHoja(conDetalle: true, filtro: FiltroDelCierre.todo);
+
 ---
 65. ningún papel sale solo: DAR abre la constancia al dar
 lib/features/entradas/widgets/para_rendir_screen.dart
@@ -385,8 +385,8 @@ test/para_rendir_pantalla_test.dart
 66. VENDER vende sin número del talonario
 lib/features/entradas/cuentas/pedido_de_entradas.dart
 test/entradas_cuentas_test.dart
-    if (tramos.isEmpty) return kTalonarioObligatorio;
-
+    if (sueltasQueVan > 0 && tramos.isEmpty) {
+    if (false) {
 ---
 67. PRECIOS pone los mismos precios en otras fiestas sin modo jefe
 lib/features/entradas/widgets/precios_en_otras_fiestas_dialog.dart

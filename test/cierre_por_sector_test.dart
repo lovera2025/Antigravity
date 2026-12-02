@@ -274,6 +274,9 @@ void main() {
       expect(find.byKey(const Key('cierre_entradas_total')), findsOneWidget);
       expect(find.textContaining('Anulado después del cierre'), findsOneWidget);
       expect(find.text('2 cajas'), findsOneWidget);
+      // Debajo de las cajas, la caja de entregas de esa fiesta (20-nov-2026):
+      // una rotura a propósito mostró que nadie miraba que siguiera ahí.
+      expect(find.byKey(const Key('cierre_entregas')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

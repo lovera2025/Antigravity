@@ -214,3 +214,27 @@ test/vender_entradas_pantalla_test.dart
           for (final f in agregaron.familias) if (nuevas.contains(f.id)) f,
           for (final f in agregaron.familias) if (!nuevas.contains(f.id)) f,
 ---
+37. en el celular, la opción del desplegable vuelve a recortarse en un renglón
+lib/features/entradas/widgets/corregir_numeros_dialog.dart
+test/numeros_para_revisar_test.dart
+              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis,
+---
+38. el desplegable de cuál venta no dice cuál es la sugerida
+lib/features/entradas/widgets/corregir_numeros_dialog.dart
+test/numeros_para_revisar_test.dart
+                          marca: widget.sugeridas.contains(v.id) ? '← sugerida' : null,
+                          marca: null,
+---
+39. el motivo vuelve a ser de un solo renglón
+lib/features/entradas/widgets/corregir_numeros_dialog.dart
+test/numeros_para_revisar_test.dart
+                maxLines: 3,
+                maxLines: 1,
+---
+40. el botón del desplegable vuelve a medir un renglón (la opción de dos se sale)
+lib/features/entradas/widgets/corregir_numeros_dialog.dart
+test/numeros_para_revisar_test.dart
+                  isDense: false,
+                  isDense: true,
+---

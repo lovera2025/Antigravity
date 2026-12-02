@@ -186,10 +186,15 @@ class RevisionDeNumeros {
       _cuenta.sugerir(venta, renglon);
 
   /// Cómo se nombra un talonario en REVISAR Y CORREGIR.
-  static String nombreDelTalonario(TalonarioDeEntradas t, String fiesta) =>
+  /// El talonario en dos renglones, para que entre en un celular: arriba cuál
+  /// es ([tituloDelTalonario]) y abajo, chico, de dónde ([detalleDelTalonario]).
+  static String tituloDelTalonario(TalonarioDeEntradas t) =>
+      t == TalonarioDeEntradas.bonificada ? 'Bonificados' : 'Anticipadas';
+
+  static String detalleDelTalonario(TalonarioDeEntradas t, String fiesta) =>
       t == TalonarioDeEntradas.bonificada
-          ? 'Bonificados (uno solo, para todas las fiestas)'
-          : 'Anticipadas de $fiesta';
+          ? 'Uno solo, para todas las fiestas'
+          : 'De $fiesta';
 }
 
 /// Una venta anotada en un talonario.

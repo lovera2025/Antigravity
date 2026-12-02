@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../models/entradas_retiro.dart';
+import '../../common/utils/cortes_pantalla.dart';
 import '../cuentas/numeros_de_entradas.dart';
 import '../cuentas/sugerencia_de_numeros.dart';
 import '../datos/entradas_repositorio.dart';
@@ -242,13 +243,48 @@ class _CorregirNumerosDialogState extends State<_CorregirNumerosDialog> {
     );
   }
 
-  String _resumen(VentaEntradas v) {
+  /// Cuándo se vendió, cuántas y, si es de otra fiesta, de cuál.
+  String _detalle(VentaEntradas v) {
     final otra = v.eventoId == widget.revision.eventoId
         ? ''
         : ' · ${widget.fiesta(v.eventoId)}';
-    return '${v.compradorNombre} · ${ComprobanteEntradasPdf.cuando(v.createdAt)} · '
+    return '${ComprobanteEntradasPdf.cuando(v.createdAt)} · '
         '${v.cantidad == 1 ? '1 entrada' : '${v.cantidad} entradas'}$otra';
   }
+
+  String _resumen(VentaEntradas v) => '${v.compradorNombre} · ${_detalle(v)}';
+
+  /// Una opción de un desplegable, **en dos renglones**: en un celular, en uno
+  /// solo se cortaba y no se llegaba a leer la [marca] ("← sugerida"). Arriba
+  /// va lo que se elige y la marca; abajo, chico, el resto. Nada se recorta:
+  /// si no entra, baja de renglón.
+  Widget _opcion(String arriba, String abajo, Color gris, {String? marca}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: arriba),
+                  if (marca != null)
+                    TextSpan(
+                      text: '  $marca',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1B7F3B),
+                      ),
+                    ),
+                ],
+              ),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            Text(abajo, style: TextStyle(fontSize: 12, color: gris)),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +292,11 @@ class _CorregirNumerosDialogState extends State<_CorregirNumerosDialog> {
     final rojo = Theme.of(context).colorScheme.error;
     final yaCorregida = _venta.correccion != null;
     final anotado = NumerosDeEntradas.legibleDeLaVenta(_venta.conCorreccion(null));
+    final enCelular = CortesPantalla.esCelular(MediaQuery.sizeOf(context).width);
     return AlertDialog(
+      // En un celular, la ventana casi de borde a borde: con el margen de
+      // siempre quedaban 230 px para leer.
+      insetPadding: EdgeInsets.symmetric(horizontal: enCelular ? 12 : 40, vertical: 24),
       title: Text(
         yaCorregida ? 'Editar los números' : 'Corregir los números',
         key: const Key('corregir_titulo'),
@@ -274,15 +314,19 @@ class _CorregirNumerosDialogState extends State<_CorregirNumerosDialog> {
                   key: const Key('corregir_cual'),
                   initialValue: _venta.id,
                   isExpanded: true,
+                  itemHeight: null,
+                  // Sin esto el botón mide un renglón y la opción de dos se sale.
+                  isDense: false,
                   decoration: const InputDecoration(isDense: true),
                   items: [
                     for (final v in widget.opciones)
                       DropdownMenuItem(
                         value: v.id,
-                        child: Text(
-                          '${_resumen(v)}'
-                          '${widget.sugeridas.contains(v.id) ? '  ← sugerida' : ''}',
-                          overflow: TextOverflow.ellipsis,
+                        child: _opcion(
+                          v.compradorNombre,
+                          _detalle(v),
+                          gris,
+                          marca: widget.sugeridas.contains(v.id) ? '← sugerida' : null,
                         ),
                       ),
                   ],
@@ -309,6 +353,9 @@ class _CorregirNumerosDialogState extends State<_CorregirNumerosDialog> {
               TextField(
                 key: const Key('corregir_motivo'),
                 controller: _motivo,
+                // En un celular el motivo sugerido no entra en un renglón.
+                minLines: 1,
+                maxLines: 3,
                 decoration: const InputDecoration(isDense: true),
                 onChanged: (_) => setState(() => _motivoTocado = true),
               ),
@@ -398,15 +445,24 @@ class _CorregirNumerosDialogState extends State<_CorregirNumerosDialog> {
         key: Key('corregir_talonario_$i'),
         initialValue: r.talonario,
         isExpanded: true,
+        itemHeight: null,
+        // Sin esto el botón mide un renglón y la opción de dos se sale.
+        isDense: false,
         decoration: const InputDecoration(isDense: true),
         items: [
           for (final t in talonarios)
             DropdownMenuItem(
               value: t,
-              child: Text(
-                '${RevisionDeNumeros.nombreDelTalonario(t, fiesta)}'
-                '${s != null && s.talonario == t && s.grado != GradoDeSugerencia.sinPista && s.grado != GradoDeSugerencia.comoEsta ? '  ← sugerido' : ''}',
-                overflow: TextOverflow.ellipsis,
+              child: _opcion(
+                RevisionDeNumeros.tituloDelTalonario(t),
+                RevisionDeNumeros.detalleDelTalonario(t, fiesta),
+                gris,
+                marca: s != null &&
+                        s.talonario == t &&
+                        s.grado != GradoDeSugerencia.sinPista &&
+                        s.grado != GradoDeSugerencia.comoEsta
+                    ? '← sugerido'
+                    : null,
               ),
             ),
         ],
