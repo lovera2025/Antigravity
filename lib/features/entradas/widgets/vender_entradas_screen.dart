@@ -242,6 +242,9 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     'entradas_config',
     'entradas_ventas',
     'entradas_anulaciones',
+    // Las correcciones de los números de una venta (v87, 1-dic-2026): cambian
+    // qué números tiene cada una.
+    'entradas_correcciones',
     'entradas_retiro',
     'entradas_entregas',
     // Las entradas para rendir (21-nov-2026): un bloque dado o rendido en otro

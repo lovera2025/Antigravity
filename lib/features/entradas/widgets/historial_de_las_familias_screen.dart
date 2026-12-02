@@ -57,6 +57,9 @@ class _HistorialState extends ConsumerState<HistorialDeLasFamiliasScreen> {
     'entradas_cajas',
     'entradas_ventas',
     'entradas_anulaciones',
+    // Las correcciones de los números de una venta (v87, 1-dic-2026): cambian
+    // qué números tiene cada una.
+    'entradas_correcciones',
     'entradas_retiro',
     'entradas_entregas',
     'entradas_para_rendir',

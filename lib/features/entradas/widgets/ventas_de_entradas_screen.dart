@@ -35,6 +35,7 @@ import '../pdf/papeles_de_entradas.dart';
 import '../providers/entradas_providers.dart';
 import '../services/nombre_de_la_fiesta.dart';
 import 'imprimir_por_hojas.dart';
+import 'numeros_para_revisar_screen.dart';
 import 'vender_a_pagar.dart' show ChipDeVender;
 
 /// VENTAS: el historial de la venta de entradas de una fiesta (6.9.0, sección 8
@@ -87,6 +88,11 @@ class _VentasDeEntradasScreenState
   List<EntregaDeLaCaja> _entregas = const [];
   bool _ocupado = false;
 
+  /// Los números para revisar de la fiesta (1-dic-2026): los que están en dos
+  /// ventas y las ventas para mirar, con las correcciones ya hechas. Null si no
+  /// se pudo armar: VENTAS sigue igual, sin el aviso.
+  DatosDeLaRevision? _revision;
+
   /// Las tandas del historial que ya se imprimieron en esta pantalla (por su
   /// primera hoja), con lo que decían esas hojas al imprimirlas
   /// ([HistorialEntradasPdf.firmaDeLasHojas]). **Una tanda está "impresa" solo
@@ -100,6 +106,9 @@ class _VentasDeEntradasScreenState
     'entradas_cajas',
     'entradas_ventas',
     'entradas_anulaciones',
+    // Las correcciones de los números de una venta (v87, 1-dic-2026): cambian
+    // qué números tiene cada una.
+    'entradas_correcciones',
     'entradas_verificaciones',
     'entradas_retiro',
     // La entrega por partes (20-nov-2026): sus números de las generales.
@@ -190,8 +199,19 @@ class _VentasDeEntradasScreenState
         ),
         soloDeLaCaja: _soloDeLaCaja,
       );
+      // Los números para revisar (solo lee). Si no se puede, VENTAS sigue igual.
+      DatosDeLaRevision? revision;
+      try {
+        revision = await leerRevisionDeNumeros(
+          entradas,
+          evento: widget.evento,
+          hoyAr: ref.read(hoyEnArgentinaProvider)(),
+          nombresDeLasFiestas: ref.read(nombresDeLasFiestasProvider),
+        );
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
+        _revision = revision;
         _historial = historial;
         _entregas = [...entregas]..sort((a, b) => b.cuando.compareTo(a.cuando));
         _paraRendir = paraRendir;
@@ -314,6 +334,23 @@ class _VentasDeEntradasScreenState
         builder: (_) => VenderEntradasScreen(
           evento: widget.evento,
           familiaId: v.venta.contratoAlumnoId,
+        ),
+      ),
+    );
+    if (mounted) await _cargar(silencioso: true);
+  }
+
+  /// REVISAR Y CORREGIR los números de lo vendido (1-dic-2026, solo el jefe):
+  /// los que están en dos ventas, con su sugerencia. Con [venta], abre de
+  /// entrada el editor de esa (CORREGIR NÚMEROS, o EDITAR si ya se corrigió).
+  /// **No guarda acá**: guarda esa pantalla, con su llave.
+  Future<void> _revisarNumeros({String? venta}) async {
+    if (_frenaSinModoJefe()) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NumerosParaRevisarScreen(
+          evento: widget.evento,
+          abrirVenta: venta,
         ),
       ),
     );
@@ -532,6 +569,7 @@ class _VentasDeEntradasScreenState
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            ..._paraRevisar(esJefe),
             for (final (i, r) in h.repetidos.indexed)
               Container(
                 key: Key('ventas_repetido_$i'),
@@ -623,6 +661,60 @@ class _VentasDeEntradasScreenState
         ),
       ),
     );
+  }
+
+  /// El aviso de los números para revisar (1-dic-2026), arriba de todo. Con
+  /// algo para revisar, en rojo, con REVISAR Y CORREGIR (del jefe: sin modo
+  /// jefe se ve apagado, con el motivo). Sin nada, el jefe igual puede entrar a
+  /// ver lo ya revisado y los números que nadie tiene anotados.
+  List<Widget> _paraRevisar(bool esJefe) {
+    final cuantos = _revision?.revision.cuantos ?? 0;
+    if (_revision == null || (cuantos == 0 && !esJefe)) return const [];
+    final rojo = Colors.red.shade700;
+    final boton = Tooltip(
+      message: esJefe ? 'Ver cuál corregir, con la sugerencia' : kSoloEnModoJefe,
+      child: cuantos > 0
+          ? FilledButton(
+              key: const Key('ventas_revisar'),
+              style: FilledButton.styleFrom(backgroundColor: rojo),
+              onPressed: esJefe && !_ocupado ? _revisarNumeros : null,
+              child: const Text('REVISAR Y CORREGIR'),
+            )
+          : TextButton(
+              key: const Key('ventas_revisar'),
+              onPressed: esJefe && !_ocupado ? _revisarNumeros : null,
+              child: const Text('NÚMEROS: REVISAR Y CORREGIR'),
+            ),
+    );
+    if (cuantos == 0) {
+      return [Align(alignment: Alignment.centerRight, child: boton)];
+    }
+    return [
+      Container(
+        key: const Key('ventas_para_revisar'),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: rojo.withValues(alpha: 0.07),
+          border: Border.all(color: rojo.withValues(alpha: 0.45)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 6,
+          children: [
+            Text(
+              cuantos == 1 ? '1 número para revisar.' : '$cuantos números para revisar.',
+              key: const Key('ventas_para_revisar_texto'),
+              style: TextStyle(fontWeight: FontWeight.w800, color: rojo),
+            ),
+            boton,
+          ],
+        ),
+      ),
+    ];
   }
 
   /// La línea de totales: con un tipo elegido, solo lo de ese tipo
@@ -754,7 +846,7 @@ class _VentasDeEntradasScreenState
     final tachado = v.anulada
         ? TextStyle(decoration: TextDecoration.lineThrough, color: gris)
         : const TextStyle();
-    final numeros = TramoTalonario.deTexto(venta.numeros);
+    final numeros = NumerosDeEntradas.todosDeLaVenta(venta);
     final puedeTocar = esJefe && !v.anulada && !_ocupado;
     final rendicion = _rendicionDe(venta);
     return Card(
@@ -807,6 +899,19 @@ class _VentasDeEntradasScreenState
                     Text(
                       'Talonario ${NumerosDeEntradas.legibleDeLaVenta(venta)}',
                       style: TextStyle(fontSize: 12.5, color: gris),
+                    ),
+                  // Los números corregidos por el jefe: lo que se anotó al
+                  // vender queda a la vista, tachado.
+                  if (NumerosDeEntradas.estaCorregida(venta))
+                    Text(
+                      'Antes: ${NumerosDeEntradas.legibleDeLaVenta(venta.conCorreccion(null)) ?? 'sin números'}'
+                      ' · ${venta.correccion!.motivo}',
+                      key: Key('corregida_${venta.id}'),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: gris,
+                        decoration: TextDecoration.lineThrough,
+                      ),
                     ),
                   if (v.anulada)
                     Text(
@@ -887,6 +992,22 @@ class _VentasDeEntradasScreenState
                       key: Key('corregir_${venta.id}'),
                       onPressed: puedeTocar && _seCorrigeAca(venta) ? () => _corregir(v) : null,
                       child: const Text('CORREGIR'),
+                    ),
+                  ),
+                // Los números de la venta, sin tocar la plata (1-dic-2026): con
+                // la sugerencia escrita. Una ya corregida, EDITAR.
+                if (!v.anulada && rendicion == null && numeros.isNotEmpty)
+                  Tooltip(
+                    message: esJefe
+                        ? 'Qué números tiene de verdad y de qué talonario salió el papel'
+                        : kSoloEnModoJefe,
+                    child: TextButton(
+                      key: Key('numeros_${venta.id}'),
+                      onPressed:
+                          puedeTocar ? () => _revisarNumeros(venta: venta.id) : null,
+                      child: Text(
+                        venta.correccion != null ? 'EDITAR NÚMEROS' : 'CORREGIR NÚMEROS',
+                      ),
                     ),
                   ),
                 if (!v.anulada)
@@ -1028,7 +1149,7 @@ class _AnularVentaDialogState extends State<_AnularVentaDialog> {
   Widget build(BuildContext context) {
     final v = widget.venta;
     final rinde = widget.rendicion;
-    final numeros = TramoTalonario.deTexto(v.numeros);
+    final numeros = NumerosDeEntradas.todosDeLaVenta(v);
     final gris = Theme.of(context).hintColor;
     return AlertDialog(
       title: Text('Anular la venta ${ComprobanteEntradasPdf.numero(v)}'),

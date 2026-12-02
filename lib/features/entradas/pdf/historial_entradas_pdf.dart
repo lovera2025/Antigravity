@@ -267,9 +267,13 @@ class HistorialEntradasPdf {
   /// con números de los dos talonarios (30-nov-2026) dice cuál es cuál:
   /// "Bonificada 1-2 · Anticipadas 5-6". Las de un solo talonario, como
   /// siempre (así una hoja ya impresa no cambia).
-  static String talonario(VentaEntradas v) => NumerosDeEntradas.llevaDeLosDos(v)
-      ? NumerosDeEntradas.legibleDeLaVenta(v, escribir: _conGuion)!
-      : (v.numeros ?? '').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).join(', ');
+  ///
+  /// Una venta con los números corregidos por el jefe (v87) dice los
+  /// corregidos, con su talonario y "(corregido)".
+  static String talonario(VentaEntradas v) =>
+      NumerosDeEntradas.estaCorregida(v) || NumerosDeEntradas.llevaDeLosDos(v)
+          ? (NumerosDeEntradas.legibleDeLaVenta(v, escribir: _conGuion) ?? '')
+          : (v.numeros ?? '').split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).join(', ');
 
   static String _conGuion(List<TramoTalonario> t) =>
       [for (final x in t) '${x.desde}-${x.hasta}'].join(', ');

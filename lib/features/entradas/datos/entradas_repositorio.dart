@@ -3,6 +3,7 @@ import '../../barra/datos/venta_barra.dart' show MedioBarra;
 import 'anulacion_entradas.dart';
 import 'caja_entradas.dart';
 import 'config_entradas.dart';
+import 'correccion_entradas.dart';
 import 'movimiento_para_rendir.dart';
 import 'venta_entradas.dart';
 import 'verificacion_entradas.dart';
@@ -11,6 +12,7 @@ export '../../barra/datos/venta_barra.dart' show MedioBarra;
 export 'anulacion_entradas.dart';
 export 'caja_entradas.dart';
 export 'config_entradas.dart';
+export 'correccion_entradas.dart';
 export 'movimiento_para_rendir.dart';
 export 'venta_entradas.dart';
 export 'verificacion_entradas.dart';
@@ -26,8 +28,15 @@ abstract interface class EntradasDeLaFiesta {
   Future<List<CajaEntradas>> cajas(String eventoId);
 
   /// Todas las ventas de la fiesta, anuladas o no, en el orden en que se
-  /// hicieron.
+  /// hicieron. **Cada una viene con la corrección de sus números que vale**
+  /// (`VentaEntradas.correccion`, v87), si el jefe la corrigió: igual en
+  /// [ventasDeTodasLasFiestas] y en `ventasDeLaCaja`.
   Future<List<VentaEntradas>> ventas(String eventoId);
+
+  /// Todas las correcciones de números de la fiesta (v87), en el orden en que
+  /// se hicieron: el historial de cada venta corregida. La que vale de cada
+  /// venta ya viene puesta en la venta.
+  Future<List<CorreccionEntradas>> correcciones(String eventoId);
 
   Future<List<AnulacionEntradas>> anulaciones(String eventoId);
 
@@ -183,6 +192,27 @@ abstract interface class EntradasDelJefe implements EntradasDeLaFiesta {
   Future<VerificacionEntradas> verificar(
     VentaEntradas venta, {
     required bool verificado,
+    required String quien,
+  });
+
+  /// **Corrige los números de [venta]** (v87, 1-dic-2026): qué números tiene
+  /// de verdad cada renglón y de qué talonario salió el papel
+  /// ([renglones], uno por renglón de la venta y en su orden). **La venta no
+  /// se toca, ni la plata ni la caja**: es otra fila, con motivo, y vale la
+  /// última. Se puede corregir las veces que haga falta. Tira `ArgumentError`
+  /// si no cierra (`CorreccionEntradas.de`).
+  Future<CorreccionEntradas> corregirNumeros(
+    VentaEntradas venta, {
+    required List<NumerosCorregidos> renglones,
+    required String motivo,
+    required String quien,
+  });
+
+  /// **Vuelve a lo que se anotó al vender**: deja sin efecto las correcciones
+  /// de [venta], con motivo (`CorreccionEntradas.vuelta`).
+  Future<CorreccionEntradas> volverALoAnotado(
+    VentaEntradas venta, {
+    required String motivo,
     required String quien,
   });
 

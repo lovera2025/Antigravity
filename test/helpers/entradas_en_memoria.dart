@@ -36,6 +36,16 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
   final listaAnulaciones = <AnulacionEntradas>[];
   final listaVerificaciones = <VerificacionEntradas>[];
   final listaParaRendir = <MovimientoParaRendir>[];
+  final listaCorrecciones = <CorreccionEntradas>[];
+
+  /// Como `EntradasLocal`: cada venta sale con la corrección que vale.
+  List<VentaEntradas> _corregidas(Iterable<VentaEntradas> ventas) {
+    final vigentes = CorreccionEntradas.vigentes(listaCorrecciones);
+    return [
+      for (final v in ventas)
+        vigentes.containsKey(v.id) ? v.conCorreccion(vigentes[v.id]) : v,
+    ];
+  }
 
   /// Cuántas veces se escribió de verdad (lo que iría a la cola de subida).
   int escrituras = 0;
@@ -105,7 +115,51 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
 
   @override
   Future<List<VentaEntradas>> ventas(String eventoId) async =>
-      [for (final v in listaVentas) if (v.eventoId == eventoId) v];
+      _corregidas([for (final v in listaVentas) if (v.eventoId == eventoId) v]);
+
+  @override
+  Future<List<CorreccionEntradas>> correcciones(String eventoId) async =>
+      [for (final c in listaCorrecciones) if (c.eventoId == eventoId) c];
+
+  @override
+  Future<CorreccionEntradas> corregirNumeros(
+    VentaEntradas venta, {
+    required List<NumerosCorregidos> renglones,
+    required String motivo,
+    required String quien,
+  }) async {
+    final correccion = CorreccionEntradas.de(
+      venta,
+      renglones: renglones,
+      motivo: motivo,
+      hechoPor: quien,
+      deviceId: equipo,
+      ahora: reloj(),
+    );
+    _escribir();
+    listaCorrecciones.add(correccion);
+    cambiosPendientes++;
+    return correccion;
+  }
+
+  @override
+  Future<CorreccionEntradas> volverALoAnotado(
+    VentaEntradas venta, {
+    required String motivo,
+    required String quien,
+  }) async {
+    final vuelta = CorreccionEntradas.vuelta(
+      venta,
+      motivo: motivo,
+      hechoPor: quien,
+      deviceId: equipo,
+      ahora: reloj(),
+    );
+    _escribir();
+    listaCorrecciones.add(vuelta);
+    cambiosPendientes++;
+    return vuelta;
+  }
 
   @override
   Future<List<AnulacionEntradas>> anulaciones(String eventoId) async =>
@@ -119,7 +173,7 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
 
   @override
   Future<List<VentaEntradas>> ventasDeTodasLasFiestas({DateTime? desde}) async =>
-      [for (final v in listaVentas) if (_desde(v.createdAt, desde)) v];
+      _corregidas([for (final v in listaVentas) if (_desde(v.createdAt, desde)) v]);
 
   @override
   Future<List<AnulacionEntradas>> anulacionesDeTodasLasFiestas({
@@ -138,9 +192,9 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
   }
 
   @override
-  Future<List<VentaEntradas>> ventasDeLaCaja(String cajaId) async => [
+  Future<List<VentaEntradas>> ventasDeLaCaja(String cajaId) async => _corregidas([
         for (final v in listaVentas) if (v.cajaEntradasId == cajaId) v,
-      ]..sort((a, b) => a.numero.compareTo(b.numero));
+      ]..sort((a, b) => a.numero.compareTo(b.numero)));
 
   @override
   Future<List<AnulacionEntradas>> anulacionesDeLaCaja(String cajaId) async =>

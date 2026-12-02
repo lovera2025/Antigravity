@@ -460,6 +460,7 @@ class SyncEngine {
     'entradas_cajas': 'updated_at',
     'entradas_ventas': 'updated_at',
     'entradas_anulaciones': 'updated_at',
+    'entradas_correcciones': 'updated_at',
     'entradas_verificaciones': 'updated_at',
     'entradas_entregas': 'updated_at',
     'entradas_para_rendir': 'updated_at',
@@ -1666,6 +1667,9 @@ class SyncEngine {
     'entradas_cajas',
     'entradas_ventas',
     'entradas_anulaciones',
+    // Las correcciones de los números de una venta (v87, 1-dic-2026): cambian
+    // qué números están ocupados en cada talonario, como una anulación.
+    'entradas_correcciones',
     // Las entradas para rendir (v82, 21-nov-2026): es plata, como la venta. El
     // bloque que dio el jefe tiene que llegar en segundos a la tablet que vende
     // (sus números ya tienen dueño), y lo que rindió o devolvió alguien en un
@@ -2138,6 +2142,8 @@ class SyncEngine {
       if (table == 'entradas_config' || table == 'entradas_cajas') return 2;
       if (table == 'entradas_ventas') return 4;
       if (table == 'entradas_anulaciones') return 5;
+      // Cuelga de la venta, como la anulación.
+      if (table == 'entradas_correcciones') return 5;
       if (table == 'entradas_verificaciones') return 5;
       // La entrega en dos partes (v81) cuelga del alumno, como la fila de
       // `entradas_retiro`: el contrato sube antes. Con la misma prioridad que esa
@@ -2518,6 +2524,7 @@ class SyncEngine {
       _pullTable(db, 'entradas_cajas', 'updated_at'),
       _pullTable(db, 'entradas_ventas', 'updated_at'),
       _pullTable(db, 'entradas_anulaciones', 'updated_at'),
+      _pullTable(db, 'entradas_correcciones', 'updated_at'),
       _pullTable(db, 'entradas_verificaciones', 'updated_at'),
       _pullTable(db, 'entradas_entregas', 'updated_at'),
       _pullTable(db, 'entradas_para_rendir', 'updated_at'),
@@ -3046,6 +3053,10 @@ class SyncEngine {
     'entradas_ventas',
     'entradas_anulaciones',
     'entradas_verificaciones',
+    // Las correcciones de los números (v87): sin ellas la tablet avisaría
+    // repetido un número que el jefe ya corrigió. Sin el SQL de la v87 en la
+    // nube, "Lista para trabajar sin internet" no queda lista.
+    'entradas_correcciones',
     // La entrega sin cargo de las 8 juntas (6.9.x): la tablet **entrega sin
     // internet**, y tiene que saber a quién ya se le entregó y qué números de
     // las generales ya tienen dueño. Ya no es para VENDER: desde el 20-nov lo
@@ -3900,6 +3911,18 @@ class SyncEngine {
         'created_at',
         'updated_at',
       ],
+      // La v87: las 9 columnas de `CorreccionEntradas.toMap()`.
+      'entradas_correcciones': [
+        'id',
+        'venta_id',
+        'evento_id',
+        'renglones',
+        'motivo',
+        'hecho_por',
+        'device_id',
+        'created_at',
+        'updated_at',
+      ],
       // La v78: las 7 columnas de `RecargoBarra.toMap()`.
       'barra_recargos': [
         'id',
@@ -4148,6 +4171,8 @@ class SyncEngine {
     'entradas_ventas':
         'una venta nunca se edita ni se borra: anularla es otra fila',
     'entradas_anulaciones': 'solo se agregan filas',
+    'entradas_correcciones':
+        'solo se agregan filas: corregir de nuevo los números de una venta es otra fila',
     'entradas_verificaciones':
         'una fila por venta con id fijo: destildar la actualiza, no se borra',
     'entradas_entregas':

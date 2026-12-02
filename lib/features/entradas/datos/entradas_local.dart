@@ -59,6 +59,10 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
   /// tabla es de otra versión de la base.
   static const tablaParaRendir = 'entradas_para_rendir';
 
+  /// Las correcciones de los números de una venta (v87, 1-dic-2026). Tampoco
+  /// entra en [tablas], por lo mismo.
+  static const tablaCorrecciones = 'entradas_correcciones';
+
   Future<List<Map<String, Object?>>> _leer(
     String tabla, {
     String? where,
@@ -440,16 +444,95 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
     return venta;
   }
 
+  /// [ventas], cada una con la corrección de sus números que vale, si tiene
+  /// (de [correcciones], las filas de `entradas_correcciones` que les tocan).
+  static List<VentaEntradas> _corregidas(
+    List<VentaEntradas> ventas,
+    List<Map<String, Object?>> correcciones,
+  ) {
+    if (ventas.isEmpty || correcciones.isEmpty) return ventas;
+    final vigentes = CorreccionEntradas.vigentes(
+      correcciones.map(CorreccionEntradas.fromMap),
+    );
+    return [
+      for (final v in ventas)
+        vigentes.containsKey(v.id) ? v.conCorreccion(vigentes[v.id]) : v,
+    ];
+  }
+
   @override
-  Future<List<VentaEntradas>> ventas(String eventoId) async => [
-        for (final f in await _leer(
-          tablaVentas,
+  Future<List<VentaEntradas>> ventas(String eventoId) async => _corregidas(
+        [
+          for (final f in await _leer(
+            tablaVentas,
+            where: 'evento_id = ?',
+            whereArgs: [eventoId],
+            orderBy: 'created_at, numero',
+          ))
+            VentaEntradas.fromMap(f),
+        ],
+        await _leer(
+          tablaCorrecciones,
           where: 'evento_id = ?',
           whereArgs: [eventoId],
-          orderBy: 'created_at, numero',
+        ),
+      );
+
+  @override
+  Future<List<CorreccionEntradas>> correcciones(String eventoId) async => [
+        for (final f in await _leer(
+          tablaCorrecciones,
+          where: 'evento_id = ?',
+          whereArgs: [eventoId],
+          orderBy: 'created_at, id',
         ))
-          VentaEntradas.fromMap(f),
+          CorreccionEntradas.fromMap(f),
       ];
+
+  @override
+  Future<CorreccionEntradas> corregirNumeros(
+    VentaEntradas venta, {
+    required List<NumerosCorregidos> renglones,
+    required String motivo,
+    required String quien,
+  }) async {
+    final db = await _abrir();
+    final equipo = await _equipo();
+    // Se arma antes de abrir la transacción: si no cierra, tira y no queda nada.
+    final correccion = CorreccionEntradas.de(
+      venta,
+      renglones: renglones,
+      motivo: motivo,
+      hechoPor: quien,
+      deviceId: equipo,
+      ahora: _reloj(),
+    );
+    await db.transaction(
+      (txn) => _guardar(txn, tablaCorrecciones, correccion.id, correccion.toMap()),
+    );
+    return correccion;
+  }
+
+  @override
+  Future<CorreccionEntradas> volverALoAnotado(
+    VentaEntradas venta, {
+    required String motivo,
+    required String quien,
+  }) async {
+    final db = await _abrir();
+    final equipo = await _equipo();
+    final vuelta = CorreccionEntradas.vuelta(
+      venta,
+      motivo: motivo,
+      hechoPor: quien,
+      deviceId: equipo,
+      ahora: _reloj(),
+    );
+    await db.transaction(
+      (txn) => _guardar(txn, tablaCorrecciones, vuelta.id, vuelta.toMap()),
+    );
+    return vuelta;
+  }
 
   /// El `created_at >= ?` de las lecturas de todas las fiestas, con un día de
   /// margen: las fechas se guardan como texto y no todas con el mismo formato
@@ -462,15 +545,20 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
       .substring(0, 10);
 
   @override
-  Future<List<VentaEntradas>> ventasDeTodasLasFiestas({DateTime? desde}) async => [
-        for (final f in await _leer(
-          tablaVentas,
-          where: desde == null ? null : 'created_at >= ?',
-          whereArgs: desde == null ? null : [_desdeConMargen(desde)],
-          orderBy: 'created_at, numero',
-        ))
-          VentaEntradas.fromMap(f),
-      ];
+  Future<List<VentaEntradas>> ventasDeTodasLasFiestas({DateTime? desde}) async =>
+      _corregidas(
+        [
+          for (final f in await _leer(
+            tablaVentas,
+            where: desde == null ? null : 'created_at >= ?',
+            whereArgs: desde == null ? null : [_desdeConMargen(desde)],
+            orderBy: 'created_at, numero',
+          ))
+            VentaEntradas.fromMap(f),
+        ],
+        // Todas: una venta de la temporada se pudo corregir en cualquier momento.
+        await _leer(tablaCorrecciones),
+      );
 
   @override
   Future<List<AnulacionEntradas>> anulacionesDeTodasLasFiestas({
@@ -487,15 +575,26 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
       ];
 
   @override
-  Future<List<VentaEntradas>> ventasDeLaCaja(String cajaId) async => [
-        for (final f in await _leer(
-          tablaVentas,
-          where: 'caja_entradas_id = ?',
-          whereArgs: [cajaId],
-          orderBy: 'numero',
-        ))
-          VentaEntradas.fromMap(f),
-      ];
+  Future<List<VentaEntradas>> ventasDeLaCaja(String cajaId) async {
+    final ventas = [
+      for (final f in await _leer(
+        tablaVentas,
+        where: 'caja_entradas_id = ?',
+        whereArgs: [cajaId],
+        orderBy: 'numero',
+      ))
+        VentaEntradas.fromMap(f),
+    ];
+    if (ventas.isEmpty) return ventas;
+    return _corregidas(
+      ventas,
+      await _leer(
+        tablaCorrecciones,
+        where: 'venta_id IN (SELECT id FROM $tablaVentas WHERE caja_entradas_id = ?)',
+        whereArgs: [cajaId],
+      ),
+    );
+  }
 
   @override
   Future<int> ventasSinSubir() async {
@@ -517,15 +616,17 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
       final db = await _abrir();
       final filas = await db.rawQuery(
         'SELECT COUNT(DISTINCT tabla || registro_id) AS n FROM _sync_queue '
-        'WHERE tabla IN (?, ?, ?, ?, ?)',
+        'WHERE tabla IN (?, ?, ?, ?, ?, ?)',
         // Las entradas para rendir también (20-nov-2026): un bloque dado o una
-        // devolución sin subir no puede dejar la línea en "Todo subido".
+        // devolución sin subir no puede dejar la línea en "Todo subido". Y las
+        // correcciones de los números (v87, 1-dic-2026).
         [
           tablaCajas,
           tablaAnulaciones,
           tablaVerificaciones,
           tablaConfig,
           tablaParaRendir,
+          tablaCorrecciones,
         ],
       );
       return (filas.first['n'] as num?)?.toInt() ?? 0;

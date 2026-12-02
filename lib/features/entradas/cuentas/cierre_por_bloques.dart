@@ -411,6 +411,18 @@ class CierrePorBloques {
         TipoRenglonEntradas.otro => BloqueDeEntradas.otras,
       };
 
+  /// Los números de lo de [v] que va en el bloque [b]. Si el jefe corrigió
+  /// la venta (v87), los de sus renglones de ese bloque **sea cual sea el
+  /// talonario del papel** (lo sin descuento de una familia pudo salir del de
+  /// bonificados: sigue siendo "precio entero", con esos números).
+  static List<TramoTalonario> _numerosDelBloque(VentaEntradas v, BloqueDeEntradas b) {
+    if (v.correccion == null) return NumerosDeEntradas.deLaVenta(v, b.talonario);
+    return [
+      for (var i = 0; i < v.renglones.length; i++)
+        if (bloqueDe(v, v.renglones[i]) == b) ...NumerosDeEntradas.delRenglon(v, i),
+    ];
+  }
+
   /// Las partes de [v] por bloque, con su plata repartida en centavos.
   static List<LineaDelCierre> lineasDeLaVenta(VentaEntradas v) {
     final efectivo = centavos(v.efectivo);
@@ -468,9 +480,7 @@ class CierrePorBloques {
         venta: v,
         bloque: b,
         cantidad: parte.cantidad,
-        numeros: b == BloqueDeEntradas.otras
-            ? const []
-            : NumerosDeEntradas.deLaVenta(v, b.talonario),
+        numeros: b == BloqueDeEntradas.otras ? const [] : _numerosDelBloque(v, b),
         efectivo: deCentavos(ef),
         transferencia: deCentavos(tr),
       ));

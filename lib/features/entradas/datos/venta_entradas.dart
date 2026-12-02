@@ -4,6 +4,7 @@ import '../../../core/utils/uuid_utils.dart';
 import '../../../models/entradas_retiro.dart' show TramoTalonario;
 import '../../barra/datos/lectura_de_filas.dart';
 import '../../barra/datos/venta_barra.dart' show MedioBarra;
+import 'correccion_entradas.dart';
 
 /// Qué es un renglón de una venta de entradas.
 enum TipoRenglonEntradas {
@@ -203,6 +204,13 @@ class VentaEntradas {
   final String createdAt;
   final String updatedAt;
 
+  /// La corrección de sus números que vale, si el jefe la corrigió
+  /// (`entradas_correcciones`, v87). **No es de la fila de la venta**: no se
+  /// guarda con ella ([toMap] no la escribe), se la pone el repositorio al
+  /// leer. Qué números tiene la venta lo dice siempre
+  /// `NumerosDeEntradas.deLaVenta`, que la mira.
+  final CorreccionEntradas? correccion;
+
   const VentaEntradas({
     required this.id,
     required this.cajaEntradasId,
@@ -227,7 +235,38 @@ class VentaEntradas {
     this.deviceId,
     required this.createdAt,
     required this.updatedAt,
+    this.correccion,
   });
+
+  /// La misma venta con [c] como su corrección. Una que no es de esta venta o
+  /// no se puede aplicar (`CorreccionEntradas.valeEn`) no se pone: la venta se
+  /// lee como se vendió.
+  VentaEntradas conCorreccion(CorreccionEntradas? c) => VentaEntradas(
+        id: id,
+        cajaEntradasId: cajaEntradasId,
+        eventoId: eventoId,
+        numero: numero,
+        contratoAlumnoId: contratoAlumnoId,
+        compradorNombre: compradorNombre,
+        compradorDni: compradorDni,
+        renglones: renglones,
+        cantidad: cantidad,
+        total: total,
+        descuento: descuento,
+        medio: medio,
+        efectivo: efectivo,
+        transferencia: transferencia,
+        recibe: recibe,
+        vuelto: vuelto,
+        recargo: recargo,
+        recargoPct: recargoPct,
+        numeros: numeros,
+        hechoPor: hechoPor,
+        deviceId: deviceId,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        correccion: c != null && c.valeEn(this) ? c : null,
+      );
 
   /// Lo que pagó, con el recargo.
   double get cobrado => total + recargo;

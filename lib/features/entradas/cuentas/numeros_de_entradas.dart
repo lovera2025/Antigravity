@@ -228,10 +228,22 @@ class NumerosDeEntradas {
   ///   renglones: todo `suelta` (o renglones ilegibles), anticipadas; todo
   ///   `lugar`, bonificada; **una venta de antes que mezcla los dos, en los
   ///   dos** (no se sabe cuál es cuál, y así ningún número queda libre de más).
+  ///
+  /// **Si el jefe corrigió sus números** (`VentaEntradas.correccion`, v87,
+  /// 1-dic-2026), valen los de la corrección, **con el talonario que dice la
+  /// corrección** (el papel de una suelta pudo salir del de bonificados): lo
+  /// anotado al vender ya no ocupa nada.
   static List<TramoTalonario> deLaVenta(
     VentaEntradas v,
     TalonarioDeEntradas talonario,
   ) {
+    final corregida = v.correccion;
+    if (corregida != null) {
+      return [
+        for (final r in corregida.renglones)
+          if (r.talonario == talonario.name) ...r.tramos,
+      ];
+    }
     if (v.renglones.any((r) => r.numeros != null)) {
       return [
         for (final r in v.renglones)
@@ -251,11 +263,24 @@ class NumerosDeEntradas {
   /// ("1043 al 1058"); si la venta trae de los dos talonarios, cada uno con
   /// su nombre ("Bonificada 1 al 2 · Anticipadas 5 al 6"). Null sin números.
   /// [escribir] arma cada tramo (por defecto, `TramoTalonario.legible`).
+  ///
+  /// **Una venta corregida por el jefe dice siempre de qué talonario es y que
+  /// está corregida** ("Bonificada 114 al 122 (corregido)"): el papel pudo
+  /// salir de un talonario que no es el de su renglón.
   static String? legibleDeLaVenta(
     VentaEntradas v, {
     String Function(List<TramoTalonario>)? escribir,
   }) {
     final como = escribir ?? TramoTalonario.legible;
+    if (estaCorregida(v)) {
+      final bon = deLaVenta(v, TalonarioDeEntradas.bonificada);
+      final ant = deLaVenta(v, TalonarioDeEntradas.anticipadas);
+      if (bon.isEmpty && ant.isEmpty) return null;
+      return '${[
+        if (bon.isNotEmpty) 'Bonificada ${como(bon)}',
+        if (ant.isNotEmpty) 'Anticipadas ${como(ant)}',
+      ].join(' · ')} $corregido';
+    }
     if (llevaDeLosDos(v)) {
       return 'Bonificada ${como(deLaVenta(v, TalonarioDeEntradas.bonificada))} · '
           'Anticipadas ${como(deLaVenta(v, TalonarioDeEntradas.anticipadas))}';
@@ -264,11 +289,77 @@ class NumerosDeEntradas {
     return todos.isEmpty ? null : como(todos);
   }
 
+  /// Cómo se marca, en pantalla y en papel, una venta con los números
+  /// corregidos por el jefe.
+  static const corregido = '(corregido)';
+
+  /// Los números del renglón [i] de [v] **como se anotaron al vender**, sin
+  /// mirar la corrección. Una venta de antes, de un solo renglón, los tiene
+  /// todos juntos en la venta.
+  static List<TramoTalonario> anotadosAlVender(VentaEntradas v, int i) {
+    if (i < 0 || i >= v.renglones.length) return const [];
+    final suyos = TramoTalonario.deTexto(v.renglones[i].numeros);
+    if (suyos.isNotEmpty || v.renglones.length > 1) return suyos;
+    return TramoTalonario.deTexto(v.numeros);
+  }
+
+  /// Si la corrección de [v] **cambia algo** de lo que se anotó al vender (un
+  /// número o el talonario de algún renglón). Una corrección que deja todo
+  /// igual es un "revisado: está bien": la venta se lee y se imprime como
+  /// siempre, sin "(corregido)".
+  static bool estaCorregida(VentaEntradas v) {
+    final corregida = v.correccion;
+    if (corregida == null) return false;
+    for (var i = 0; i < v.renglones.length; i++) {
+      if (talonarioDelRenglon(v, i) != TalonarioDeEntradas.delRenglon(v.renglones[i])) {
+        return true;
+      }
+      final antes = TramoTalonario.aTexto(anotadosAlVender(v, i));
+      final ahora = TramoTalonario.aTexto(delRenglon(v, i));
+      if (antes != ahora) return true;
+    }
+    return false;
+  }
+
+  /// Todos los números de [v], de los dos talonarios juntos: los corregidos si
+  /// el jefe la corrigió; si no, los que se anotaron al vender. Para quien solo
+  /// los cuenta o los lista sin separar por talonario.
+  static List<TramoTalonario> todosDeLaVenta(VentaEntradas v) {
+    final corregida = v.correccion;
+    if (corregida == null) return TramoTalonario.deTexto(v.numeros);
+    return [for (final r in corregida.renglones) ...r.tramos];
+  }
+
+  /// Los números del renglón [i] de [v] (los corregidos, si el jefe la
+  /// corrigió), sea cual sea su talonario. Vacío si ese renglón no trae los
+  /// suyos (una venta de antes: los tiene la venta, todos juntos).
+  static List<TramoTalonario> delRenglon(VentaEntradas v, int i) {
+    final corregida = v.correccion;
+    if (corregida != null) {
+      return i < corregida.renglones.length ? corregida.renglones[i].tramos : const [];
+    }
+    return i < v.renglones.length
+        ? TramoTalonario.deTexto(v.renglones[i].numeros)
+        : const [];
+  }
+
+  /// El talonario del renglón [i] de [v]: el de la corrección, si el jefe la
+  /// corrigió; si no, el de su tipo ([TalonarioDeEntradas.delRenglon]).
+  static TalonarioDeEntradas talonarioDelRenglon(VentaEntradas v, int i) {
+    final corregida = v.correccion;
+    if (corregida != null && i < corregida.renglones.length) {
+      return corregida.renglones[i].talonario == TalonarioDeEntradas.bonificada.name
+          ? TalonarioDeEntradas.bonificada
+          : TalonarioDeEntradas.anticipadas;
+    }
+    return TalonarioDeEntradas.delRenglon(v.renglones[i]);
+  }
+
   /// Si [v] trae números de los dos talonarios, cada renglón con los suyos
   /// (una venta de familia con lo de la mesa adicional y lo agregado después).
   /// Una venta de antes, sin números por renglón, nunca: se lee como siempre.
   static bool llevaDeLosDos(VentaEntradas v) =>
-      v.renglones.any((r) => r.numeros != null) &&
+      (v.correccion != null || v.renglones.any((r) => r.numeros != null)) &&
       deLaVenta(v, TalonarioDeEntradas.bonificada).isNotEmpty &&
       deLaVenta(v, TalonarioDeEntradas.anticipadas).isNotEmpty;
 

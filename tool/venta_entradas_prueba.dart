@@ -321,6 +321,36 @@ class EntradasDeUnEquipo extends EntradasEnMemoria {
   Future<ConfigEntradas> guardarConfig(ConfigEntradas config, {required String quien}) =>
       _sube('entradas_config', () => super.guardarConfig(config, quien: quien));
 
+  // Las correcciones de los números (v87, 1-dic-2026): suben por su tabla.
+
+  @override
+  Future<CorreccionEntradas> corregirNumeros(
+    VentaEntradas venta, {
+    required List<NumerosCorregidos> renglones,
+    required String motivo,
+    required String quien,
+  }) =>
+      _sube(
+        'entradas_correcciones',
+        () => super.corregirNumeros(
+          venta,
+          renglones: renglones,
+          motivo: motivo,
+          quien: quien,
+        ),
+      );
+
+  @override
+  Future<CorreccionEntradas> volverALoAnotado(
+    VentaEntradas venta, {
+    required String motivo,
+    required String quien,
+  }) =>
+      _sube(
+        'entradas_correcciones',
+        () => super.volverALoAnotado(venta, motivo: motivo, quien: quien),
+      );
+
   // Las entradas para rendir (v82, 20-nov-2026): cada renglón sube por su tabla,
   // y la rendición sube su venta y sus renglones juntos.
 
@@ -448,6 +478,8 @@ class EntradasDeUnEquipo extends EntradasEnMemoria {
         poner(listaVerificaciones, v, (x) => x.ventaId == v.ventaId);
       case MovimientoParaRendir m:
         poner(listaParaRendir, m, (x) => x.id == m.id);
+      case CorreccionEntradas c:
+        poner(listaCorrecciones, c, (x) => x.id == c.id);
     }
   }
 }

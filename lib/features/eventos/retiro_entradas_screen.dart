@@ -170,6 +170,9 @@ class _RetiroEntradasScreenState extends ConsumerState<RetiroEntradasScreen> {
     'entradas_config',
     'entradas_ventas',
     'entradas_anulaciones',
+    // Las correcciones de los números de una venta (v87, 1-dic-2026): cambian
+    // qué números tiene cada una.
+    'entradas_correcciones',
     // El sorteo anota qué tenía cada familia: cambia qué va con descuento.
     'sorteos_mesas',
   };

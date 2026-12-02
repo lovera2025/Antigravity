@@ -79,6 +79,9 @@ class _ParaRendirScreenState extends ConsumerState<ParaRendirScreen> {
     'entradas_para_rendir',
     'entradas_ventas',
     'entradas_anulaciones',
+    // Las correcciones de los números de una venta (v87, 1-dic-2026): cambian
+    // qué números tiene cada una.
+    'entradas_correcciones',
   };
 
   String get _id => widget.evento.id;

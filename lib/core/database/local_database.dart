@@ -26,7 +26,7 @@ import 'sync_queue.dart';
 class LocalDatabase {
   static Database? _db;
   static const String _dbName = 'data.db';
-  static const int _version = 86;
+  static const int _version = 87;
 
   /// Las ventanas de prueba (`tool/*_prueba.dart`) la cierran al arrancar
   /// (6.9.0, etapa 7): si algún camino que no se reemplazó en memoria quiere
@@ -185,6 +185,11 @@ class LocalDatabase {
       await crearTablasV86(db);
     } catch (e) {
       debugPrint('⚠️ Tabla v86 sin crear: $e');
+    }
+    try {
+      await crearTablasV87(db);
+    } catch (e) {
+      debugPrint('⚠️ Tabla v87 sin crear: $e');
     }
     return db;
   }
@@ -780,6 +785,7 @@ class LocalDatabase {
     await crearTablasV84(db);
     await crearTablasV85(db);
     await crearTablasV86(db);
+    await crearTablasV87(db);
 
     debugPrint('✅ Esquema SQLite creado exitosamente');
   }
@@ -1599,6 +1605,34 @@ class LocalDatabase {
     ''');
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_lugares_vistos_evento ON lugares_vistos(evento_id)',
+    );
+  }
+
+  /// La tabla de la v87 (1-dic-2026): **las correcciones de los números de una
+  /// venta de entradas** (`CorreccionEntradas`). La venta no se toca: la
+  /// corrección dice qué números tiene de verdad y de qué talonario salió el
+  /// papel; vale la última de cada venta. **Solo se agregan filas.** Solo
+  /// `CREATE ... IF NOT EXISTS`; una versión anterior no la conoce (sigue
+  /// leyendo los números que se anotaron al vender).
+  static Future<void> crearTablasV87(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS entradas_correcciones (
+        id TEXT PRIMARY KEY,
+        venta_id TEXT NOT NULL,
+        evento_id TEXT NOT NULL,
+        renglones TEXT NOT NULL,
+        motivo TEXT NOT NULL,
+        hecho_por TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_entradas_correcciones_evento ON entradas_correcciones(evento_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_entradas_correcciones_venta ON entradas_correcciones(venta_id)',
     );
   }
 
@@ -3963,6 +3997,17 @@ class LocalDatabase {
         debugPrint('✅ Migración v86 completada');
       } catch (e) {
         debugPrint('  ❌ Error migración v86: $e');
+      }
+    }
+
+    // La misma guarda: pidiendo la 86, la tabla de la v87 no aparece.
+    if (oldVersion < 87 && newVersion >= 87) {
+      debugPrint('  🔧 v87: las correcciones de los números de una venta de entradas');
+      try {
+        await crearTablasV87(db);
+        debugPrint('✅ Migración v87 completada');
+      } catch (e) {
+        debugPrint('  ❌ Error migración v87: $e');
       }
     }
 

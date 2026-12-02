@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · REVISAR Y CORREGIR</title>
+<style>
+  :root { --oro:#b8932b; --oro-suave:#f6efdc; --rojo:#b3261e; --rojo-suave:#fdecea; --verde:#1b7f3b; --verde-suave:#e7f5ec; --gris:#5f6368; --borde:#e2dcc8; --fondo:#faf8f2; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:#1f1f1f; font-family:"Outfit","Segoe UI",Roboto,Arial,sans-serif; font-size:15px; line-height:1.4; }
+  .pagina { max-width:760px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:4px 0 2px; }
+  .nota { color:var(--gris); font-size:13px; margin:0 0 14px; }
+  .paso { font-size:12px; font-weight:800; letter-spacing:.06em; color:var(--oro); margin:22px 0 6px; text-transform:uppercase; }
+  .pantalla { background:#fff; border:1px solid var(--borde); border-radius:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .barra { background:#1f1f1f; color:#fff; padding:12px 14px; font-weight:800; display:flex; justify-content:space-between; align-items:center; }
+  .barra small { font-weight:500; opacity:.75; }
+  .cuerpo { padding:14px; }
+  .aviso-rojo { background:var(--rojo-suave); border:1px solid #f1b9b4; border-radius:10px; padding:10px 12px; display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .aviso-rojo b { color:var(--rojo); }
+  .btn { display:inline-block; border-radius:20px; padding:9px 16px; font-weight:800; font-size:13px; letter-spacing:.03em; border:0; }
+  .btn.lleno { background:var(--oro); color:#fff; }
+  .btn.rojo { background:var(--rojo); color:#fff; }
+  .btn.borde { background:#fff; color:#1f1f1f; border:1px solid #c9c2aa; }
+  .venta { border:1px solid var(--borde); border-radius:10px; padding:9px 11px; margin-top:8px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .venta .quien { font-weight:800; }
+  .venta .det { color:var(--gris); font-size:13px; }
+  .chip { display:inline-block; border-radius:12px; padding:2px 9px; font-size:12px; font-weight:800; }
+  .chip.rojo { background:var(--rojo-suave); color:var(--rojo); }
+  .chip.gris { background:#eee; color:#444; }
+  .chip.verde { background:var(--verde-suave); color:var(--verde); }
+  .caso { border:2px solid var(--oro); border-radius:12px; padding:12px; margin-top:12px; }
+  .caso h3 { margin:0 0 2px; font-size:16px; }
+  .campo { margin-top:12px; }
+  .campo label { display:block; font-size:12px; font-weight:800; color:var(--gris); margin-bottom:4px; }
+  .desplegable { border:1px solid #9a9a9a; border-radius:8px; padding:9px 11px; display:flex; justify-content:space-between; align-items:center; background:#fff; font-weight:600; }
+  .desplegable span.f { color:var(--gris); }
+  .opciones { border:1px solid #c9c9c9; border-top:0; border-radius:0 0 8px 8px; font-size:14px; }
+  .opciones div { padding:8px 11px; border-top:1px solid #eee; }
+  .opciones div.sel { background:var(--oro-suave); font-weight:700; }
+  .numeros { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .caja { border:1px solid #9a9a9a; border-radius:8px; padding:9px 12px; min-width:90px; font-weight:800; font-size:17px; }
+  .caja small { display:block; font-size:11px; font-weight:600; color:var(--gris); }
+  .sugerencia { background:var(--verde-suave); border:1px solid #b9dfc6; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:14px; }
+  .sugerencia b { color:var(--verde); }
+  .posible { background:#fff7e0; border-color:#ecd591; }
+  .posible b { color:#8a6200; }
+  .fila-botones { display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap; margin-top:14px; }
+  .huecos { margin-top:14px; border-top:1px dashed var(--borde); padding-top:12px; }
+  .huecos h4 { margin:0 0 6px; font-size:14px; }
+  .huecos table { width:100%; border-collapse:collapse; font-size:14px; }
+  .huecos td { padding:5px 0; border-bottom:1px solid #f0ece0; vertical-align:top; }
+  .huecos td:first-child { color:var(--gris); width:46%; }
+  .tachado { text-decoration:line-through; color:var(--gris); }
+  ul.claves { margin:6px 0 0; padding-left:18px; color:#333; font-size:14px; }
+  ul.claves li { margin:3px 0; }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <h1>Maqueta · REVISAR Y CORREGIR los números</h1>
+  <p class="nota">Solo en modo jefe. Los nombres son inventados; los números son los del caso real de Técnica y Rotonda.</p>
+
+  <div class="paso">1 · Cómo se llega: VENTAS de la fiesta</div>
+  <div class="pantalla">
+    <div class="barra">VENTAS · TÉCNICA <small>modo jefe</small></div>
+    <div class="cuerpo">
+      <div class="aviso-rojo">
+        <div><b>3 números para revisar.</b> Hay números anotados en dos ventas.</div>
+        <span class="btn rojo">REVISAR Y CORREGIR</span>
+      </div>
+      <div class="venta">
+        <div><div class="quien">ZORZAL, ANA <span class="chip gris">de afuera</span></div>
+          <div class="det">01/12 · 16:30 · 1 entrada · $ 10.000 · vendió Romi</div></div>
+        <div><span class="chip rojo">Anticipadas 13 · repetido</span></div>
+      </div>
+      <div class="venta">
+        <div><div class="quien">CEIBO, MARCOS <span class="chip gris">familia</span></div>
+          <div class="det">30/11 · 19:40 · 9 entradas · $ 90.000 · vendió Carla</div></div>
+        <div><span class="chip rojo">Anticipadas 13 al 21 · repetido</span> &nbsp;<span class="btn borde" style="padding:5px 11px">CORREGIR NÚMEROS</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="paso">2 · La pantalla: un caso por número repetido</div>
+  <div class="pantalla">
+    <div class="barra">NÚMEROS PARA REVISAR · TÉCNICA <small>3 casos</small></div>
+    <div class="cuerpo">
+
+      <div class="caso">
+        <h3>El 13 de ANTICIPADAS de TÉCNICA está en dos ventas</h3>
+        <div class="venta">
+          <div><div class="quien">CEIBO, MARCOS <span class="chip gris">familia</span></div>
+            <div class="det">30/11 · 19:40 · 9 entradas a $ 10.000 · vendió Carla</div></div>
+          <div class="det">Anotado: <b>Anticipadas 13 al 21</b></div>
+        </div>
+        <div class="venta">
+          <div><div class="quien">ZORZAL, ANA <span class="chip gris">de afuera</span></div>
+            <div class="det">01/12 · 16:30 · 1 entrada · vendió Romi · <i>vendida con "tengo el papel"</i></div></div>
+          <div class="det">Anotado: <b>Anticipadas 13</b></div>
+        </div>
+
+        <div class="campo">
+          <label>¿CUÁL CORRIJO?</label>
+          <div class="desplegable">CEIBO, MARCOS · 30/11 19:40 · 9 entradas <span class="f">▾</span></div>
+          <div class="opciones">
+            <div class="sel">CEIBO, MARCOS · 30/11 19:40 · 9 entradas &nbsp;← sugerida</div>
+            <div>ZORZAL, ANA · 01/12 16:30 · 1 entrada</div>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label>¿DE QUÉ TALONARIO SALIÓ EL PAPEL?</label>
+          <div class="desplegable">Bonificados (uno solo, para todas las fiestas) <span class="f">▾</span></div>
+          <div class="opciones">
+            <div>Anticipadas de TÉCNICA</div>
+            <div class="sel">Bonificados (uno solo, para todas las fiestas) &nbsp;← sugerido</div>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label>LOS NÚMEROS QUE TIENE EL PAPEL</label>
+          <div class="numeros">
+            <div class="caja"><small>Del</small>114</div>
+            <div><b>al 122</b> <span style="color:var(--gris)">(son 9)</span></div>
+            <span style="color:var(--oro);font-weight:700;font-size:13px">El talonario salta: dos tramos</span>
+          </div>
+        </div>
+
+        <div class="sugerencia">
+          <b>Sugerencia · muy probable.</b> En el talonario de bonificados faltan justo 9 números, del <b>114 al 122</b>,
+          entre una venta de las 19:03 (97 al 113) y otra de las 19:44 (123 al 130). Esta venta es de las 19:40 y lleva 9.
+          <br><span style="color:var(--gris)">Mirá el talón antes de guardar: es una sugerencia.</span>
+        </div>
+
+        <div class="campo">
+          <label>MOTIVO (queda anotado, con quién y cuándo)</label>
+          <div class="desplegable" style="font-weight:500">El papel salió del talonario de bonificados</div>
+        </div>
+
+        <div class="fila-botones">
+          <span class="btn borde">DESPUÉS: SIGUE PARA REVISAR</span>
+          <span class="btn lleno">GUARDAR LA CORRECCIÓN</span>
+        </div>
+      </div>
+
+      <div class="caso">
+        <h3>El 227 de BONIFICADOS está en dos ventas, de dos fiestas</h3>
+        <div class="venta">
+          <div><div class="quien">TERO, MAXI <span class="chip gris">TÉCNICA</span></div>
+            <div class="det">01/12 · 18:05 · 10 entradas</div></div>
+          <div class="det">Anotado: <b>Bonificados 227 al 236</b></div>
+        </div>
+        <div class="venta">
+          <div><div class="quien">BENTEVEO, MORA <span class="chip gris">ROTONDA</span></div>
+            <div class="det">01/12 · 18:35 · 14 entradas</div></div>
+          <div class="det">Anotado: <b>Bonificados 227 al 240</b></div>
+        </div>
+        <div class="sugerencia">
+          <b>Sugerencia · muy probable.</b> Corregir la de <b>BENTEVEO, MORA</b>: del <b>237 al 250</b>.
+          Empezando en el número que sigue al de la venta anterior (236), sus 14 cierran justo con la venta siguiente (251 al 258).
+        </div>
+        <div class="fila-botones">
+          <span class="btn borde">VER Y CAMBIAR</span>
+          <span class="btn lleno">GUARDAR LA CORRECCIÓN</span>
+        </div>
+      </div>
+
+      <div class="caso" style="border-color:#d9d2bd">
+        <h3>El 38 de ANTICIPADAS de TÉCNICA: otra venta para mirar</h3>
+        <div class="venta">
+          <div><div class="quien">JACARANDÁ, JOAQUÍN <span class="chip gris">familia</span></div>
+            <div class="det">01/12 · 20:04 · 6 entradas a $ 10.000</div></div>
+          <div class="det">Anotado: <b>Anticipadas 38 al 43</b></div>
+        </div>
+        <div class="sugerencia posible">
+          <b>Sugerencia · posible.</b> No está repetido, pero en bonificados faltan justo 6 números, del <b>275 al 280</b>, a esa hora,
+          y es una familia sin descuento. Si el papel salió de bonificados, corregilo; si no, tocá "ESTÁ BIEN".
+        </div>
+        <div class="fila-botones">
+          <span class="btn borde">ESTÁ BIEN ASÍ</span>
+          <span class="btn lleno">VER Y CORREGIR</span>
+        </div>
+      </div>
+
+      <div class="huecos">
+        <h4>Números que nadie tiene anotados (para llevar la cuenta)</h4>
+        <table>
+          <tr><td>Anticipadas de TÉCNICA</td><td>2 · 22</td></tr>
+          <tr><td>Bonificados (todas las fiestas)</td><td>114 al 122 · 241 al 250 · 275 al 280</td></tr>
+        </table>
+        <div class="det" style="color:var(--gris);font-size:13px;margin-top:6px">Entre el primero y el último anotado de cada talonario. Lo dado para rendir cuenta como anotado.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="paso">3 · Después de guardar</div>
+  <div class="pantalla">
+    <div class="barra">VENTAS · TÉCNICA <small>modo jefe</small></div>
+    <div class="cuerpo">
+      <div class="venta">
+        <div><div class="quien">CEIBO, MARCOS <span class="chip gris">familia</span></div>
+          <div class="det">30/11 · 19:40 · 9 entradas · $ 90.000 · vendió Carla</div>
+          <div class="det">Antes: <span class="tachado">Anticipadas 13 al 21</span> · corrigió el jefe, 02/12 9:10 · "El papel salió del talonario de bonificados"</div></div>
+        <div><span class="chip verde">Bonificados 114 al 122 · corregido</span> &nbsp;<span class="btn borde" style="padding:5px 11px">EDITAR</span></div>
+      </div>
+      <div class="venta">
+        <div><div class="quien">ZORZAL, ANA <span class="chip gris">de afuera</span></div>
+          <div class="det">01/12 · 16:30 · 1 entrada · $ 10.000</div></div>
+        <div><span class="chip gris">Anticipadas 13</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="paso">Lo que hace y lo que no</div>
+  <ul class="claves">
+    <li><b>No toca la plata ni la caja:</b> solo cambia qué números tiene esa venta y de qué talonario. La venta original queda guardada como estaba.</li>
+    <li><b>Nada se corrige solo:</b> la sugerencia viene escrita, vos mirás el talón y confirmás.</li>
+    <li><b>EDITAR, las veces que haga falta</b> (pedido del 1-dic): abre lo mismo con lo que quedó. Y <b>VOLVER A LO ANOTADO AL VENDER</b>, si la corrección estuvo mal. Cada cambio queda anotado con quién, cuándo y por qué.</li>
+    <li>Quien vende ve "para revisar", sin el botón.</li>
+  </ul>
+</div>
+</body>
+</html>

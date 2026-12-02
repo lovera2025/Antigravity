@@ -538,11 +538,14 @@ void main() {
   // 21-nov-2026, regla 50 de las entradas para rendir: dar entradas para
   // rendir, marcar las que no volvieron y anular un bloque, un "devolvió" o un
   // "no volvieron" (PARA RENDIR) son del jefe, con la misma llave.
+  // 1-dic-2026: corregir los números de una venta (REVISAR Y CORREGIR:
+  // `corregirNumeros`, `volverALoAnotado`) también es del jefe, con la misma llave.
   test('la venta de entradas: los precios, anular, "Pago verificado" y lo de las '
       'entradas para rendir (dar, no volvieron, anular) preguntan por el modo jefe '
       'antes de guardar', () {
     final escribe = RegExp(
-      r'\.(guardarConfig|anular|verificar|darParaRendir|noVolvieron|anularDeParaRendir)\(',
+      r'\.(guardarConfig|anular|verificar|darParaRendir|noVolvieron|anularDeParaRendir|'
+      r'corregirNumeros|volverALoAnotado)\(',
     );
     final funcion = RegExp(r'^  Future<\w+> (\w+)\(', multiLine: true);
     final encontradas = <String>{};
@@ -588,6 +591,9 @@ void main() {
       '_dar',
       '_noVolvieron',
       '_anularMovimiento',
+      // REVISAR Y CORREGIR (1-dic-2026): corregir, y "está bien así".
+      '_corregir',
+      '_estaBien',
     });
   });
 
@@ -598,7 +604,8 @@ void main() {
   test('la venta de entradas: lo del jefe que abre una ventana antes de guardar vuelve '
       'a preguntar por el modo jefe después de ella', () {
     final escribe = RegExp(
-      r'\.(guardarConfig|anular|verificar|darParaRendir|noVolvieron|anularDeParaRendir)\(',
+      r'\.(guardarConfig|anular|verificar|darParaRendir|noVolvieron|anularDeParaRendir|'
+      r'corregirNumeros|volverALoAnotado)\(',
     );
     final ventana = RegExp(
       r'await (showDialog|showModalBottomSheet|showDatePicker|mostrar\w*|pedir\w*|elegir\w*)\b',
@@ -629,7 +636,7 @@ void main() {
     // Las que abren una ventana: en VENTAS, anular; en PARA RENDIR, dar, las
     // que no volvieron y anular. Si la regla no encontrara ninguna, no estaría
     // mirando nada.
-    expect(conVentana, {'_anular', '_dar', '_noVolvieron', '_anularMovimiento'});
+    expect(conVentana, {'_anular', '_dar', '_noVolvieron', '_anularMovimiento', '_corregir'});
   });
 
   // 21-nov-2026: las ventanas de las entradas para rendir **no escriben**
