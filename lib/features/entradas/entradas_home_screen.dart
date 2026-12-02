@@ -9,8 +9,12 @@ import '../common/widgets/operational_sync_coordinator.dart';
 import '../eventos/repositories/eventos_repository.dart';
 import '../eventos/retiro_entradas_screen.dart';
 import '../eventos/utils/evento_presentacion.dart';
+import '../../core/utils/ar_time.dart';
+import 'cuentas/sesiones_de_entradas.dart';
+import 'datos/caja_entradas.dart';
 import 'providers/entradas_providers.dart';
 import 'services/fiestas_que_vienen.dart';
+import 'widgets/cerrar_sesion_entradas_screen.dart';
 import 'widgets/vender_entradas_screen.dart';
 
 /// Los eventos masivos que vienen. Se vuelve a leer cuando baja algo de la otra
@@ -85,6 +89,11 @@ class EntradasHomeScreen extends ConsumerWidget {
     // Con "Vende entradas" y la base del equipo, VENDER es la única puerta.
     final vende = ref.watch(puedeVenderEntradasProvider) &&
         ref.watch(entradasEnEsteEquipoProvider);
+    // La sesión: sus cajas abiertas en este equipo, de cualquier fiesta. De acá
+    // sale CERRAR CAJA, sin entrar a VENDER de ninguna (1-dic-2026).
+    final abiertas = vende
+        ? (ref.watch(sesionAbiertaDeEntradasProvider(app.operador?.id)).value ?? const [])
+        : const <CajaEntradas>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -124,9 +133,14 @@ class EntradasHomeScreen extends ConsumerWidget {
                   constraints: const BoxConstraints(maxWidth: 720),
                   child: ListView.separated(
                     padding: EdgeInsets.all(margen),
-                    itemCount: lista.length,
+                    itemCount: lista.length + (abiertas.isEmpty ? 0 : 1),
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, i) {
+                    itemBuilder: (context, indice) {
+                      // Arriba de todo, la caja abierta, con CERRAR CAJA.
+                      if (abiertas.isNotEmpty && indice == 0) {
+                        return _laCajaAbierta(context, ref, abiertas, lista, enCelular);
+                      }
+                      final i = indice - (abiertas.isEmpty ? 0 : 1);
                       final e = lista[i];
                       // Con "Vende entradas": un solo botón, VENDER. Adentro se
                       // entrega lo sin cargo y se vende lo que se paga.
@@ -150,7 +164,7 @@ class EntradasHomeScreen extends ConsumerWidget {
                         subtitle: _yaPaso(e)
                             ? Text(
                                 '${_fecha(e.fechaEvento)} · Tu caja de entradas sigue '
-                                'abierta: cerrala desde VENDER',
+                                'abierta: cerrala con CERRAR CAJA',
                                 key: Key('caja_abierta_${e.id}'),
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
@@ -189,6 +203,71 @@ class EntradasHomeScreen extends ConsumerWidget {
               ),
       ),
     );
+  }
+
+  /// La tarjeta de la sesión: desde cuándo está abierta la caja, en cuántas
+  /// fiestas, y **CERRAR CAJA**, sin entrar a VENDER de ninguna.
+  Widget _laCajaAbierta(
+    BuildContext context,
+    WidgetRef ref,
+    List<CajaEntradas> abiertas,
+    List<Evento> fiestas,
+    bool enCelular,
+  ) {
+    final desde = SesionDeEntradas.desde(abiertas);
+    final boton = FilledButton.icon(
+      key: const Key('entradas_cerrar_caja'),
+      onPressed: () => _cerrarCaja(context, ref, fiestas),
+      icon: const Icon(Icons.lock_outline, size: 18),
+      label: const Text('CERRAR CAJA'),
+    );
+    final texto = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Caja abierta${desde == null ? '' : ' desde las ${ArTime.formatHora(desde)}'}',
+          key: const Key('entradas_caja_abierta'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        Text(
+          abiertas.length == 1
+              ? 'En 1 fiesta. Cerrala cuando termines: junta todo lo vendido.'
+              : 'En ${abiertas.length} fiestas. Cerrala cuando termines: junta todo lo '
+                  'vendido.',
+          key: const Key('entradas_caja_fiestas'),
+          style: const TextStyle(fontSize: 12.5),
+        ),
+      ],
+    );
+    return Card(
+      key: const Key('entradas_sesion'),
+      color: const Color(0x14D4AF37),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: enCelular
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [texto, const SizedBox(height: 8), boton],
+              )
+            : Row(children: [Expanded(child: texto), boton]),
+      ),
+    );
+  }
+
+  /// CERRAR CAJA: el cierre de toda la sesión, afuera de las fiestas. Al volver
+  /// se relee la lista y la sesión.
+  Future<void> _cerrarCaja(BuildContext context, WidgetRef ref, List<Evento> fiestas) async {
+    await cerrarLaCajaDeEntradas(
+      context,
+      ref,
+      operadorId: ref.read(appRoleProvider).operador?.id,
+      eventos: fiestas,
+    );
+    if (!context.mounted) return;
+    ref.invalidate(fiestasQueVienenProvider);
+    ref.invalidate(sesionAbiertaDeEntradasProvider);
   }
 
   static String _fecha(DateTime f) {

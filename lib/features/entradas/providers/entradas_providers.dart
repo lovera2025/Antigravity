@@ -115,6 +115,20 @@ final paraRendirDeLaFiestaProvider =
   );
 });
 
+/// **La sesión abierta de quien vende en este equipo** (1-dic-2026): sus cajas
+/// de entradas abiertas, de cualquier fiesta, la primera adelante. Vacía sin
+/// ninguna. [operadorId] null: las del jefe. De acá sale el CERRAR CAJA que
+/// está afuera de las fiestas. Como las cajas: se relee cuando baja algo, y la
+/// invalida cada pantalla que escribe ([avisarQueCambioLaVenta]).
+final sesionAbiertaDeEntradasProvider =
+    FutureProvider.autoDispose.family<List<CajaEntradas>, String?>((ref, operadorId) async {
+  ref.watch(operationalSyncRevisionProvider);
+  if (!ref.watch(entradasEnEsteEquipoProvider)) return const [];
+  return ref
+      .watch(entradasDeLaCajaProvider)
+      .cajasAbiertasDeEsteEquipo(operadorId: operadorId);
+});
+
 /// Lo escrito en este equipo no baja de ningún lado: quien abre una caja, vende,
 /// anula, cierra o cambia el precio avisa, y ENTRADAS del cierre de
 /// caja vuelve a leer (revisión del 15-nov: seguía mostrando "abierta" una caja
@@ -123,4 +137,7 @@ final paraRendirDeLaFiestaProvider =
 void avisarQueCambioLaVenta(WidgetRef ref, String eventoId) {
   ref.invalidate(cajasDeEntradasDeLaFiestaProvider(eventoId));
   ref.invalidate(paraRendirDeLaFiestaProvider(eventoId));
+  // La sesión (las cajas abiertas, de cualquier fiesta): el CERRAR CAJA de
+  // afuera de las fiestas.
+  ref.invalidate(sesionAbiertaDeEntradasProvider);
 }

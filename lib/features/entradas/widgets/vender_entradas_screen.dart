@@ -35,6 +35,7 @@ import '../cuentas/lugares_de_la_familia.dart';
 import '../cuentas/numeros_de_entradas.dart';
 import '../cuentas/para_rendir.dart';
 import '../cuentas/pedido_de_entradas.dart';
+import '../cuentas/sesiones_de_entradas.dart';
 import '../datos/entradas_repositorio.dart';
 import '../pdf/comprobante_entradas_pdf.dart';
 import '../pdf/papeles_de_entradas.dart';
@@ -45,6 +46,7 @@ import '../services/nombre_de_la_fiesta.dart';
 import 'abrir_caja_entradas_dialog.dart';
 import 'agregaron_despues_dialog.dart';
 import 'cerrar_caja_entradas_screen.dart';
+import 'cerrar_sesion_entradas_screen.dart';
 import 'historial_de_las_familias_screen.dart';
 import 'numero_repetido_dialog.dart';
 import 'rendir_entradas_dialog.dart';
@@ -650,7 +652,34 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     _pidiendoCaja = true;
     _cajaPreguntada = true;
     final quien = _quienVende;
-    final caja = await abrirCajaDeEntradas(
+    // La misma sesión (1-dic-2026): si hoy ya abrió la caja en otra fiesta, la
+    // de esta se abre sola, con cambio 0: el cambio ya se dijo una vez. La caja
+    // de la noche de una fiesta de ayer no cuenta (`SesionDeEntradas`).
+    // **Solo para quien vende** (decisión del usuario): la caja del jefe queda
+    // como siempre, una por fiesta, y se cierra sola a la medianoche.
+    CajaEntradas? caja;
+    var seAbrioSola = false;
+    try {
+      final entradas = ref.read(entradasDeLaCajaProvider);
+      final abiertas = quien.id == null
+          ? const <CajaEntradas>[]
+          : await entradas.cajasAbiertasDeEsteEquipo(operadorId: quien.id);
+      if (SesionDeEntradas.hayUnaDeHoy(abiertas, ref.read(hoyEnArgentinaProvider)())) {
+        caja = await entradas.abrirCaja(
+          eventoId: widget.evento.id,
+          operadorId: quien.id,
+          operadorNombre: quien.nombre,
+        );
+        seAbrioSola = true;
+      }
+    } catch (_) {
+      // Si no se puede, se pregunta como siempre.
+    }
+    if (!mounted) {
+      _pidiendoCaja = false;
+      return;
+    }
+    caja ??= await abrirCajaDeEntradas(
       context,
       eventoId: widget.evento.id,
       fiesta: _fiesta,
@@ -658,6 +687,16 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
       operadorNombre: quien.nombre,
     );
     _pidiendoCaja = false;
+    if (seAbrioSola && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: const Key('vender_caja_sola'),
+          content: Text(
+            'La caja de $_fiesta se abrió sola: es la misma sesión, sin otro cambio.',
+          ),
+        ),
+      );
+    }
     // Volvió sin abrirla: VENDER se queda (lo sin cargo se entrega sin caja) y
     // A PAGAR ofrece ABRIR LA CAJA.
     if (!mounted || caja == null) return;
@@ -1333,11 +1372,24 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     _cerrandoCaja = true;
     bool? cerrada;
     try {
-      cerrada = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(
-          builder: (_) => CerrarCajaEntradasScreen(caja: caja, evento: widget.evento),
-        ),
-      );
+      // Para quien vende, el cierre es de la sesión entera (1-dic-2026): con la
+      // caja abierta en una sola fiesta, el de siempre; con varias, todas
+      // juntas. **La del jefe queda como siempre**: la de esta fiesta.
+      final operadorId = _quienVende.id;
+      cerrada = operadorId == null
+          ? await Navigator.of(context).push<bool>(
+              MaterialPageRoute<bool>(
+                builder: (_) =>
+                    CerrarCajaEntradasScreen(caja: caja, evento: widget.evento),
+              ),
+            )
+          : await cerrarLaCajaDeEntradas(
+              context,
+              ref,
+              operadorId: operadorId,
+              eventos: [widget.evento],
+              volver: 'VOLVER A VENDER',
+            );
     } finally {
       // Cerrada, VENDER se va: hasta desaparecer no vuelve a pedir caja.
       if (cerrada != true) _cerrandoCaja = false;

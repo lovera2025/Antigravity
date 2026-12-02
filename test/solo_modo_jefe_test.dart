@@ -687,7 +687,7 @@ void main() {
       'día la fila de la entrega, rendir y cerrarla preguntan por el permiso de '
       'vender antes de guardar', () {
     final escribe = RegExp(
-      r'\.(abrirCaja|cerrarCaja|vender|guardarEn|entregar|completarLaFila|rendir)\(',
+      r'\.(abrirCaja|cerrarCaja|cerrarSesion|vender|guardarEn|entregar|completarLaFila|rendir)\(',
     );
     final funcion = RegExp(r'^  Future<\w+> (\w+)\(', multiLine: true);
     // Las que corren solas, sin que nadie toque un botón: la llave sin cartel.
@@ -728,7 +728,18 @@ void main() {
     // Si aparece otra función que guarda, que pregunte y se sume acá.
     expect(
       encontradas,
-      {'_abrir', '_cobrar', '_cerrarDeVerdad', '_entregar', '_completarLaFila', '_rendir'},
+      // `_pedirCaja` (1-dic-2026): con la sesión abierta hoy en otra fiesta,
+      // VENDER abre sola la caja de esta, sin la ventana. `_cerrarDeVerdad` es
+      // también el del cierre de la sesión entera (`cerrarSesion`).
+      {
+        '_abrir',
+        '_cobrar',
+        '_cerrarDeVerdad',
+        '_entregar',
+        '_completarLaFila',
+        '_rendir',
+        '_pedirCaja',
+      },
     );
   });
 
