@@ -59,12 +59,18 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
   bool fallaLeerDespuesDeRendir = false;
   bool _leerParaRendirFalla = false;
 
+  /// Los nombres de las fiestas (id → nombre), para "…, en ROTONDA": lo que
+  /// da `nombresDeLasFiestasProvider` sin abrir la base.
+  final nombresDeLasFiestas = <String, String>{};
+
   /// Los providers de la app, apuntando acá.
   List<Override> get reemplazos => [
         entradasDeLaFiestaProvider.overrideWithValue(this),
         entradasDeLaCajaProvider.overrideWithValue(this),
         entradasDelJefeProvider.overrideWithValue(this),
         entradasEnEsteEquipoProvider.overrideWithValue(true),
+        nombresDeLasFiestasProvider
+            .overrideWithValue(() async => {...nombresDeLasFiestas}),
       ];
 
   /// Deja cargado el precio de una fiesta, como si el jefe ya lo hubiera puesto.
@@ -104,6 +110,22 @@ class EntradasEnMemoria implements EntradasDeLaCaja, EntradasDelJefe {
   @override
   Future<List<AnulacionEntradas>> anulaciones(String eventoId) async =>
       [for (final a in listaAnulaciones) if (a.eventoId == eventoId) a];
+
+  static bool _desde(String createdAt, DateTime? desde) {
+    if (desde == null) return true;
+    final m = DateTime.tryParse(createdAt)?.toUtc();
+    return m == null || !m.isBefore(desde.toUtc());
+  }
+
+  @override
+  Future<List<VentaEntradas>> ventasDeTodasLasFiestas({DateTime? desde}) async =>
+      [for (final v in listaVentas) if (_desde(v.createdAt, desde)) v];
+
+  @override
+  Future<List<AnulacionEntradas>> anulacionesDeTodasLasFiestas({
+    DateTime? desde,
+  }) async =>
+      [for (final a in listaAnulaciones) if (_desde(a.createdAt, desde)) a];
 
   @override
   Future<List<VerificacionEntradas>> verificaciones(String eventoId) async =>

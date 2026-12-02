@@ -11,6 +11,7 @@ import '../datos/entradas_local.dart';
 import '../datos/entradas_repositorio.dart';
 import '../../eventos/repositories/eventos_repository.dart' show eventosRepositoryProvider;
 import '../services/fiestas_que_vienen.dart';
+import '../services/nombre_de_la_fiesta.dart';
 
 /// La venta de entradas de este equipo (la PC o la tablet): la base y la cola
 /// de subida. Los tests la reemplazan por una en memoria.
@@ -55,6 +56,21 @@ final fiestasParaLosPreciosProvider = Provider<Future<List<Evento>> Function()>(
         await ref.read(eventosRepositoryProvider).getAll(modalidad: 'masivo'),
         DateTime.now(),
       ),
+);
+
+/// Los nombres de las fiestas que este equipo tiene (id → nombre), para decir
+/// de qué fiesta es una entrada bonificada ya vendida ("…, en ROTONDA"): el de
+/// la bonificada es un solo talonario para todas las fiestas (1-dic-2026). Las
+/// pruebas lo reemplazan (`EntradasEnMemoria.reemplazos`): si no, abriría la
+/// base.
+final nombresDeLasFiestasProvider =
+    Provider<Future<Map<String, String>> Function()>(
+  (ref) => () async => {
+        for (final e in await ref
+            .read(eventosRepositoryProvider)
+            .getAll(modalidad: 'masivo'))
+          e.id: nombreDeLaFiesta(e),
+      },
 );
 
 /// El precio de la fiesta, para mostrarlo. Se vuelve a leer con

@@ -751,7 +751,7 @@ void main() {
       expect(texto(tester, 'vender_linea_mesa_1_cantidad'), '8');
       expect(texto(tester, 'vender_total'), r'$ 40.000');
       expect(texto(tester, 'vender_bon_talonario_titulo'),
-          'Talonario de la entrada bonificada · las 8 que paga');
+          'Talonario de BONIFICADOS (uno solo, para todas las fiestas) · las 8 que paga');
       expect(find.byKey(const Key('vender_talonario_titulo')), findsNothing,
           reason: 'no lleva nada sin descuento');
       await poner(tester, 'vender_bon_del', '2001');
@@ -925,11 +925,14 @@ void main() {
           isEmpty);
       expect(texto(tester, 'vender_falta'), kTalonarioObligatorio);
       expect(apagado(tester, 'vender_efectivo'), isTrue);
-      // El 3001 lo vendió Maxi en su caja: no se repite.
+      // El 3001 lo vendió Maxi en su caja: avisa, y no frena (1-dic-2026: el
+      // papel en la mano manda; al cobrar pregunta).
       await poner(tester, 'vender_del', '3001');
-      expect(texto(tester, 'vender_falta'), contains('3001'));
-      expect(apagado(tester, 'vender_efectivo'), isTrue);
+      expect(find.byKey(const Key('vender_falta')), findsNothing);
+      expect(texto(tester, 'vender_repetido'), contains('El 3001 figura dado a'));
+      expect(apagado(tester, 'vender_efectivo'), isFalse);
       await poner(tester, 'vender_del', '6001');
+      expect(find.byKey(const Key('vender_repetido')), findsNothing);
       expect(find.byKey(const Key('vender_falta')), findsNothing);
       expect(texto(tester, 'vender_al_calculado'), 'al 6002');
       expect(texto(tester, 'vender_total'), r'$ 16.000', reason: r'2 anticipadas de $ 8.000');

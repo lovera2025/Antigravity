@@ -1119,7 +1119,7 @@ void main() {
       expect(_texto(tester, 'vender_cantidad'), 'Total a pagar · 5 entradas');
       // Con descuento: el talonario de la entrada bonificada (30-nov-2026).
       expect(_texto(tester, 'vender_bon_talonario_titulo'),
-          'Talonario de la entrada bonificada · las 5 que paga');
+          'Talonario de BONIFICADOS (uno solo, para todas las fiestas) · las 5 que paga');
       expect(find.byKey(const Key('vender_talonario_titulo')), findsNothing);
       await _poner(tester, 'vender_comprador', 'PEREZ MARTA');
       await _conNumeroSiFalta(tester);
@@ -1268,17 +1268,70 @@ void main() {
       await _elegirAPerez(tester);
       await _poner(tester, 'vender_comprador', 'perez marta');
       expect(_texto(tester, 'vender_bon_talonario_titulo'),
-          'Talonario de la entrada bonificada · las 8 que paga');
-      // Viene propuesto el que sigue a la última bonificada de la caja, no el de
-      // las anticipadas.
+          'Talonario de BONIFICADOS (uno solo, para todas las fiestas) · las 8 que paga');
+      // Viene propuesto el que sigue a la última bonificada que se vendió, no el
+      // de las anticipadas.
       expect(
         tester.widget<TextField>(find.byKey(const Key('vender_bon_del'))).controller!.text,
         '3008',
       );
       await _poner(tester, 'vender_bon_del', '2000');
       expect(_falta(tester), isNull, reason: 'el 2000 vendido afuera es otro talonario');
+      expect(find.byKey(const Key('vender_bon_repetido')), findsNothing);
+      // Otra bonificada con ese número avisa, y no frena (1-dic-2026).
       await _poner(tester, 'vender_bon_del', '3000');
-      expect(_falta(tester), contains('GOMEZ, EVA'));
+      expect(_falta(tester), isNull);
+      expect(_texto(tester, 'vender_bon_repetido'), contains('GOMEZ, EVA'));
+    });
+
+    // 1-dic-2026: la entrada bonificada es un solo talonario para todas las
+    // fiestas. Una caja de ROTONDA proponía el 227 con el talonario en el 237.
+    testWidgets('la bonificada mira todas las fiestas: propone el que sigue a la '
+        'última, y avisa con el nombre de la fiesta', (tester) async {
+      await _montar(
+        tester,
+        pagaLaMesa: true,
+        ventasDeAntes: (entradas) async {
+          entradas.nombresDeLasFiestas['otra-fiesta'] = 'ROTONDA';
+          entradas.conPrecio('otra-fiesta');
+          final caja = await entradas.abrirCaja(
+            eventoId: 'otra-fiesta',
+            operadorId: 'otra-persona',
+            operadorNombre: 'Otra',
+          );
+          await entradas.vender(
+            caja: caja,
+            contratoAlumnoId: 'familia-de-otra',
+            compradorNombre: 'RUIZ, EVA',
+            renglones: [
+              RenglonEntradas.lugar(
+                nombre: 'Entrada de lugar adicional (50 %)',
+                precioLista: 10000,
+                descuentoPct: 50,
+                cantidad: 10,
+              ).conNumeros('227-236'),
+            ],
+            medio: MedioBarra.efectivo,
+            efectivo: 50000,
+            numeros: '227-236',
+            quien: 'Otra',
+          );
+        },
+      );
+      await _elegirAPerez(tester);
+      await _poner(tester, 'vender_comprador', 'perez marta');
+      expect(
+        tester.widget<TextField>(find.byKey(const Key('vender_bon_del'))).controller!.text,
+        '237',
+        reason: 'sigue a la última bonificada, aunque sea de otra fiesta',
+      );
+      expect(find.byKey(const Key('vender_bon_repetido')), findsNothing);
+      await _poner(tester, 'vender_bon_del', '230');
+      expect(_falta(tester), isNull);
+      expect(
+        _texto(tester, 'vender_bon_repetido'),
+        startsWith('El 230 figura dado a RUIZ, EVA, en ROTONDA (227 al 236).'),
+      );
     });
 
     testWidgets('lo que ya compró no se vuelve a vender', (tester) async {
@@ -1588,7 +1641,7 @@ void main() {
         reason: 'sin el número no se cobra',
       );
       expect(_texto(tester, 'vender_talonario_titulo'),
-          'Talonario de las anticipadas · las 4 que paga');
+          'Talonario de ANTICIPADAS de PUERTO VIEJO · las 4 que paga');
       await _poner(tester, 'vender_del', '3000');
       expect(_texto(tester, 'vender_al_calculado'), 'al 3003');
       expect(_falta(tester), isNull);
@@ -1650,7 +1703,11 @@ void main() {
       expect(m.entradas.listaVentas.single.numeros, '1006-1007');
     });
 
-    testWidgets('no pueden repetir uno ya vendido', (tester) async {
+    // Hasta la 6.9.10 frenaba ("El 3001 ya se le dio a GOMEZ CARLA"). Cambió a
+    // propósito el 1-dic-2026: no se podía vender la anticipada 13 de una fiesta
+    // porque una venta vieja la tenía mal anotada, con el papel en la mano.
+    testWidgets('uno que figura en otra venta avisa y no frena: VENDER IGUAL lo guarda, '
+        'CAMBIAR EL NÚMERO no', (tester) async {
       final m = await _montar(tester);
       await _aAlguienDeAfuera(tester);
       await _poner(tester, 'vender_comprador', 'GOMEZ CARLA');
@@ -1659,14 +1716,97 @@ void main() {
       await tester.pumpAndSettle();
       await _confirmarElCobro(tester);
       expect(m.entradas.listaVentas.single.numeros, '3000-3001');
+      expect(find.byKey(const Key('vender_repetido')), findsNothing);
 
       await _tocar(tester, 'vender_sueltas_mas', veces: 2);
       await _poner(tester, 'vender_comprador', 'RUIZ MARTA');
       await _poner(tester, 'vender_del', '3001');
-      expect(_falta(tester), 'El 3001 ya se le dio a GOMEZ CARLA (3000 al 3001).');
-      expect(_apagado(tester, 'vender_efectivo'), isTrue);
-      await _poner(tester, 'vender_del', '3002');
       expect(_falta(tester), isNull);
+      expect(
+        _texto(tester, 'vender_repetido'),
+        'El 3001 figura dado a GOMEZ CARLA (3000 al 3001). Si tenés ese papel en '
+        'la mano, lo podés vender igual: queda para revisar y lo corrige el jefe.',
+      );
+      expect(_apagado(tester, 'vender_efectivo'), isFalse);
+
+      // Al cobrar pregunta. CAMBIAR EL NÚMERO: no se cobra ni se guarda nada.
+      await _tocar(tester, 'vender_efectivo');
+      await tester.pumpAndSettle();
+      expect(_texto(tester, 'repetido_0'),
+          'El 3001 figura dado a GOMEZ CARLA (3000 al 3001).');
+      await _tocar(tester, 'repetido_cambiar');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('repetido_titulo')), findsNothing);
+      expect(m.entradas.listaVentas, hasLength(1));
+
+      // VENDER IGUAL: sigue al cobro y se guarda.
+      await _tocar(tester, 'vender_efectivo');
+      await tester.pumpAndSettle();
+      await _tocar(tester, 'repetido_vender_igual');
+      await tester.pumpAndSettle();
+      await _confirmarElCobro(tester);
+      expect(m.entradas.listaVentas, hasLength(2));
+      expect(m.entradas.listaVentas.last.numeros, '3001-3002');
+      expect(m.entradas.listaVentas.last.compradorNombre, 'RUIZ MARTA');
+    });
+
+    testWidgets('lo aceptado vale para ese número: con otro repetido vuelve a preguntar, '
+        'y con uno libre no pregunta', (tester) async {
+      final m = await _montar(tester);
+      await _aAlguienDeAfuera(tester, sueltas: 4);
+      await _poner(tester, 'vender_comprador', 'GOMEZ CARLA');
+      await _poner(tester, 'vender_del', '3000');
+      await _tocar(tester, 'vender_efectivo');
+      await tester.pumpAndSettle();
+      await _confirmarElCobro(tester);
+      expect(m.entradas.listaVentas.single.numeros, '3000-3003');
+
+      await _tocar(tester, 'vender_sueltas_mas');
+      await _poner(tester, 'vender_comprador', 'RUIZ MARTA');
+      await _poner(tester, 'vender_del', '3001');
+      await _tocar(tester, 'vender_efectivo');
+      await tester.pumpAndSettle();
+      await _tocar(tester, 'repetido_vender_igual');
+      await tester.pumpAndSettle();
+      // Vuelve del cobro sin confirmar y cambia a otro que también figura.
+      await _tocar(tester, 'cobro_volver');
+      await tester.pumpAndSettle();
+      expect(m.entradas.listaVentas, hasLength(1));
+      await _poner(tester, 'vender_del', '3002');
+      await _tocar(tester, 'vender_efectivo');
+      await tester.pumpAndSettle();
+      expect(_texto(tester, 'repetido_0'),
+          'El 3002 figura dado a GOMEZ CARLA (3000 al 3003).');
+      await _tocar(tester, 'repetido_cambiar');
+      await tester.pumpAndSettle();
+      // Con uno libre no pregunta.
+      await _poner(tester, 'vender_del', '3004');
+      expect(find.byKey(const Key('vender_repetido')), findsNothing);
+      await _tocar(tester, 'vender_efectivo');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('repetido_titulo')), findsNothing);
+      await _confirmarElCobro(tester);
+      expect(m.entradas.listaVentas.last.numeros, '3004-3004');
+    });
+
+    testWidgets('a una familia sin descuento se le dice de qué talonario sale el papel',
+        (tester) async {
+      // PÉREZ tenía solo su contrato al sorteo: la mesa adicional la agregó
+      // después y va sin descuento, del talonario de las anticipadas.
+      await _montar(
+        tester,
+        pagaLaMesa: true,
+        foto: FotoDeLosLugares.anotada({_perez: LugaresCargados.soloElContrato}),
+      );
+      await _elegirAPerez(tester);
+      expect(
+        _texto(tester, 'vender_sin_descuento_talonario'),
+        'Sin descuento: el papel sale del talonario de anticipadas de PUERTO VIEJO, '
+        'no del de bonificados.',
+      );
+      expect(_texto(tester, 'vender_talonario_titulo'),
+          startsWith('Talonario de ANTICIPADAS de PUERTO VIEJO'));
+      expect(find.byKey(const Key('vender_bon_talonario_titulo')), findsNothing);
     });
 
     testWidgets('dos tramos, cuando el talonario salta', (tester) async {

@@ -135,18 +135,149 @@ void main() {
       expect(p.falta, isNull);
     });
 
-    test('dentro de la bonificada no se repite', () {
+    // Desde el 1-dic-2026 un número que figura en otra venta **avisa y no
+    // frena** (el papel en la mano manda): no está en `falta`, está en
+    // `repetidos`, y la venta se guarda solo si se aceptó venderlo igual.
+    test('dentro de la bonificada, el repetido avisa y no frena', () {
       final otra = _deLaFamilia('GOMEZ, EVA', bon: 2, numBon: '1-2');
       final p = _pedidoDeLaFamilia([otra], bon: 1)
           .conTramosBonificada(const [TramoTalonario(2, 2)]);
-      expect(p.falta, contains('GOMEZ, EVA'));
+      expect(p.falta, isNull);
+      expect(p.repetidos.single.aQuien, 'GOMEZ, EVA');
+      expect(p.repetidos.single.talonario, TalonarioDeEntradas.bonificada);
+      expect(p.repetidosSinAceptar, isTrue);
+      expect(p.conRepetidosAceptados().repetidosSinAceptar, isFalse);
     });
 
-    test('dentro de las anticipadas tampoco, también lo sin descuento de una familia', () {
+    test('dentro de las anticipadas también avisa, también lo sin descuento de una familia',
+        () {
       final afuera = _deAfuera('SOSA, LUIS', '5-5');
       final p = _pedidoDeLaFamilia([afuera], bon: 0, ant: 1)
           .conTramos(const [TramoTalonario(5, 5)]);
-      expect(p.falta, contains('SOSA, LUIS'));
+      expect(p.falta, isNull);
+      expect(p.repetidos.single.texto, 'El 5 figura dado a SOSA, LUIS (5).');
+      expect(p.repetidos.single.talonario, TalonarioDeEntradas.anticipadas);
+    });
+
+    test('lo aceptado vale para esos números: si cambia uno, hay que aceptar de nuevo', () {
+      final p = _pedidoDeLaFamilia(
+        [_deAfuera('SOSA, LUIS', '5-5'), _deAfuera('RUIZ, EVA', '6-6')],
+        bon: 0,
+        ant: 1,
+      ).conTramos(const [TramoTalonario(5, 5)]).conRepetidosAceptados();
+      expect(p.repetidosSinAceptar, isFalse);
+      // Cambia al 6, que también figura: es otro repetido.
+      expect(p.conTramos(const [TramoTalonario(6, 6)]).repetidosSinAceptar, isTrue);
+      // Cambia a uno libre: ya no hay nada que aceptar.
+      final libre = p.conTramos(const [TramoTalonario(7, 7)]);
+      expect(libre.repetidos, isEmpty);
+      expect(libre.repetidosSinAceptar, isFalse);
+    });
+
+    test('con los números mal escritos no se mira si están repetidos', () {
+      final afuera = _deAfuera('SOSA, LUIS', '5-5');
+      final p = _pedidoDeLaFamilia([afuera], bon: 0, ant: 1)
+          .conTramos(const [TramoTalonario(5, 6)]);
+      expect(p.falta, isNotNull, reason: 'son 2 números y lleva 1');
+      expect(p.repetidos, isEmpty);
+    });
+  });
+
+  group('la entrada bonificada es un solo talonario para todas las fiestas', () {
+    VentaEntradas deOtraFiesta(String comprador, String numeros, {String? hora}) =>
+        VentaEntradas.nueva(
+          cajaEntradasId: 'caja-otra',
+          eventoId: 'otra-fiesta',
+          numero: 1,
+          contratoAlumnoId: 'familia-de-otra',
+          compradorNombre: comprador,
+          renglones: [
+            RenglonEntradas.lugar(
+              nombre: 'Entrada de lugar adicional (50 %)',
+              precioLista: 10000,
+              descuentoPct: 50,
+              cantidad: TramoTalonario.deTexto(numeros)
+                  .fold<int>(0, (s, t) => s + t.cantidad),
+            ).conNumeros(numeros),
+          ],
+          medio: MedioBarra.efectivo,
+          efectivo: 5000.0 *
+              TramoTalonario.deTexto(numeros).fold<int>(0, (s, t) => s + t.cantidad),
+          numeros: numeros,
+          ahora: hora == null ? _ahora : DateTime.parse(hora),
+        );
+
+    String? fiesta(String id) => id == 'otra-fiesta' ? 'ROTONDA' : null;
+
+    test('una bonificada vendida en otra fiesta avisa, con el nombre de la fiesta', () {
+      final otra = deOtraFiesta('RUIZ, EVA', '227-236');
+      final p = PedidoDeEntradas.nuevo(
+        config: _config(),
+        hoyAr: _ahora,
+        ocupadosBonificada: NumerosDeEntradas.ocupadosDeLaBonificada(
+          [otra],
+          const [],
+          fiesta: fiesta,
+        ),
+      )
+          .paraLaFamilia(_familia, _lugares)
+          .conDeLugar(8)
+          .conSueltas(0)
+          .conComprador('PEREZ, ANA')
+          .conTramosBonificada(const [TramoTalonario(230, 237)]);
+      expect(p.falta, isNull);
+      expect(
+        p.repetidos.single.texto,
+        'El 230 figura dado a RUIZ, EVA, en ROTONDA (227 al 236).',
+      );
+    });
+
+    test('el propuesto sigue a la última bonificada vendida, en cualquier fiesta', () {
+      final aca = _deLaFamilia('PEREZ, ANA', bon: 8, numBon: '219-226');
+      final enOtra =
+          deOtraFiesta('RUIZ, EVA', '227-236', hora: '2026-12-01T21:05:00Z');
+      expect(NumerosDeEntradas.siguienteDeLaBonificada([aca], const []), 227);
+      expect(NumerosDeEntradas.siguienteDeLaBonificada([aca, enOtra], const []), 237);
+      expect(NumerosDeEntradas.siguienteDeLaBonificada(const [], const []), isNull);
+    });
+
+    test('la última es la más nueva, no la del número más alto: un número mal '
+        'escrito no arruina la propuesta', () {
+      final malEscrita =
+          deOtraFiesta('RUIZ, EVA', '9001-9002', hora: '2026-11-20T10:00:00Z');
+      final despues =
+          deOtraFiesta('SOSA, LUIS', '11-12', hora: '2026-11-21T10:00:00Z');
+      expect(
+        NumerosDeEntradas.siguienteDeLaBonificada([malEscrita, despues], const []),
+        13,
+      );
+    });
+
+    test('el repetido entre dos fiestas sale en la lista para revisar', () {
+      final aca = _deLaFamilia('PEREZ, ANA', bon: 8, numBon: '227-234');
+      final enOtra = deOtraFiesta('RUIZ, EVA', '227-236');
+      expect(NumerosDeEntradas.repetidosDeLaVenta([aca], const []), isEmpty);
+      final r = NumerosDeEntradas.repetidosDeLaVenta(
+        [aca],
+        const [],
+        bonificadasDeOtrasFiestas: [enOtra],
+        fiesta: fiesta,
+      ).single;
+      expect(r.numero, 227);
+      expect(r.otro, 'RUIZ, EVA, en ROTONDA');
+      expect(r.bonificada, isTrue);
+    });
+
+    test('la temporada es el año calendario de Argentina', () {
+      final hoy = DateTime.utc(2026, 12, 1, 20);
+      // El 1 de enero a las 00:00 de Argentina son las 03:00 de UTC.
+      expect(TemporadaDeEntradas.desde(hoy), DateTime.utc(2026, 1, 1, 3));
+      expect(TemporadaDeEntradas.esDeEsta('2026-11-30T22:40:03Z', hoy), isTrue);
+      expect(TemporadaDeEntradas.esDeEsta('2025-12-10T22:40:03Z', hoy), isFalse);
+      expect(TemporadaDeEntradas.esDeEsta('2026-01-01T02:59:00Z', hoy), isFalse,
+          reason: 'todavía es el 31 de diciembre en Argentina');
+      expect(TemporadaDeEntradas.esDeEsta('no es una fecha', hoy), isTrue,
+          reason: 'lo que no se entiende cuenta: ningún número queda libre de más');
     });
   });
 

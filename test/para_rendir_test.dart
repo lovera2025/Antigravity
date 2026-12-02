@@ -665,10 +665,12 @@ void main() {
             tramos: [_del(1221, 1222)], cantidad: 2, ocupados: p.ocupados),
         isNull,
       );
+      // Lo que está para rendir **frena** (va en `reservados`); lo que figura
+      // en otra venta solo avisa, desde el 1-dic-2026.
       final pedido = PedidoDeEntradas.nuevo(
         config: _precios(),
         hoyAr: DateTime(2026, 11, 16),
-        ocupados: p.ocupados,
+        reservados: NumerosDeEntradas.ocupadosParaRendir(p.bloques),
       )
           .paraAlguienDeAfuera()
           .conSueltas(2)

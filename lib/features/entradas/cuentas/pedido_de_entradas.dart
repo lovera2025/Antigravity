@@ -61,15 +61,27 @@ class PedidoDeEntradas {
   /// que la familia compra con descuento, 30-nov-2026). Obligatorios igual.
   final List<TramoTalonario> tramosBonificada;
 
-  /// Los números de las anticipadas que ya tienen dueño
-  /// (`NumerosDeEntradas.ocupadosAlVender`): lo vendido sin descuento y lo que
-  /// alguien tiene para rendir.
+  /// Los números de las anticipadas que figuran en otra venta
+  /// (`NumerosDeEntradas.ocupadosDeLaVenta`). **Avisan, no frenan**
+  /// (1-dic-2026): el papel en la mano manda, y lo anotado antes puede estar
+  /// mal. Salen en [repetidos], y la venta se guarda solo si quien vende
+  /// aceptó venderlos igual ([conRepetidosAceptados]).
   final Map<String, List<TramoTalonario>> ocupados;
 
-  /// Los de la entrada bonificada que ya tienen dueño
-  /// (`NumerosDeEntradas.ocupadosDeLaBonificada`). **Un talonario no frena el
-  /// otro**, y lo entregado sin cargo no frena ninguno.
+  /// Los de la entrada bonificada que figuran en otra venta, de cualquier
+  /// fiesta (`NumerosDeEntradas.ocupadosDeLaBonificada`). Avisan igual. **Un
+  /// talonario no frena el otro**, y lo entregado sin cargo, ninguno.
   final Map<String, List<TramoTalonario>> ocupadosBonificada;
+
+  /// Los números de las anticipadas que alguien tiene **para rendir**
+  /// (`NumerosDeEntradas.ocupadosParaRendir`). **Estos sí frenan**: es una
+  /// reserva con dueño, que vuelve con plata.
+  final Map<String, List<TramoTalonario>> reservados;
+
+  /// La firma de los [repetidos] que quien vende aceptó vender igual
+  /// ([firmaDeLosRepetidos] de ese momento). Si después cambia un número o
+  /// quién lo tiene, la firma ya no coincide y hay que volver a aceptar.
+  final String? repetidosAceptados;
 
   const PedidoDeEntradas._({
     required this.config,
@@ -86,6 +98,8 @@ class PedidoDeEntradas {
     required this.tramosBonificada,
     required this.ocupados,
     required this.ocupadosBonificada,
+    required this.reservados,
+    required this.repetidosAceptados,
   });
 
   /// Un pedido vacío, para alguien de afuera.
@@ -95,6 +109,7 @@ class PedidoDeEntradas {
     bool esJefe = false,
     Map<String, List<TramoTalonario>> ocupados = const {},
     Map<String, List<TramoTalonario>> ocupadosBonificada = const {},
+    Map<String, List<TramoTalonario>> reservados = const {},
   }) =>
       PedidoDeEntradas._(
         config: config,
@@ -111,6 +126,8 @@ class PedidoDeEntradas {
         tramosBonificada: const [],
         ocupados: ocupados,
         ocupadosBonificada: ocupadosBonificada,
+        reservados: reservados,
+        repetidosAceptados: null,
       );
 
   /// Cómo se llama cada renglón en el comprobante.
@@ -139,6 +156,8 @@ class PedidoDeEntradas {
     List<TramoTalonario>? tramosBonificada,
     Map<String, List<TramoTalonario>>? ocupados,
     Map<String, List<TramoTalonario>>? ocupadosBonificada,
+    Map<String, List<TramoTalonario>>? reservados,
+    String? repetidosAceptados,
   }) =>
       PedidoDeEntradas._(
         config: config,
@@ -155,6 +174,8 @@ class PedidoDeEntradas {
         tramosBonificada: tramosBonificada ?? this.tramosBonificada,
         ocupados: ocupados ?? this.ocupados,
         ocupadosBonificada: ocupadosBonificada ?? this.ocupadosBonificada,
+        reservados: reservados ?? this.reservados,
+        repetidosAceptados: repetidosAceptados ?? this.repetidosAceptados,
       );
 
   /// Compra una familia de la fiesta. **Viene con todo lo que le queda de lo
@@ -202,6 +223,13 @@ class PedidoDeEntradas {
     Map<String, List<TramoTalonario>> ocupados,
   ) =>
       _con(ocupadosBonificada: ocupados);
+  PedidoDeEntradas conReservados(Map<String, List<TramoTalonario>> reservados) =>
+      _con(reservados: reservados);
+
+  /// Quien vende aceptó vender igual los [repetidos] de [firma] (la
+  /// [firmaDeLosRepetidos] que vio en el aviso). Sin [firma], los de ahora.
+  PedidoDeEntradas conRepetidosAceptados([String? firma]) =>
+      _con(repetidosAceptados: firma ?? firmaDeLosRepetidos);
 
   /// Si la fiesta tiene precio. Sin precio no se vende.
   bool get tienePrecio => config?.tienePrecio ?? false;
@@ -298,15 +326,19 @@ class PedidoDeEntradas {
         recargoPct: recargoPct,
       );
 
-  /// El error de los números, o null. **Cada talonario con su cantidad y sus
-  /// ocupados** (30-nov-2026): primero el de la bonificada, después el de las
+  /// El error de los números, o null. **Cada talonario con su cantidad**
+  /// (30-nov-2026): primero el de la bonificada, después el de las
   /// anticipadas, como en la pantalla.
+  ///
+  /// **Que un número figure en otra venta no es un error** (1-dic-2026): eso
+  /// lo dicen [repetidos], que avisan y no frenan. Acá frena lo mal escrito,
+  /// la cantidad que no coincide y lo que alguien tiene para rendir
+  /// ([reservados]).
   String? get errorDeLosNumeros {
     if (deLugarQueVan > 0 || tramosBonificada.isNotEmpty) {
       final e = NumerosDeEntradas.error(
         tramos: tramosBonificada,
         cantidad: deLugarQueVan,
-        ocupados: ocupadosBonificada,
         cuales: llevaDeLosDos ? 'bonificadas' : null,
       );
       if (e != null) return e;
@@ -314,9 +346,48 @@ class PedidoDeEntradas {
     return NumerosDeEntradas.error(
       tramos: tramos,
       cantidad: sueltasQueVan,
-      ocupados: ocupados,
+      ocupados: reservados,
       cuales: llevaDeLosDos ? 'anticipadas' : null,
     );
+  }
+
+  /// Los números de este pedido que **figuran en otra venta** del mismo
+  /// talonario: primero los de la bonificada, después los de las anticipadas,
+  /// como en la pantalla. Vacío si los números todavía están mal escritos
+  /// ([errorDeLosNumeros]): primero se arregla eso.
+  ///
+  /// **No frenan** (por eso no están en [falta]): VENDER los avisa y pregunta
+  /// "vender igual"; aceptado ([conRepetidosAceptados]), la venta se guarda y
+  /// los dos quedan para revisar.
+  List<NumeroYaDado> get repetidos {
+    if (errorDeLosNumeros != null) return const [];
+    return [
+      if (deLugarQueVan > 0)
+        ...NumerosDeEntradas.yaDados(
+          tramos: tramosBonificada,
+          ocupados: ocupadosBonificada,
+          talonario: TalonarioDeEntradas.bonificada,
+        ),
+      if (sueltasQueVan > 0)
+        ...NumerosDeEntradas.yaDados(
+          tramos: tramos,
+          ocupados: ocupados,
+          talonario: TalonarioDeEntradas.anticipadas,
+        ),
+    ];
+  }
+
+  /// Los [repetidos] de un talonario, para su casillero.
+  List<NumeroYaDado> repetidosDe(TalonarioDeEntradas talonario) =>
+      [for (final r in repetidos) if (r.talonario == talonario) r];
+
+  /// Lo que identifica a los [repetidos] de ahora. Vacía sin repetidos.
+  String get firmaDeLosRepetidos => repetidos.map((r) => r.firma).join(';');
+
+  /// Si hay [repetidos] que quien vende todavía no aceptó vender igual.
+  bool get repetidosSinAceptar {
+    final firma = firmaDeLosRepetidos;
+    return firma.isNotEmpty && firma != repetidosAceptados;
   }
 
   /// Por qué no se puede confirmar todavía, de arriba hacia abajo en la
@@ -365,6 +436,12 @@ class PedidoDeEntradas {
     final porQue = falta;
     if (porQue != null) {
       throw ArgumentError('la venta no se puede confirmar: $porQue');
+    }
+    // La segunda llave del aviso: un número que figura en otra venta se
+    // guarda solo si quien vende aceptó venderlo igual.
+    if (repetidosSinAceptar) {
+      throw ArgumentError(
+          'hay números que figuran en otra venta y no se aceptó venderlos igual');
     }
     if (config!.eventoId != caja.eventoId) {
       throw ArgumentError('la caja es de otra fiesta');

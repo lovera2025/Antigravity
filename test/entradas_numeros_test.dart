@@ -244,19 +244,66 @@ void main() {
       final p = pedido(const []);
       expect(p.falta, kTalonarioObligatorio,
           reason: 'desde el 22-nov-2026, sin números no se puede');
+      // Desde el 1-dic-2026 no frena: avisa (`repetidos`), y se guarda solo si
+      // quien vende aceptó venderlo igual.
+      final repetido = p.conTramos(const [TramoTalonario(201, 202)]);
+      expect(repetido.falta, isNull);
       expect(
-        p.conTramos(const [TramoTalonario(201, 202)]).falta,
-        'El 201 ya se le dio a COMPRADORA, UNA (200 al 201).',
+        repetido.repetidos.single.texto,
+        'El 201 figura dado a COMPRADORA, UNA (200 al 201).',
       );
-      expect(p.conTramos(const [TramoTalonario(202, 203)]).falta, isNull);
+      expect(repetido.repetidosSinAceptar, isTrue);
+      final libre = p.conTramos(const [TramoTalonario(202, 203)]);
+      expect(libre.falta, isNull);
+      expect(libre.repetidos, isEmpty);
 
-      final devuelta = pedido([_anulada(vendida, devueltas: true)]);
-      expect(devuelta.conTramos(const [TramoTalonario(200, 201)]).falta, isNull);
-      final sinDevolver = pedido([_anulada(vendida, devueltas: false)]);
+      final devuelta = pedido([_anulada(vendida, devueltas: true)])
+          .conTramos(const [TramoTalonario(200, 201)]);
+      expect(devuelta.falta, isNull);
+      expect(devuelta.repetidos, isEmpty);
+      final sinDevolver = pedido([_anulada(vendida, devueltas: false)])
+          .conTramos(const [TramoTalonario(200, 201)]);
+      expect(sinDevolver.falta, isNull);
       expect(
-        sinDevolver.conTramos(const [TramoTalonario(200, 201)]).falta,
-        'El 200 ya se le dio a COMPRADORA, UNA (venta anulada, sin devolver) '
+        sinDevolver.repetidos.single.texto,
+        'El 200 figura dado a COMPRADORA, UNA (venta anulada, sin devolver) '
         '(200 al 201).',
+      );
+    });
+
+    test('la segunda llave: un repetido sin aceptar no llega a guardarse', () {
+      final config = ConfigEntradas.vacia(_fiesta, ahora: _ahora).conPrecios(
+        valorEntrada: 10000,
+        precioAnticipada: null,
+        anticipadaHasta: null,
+        descuentoLugaresPct: 50,
+        recargoPct: 0,
+        descuentoAMano: false,
+      );
+      final vendida = _venta('COMPRADORA, UNA', '200-201');
+      final p = PedidoDeEntradas.nuevo(
+        config: config,
+        hoyAr: DateTime.utc(2026, 11, 20, 12),
+        ocupados: NumerosDeEntradas.ocupadosDeLaVenta([vendida], const []),
+      )
+          .conComprador('OTRO, COMPRADOR')
+          .conSueltas(2)
+          .conTramos(const [TramoTalonario(201, 202)]);
+      final caja = CajaEntradas.abrir(eventoId: _fiesta, ahora: _ahora);
+      VentaEntradas armar(PedidoDeEntradas pedido) => pedido.venta(
+            caja: caja,
+            numero: 1,
+            cobro: pedido.cobroPor(MedioBarra.efectivo),
+            ahora: _ahora,
+          );
+      expect(() => armar(p), throwsArgumentError);
+      expect(armar(p.conRepetidosAceptados()).numeros, '201-202');
+      // Lo aceptado era para el 201: con otro número repetido, tira de nuevo.
+      expect(
+        () => armar(
+          p.conRepetidosAceptados().conTramos(const [TramoTalonario(200, 201)]),
+        ),
+        throwsArgumentError,
       );
     });
   });

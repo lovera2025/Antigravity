@@ -45,6 +45,7 @@ import 'abrir_caja_entradas_dialog.dart';
 import 'agregaron_despues_dialog.dart';
 import 'cerrar_caja_entradas_screen.dart';
 import 'historial_de_las_familias_screen.dart';
+import 'numero_repetido_dialog.dart';
 import 'rendir_entradas_dialog.dart';
 import 'vender_a_pagar.dart';
 import 'vender_gratis.dart';
@@ -133,6 +134,19 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   Map<String, List<EntregaEntradas>> _renglones = {};
   List<VentaEntradas> _ventas = [];
   List<AnulacionEntradas> _anulaciones = [];
+
+  /// Lo vendido en **las otras fiestas** de la temporada, con sus anulaciones
+  /// y los nombres de las fiestas (1-dic-2026): la entrada bonificada es un
+  /// solo talonario para todas. Si no se pudo leer, vacío: queda como antes,
+  /// mirando solo esta fiesta.
+  List<VentaEntradas> _ventasDeOtras = const [];
+  List<AnulacionEntradas> _anulacionesDeOtras = const [];
+  Map<String, String> _nombresDeFiestas = const {};
+
+  /// La firma de los números repetidos que quien vende aceptó vender igual
+  /// (`PedidoDeEntradas.firmaDeLosRepetidos`). Cambiar un número la deja sin
+  /// efecto sola; una venta guardada la borra.
+  String? _repetidosAceptados;
 
   /// Las entradas para rendir de la fiesta (21-nov-2026): quién tiene algo sin
   /// rendir (el aviso de arriba) y qué números tiene cada uno (no se venden).
@@ -361,6 +375,27 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
           .deContratos(idsDeTodos);
       final ventas = await entradas.ventas(id);
       final anulaciones = await entradas.anulaciones(id);
+      // La entrada bonificada es un solo talonario para todas las fiestas:
+      // lo vendido en las otras, de esta temporada. Si no se puede leer, se
+      // sigue mirando solo esta fiesta, como antes.
+      var ventasDeOtras = const <VentaEntradas>[];
+      var anulacionesDeOtras = const <AnulacionEntradas>[];
+      var nombresDeFiestas = const <String, String>{};
+      try {
+        final hoyAr = ref.read(hoyEnArgentinaProvider)();
+        final desde = TemporadaDeEntradas.desde(hoyAr);
+        ventasDeOtras = [
+          for (final v in await entradas.ventasDeTodasLasFiestas(desde: desde))
+            if (v.eventoId != id && TemporadaDeEntradas.esDeEsta(v.createdAt, hoyAr))
+              v,
+        ];
+        anulacionesDeOtras = [
+          for (final a
+              in await entradas.anulacionesDeTodasLasFiestas(desde: desde))
+            if (a.eventoId != id) a,
+        ];
+        nombresDeFiestas = await ref.read(nombresDeLasFiestasProvider)();
+      } catch (_) {}
       // Las entradas para rendir, con las mismas ventas: la plata de lo rendido
       // es una venta, y anularla le devuelve las entradas a quien las llevó.
       final paraRendir = ParaRendir.de(
@@ -447,6 +482,9 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         _renglones = renglones;
         _ventas = ventas;
         _anulaciones = anulaciones;
+        _ventasDeOtras = ventasDeOtras;
+        _anulacionesDeOtras = anulacionesDeOtras;
+        _nombresDeFiestas = nombresDeFiestas;
         _paraRendir = paraRendir;
         _caja = caja;
         _sinSubir = sinSubir;
@@ -644,21 +682,33 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   double get _descuentoPct =>
       _config?.descuentoLugaresPct ?? ConfigEntradas.kDescuentoDeLosLugares;
 
-  /// Los números de las anticipadas que ya tienen dueño: lo vendido y, desde
-  /// el 21-nov-2026, **lo que alguien se llevó para rendir** (el mismo
-  /// talonario: "El 1205 ya se le dio a PÉREZ, JUAN, para rendir"). La
-  /// entrada bonificada es otro talonario (30-nov-2026), y lo entregado sin
-  /// cargo no frena una venta.
-  Map<String, List<TramoTalonario>> get _ocupados => NumerosDeEntradas.ocupadosAlVender(
-        _ventas,
-        _anulaciones,
-        _paraRendir?.bloques ?? const [],
-      );
+  /// Los números de las anticipadas que figuran en otra venta de esta fiesta.
+  /// **Avisan, no frenan** (1-dic-2026): el papel en la mano manda. La entrada
+  /// bonificada es otro talonario (30-nov-2026), y lo entregado sin cargo no
+  /// se mira.
+  Map<String, List<TramoTalonario>> get _ocupados =>
+      NumerosDeEntradas.ocupadosDeLaVenta(_ventas, _anulaciones);
 
-  /// Los números de la entrada bonificada que ya tienen dueño: solo lo vendido
-  /// con descuento a las familias.
+  /// Los números de las anticipadas que alguien se llevó **para rendir**
+  /// (21-nov-2026: "El 1205 ya se le dio a PÉREZ, JUAN, para rendir"). **Estos
+  /// sí frenan**: es una reserva con dueño.
+  Map<String, List<TramoTalonario>> get _reservados =>
+      NumerosDeEntradas.ocupadosParaRendir(_paraRendir?.bloques ?? const []);
+
+  /// El nombre de la fiesta de una venta, o null si es la de acá.
+  String? _fiestaDe(String eventoId) => eventoId == widget.evento.id
+      ? null
+      : (_nombresDeFiestas[eventoId] ?? 'otra fiesta');
+
+  /// Los números de la entrada bonificada que figuran en otra venta, **de
+  /// cualquier fiesta de la temporada**: es un solo talonario (1-dic-2026).
+  /// También avisan, con el nombre de la fiesta.
   Map<String, List<TramoTalonario>> get _ocupadosBonificada =>
-      NumerosDeEntradas.ocupadosDeLaBonificada(_ventas, _anulaciones);
+      NumerosDeEntradas.ocupadosDeLaBonificada(
+        [..._ventas, ..._ventasDeOtras],
+        [..._anulaciones, ..._anulacionesDeOtras],
+        fiesta: _fiestaDe,
+      );
 
   /// Cuántas le quedan de cada línea de A PAGAR de [info], cuántas siguen "a
   /// confirmar" y cuántas lleva.
@@ -689,6 +739,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
       esJefe: ref.read(esRolJefeProvider),
       ocupados: _ocupados,
       ocupadosBonificada: _ocupadosBonificada,
+      reservados: _reservados,
     );
     final familia = _familia;
     final info = familia == null ? null : _info[familia.id];
@@ -723,10 +774,16 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     final p = _sinNumeros;
     final conBonificada = p.deLugarQueVan > 0;
     final conAnticipadas = p.familiaId == null || p.sueltasQueVan > 0;
-    return p
+    final conNumeros = p
         .conTramos(conAnticipadas ? _anticipadas.tramos(p.sueltasQueVan) : const [])
         .conTramosBonificada(
             conBonificada ? _bonificada.tramos(p.deLugarQueVan) : const []);
+    // Lo que quien vende aceptó vender igual: vale mientras los repetidos
+    // sigan siendo los mismos (lo compara el pedido, por la firma).
+    final aceptados = _repetidosAceptados;
+    return aceptados == null
+        ? conNumeros
+        : conNumeros.conRepetidosAceptados(aceptados);
   }
 
   /// Propone en "del" de cada talonario el número que sigue al último que
@@ -754,13 +811,13 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
               cantidad: p.sueltasQueVan < 1 ? 1 : p.sueltasQueVan,
             ),
     );
+    // La bonificada es un solo talonario para todas las fiestas (1-dic-2026):
+    // sigue a la última que se vendió, en cualquiera y por cualquier caja.
     final siguienteBon = caja == null
         ? null
-        : NumerosDeEntradas.siguienteDeLaCaja(
-            caja.id,
-            _ventas,
-            _anulaciones,
-            talonario: TalonarioDeEntradas.bonificada,
+        : NumerosDeEntradas.siguienteDeLaBonificada(
+            [..._ventas, ..._ventasDeOtras],
+            [..._anulaciones, ..._anulacionesDeOtras],
           );
     _bonificada.proponer(siguienteBon, siguienteBon);
   }
@@ -789,6 +846,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     _descuento.text = '0';
     _anticipadas.limpiar();
     _bonificada.limpiar();
+    _repetidosAceptados = null;
   }
 
   // ── Entregar lo sin cargo ────────────────────────────────────────────────
@@ -866,8 +924,25 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   Future<void> _cobrar(MedioBarra medio) async {
     if (_frenaSinPermiso()) return;
     final caja = _caja;
-    final pedido = _pedido;
+    var pedido = _pedido;
     if (caja == null || _ocupado || pedido.falta != null) return;
+
+    // Un número que figura en otra venta no frena: se avisa y se pregunta
+    // (1-dic-2026). Lo aceptado vale para estos números; el pedido se vuelve a
+    // armar, y si en el medio cambió algo, no se cobra.
+    if (pedido.repetidosSinAceptar) {
+      final firma = pedido.firmaDeLosRepetidos;
+      final igual = await confirmarNumeroRepetido(context, pedido.repetidos);
+      if (igual != true || !mounted) return;
+      setState(() => _repetidosAceptados = firma);
+      pedido = _pedido;
+      if (_caja?.id != caja.id ||
+          _ocupado ||
+          pedido.falta != null ||
+          pedido.repetidosSinAceptar) {
+        return;
+      }
+    }
 
     final CobroBarra? cobro;
     if (pedido.esSinCargo) {
@@ -2157,8 +2232,11 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
     );
     final n = esBonificada ? p.deLugarQueVan : p.sueltasQueVan;
-    final nombre =
-        esBonificada ? 'Talonario de la entrada bonificada' : 'Talonario de las anticipadas';
+    // El título nombra el talonario de papel (1-dic-2026): el de anticipadas
+    // es de esta fiesta; el de bonificados, uno solo para todas.
+    final nombre = esBonificada
+        ? 'Talonario de BONIFICADOS (uno solo, para todas las fiestas)'
+        : 'Talonario de ANTICIPADAS de $_fiesta';
     final String ayuda;
     if (!c.hayPropuesta) {
       ayuda = esBonificada
@@ -2173,10 +2251,14 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     } else {
       ayuda = esBonificada
           ? 'Obligatorio. Viene el número que sigue a la última entrada bonificada '
-              'que vendió esta caja: revisalo con el talonario.'
+              'que se vendió, en cualquier fiesta: revisalo con el talonario.'
           : 'Obligatorio. Viene el número que sigue al último que vendió esta '
               'caja: revisalo con el talonario.';
     }
+    final repetidos = p.repetidosDe(
+      esBonificada ? TalonarioDeEntradas.bonificada : TalonarioDeEntradas.anticipadas,
+    );
+    final rojo = Theme.of(context).colorScheme.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2185,11 +2267,38 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
           key: Key('${k}_talonario_titulo'),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
+        // A una familia, lo sin descuento sale del talonario de anticipadas de
+        // su fiesta, no del de bonificados: se dice, porque el papel se sacaba
+        // del otro y quedaba anotado el número propuesto.
+        if (!esBonificada && p.familiaId != null && p.sueltasQueVan > 0)
+          Text(
+            'Sin descuento: el papel sale del talonario de anticipadas de '
+            '$_fiesta, no del de bonificados.',
+            key: const Key('vender_sin_descuento_talonario'),
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
         Text(
           ayuda,
           key: Key('${k}_talonario_ayuda'),
           style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
         ),
+        // Un número que figura en otra venta no frena (1-dic-2026): se avisa
+        // acá y, al cobrar, se pregunta.
+        if (repetidos.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '${repetidos.map((r) => r.texto).join(' ')} Si tenés ese papel en '
+              'la mano, lo podés vender igual: queda para revisar y lo corrige '
+              'el jefe.',
+              key: Key('${k}_repetido'),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: rojo,
+              ),
+            ),
+          ),
         const SizedBox(height: 6),
         Wrap(
           spacing: 12,

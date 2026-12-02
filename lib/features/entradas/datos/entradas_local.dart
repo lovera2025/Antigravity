@@ -451,6 +451,41 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
           VentaEntradas.fromMap(f),
       ];
 
+  /// El `created_at >= ?` de las lecturas de todas las fiestas, con un día de
+  /// margen: las fechas se guardan como texto y no todas con el mismo formato
+  /// (lo que baja de la nube trae otro). El corte exacto lo hace la cuenta
+  /// (`TemporadaDeEntradas.esDeEsta`).
+  static String _desdeConMargen(DateTime desde) => desde
+      .toUtc()
+      .subtract(const Duration(days: 1))
+      .toIso8601String()
+      .substring(0, 10);
+
+  @override
+  Future<List<VentaEntradas>> ventasDeTodasLasFiestas({DateTime? desde}) async => [
+        for (final f in await _leer(
+          tablaVentas,
+          where: desde == null ? null : 'created_at >= ?',
+          whereArgs: desde == null ? null : [_desdeConMargen(desde)],
+          orderBy: 'created_at, numero',
+        ))
+          VentaEntradas.fromMap(f),
+      ];
+
+  @override
+  Future<List<AnulacionEntradas>> anulacionesDeTodasLasFiestas({
+    DateTime? desde,
+  }) async =>
+      [
+        for (final f in await _leer(
+          tablaAnulaciones,
+          where: desde == null ? null : 'created_at >= ?',
+          whereArgs: desde == null ? null : [_desdeConMargen(desde)],
+          orderBy: 'created_at',
+        ))
+          AnulacionEntradas.fromMap(f),
+      ];
+
   @override
   Future<List<VentaEntradas>> ventasDeLaCaja(String cajaId) async => [
         for (final f in await _leer(

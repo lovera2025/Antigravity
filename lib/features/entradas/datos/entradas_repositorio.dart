@@ -31,6 +31,16 @@ abstract interface class EntradasDeLaFiesta {
 
   Future<List<AnulacionEntradas>> anulaciones(String eventoId);
 
+  /// Las ventas de **todas las fiestas** que este equipo tiene, hechas desde
+  /// [desde] (1-dic-2026). La entrada bonificada es un solo talonario para
+  /// todas las fiestas: VENDER las necesita para avisar un número repetido y
+  /// proponer el que sigue. [desde] es el principio de la temporada
+  /// (`TemporadaDeEntradas.desde`); null, todas.
+  Future<List<VentaEntradas>> ventasDeTodasLasFiestas({DateTime? desde});
+
+  /// Las anulaciones de todas las fiestas, hechas desde [desde].
+  Future<List<AnulacionEntradas>> anulacionesDeTodasLasFiestas({DateTime? desde});
+
   Future<List<VerificacionEntradas>> verificaciones(String eventoId);
 
   /// Los renglones de las entradas para rendir de la fiesta (v82), anulados o

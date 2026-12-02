@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../core/utils/ar_time.dart';
 import '../../../models/entradas_retiro.dart';
 import '../../eventos/services/retiro_entradas.dart';
 import '../datos/anulacion_entradas.dart';
@@ -105,7 +106,66 @@ class NumeroCruzado {
   }
 }
 
-/// Los dos talonarios de lo que se vende (30-nov-2026, regla del usuario).
+/// Un número de lo que se está por vender que **figura en otra venta del mismo
+/// talonario** (1-dic-2026). **No frena la venta**: el papel en la mano manda,
+/// y lo anotado antes puede estar mal (el número venía propuesto y el papel
+/// salió de otro talonario). VENDER lo avisa, pregunta "vender igual" y los dos
+/// quedan para revisar; el jefe lo corrige.
+class NumeroYaDado {
+  /// El primer número que comparten.
+  final int numero;
+
+  /// A nombre de quién figura (con la fiesta, si es de otra: "X, en ROTONDA").
+  final String aQuien;
+
+  /// El tramo del otro donde está.
+  final TramoTalonario tramo;
+
+  final TalonarioDeEntradas talonario;
+
+  const NumeroYaDado({
+    required this.numero,
+    required this.aQuien,
+    required this.tramo,
+    required this.talonario,
+  });
+
+  /// "El 13 figura dado a GOMEZ CARLA (13 al 21)."
+  String get texto => 'El $numero figura dado a $aQuien (${tramo.texto}).';
+
+  /// Lo que lo identifica: si cambia (otro número, otro dueño), lo aceptado
+  /// antes ya no vale.
+  String get firma => '${talonario.name}|$numero|$aQuien|${tramo.texto}';
+}
+
+/// La temporada de un talonario que es **de todas las fiestas** (el de la
+/// entrada bonificada): **el año calendario de Argentina**. Las fiestas son a
+/// fin de año y el talonario del año siguiente vuelve a empezar: lo vendido el
+/// año pasado no ocupa números este año. El corte está acá, en un solo lugar.
+class TemporadaDeEntradas {
+  TemporadaDeEntradas._();
+
+  /// El primer instante (UTC) de la temporada de [hoyAr] (un momento en el
+  /// reloj de Argentina, `PrecioDeEntradas.hoyEnArgentina`).
+  static DateTime desde(DateTime hoyAr) => ArTime.arToUtc(DateTime(hoyAr.year));
+
+  /// Si algo anotado en [createdAt] es de la temporada de [hoyAr]. Lo que no
+  /// tiene una fecha que se entienda cuenta: así ningún número queda libre de
+  /// más.
+  static bool esDeEsta(String? createdAt, DateTime hoyAr) {
+    final m = DateTime.tryParse(createdAt ?? '');
+    if (m == null) return true;
+    return !m.toUtc().isBefore(desde(hoyAr));
+  }
+}
+
+/// Los dos talonarios de lo que se vende (30-nov-2026, regla del usuario;
+/// confirmada el 1-dic-2026):
+/// - **las anticipadas, un talonario por fiesta**;
+/// - **la entrada bonificada, un solo talonario para todas las fiestas** (por
+///   eso sus ocupados y su número propuesto miran las ventas de todas, ver
+///   [NumerosDeEntradas.ocupadosDeLaBonificada] y
+///   [NumerosDeEntradas.siguienteDeLaBonificada]).
 enum TalonarioDeEntradas {
   /// Todo lo que va **sin descuento**: lo de afuera, lo de "para rendir" y lo
   /// que una familia agregó después del sorteo (el renglón `suelta`).
@@ -225,11 +285,14 @@ class NumerosDeEntradas {
   }
 
   /// Los números del [talonario] que ya tienen dueño (comprador → tramos).
+  /// [fiesta] dice el nombre de la fiesta de una venta, o null si es la de
+  /// acá: con él, el dueño de una venta de otra fiesta va como "X, en ROTONDA".
   static Map<String, List<TramoTalonario>> _ocupados(
     Iterable<VentaEntradas> ventas,
     Iterable<AnulacionEntradas> anulaciones,
     TalonarioDeEntradas talonario, {
     String? salvo,
+    String? Function(String eventoId)? fiesta,
   }) {
     final anuladas = anulacionesPorVenta(anulaciones);
     final out = <String, List<TramoTalonario>>{};
@@ -238,8 +301,44 @@ class NumerosDeEntradas {
       final tramos = deLaVenta(v, talonario);
       final nombre = _aNombreDe(v, anuladas[v.id], tramos);
       if (nombre == null) continue;
-      out.putIfAbsent(nombre, () => []).addAll(tramos);
+      final donde = fiesta?.call(v.eventoId);
+      out
+          .putIfAbsent(donde == null ? nombre : '$nombre, en $donde', () => [])
+          .addAll(tramos);
     }
+    return out;
+  }
+
+  /// Los números de [tramos] que figuran en [ocupados] (lo que da
+  /// [ocupadosDeLaVenta] u [ocupadosDeLaBonificada]), uno por dueño, del más
+  /// bajo al más alto. **Solo dice**: VENDER avisa y pregunta, no frena
+  /// (1-dic-2026). Un tramo mal escrito (al revés) no se mira: eso lo dice
+  /// [error].
+  static List<NumeroYaDado> yaDados({
+    required List<TramoTalonario> tramos,
+    required Map<String, List<TramoTalonario>> ocupados,
+    required TalonarioDeEntradas talonario,
+  }) {
+    final out = <NumeroYaDado>[];
+    for (final e in ocupados.entries) {
+      NumeroYaDado? primero;
+      for (final otro in e.value) {
+        for (final t in tramos) {
+          if (t.hasta < t.desde || !t.seCruzaCon(otro)) continue;
+          final n = max(t.desde, otro.desde);
+          if (primero == null || n < primero.numero) {
+            primero = NumeroYaDado(
+              numero: n,
+              aQuien: e.key,
+              tramo: otro,
+              talonario: talonario,
+            );
+          }
+        }
+      }
+      if (primero != null) out.add(primero);
+    }
+    out.sort((a, b) => a.numero.compareTo(b.numero));
     return out;
   }
 
@@ -261,12 +360,51 @@ class NumerosDeEntradas {
   /// tramos), con las mismas reglas que [ocupadosDeLaVenta]. **Es el `deOtros`
   /// del casillero de la bonificada en VENDER**: no mira las anticipadas, ni
   /// lo que alguien tiene para rendir, ni lo entregado sin cargo.
+  ///
+  /// **La entrada bonificada es un solo talonario para todas las fiestas**
+  /// (1-dic-2026): quien llama pasa las ventas de todas las de la temporada
+  /// ([TemporadaDeEntradas]) y [fiesta], que da el nombre de la fiesta de una
+  /// venta (null si es la de acá): el dueño va como "X, en ROTONDA".
   static Map<String, List<TramoTalonario>> ocupadosDeLaBonificada(
     Iterable<VentaEntradas> ventas,
     Iterable<AnulacionEntradas> anulaciones, {
     String? salvo,
+    String? Function(String eventoId)? fiesta,
   }) =>
-      _ocupados(ventas, anulaciones, TalonarioDeEntradas.bonificada, salvo: salvo);
+      _ocupados(
+        ventas,
+        anulaciones,
+        TalonarioDeEntradas.bonificada,
+        salvo: salvo,
+        fiesta: fiesta,
+      );
+
+  /// El número de la entrada bonificada que VENDER propone (1-dic-2026): **el
+  /// que sigue a la última bonificada que se vendió, en cualquier fiesta**
+  /// (es un solo talonario), o null si todavía no se vendió ninguna.
+  ///
+  /// "La última" es la venta más nueva (por su hora) con números de la
+  /// bonificada, y de esa el más alto: **no el número más alto de todas**, que
+  /// un 9001 mal escrito arruinaría la propuesta para siempre. No cuenta una
+  /// anulada con las entradas devueltas.
+  static int? siguienteDeLaBonificada(
+    Iterable<VentaEntradas> ventas,
+    Iterable<AnulacionEntradas> anulaciones,
+  ) {
+    final anuladas = anulacionesPorVenta(anulaciones);
+    VentaEntradas? ultima;
+    List<TramoTalonario> susTramos = const [];
+    for (final v in ventas) {
+      final tramos = deLaVenta(v, TalonarioDeEntradas.bonificada);
+      if (_aNombreDe(v, anuladas[v.id], tramos) == null) continue;
+      if (ultima == null || v.createdAt.compareTo(ultima.createdAt) > 0) {
+        ultima = v;
+        susTramos = tramos;
+      }
+    }
+    if (ultima == null) return null;
+    return susTramos.map((t) => t.hasta).reduce(max) + 1;
+  }
 
   /// Cómo se nombra a quien tiene números para rendir: "PÉREZ, JUAN, para
   /// rendir". Así VENDER y DAR dicen "El 1205 ya se le dio a PÉREZ, JUAN, para
@@ -483,10 +621,20 @@ class NumerosDeEntradas {
   /// anticipadas, o la entrada bonificada), del más bajo al más alto. El
   /// mismo número en una anticipada y en una bonificada no es un repetido.
   /// **Solo avisa**: nada se corrige solo.
+  ///
+  /// **La entrada bonificada es un solo talonario para todas las fiestas**
+  /// (1-dic-2026): con [bonificadasDeOtrasFiestas] (las ventas de las otras
+  /// fiestas de la temporada, con sus [anulacionesDeOtrasFiestas]) también
+  /// sale una bonificada de acá que está en una venta de otra fiesta, con su
+  /// nombre ([fiesta]: "X, en ROTONDA"). Dos ventas de otras fiestas entre sí
+  /// no se listan acá: salen en la suya.
   static List<NumeroRepetido> repetidosDeLaVenta(
     Iterable<VentaEntradas> ventas,
-    Iterable<AnulacionEntradas> anulaciones,
-  ) {
+    Iterable<AnulacionEntradas> anulaciones, {
+    Iterable<VentaEntradas> bonificadasDeOtrasFiestas = const [],
+    Iterable<AnulacionEntradas> anulacionesDeOtrasFiestas = const [],
+    String? Function(String eventoId)? fiesta,
+  }) {
     final anuladas = anulacionesPorVenta(anulaciones);
     final out = <NumeroRepetido>[];
     for (final talonario in TalonarioDeEntradas.values) {
@@ -506,6 +654,29 @@ class NumerosDeEntradas {
             uno: conNumeros[i].nombre,
             otro: conNumeros[j].nombre,
             bonificada: talonario == TalonarioDeEntradas.bonificada,
+          ));
+        }
+      }
+      if (talonario != TalonarioDeEntradas.bonificada) continue;
+      final deAca = {for (final v in ventas) v.id};
+      final deOtras = _ocupados(
+        [
+          for (final v in bonificadasDeOtrasFiestas)
+            if (!deAca.contains(v.id)) v,
+        ],
+        anulacionesDeOtrasFiestas,
+        talonario,
+        fiesta: fiesta,
+      );
+      for (final uno in conNumeros) {
+        for (final e in deOtras.entries) {
+          final n = _primeroEnComun(uno.tramos, e.value);
+          if (n == null) continue;
+          out.add(NumeroRepetido(
+            numero: n,
+            uno: uno.nombre,
+            otro: e.key,
+            bonificada: true,
           ));
         }
       }
