@@ -464,6 +464,7 @@ class SyncEngine {
     'entradas_verificaciones': 'updated_at',
     'entradas_entregas': 'updated_at',
     'entradas_para_rendir': 'updated_at',
+    'entregas_por_excepcion': 'updated_at',
   };
 
   /// Tablas con fecha calendario mínima para pull/probe (rollout cierre operativo).
@@ -1630,6 +1631,9 @@ class SyncEngine {
     // La entrega en dos partes (v81): cada parte que entrega un equipo, el otro
     // tiene que verla en segundos para no entregarla de nuevo.
     'entradas_entregas',
+    // La entrega por excepción (v88, 2-dic-2026): va con su renglón de la
+    // entrega, y la marca de la familia tiene que verse en el otro equipo.
+    'entregas_por_excepcion',
     // La mora congelada cambia lo que se cobra: la otra PC tiene que verla en
     // segundos, como un cobro (6.2.1).
     'mora_congelada',
@@ -2150,6 +2154,9 @@ class SyncEngine {
       // fila, sube en el orden en que se encoló: la entrega encola el renglón
       // antes que la fila, que es su reflejo.
       if (table == 'entradas_entregas') return 4;
+      // La entrega por excepción (v88) nombra su renglón de la entrega: sube
+      // después de él.
+      if (table == 'entregas_por_excepcion') return 5;
       // Las entradas para rendir (v82): el renglón de lo rendido nombra su
       // venta, así que la venta (4) sube antes. En la nube no hay claves
       // foráneas: es para que quien mira no vea un "vendió" sin su plata.
@@ -2528,6 +2535,7 @@ class SyncEngine {
       _pullTable(db, 'entradas_verificaciones', 'updated_at'),
       _pullTable(db, 'entradas_entregas', 'updated_at'),
       _pullTable(db, 'entradas_para_rendir', 'updated_at'),
+      _pullTable(db, 'entregas_por_excepcion', 'updated_at'),
     ]);
 
     // Lo borrado en otra PC, antes de la mora: la mora se rehace desde los
@@ -3066,6 +3074,10 @@ class SyncEngine {
     // que otro equipo pudo haber dado, y los números de las generales ya
     // entregadas no se repiten.
     'entradas_entregas',
+    // La entrega por excepción (v88): la marca de quien se llevó algo debiendo,
+    // también sin internet. Sin el SQL de la v88 en la nube, "Lista para
+    // trabajar sin internet" no queda lista.
+    'entregas_por_excepcion',
     // Las entradas para rendir (v82, 21-nov-2026): la tablet que vende sin
     // internet tiene que saber qué números se llevó cada uno (no los vende) y
     // a quién le quedan por rendir (rinde sin internet). Sin el SQL de la v82
@@ -3983,6 +3995,24 @@ class SyncEngine {
         'created_at',
         'updated_at',
       ],
+      // La v88, la entrega por excepción: exactamente las de
+      // `ExcepcionDeEntrega.toMap()` y las del SQL
+      // (`test/sync_tablas_v88_test.dart` las compara).
+      'entregas_por_excepcion': [
+        'id',
+        'contrato_alumno_id',
+        'evento_id',
+        'accion',
+        'entrega_id',
+        'parte',
+        'deuda_centavos',
+        'autorizo',
+        'observacion',
+        'hecho_por',
+        'device_id',
+        'created_at',
+        'updated_at',
+      ],
       'entradas_retiro': [
         'id',
         'contrato_alumno_id',
@@ -4178,6 +4208,8 @@ class SyncEngine {
     'entradas_entregas':
         'solo se agregan renglones: anular una parte es otro renglón',
     'entradas_para_rendir': 'solo se agregan renglones; anular es otro renglón',
+    'entregas_por_excepcion':
+        'solo se agregan filas: la autorización del jefe y quién cobró después',
   };
 
   /// Para los tests: las tablas que se revisan.

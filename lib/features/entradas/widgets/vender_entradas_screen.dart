@@ -22,14 +22,20 @@ import '../../eventos/repositories/contratos_repository.dart';
 import '../../eventos/repositories/entradas_entregas_repository.dart';
 import '../../eventos/repositories/entradas_retiro_repository.dart';
 import '../../eventos/repositories/entregar_parte_de_la_app.dart';
+import '../../eventos/repositories/entregas_por_excepcion_repository.dart';
 import '../../eventos/repositories/sorteos_mesas_repository.dart';
 import '../../eventos/services/agregaron_despues.dart';
+import '../../eventos/services/entrega_por_excepcion.dart';
 import '../../eventos/services/entrega_por_partes.dart';
 import '../../eventos/services/entregar_parte.dart';
 import '../../eventos/services/lugares_pagos.dart';
 import '../../eventos/services/retiro_entradas.dart';
 import '../../eventos/services/salon_mesas.dart';
 import '../../eventos/widgets/carteles_de_la_entrega.dart';
+import '../../eventos/widgets/marca_de_excepcion.dart';
+import '../../../models/excepcion_de_entrega.dart';
+import '../../common/providers/admin_provider.dart';
+import 'autorizar_excepcion_dialog.dart';
 import '../cuentas/linea_de_subida.dart';
 import '../cuentas/lugares_de_la_familia.dart';
 import '../cuentas/numeros_de_entradas.dart';
@@ -151,6 +157,12 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   /// efecto sola; una venta guardada la borra.
   String? _repetidosAceptados;
 
+  /// ENTREGAR POR EXCEPCIÓN (2-dic-2026): lo que autorizó el jefe con su PIN
+  /// **para esta visita**, atado a la familia y a lo que debía. Solo en
+  /// memoria: cambiar de familia, o que cambie lo que debe, la borra; otro día
+  /// se pide de nuevo.
+  AutorizacionDeExcepcion? _autorizacion;
+
   /// Las entradas para rendir de la fiesta (21-nov-2026): quién tiene algo sin
   /// rendir (el aviso de arriba) y qué números tiene cada uno (no se venden).
   ParaRendir? _paraRendir;
@@ -255,6 +267,8 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     'entradas_correcciones',
     'entradas_retiro',
     'entradas_entregas',
+    // La entrega por excepción (v88, 2-dic-2026): la marca de la familia.
+    'entregas_por_excepcion',
     // Las entradas para rendir (21-nov-2026): un bloque dado o rendido en otro
     // equipo cambia el aviso de arriba y los números que no se venden.
     'entradas_para_rendir',
@@ -384,6 +398,13 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
       final renglones = await ref
           .read(entradasEntregasRepositoryProvider)
           .deContratos(idsDeTodos);
+      // Lo entregado por excepción (v88): la marca de cada familia. Si no se
+      // puede leer, sin marcas: no frena nada.
+      var excepciones = const <String, List<ExcepcionDeEntrega>>{};
+      try {
+        excepciones =
+            await ref.read(entregasPorExcepcionRepositoryProvider).deContratos(ids);
+      } catch (_) {}
       final ventas = await entradas.ventas(id);
       final anulaciones = await entradas.anulaciones(id);
       // La entrada bonificada es un solo talonario para todas las fiestas:
@@ -478,6 +499,10 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
             bloqueo: RetiroEntradas.bloqueoDeLaVenta(a, deuda),
             todoEntregado: estado.todoEntregado,
           ),
+          excepcion: EntregarPorExcepcion.estadoDe(
+            excepciones[a.id] ?? const [],
+            deuda: deuda,
+          ),
         );
       }
       final resumen = ResumenPorPartes.de(
@@ -513,6 +538,21 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         _info = info;
         _resumen = resumen;
         _agregaron = agregaron;
+        // La autorización del jefe deja de valer si cambió lo que debe (pagó
+        // algo, le subió la mora) o si ya se le entregó todo.
+        final aut = _autorizacion;
+        if (aut != null) {
+          final suya = info[aut.contratoAlumnoId];
+          if (suya == null ||
+              suya.estado.todoEntregado ||
+              !EntregarPorExcepcion.sigueValiendo(
+                aut,
+                alumnoId: suya.id,
+                deuda: suya.deuda,
+              )) {
+            _autorizacion = null;
+          }
+        }
         if (!_yaEntro) _sinAvisar = sinAvisar;
         _cargando = false;
         _errorCarga = null;
@@ -897,6 +937,9 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   }
 
   void _elegirFamilia(String? id) => setState(() {
+        // La autorización del jefe es para esa familia y esa visita: cambiar
+        // de familia la borra.
+        if (id != _familiaId) _autorizacion = null;
         _familiaId = id;
         _cantidades.clear();
         _parteAbierta = null;
@@ -933,6 +976,9 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     if (_frenaSinPermiso()) return;
     if (_ocupado) return;
     setState(() => _entregando = true);
+    // Lo que autorizó el jefe, si es de esta familia: `EntregarParte` mira
+    // otra vez que lo único que frene sea la deuda y que sea la misma.
+    final aut = _autorizacion?.contratoAlumnoId == alumno.id ? _autorizacion : null;
     try {
       final r = await ref.read(entregarParteProvider).entregar(
             eventoId: widget.evento.id,
@@ -940,6 +986,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
             datos: datos,
             quien: quienOpera(ref),
             seguirSinInternet: () => seguirSinInternetEnLaEntrega(context, datos.parte),
+            excepcion: aut,
           );
       if (!mounted) return;
       // Si estaba en "En caja", ya está: se le entregó.
@@ -972,6 +1019,30 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
     if (deuda == null) return;
     ref.read(enCajaProvider(widget.evento.id).notifier).mandar(a, deuda);
     _elegirFamilia(null);
+  }
+
+  /// ENTREGAR POR EXCEPCIÓN (2-dic-2026): pide el PIN del jefe (sin él si este
+  /// equipo está en modo jefe) y, con su OK, las partes de esta familia se
+  /// entregan con su ENTREGAR de siempre, **en esta visita**. No guarda nada:
+  /// la fila de la excepción la anota `EntregarParte` con cada entrega.
+  Future<void> _pedirExcepcion(AlumnoDeVender info) async {
+    if (_frenaSinPermiso()) return;
+    if (_ocupado) return;
+    if (!EntregarPorExcepcion.sePuede(info.alumno, info.deuda)) return;
+    final admin = ref.read(adminAuthProvider.notifier);
+    final aut = await pedirAutorizacionDeExcepcion(
+      context,
+      alumnoId: info.id,
+      nombre: info.alumno.nombreAlumno.trim(),
+      debe: info.deuda.total,
+      enModoJefe: ref.read(esRolJefeProvider),
+      esElPinDelJefe: admin.esPinMaestro,
+      ahora: () => DateTime.now().toUtc(),
+    );
+    if (aut == null || !mounted) return;
+    // Segunda llave: con la ventana abierta pudo cambiar la familia elegida.
+    if (_familiaId != info.id || _frenaSinPermiso()) return;
+    setState(() => _autorizacion = aut);
   }
 
   /// PASAR A CAJA: quien vende también tiene Cobros. La familia queda en "En
@@ -1963,12 +2034,19 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
                         ),
                         key: const Key('vender_familia_nombre'),
                       ),
-                      ChipDeVender(
-                        chip.texto,
-                        key: const Key('vender_familia_estado'),
-                        color: chip.color,
-                        icono: chip.icono,
-                      ),
+                      if (!info.marcaEnLugarDelChip)
+                        ChipDeVender(
+                          chip.texto,
+                          key: const Key('vender_familia_estado'),
+                          color: chip.color,
+                          icono: chip.icono,
+                        ),
+                      if (info.excepcion.hay)
+                        MarcaDeExcepcion(
+                          key: const Key('vender_familia_excepcion'),
+                          excepcion: info.excepcion,
+                          alumno: a.nombreAlumno.trim(),
+                        ),
                     ],
                   ),
                 ),
@@ -1997,6 +2075,17 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
               renglones: _renglones[a.id] ?? const [],
               enCaja: enCaja,
               puedePasarACaja: _puedePasarACaja,
+              porExcepcion: _autorizacion?.contratoAlumnoId == a.id &&
+                      EntregarPorExcepcion.sigueValiendo(
+                        _autorizacion,
+                        alumnoId: a.id,
+                        deuda: info.deuda,
+                      )
+                  ? _autorizacion
+                  : null,
+              sePuedePorExcepcion: EntregarPorExcepcion.sePuede(a, info.deuda),
+              porQueNoPorExcepcion: EntregarPorExcepcion.porQueNo(a, info.deuda),
+              alPedirExcepcion: () => _pedirExcepcion(info),
               alAbrir: (p) => setState(() => _parteAbierta = p),
               alCancelar: () => setState(() => _parteAbierta = null),
               alConfirmar: (datos) => _entregar(a, datos),

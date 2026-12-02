@@ -8,11 +8,13 @@ import '../../../core/utils/ar_time.dart';
 import '../../../models/contrato_alumno.dart';
 import '../../../models/entradas_retiro.dart';
 import '../../../models/entrega_entradas.dart';
+import '../../../models/excepcion_de_entrega.dart';
 import '../../common/utils/subir_ya.dart';
 import '../services/entregar_parte.dart';
 import 'contratos_repository.dart';
 import 'entradas_entregas_repository.dart';
 import 'entradas_retiro_repository.dart';
+import 'entregas_por_excepcion_repository.dart';
 
 /// [EntregarParte] con la base del equipo y la nube de verdad.
 ///
@@ -29,6 +31,8 @@ class _PuertosDeLaApp implements PuertosDeLaEntrega {
       _ref.read(entradasRetiroRepositoryProvider);
   EntradasEntregasRepository get _entregas =>
       _ref.read(entradasEntregasRepositoryProvider);
+  EntregasPorExcepcionRepository get _excepciones =>
+      _ref.read(entregasPorExcepcionRepositoryProvider);
 
   @override
   bool get hayInternet =>
@@ -69,11 +73,14 @@ class _PuertosDeLaApp implements PuertosDeLaEntrega {
   Future<void> guardar(
     List<EntregaEntradas> renglones, {
     EntradasRetiro? retiro,
+    ExcepcionDeEntrega? excepcion,
   }) async {
     final db = await LocalDatabase.instance;
     await db.transaction((txn) async {
       await _entregas.agregarEn(txn, renglones);
       if (retiro != null) await _retiros.guardarEn(txn, retiro);
+      // La entrega por excepción (v88), con su renglón: todo o nada.
+      if (excepcion != null) await _excepciones.agregarEn(txn, [excepcion]);
     });
   }
 

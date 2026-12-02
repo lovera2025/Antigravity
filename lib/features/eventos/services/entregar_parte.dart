@@ -2,6 +2,8 @@ import '../../../core/utils/ar_time.dart';
 import '../../../models/contrato_alumno.dart';
 import '../../../models/entradas_retiro.dart';
 import '../../../models/entrega_entradas.dart';
+import '../../../models/excepcion_de_entrega.dart';
+import 'entrega_por_excepcion.dart';
 import 'entrega_por_partes.dart';
 import 'numeros_de_las_generales.dart';
 import 'retiro_entradas.dart';
@@ -59,11 +61,16 @@ class Entregada extends ResultadoDeLaEntrega {
   /// Se escribió también la fila completa de `entradas_retiro`.
   final bool conFilaCompleta;
 
+  /// Se entregó por excepción, con el PIN del jefe: la fila que lo anotó. Null
+  /// si fue una entrega común (también si al guardar ya había pagado todo).
+  final ExcepcionDeEntrega? porExcepcion;
+
   const Entregada({
     required this.subio,
     required this.renglon,
     required this.todoEntregado,
     required this.conFilaCompleta,
+    this.porExcepcion,
   });
 }
 
@@ -224,9 +231,14 @@ abstract class PuertosDeLaEntrega {
   /// Los pagos y la mora cobrada del alumno, para su cuenta.
   Future<CuentaDelAlumno> cuentaDe(ContratoAlumno alumno);
 
-  /// Agrega los renglones y, si viene, guarda la fila de `entradas_retiro`:
-  /// todo en una transacción, con su entrada en la cola.
-  Future<void> guardar(List<EntregaEntradas> renglones, {EntradasRetiro? retiro});
+  /// Agrega los renglones y, si vienen, guarda la fila de `entradas_retiro` y
+  /// la de la entrega por excepción: todo en una transacción, con su entrada en
+  /// la cola.
+  Future<void> guardar(
+    List<EntregaEntradas> renglones, {
+    EntradasRetiro? retiro,
+    ExcepcionDeEntrega? excepcion,
+  });
 
   /// Sube ya lo guardado. True si llegó todo a la nube.
   Future<bool> subir({
@@ -274,12 +286,20 @@ class EntregarParte {
   /// Entrega [datos] a [contratoAlumnoId]. [quien] es quien lo anota
   /// (`quienOpera`). [seguirSinInternet] pregunta si seguir cuando no se puede
   /// mirar la nube.
+  ///
+  /// [excepcion]: lo que autorizó el jefe en VENDER (2-dic-2026). Con ella, la
+  /// deuda **y nada más que la deuda** deja de frenar, si sigue siendo la misma
+  /// que vio el jefe (`EntregarPorExcepcion.sigueValiendo`); y en la misma
+  /// transacción que el renglón se anota la fila de `entregas_por_excepcion`,
+  /// con lo que debía recién leído. Si al guardar ya pagó todo, se entrega común
+  /// y no se anota nada.
   Future<ResultadoDeLaEntrega> entregar({
     required String eventoId,
     required String contratoAlumnoId,
     required DatosDeLaParte datos,
     required String quien,
     required Future<bool> Function() seguirSinInternet,
+    AutorizacionDeExcepcion? excepcion,
   }) async {
     // Otro equipo puede haberla entregado hace un minuto y todavía no bajó.
     LoDeLaNube? nube;
@@ -330,7 +350,24 @@ class EntregarParte {
       moraCobradaHistorial: cuenta.moraCobradaHistorial,
       ahoraAr: ArTime.toAr(_puertos.ahora()),
     );
-    if (RetiroEntradas.bloqueo(a, deuda) != BloqueoRetiro.ninguno) {
+    // Por excepción: solo si lo único que frena es la deuda, y es la misma que
+    // vio el jefe. Si ya pagó todo, es una entrega común.
+    final porExcepcion = excepcion != null &&
+        RetiroEntradas.bloqueo(a, deuda) == BloqueoRetiro.debe;
+    if (porExcepcion) {
+      if (!EntregarPorExcepcion.sePuede(a, deuda)) {
+        return CambioAlgo(
+          '${EntregarPorExcepcion.porQueNo(a, deuda) ?? 'Por excepción no se puede.'} '
+          'No se guardó nada.',
+        );
+      }
+      if (!EntregarPorExcepcion.sigueValiendo(excepcion, alumnoId: a.id, deuda: deuda)) {
+        return const CambioAlgo(
+          'Lo que debe cambió desde que el jefe lo autorizó: hay que volver a '
+          'pedir el PIN del jefe. No se guardó nada.',
+        );
+      }
+    } else if (RetiroEntradas.bloqueo(a, deuda) != BloqueoRetiro.ninguno) {
       return const CambioAlgo(
         'La cuenta de este alumno cambió mientras el diálogo estaba abierto. '
         '$_volverAAbrir',
@@ -420,7 +457,23 @@ class EntregarParte {
       // La escribe [completarLaFila], con internet.
       conFila: online,
     );
-    await _puertos.guardar(renglones, retiro: fila);
+    // La fila de la excepción, atada a este renglón y con lo que debía recién
+    // leído: va en la misma transacción.
+    final filaExcepcion = porExcepcion
+        ? ExcepcionDeEntrega.autorizada(
+            contratoAlumnoId: a.id,
+            eventoId: a.eventoId,
+            entregaId: nuevo.id,
+            parte: datos.parte,
+            deuda: deuda.total,
+            autorizo: excepcion.autorizo,
+            observacion: excepcion.observacion,
+            hechoPor: quien,
+            deviceId: equipo,
+            ahora: ahora,
+          )
+        : null;
+    await _puertos.guardar(renglones, retiro: fila, excepcion: filaExcepcion);
     final subio = await _puertos.subir(
       renglones: [for (final r in renglones) r.id],
       retiro: fila?.id,
@@ -441,6 +494,7 @@ class EntregarParte {
       renglon: nuevo,
       todoEntregado: quedo.todoEntregado,
       conFilaCompleta: fila?.entregado ?? false,
+      porExcepcion: filaExcepcion,
     );
   }
 

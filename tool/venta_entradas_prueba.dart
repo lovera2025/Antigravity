@@ -135,6 +135,7 @@ import 'package:arguello_events/features/entradas/providers/entradas_providers.d
 import 'package:arguello_events/features/eventos/repositories/contratos_repository.dart';
 import 'package:arguello_events/features/eventos/repositories/entradas_entregas_repository.dart';
 import 'package:arguello_events/features/eventos/repositories/entregar_parte_de_la_app.dart';
+import 'package:arguello_events/features/eventos/repositories/entregas_por_excepcion_repository.dart';
 import 'package:arguello_events/features/eventos/repositories/entradas_retiro_repository.dart';
 import 'package:arguello_events/features/eventos/repositories/sorteos_mesas_repository.dart';
 import 'package:arguello_events/features/eventos/retiro_entradas_screen.dart';
@@ -966,6 +967,9 @@ Future<LadosDeLaVenta> armarLados({
         entradasEntregasRepositoryProvider.overrideWithValue(
           _PartesDeUnLado(entrega.partes, lado),
         ),
+        // La entrega por excepción (v88), en memoria y compartida: sin esto VENDER
+        // iría a la base del equipo y la marca no se vería.
+        entregasPorExcepcionRepositoryProvider.overrideWithValue(entrega.excepciones),
         entregarParteProvider.overrideWithValue(
           EntregarParte(
             PuertosEnMemoria(entrega, alSubir: (tabla) => nube.entregaSubio(lado, tabla)),

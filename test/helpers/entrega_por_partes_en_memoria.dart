@@ -9,6 +9,7 @@ import 'package:arguello_events/features/eventos/services/entregar_parte.dart';
 import 'package:arguello_events/models/contrato_alumno.dart';
 import 'package:arguello_events/models/entradas_retiro.dart';
 import 'package:arguello_events/models/entrega_entradas.dart';
+import 'package:arguello_events/models/excepcion_de_entrega.dart';
 
 /// La hora de todos los equipos de una prueba: cada vez que alguien la pide,
 /// avanza un minuto (así cada cosa tiene su hora y el orden es el de la prueba).
@@ -85,6 +86,9 @@ class EquipoDeEntrega implements PuertosDeLaEntrega {
   /// Cuántas veces este equipo escribió una fila de `entradas_retiro`.
   int filasEscritas = 0;
 
+  /// Las filas de la entrega por excepción que guardó este equipo (v88).
+  final excepciones = <ExcepcionDeEntrega>[];
+
   /// Cuántas veces se le preguntó a la nube.
   int consultasALaNube = 0;
 
@@ -123,7 +127,9 @@ class EquipoDeEntrega implements PuertosDeLaEntrega {
   Future<void> guardar(
     List<EntregaEntradas> nuevos, {
     EntradasRetiro? retiro,
+    ExcepcionDeEntrega? excepcion,
   }) async {
+    if (excepcion != null) excepciones.add(excepcion);
     for (final r in nuevos) {
       if (renglones.containsKey(r.id)) continue;
       renglones[r.id] = r;

@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../models/contrato_alumno.dart';
 import '../../barra/cuentas/pesos.dart';
 import '../../common/utils/texto_busqueda.dart';
+import '../../eventos/services/entrega_por_excepcion.dart';
 import '../../eventos/services/entrega_por_partes.dart';
 import '../../eventos/services/lugares_pagos.dart';
 import '../../eventos/services/retiro_entradas.dart';
 import '../../eventos/services/salon_mesas.dart';
+import '../../eventos/widgets/marca_de_excepcion.dart';
 import '../cuentas/lugares_de_la_familia.dart';
 import 'vender_a_pagar.dart';
 
@@ -37,6 +39,10 @@ class AlumnoDeVender {
   final APagarDeLaFamilia aPagar;
   final LugaresDeLaFamilia lugares;
 
+  /// Si se le entregó algo por excepción, con el PIN del jefe (2-dic-2026):
+  /// su marca, ámbar mientras debe y verde cuando terminó de pagar.
+  final ExcepcionDeLaFamilia excepcion;
+
   const AlumnoDeVender({
     required this.alumno,
     required this.deuda,
@@ -45,9 +51,21 @@ class AlumnoDeVender {
     required this.estado,
     required this.aPagar,
     required this.lugares,
+    this.excepcion = ExcepcionDeLaFamilia.ninguna,
   });
 
   String get id => alumno.id;
+
+  /// La marca de la excepción **va en lugar del chip** cuando dice lo mismo y
+  /// más: "⚠ Excepción · debe $ X" en lugar de "Debe $ X" o "✓ Retiró", y
+  /// "✓ Excepción saldada" en lugar de "✓ Retiró". Si no, van las dos.
+  bool get marcaEnLugarDelChip {
+    if (!excepcion.hay) return false;
+    if (excepcion.pendiente) {
+      return grupo == GrupoDeRetiro.debe || grupo == GrupoDeRetiro.yaRetiro;
+    }
+    return grupo == GrupoDeRetiro.yaRetiro;
+  }
 
   /// "5° A · mesa 12-13", o "sin mesa".
   String get divisionYMesa => divisionYMesaDe(alumno);
@@ -282,12 +300,19 @@ class RenglonDeVender extends StatelessWidget {
                           ],
                         ),
                       ),
-                      ChipDeVender(
-                        chip.texto,
-                        key: Key('vender_estado_${info.id}'),
-                        color: chip.color,
-                        icono: chip.icono,
-                      ),
+                      if (!info.marcaEnLugarDelChip)
+                        ChipDeVender(
+                          chip.texto,
+                          key: Key('vender_estado_${info.id}'),
+                          color: chip.color,
+                          icono: chip.icono,
+                        ),
+                      if (info.excepcion.hay)
+                        MarcaDeExcepcion(
+                          key: Key('vender_excepcion_${info.id}'),
+                          excepcion: info.excepcion,
+                          alumno: info.alumno.nombreAlumno.trim(),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 2),

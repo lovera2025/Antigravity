@@ -14,6 +14,7 @@ import 'package:arguello_events/features/eventos/services/retiro_entradas.dart';
 import 'package:arguello_events/models/contrato_alumno.dart';
 import 'package:arguello_events/models/entradas_retiro.dart';
 import 'package:arguello_events/models/entrega_entradas.dart';
+import 'package:arguello_events/models/excepcion_de_entrega.dart';
 
 import 'helpers/entrega_por_partes_en_memoria.dart';
 
@@ -1312,11 +1313,15 @@ class _EquipoConPausa extends EquipoDeEntrega {
   Future<void> Function()? antesDeGuardar;
 
   @override
-  Future<void> guardar(List<EntregaEntradas> nuevos, {EntradasRetiro? retiro}) async {
+  Future<void> guardar(
+    List<EntregaEntradas> nuevos, {
+    EntradasRetiro? retiro,
+    ExcepcionDeEntrega? excepcion,
+  }) async {
     final h = antesDeGuardar;
     antesDeGuardar = null;
     if (h != null) await h();
-    return super.guardar(nuevos, retiro: retiro);
+    return super.guardar(nuevos, retiro: retiro, excepcion: excepcion);
   }
 }
 

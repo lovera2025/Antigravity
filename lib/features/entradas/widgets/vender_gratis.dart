@@ -5,6 +5,7 @@ import '../../../models/contrato_alumno.dart';
 import '../../../models/entradas_retiro.dart';
 import '../../../models/entrega_entradas.dart';
 import '../../barra/cuentas/pesos.dart';
+import '../../eventos/services/entrega_por_excepcion.dart';
 import '../../eventos/services/entrega_por_partes.dart';
 import '../../eventos/services/entregar_parte.dart';
 import '../../eventos/services/retiro_entradas.dart';
@@ -43,6 +44,10 @@ class BloqueGratis extends StatelessWidget {
     this.renglones = const [],
     this.enCaja = false,
     this.puedePasarACaja = false,
+    this.porExcepcion,
+    this.sePuedePorExcepcion = false,
+    this.porQueNoPorExcepcion,
+    this.alPedirExcepcion,
     required this.alAbrir,
     required this.alCancelar,
     required this.alConfirmar,
@@ -74,14 +79,39 @@ class BloqueGratis extends StatelessWidget {
   /// Quien vende también tiene Cobros: PASAR A CAJA lo lleva sin el PIN.
   final bool puedePasarACaja;
 
+  /// Lo que autorizó el jefe para esta visita (ENTREGAR POR EXCEPCIÓN, 2-dic-2026),
+  /// ya mirado que vale para esta familia y lo que debe hoy. Con ella, lo que
+  /// frena (la deuda, y solo la deuda) deja de frenar: las partes se entregan con
+  /// su ENTREGAR de siempre.
+  final AutorizacionDeExcepcion? porExcepcion;
+
+  /// Lo único que la frena es la deuda: se le puede entregar por excepción
+  /// (`EntregarPorExcepcion.sePuede`).
+  final bool sePuedePorExcepcion;
+
+  /// Debe, y además hay otra cosa para revisar: por qué tampoco por excepción.
+  final String? porQueNoPorExcepcion;
+
+  /// ENTREGAR POR EXCEPCIÓN: pide el PIN del jefe. Null: sin el botón.
+  final VoidCallback? alPedirExcepcion;
+
   final ValueChanged<ParteEntrega> alAbrir;
   final VoidCallback alCancelar;
   final ValueChanged<DatosDeLaParte> alConfirmar;
   final VoidCallback alMandarACaja;
   final VoidCallback alPasarACaja;
 
+  /// Autorizado por el jefe para esta visita: lo que frenaba era la deuda.
+  bool get _autorizado =>
+      porExcepcion != null && bloqueo == BloqueoRetiro.debe && sePuedePorExcepcion;
+
   /// Le falta algo y no se le puede entregar todavía.
-  bool get _bloqueado => !estado.todoEntregado && bloqueo != BloqueoRetiro.ninguno;
+  bool get _bloqueado =>
+      !estado.todoEntregado && bloqueo != BloqueoRetiro.ninguno && !_autorizado;
+
+  /// El ámbar de la excepción (el de la marca).
+  static const _ambar = Color(0xFFA85D00);
+  static const _ambarBoton = Color(0xFFC77700);
 
   TextStyle get _gris => TextStyle(fontSize: 13, color: Colors.grey.shade700);
 
@@ -102,9 +132,11 @@ class BloqueGratis extends StatelessWidget {
     final verde = Colors.green.shade700;
     final rojo = Colors.red.shade700;
     final naranja = Colors.orange.shade800;
-    final color = !_bloqueado
-        ? verde
-        : (bloqueo == BloqueoRetiro.debe ? rojo : naranja);
+    final color = _autorizado && !estado.todoEntregado
+        ? _ambar
+        : !_bloqueado
+            ? verde
+            : (bloqueo == BloqueoRetiro.debe ? rojo : naranja);
     return Container(
       key: const Key('vender_gratis'),
       padding: const EdgeInsets.all(12),
@@ -120,7 +152,11 @@ class BloqueGratis extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  _bloqueado ? 'GRATIS · TODAVÍA NO SE ENTREGA' : 'GRATIS · SE ENTREGA',
+                  _bloqueado
+                      ? 'GRATIS · TODAVÍA NO SE ENTREGA'
+                      : (_autorizado && !estado.todoEntregado
+                          ? 'GRATIS · POR EXCEPCIÓN'
+                          : 'GRATIS · SE ENTREGA'),
                   key: const Key('vender_gratis_titulo'),
                   style: TextStyle(
                     fontSize: 13.5,
@@ -142,6 +178,19 @@ class BloqueGratis extends StatelessWidget {
             key: const Key('vender_gratis_por_contrato'),
             style: _gris,
           ),
+          if (_autorizado && !estado.todoEntregado)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _lineaDeLaAutorizacion(porExcepcion!),
+                key: const Key('vender_gratis_autorizada'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _ambar,
+                ),
+              ),
+            ),
           if (_bloqueado) ..._porQueNo(context, color),
           for (final p in ParteEntrega.values) _parte(context, p),
           if (estado.todoEntregado)
@@ -162,6 +211,13 @@ class BloqueGratis extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// "Autorizó el jefe a las 21:40 · debía $ 33.333 · "paga el lunes"".
+  static String _lineaDeLaAutorizacion(AutorizacionDeExcepcion a) {
+    final hora = ArTime.formatFechaHora(a.cuando).split(' ')[1];
+    final obs = (a.observacion ?? '').isEmpty ? '' : ' · "${a.observacion}"';
+    return 'Autorizó el jefe a las $hora · debía ${pesos(a.deuda)}$obs';
   }
 
   /// Por qué todavía no se le entrega, y qué hacer.
@@ -217,6 +273,28 @@ class BloqueGratis extends StatelessWidget {
                 key: const Key('vender_ya_en_caja'),
                 style: _gris,
               ),
+            // ENTREGAR POR EXCEPCIÓN (2-dic-2026): con el PIN del jefe, solo si
+            // lo único que la frena es la deuda.
+            if (sePuedePorExcepcion && alPedirExcepcion != null)
+              OutlinedButton(
+                key: const Key('vender_por_excepcion'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _ambar,
+                  side: const BorderSide(color: _ambarBoton, width: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                ),
+                onPressed: ocupado ? null : alPedirExcepcion,
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('ENTREGAR POR EXCEPCIÓN'),
+                    Text(
+                      'requiere el PIN del jefe',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
             if (puedePasarACaja)
               OutlinedButton.icon(
                 key: const Key('vender_pasar_a_caja'),
@@ -231,6 +309,15 @@ class BloqueGratis extends StatelessWidget {
             ),
           ],
         ),
+        if (!sePuedePorExcepcion && porQueNoPorExcepcion != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              porQueNoPorExcepcion!,
+              key: const Key('vender_por_excepcion_no'),
+              style: _gris,
+            ),
+          ),
       ],
     ];
   }
@@ -274,7 +361,8 @@ class BloqueGratis extends StatelessWidget {
     } else {
       derecha = FilledButton(
         key: Key('vender_entregar_${p.clave}'),
-        style: FilledButton.styleFrom(backgroundColor: verde),
+        // Por excepción, el mismo ENTREGAR en naranja.
+        style: FilledButton.styleFrom(backgroundColor: _autorizado ? _ambarBoton : verde),
         // Una a la vez: si estaba abierta la otra, se cierra (no se guardó nada).
         onPressed: ocupado ? null : () => alAbrir(p),
         child: const Text('ENTREGAR'),

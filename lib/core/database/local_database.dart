@@ -26,7 +26,7 @@ import 'sync_queue.dart';
 class LocalDatabase {
   static Database? _db;
   static const String _dbName = 'data.db';
-  static const int _version = 87;
+  static const int _version = 88;
 
   /// Las ventanas de prueba (`tool/*_prueba.dart`) la cierran al arrancar
   /// (6.9.0, etapa 7): si algún camino que no se reemplazó en memoria quiere
@@ -190,6 +190,11 @@ class LocalDatabase {
       await crearTablasV87(db);
     } catch (e) {
       debugPrint('⚠️ Tabla v87 sin crear: $e');
+    }
+    try {
+      await crearTablasV88(db);
+    } catch (e) {
+      debugPrint('⚠️ Tabla v88 sin crear: $e');
     }
     return db;
   }
@@ -786,6 +791,7 @@ class LocalDatabase {
     await crearTablasV85(db);
     await crearTablasV86(db);
     await crearTablasV87(db);
+    await crearTablasV88(db);
 
     debugPrint('✅ Esquema SQLite creado exitosamente');
   }
@@ -1633,6 +1639,39 @@ class LocalDatabase {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_entradas_correcciones_venta ON entradas_correcciones(venta_id)',
+    );
+  }
+
+  /// La tabla de la v88 (2-dic-2026): **la entrega por excepción**
+  /// (`ExcepcionDeEntrega`): con el PIN del jefe se le entrega lo sin cargo a
+  /// una familia que debe, y queda anotado quién autorizó, cuándo y cuánto
+  /// debía; y cuando termina de pagar, quién cobró. **Solo se agregan filas.**
+  /// La entrega en sí sigue siendo un renglón de `entradas_entregas`. Solo
+  /// `CREATE ... IF NOT EXISTS`; una versión anterior no la conoce (ve la
+  /// entrega como una más, sin la marca).
+  static Future<void> crearTablasV88(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS entregas_por_excepcion (
+        id TEXT PRIMARY KEY,
+        contrato_alumno_id TEXT NOT NULL,
+        evento_id TEXT,
+        accion TEXT NOT NULL,
+        entrega_id TEXT,
+        parte TEXT,
+        deuda_centavos INTEGER NOT NULL DEFAULT 0,
+        autorizo TEXT,
+        observacion TEXT,
+        hecho_por TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_entregas_por_excepcion_contrato ON entregas_por_excepcion(contrato_alumno_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_entregas_por_excepcion_evento ON entregas_por_excepcion(evento_id)',
     );
   }
 
@@ -4008,6 +4047,17 @@ class LocalDatabase {
         debugPrint('✅ Migración v87 completada');
       } catch (e) {
         debugPrint('  ❌ Error migración v87: $e');
+      }
+    }
+
+    // La misma guarda: pidiendo la 87, la tabla de la v88 no aparece.
+    if (oldVersion < 88 && newVersion >= 88) {
+      debugPrint('  🔧 v88: la entrega por excepción, con el PIN del jefe');
+      try {
+        await crearTablasV88(db);
+        debugPrint('✅ Migración v88 completada');
+      } catch (e) {
+        debugPrint('  ❌ Error migración v88: $e');
       }
     }
 

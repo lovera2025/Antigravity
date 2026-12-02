@@ -20,6 +20,9 @@ import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/core/utils/uuid_utils.dart';
 import 'package:arguello_events/features/eventos/repositories/entradas_entregas_repository.dart';
 import 'package:arguello_events/features/eventos/repositories/entradas_retiro_repository.dart';
+import 'package:arguello_events/features/eventos/repositories/entregas_por_excepcion_repository.dart';
+import 'package:arguello_events/models/excepcion_de_entrega.dart';
+import 'package:arguello_events/features/eventos/services/entrega_por_excepcion.dart';
 import 'package:arguello_events/features/eventos/services/entrega_por_partes.dart';
 import 'package:arguello_events/features/eventos/services/entregar_parte.dart';
 import 'package:arguello_events/features/eventos/services/mesas_extra_utils.dart';
@@ -105,11 +108,16 @@ class _TabletConSuBase implements PuertosDeLaEntrega {
           (r['contrato_alumno_id'] as String): EntradasRetiro.fromMap(r),
       };
 
+  /// Ana como la ve esta tablet, y sus pagos (al día, salvo que la prueba los
+  /// cambie: la entrega por excepción).
+  ContratoAlumno ana = _ana;
+  List<Map<String, dynamic>> pagos = _pagoEntero;
+
   @override
   Future<LoDeLaFiesta> leer(String eventoId) async {
     final porAlumno = await entregas.deContratos([_ana.id]);
     return LoDeLaFiesta(
-      alumnos: [_ana],
+      alumnos: [ana],
       retiros: await filas(),
       renglones: [for (final l in porAlumno.values) ...l],
     );
@@ -117,18 +125,23 @@ class _TabletConSuBase implements PuertosDeLaEntrega {
 
   @override
   Future<CuentaDelAlumno> cuentaDe(ContratoAlumno alumno) async =>
-      CuentaDelAlumno(pagos: _pagoEntero, moraCobradaHistorial: 0);
+      CuentaDelAlumno(pagos: pagos, moraCobradaHistorial: 0);
 
-  /// Lo mismo que `_PuertosDeLaApp.guardar`: los renglones y la fila, juntos.
+  /// Lo mismo que `_PuertosDeLaApp.guardar`: los renglones, la fila y la
+  /// entrega por excepción, juntos.
   @override
   Future<void> guardar(
     List<EntregaEntradas> renglones, {
     EntradasRetiro? retiro,
+    ExcepcionDeEntrega? excepcion,
   }) =>
       db.transaction((txn) async {
         await entregas.agregarEn(txn, renglones);
         if (retiro != null) await retiros.guardarEn(txn, retiro);
+        if (excepcion != null) await excepciones.agregarEn(txn, [excepcion]);
       });
+
+  late final excepciones = EntregasPorExcepcionRepository(abrir: () async => db);
 
   @override
   Future<bool> subir({
@@ -413,5 +426,56 @@ void main() {
     final e = await tablet.estado();
     expect(e.pulseras.entregada, isTrue);
     expect(e.generales.falta, isTrue);
+  });
+
+  group('la entrega por excepción (v88, 2-dic-2026)', () {
+    /// Ana debe $ 30.000 de la base.
+    void debe() {
+      tablet
+        ..ana = _ana.copyWith(saldoDeudor: 30000)
+        ..pagos = [
+          {..._pagoEntero.single, 'monto': 270000.0, 'monto_gross': 270000.0},
+        ];
+    }
+
+    Future<ResultadoDeLaEntrega> porExcepcion(DatosDeLaParte datos) =>
+        EntregarParte(tablet).entregar(
+          eventoId: _evento,
+          contratoAlumnoId: _ana.id,
+          datos: datos,
+          quien: 'Carla',
+          seguirSinInternet: () async => true,
+          excepcion: AutorizacionDeExcepcion(
+            contratoAlumnoId: _ana.id,
+            deuda: 30000,
+            autorizo: ExcepcionDeEntrega.kConElPin,
+            observacion: 'paga el lunes',
+            cuando: DateTime.utc(2026, 12, 2, 0, 40),
+          ),
+        );
+
+    test('el renglón y la fila de la excepción, en la base y en la cola', () async {
+      debe();
+      final r = await porExcepcion(_pulseras()) as Entregada;
+      expect(await tablet.cuantas('entradas_entregas'), 1);
+      expect(await tablet.cuantas('entregas_por_excepcion'), 1);
+      final cola = await tablet.cola('entregas_por_excepcion');
+      expect(cola.single['registro_id'], r.porExcepcion!.id);
+      final leida = (await tablet.excepciones.deContratos([_ana.id]))[_ana.id]!.single;
+      expect(leida.toMap(), r.porExcepcion!.toMap());
+      expect(leida.entregaId, r.renglon.id);
+      expect(leida.deudaCentavos, 3000000);
+      // "Todo subido" la cuenta con la entrega: una sola familia.
+      expect(await tablet.entregas.familiasSinSubir(), 1);
+    });
+
+    test('todo o nada: si la fila de la excepción no se puede escribir, la '
+        'entrega tampoco queda', () async {
+      debe();
+      await db.execute('DROP TABLE entregas_por_excepcion');
+      await expectLater(porExcepcion(_pulseras()), throwsA(anything));
+      expect(await tablet.cuantas('entradas_entregas'), 0);
+      expect(await tablet.cola('entradas_entregas'), isEmpty);
+    });
   });
 }

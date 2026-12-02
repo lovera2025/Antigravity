@@ -112,6 +112,23 @@ void main() {
         reason: 'Estas ventanas leen la venta de entradas de la base: $conLaBase');
   });
 
+  // La entrega por excepción (v88, 2-dic-2026): VENDER y la grilla leen su
+  // tabla. Una ventana que pone la entrega en memoria a mano (sin los
+  // reemplazos de `EntregaEnMemoria`, que ya la traen) tiene que poner también
+  // esta: si no, VENDER va a la base del equipo y la marca no se ve.
+  test('la entrega en memoria lleva también lo entregado por excepción', () {
+    final faltan = <String>[];
+    for (final ruta in ventanas) {
+      final s = _leer(ruta);
+      if (s.contains('entradasEntregasRepositoryProvider.overrideWithValue') &&
+          !s.contains('entregasPorExcepcionRepositoryProvider.overrideWithValue')) {
+        faltan.add(_nombre(ruta));
+      }
+    }
+    expect(faltan, isEmpty,
+        reason: 'Estas ventanas leen la entrega por excepción de la base: $faltan');
+  });
+
   test('la barra no va a la base, a la nube ni a la carpeta del programa', () {
     const hacenFalta = [
       'barraDeLaRedProvider',

@@ -24,6 +24,12 @@ import '../plano/repositories/mesas_movimientos_repository.dart';
 import '../plano/services/historial_sorteo.dart';
 import '../plano/services/mesa_nueva_sola.dart';
 import '../plano/services/mesa_nueva_sola_de_la_app.dart';
+import 'repositories/entrega_por_excepcion_de_la_app.dart';
+import 'repositories/entregas_por_excepcion_repository.dart';
+import 'services/entrega_por_excepcion.dart';
+import 'services/retiro_entradas.dart' show RetiroEntradas;
+import 'widgets/marca_de_excepcion.dart';
+import '../../models/excepcion_de_entrega.dart';
 import '../plano/services/cambios_de_mesa.dart';
 import '../plano/services/mesa_que_da_el_jefe.dart';
 import '../plano/services/mesas_nuevas_al_fondo.dart';
@@ -165,6 +171,11 @@ class _DetalleEventoMasivoScreenState
   /// Filtro "Sillas a confirmar": solo los que tienen que elegir.
   bool _soloSillasAConfirmar = false;
 
+  /// Las familias a las que se les entregó algo por excepción, con el PIN del
+  /// jefe (v88, 2-dic-2026), con su marca (ámbar mientras deben, verde cuando
+  /// terminaron de pagar). Solo las que tienen una. Solo se muestra.
+  Map<String, ExcepcionDeLaFamilia> _excepcionesPorContrato = {};
+
   /// La fiesta ya tiene su plano: en la columna Mesa, los números se tocan y
   /// lo abren con la familia resaltada.
   bool _fiestaTienePlano = false;
@@ -261,8 +272,10 @@ class _DetalleEventoMasivoScreenState
       if (tablas.contains('sillas_reparto')) unawaited(_cargarRepartosSillas());
       if (tablas.contains('sillas_puerta')) unawaited(_cargarSillasDeLaPuerta());
       if (tablas.contains('planos_evento')) unawaited(_cargarSiHayPlano());
-      // Un cobro que bajó de la otra PC cambia qué está pagado.
-      if (tablas.contains('pagos_contrato_alumno')) {
+      // Un cobro que bajó de la otra PC cambia qué está pagado (y la marca de
+      // lo entregado por excepción, que pasa a verde cuando ya no debe).
+      if (tablas.contains('pagos_contrato_alumno') ||
+          tablas.contains('entregas_por_excepcion')) {
         unawaited(_cargarPagosExtras());
       }
     });
@@ -600,8 +613,44 @@ class _DetalleEventoMasivoScreenState
         _extrasPorContrato = extras;
         _avisosPorContrato = avisos;
       });
+      await _cargarExcepciones(alumnos, crudos);
     } catch (e) {
       debugPrint('⚠️ No se pudieron leer los pagos de mesas y sillas: $e');
+    }
+  }
+
+  /// La marca de lo entregado por excepción (2-dic-2026), con los pagos que ya
+  /// se leyeron: **la misma cuenta que el freno de la entrega**
+  /// (`RetiroEntradas.deudaDe`, `EntregarPorExcepcion.estadoDe`). Si falla, sin
+  /// marcas: es solo para mirar.
+  Future<void> _cargarExcepciones(
+    List<ContratoAlumno> alumnos,
+    Map<String, List<Map<String, dynamic>>> pagos,
+  ) async {
+    try {
+      final filas = alumnos.isEmpty
+          ? const <String, List<ExcepcionDeEntrega>>{}
+          : await ref
+              .read(entregasPorExcepcionRepositoryProvider)
+              .deContratos([for (final a in alumnos) a.id]);
+      final marcas = <String, ExcepcionDeLaFamilia>{};
+      for (final a in alumnos) {
+        final suyas = filas[a.id];
+        if (suyas == null || suyas.isEmpty) continue;
+        final e = EntregarPorExcepcion.estadoDe(
+          suyas,
+          deuda: RetiroEntradas.deudaDe(
+            a,
+            pagos: pagos[a.id] ?? const [],
+            moraCobradaHistorial: _moraCobradaPorContrato[a.id] ?? 0.0,
+          ),
+        );
+        if (e.hay) marcas[a.id] = e;
+      }
+      if (!mounted) return;
+      setState(() => _excepcionesPorContrato = marcas);
+    } catch (e) {
+      debugPrint('⚠️ No se pudieron leer las entregas por excepción: $e');
     }
   }
 
@@ -2083,6 +2132,21 @@ class _DetalleEventoMasivoScreenState
                                                   fontWeight: FontWeight.w600,
                                                   color: Colors.blue,
                                                 ),
+                                              ),
+                                            ),
+                                          // Lo entregado por excepción, con el
+                                          // PIN del jefe (2-dic-2026).
+                                          if (_excepcionesPorContrato[a.id] != null)
+                                            Padding(
+                                              padding: EdgeInsets.only(
+                                                top: layoutCompact ? 2 : 3,
+                                              ),
+                                              child: MarcaDeExcepcion(
+                                                key: Key('grilla_excepcion_${a.id}'),
+                                                excepcion:
+                                                    _excepcionesPorContrato[a.id]!,
+                                                alumno: a.nombreAlumno.trim(),
+                                                compacta: true,
                                               ),
                                             ),
                                           if (a.createdAt != null)
@@ -8618,10 +8682,23 @@ class _DetalleEventoMasivoScreenState
                             // espera, para no usar `ref` con la pantalla ya
                             // cerrada.
                             final mesaSola = ref.read(mesaNuevaSolaProvider);
+                            // La entrega por excepción (2-dic-2026): si se le
+                            // entregó algo debiendo y con este cobro ya no debe
+                            // nada, queda anotado quién cobró (la marca pasa a
+                            // verde). Antes de la subida: así sube con el cobro.
+                            final excepciones = ref.read(excepcionesDeLaAppProvider);
+                            final quienCobra = quienOpera(ref);
                             unawaited(
                               DespuesDeGuardarCobro.correr(
                                 alumno: alumno.nombreAlumno,
                                 pasos: [
+                                  PasoDespuesDeGuardar(
+                                    'la entrega por excepción',
+                                    () => excepciones.anotarSiSeSaldo(
+                                      contratoAlumnoId: alumno.id,
+                                      quien: quienCobra,
+                                    ),
+                                  ),
                                   PasoDespuesDeGuardar(
                                     'la subida a la nube',
                                     () => autoSync.afterMassiveMutation(

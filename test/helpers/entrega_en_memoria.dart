@@ -16,6 +16,8 @@ import 'package:arguello_events/features/eventos/repositories/contratos_reposito
 import 'package:arguello_events/features/eventos/repositories/entradas_entregas_repository.dart';
 import 'package:arguello_events/features/eventos/repositories/entradas_retiro_repository.dart';
 import 'package:arguello_events/features/eventos/repositories/entregar_parte_de_la_app.dart';
+import 'package:arguello_events/features/eventos/repositories/entregas_por_excepcion_repository.dart';
+import 'package:arguello_events/models/excepcion_de_entrega.dart';
 import 'package:arguello_events/features/eventos/repositories/sorteos_mesas_repository.dart';
 import 'package:arguello_events/features/eventos/services/entrega_por_partes.dart';
 import 'package:arguello_events/features/eventos/services/entregar_parte.dart';
@@ -92,6 +94,14 @@ class ContratosDeLaEntrega extends ContratosRepository {
       [for (final a in alumnos) if (a.eventoId == eventoId) a];
 
   @override
+  Future<ContratoAlumno?> getContratoById(String id) async {
+    for (final a in alumnos) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getPagosForContratoIds(List<String> contratoIds) async =>
       [for (final p in pagos) if (contratoIds.contains(p['contrato_alumno_id'])) p];
 
@@ -157,6 +167,30 @@ class PartesEnMemoria extends EntradasEntregasRepository {
       de(contratoAlumnoId);
 }
 
+/// La entrega por excepción (`entregas_por_excepcion`, v88), en memoria.
+/// **Sin este reemplazo, VENDER y la grilla irían a leer la base de la PC.**
+class ExcepcionesEnMemoria extends EntregasPorExcepcionRepository {
+  ExcepcionesEnMemoria()
+      : super(abrir: () => throw StateError('la prueba no abre la base'));
+
+  final filas = <ExcepcionDeEntrega>[];
+
+  @override
+  Future<void> agregar(List<ExcepcionDeEntrega> nuevas) async {
+    for (final f in nuevas) {
+      if (filas.any((x) => x.id == f.id)) continue;
+      filas.add(f);
+    }
+  }
+
+  @override
+  Future<Map<String, List<ExcepcionDeEntrega>>> deContratos(List<String> ids) async =>
+      ExcepcionDeEntrega.porAlumno([
+        for (final f in filas)
+          if (ids.contains(f.contratoAlumnoId)) f,
+      ]);
+}
+
 /// [EntregarParte] con lo de [EntregaEnMemoria]: los alumnos y sus pagos, las
 /// filas de `entradas_retiro` y los renglones, todo en memoria. "La nube" es lo
 /// mismo que tiene este equipo (no hay otro más nuevo), y sin conexión
@@ -204,7 +238,11 @@ class PuertosEnMemoria implements PuertosDeLaEntrega {
       );
 
   @override
-  Future<void> guardar(List<EntregaEntradas> renglones, {EntradasRetiro? retiro}) async {
+  Future<void> guardar(
+    List<EntregaEntradas> renglones, {
+    EntradasRetiro? retiro,
+    ExcepcionDeEntrega? excepcion,
+  }) async {
     for (final r in renglones) {
       if (e.partes.renglones.any((x) => x.id == r.id)) continue;
       e.partes.renglones.add(r);
@@ -213,6 +251,7 @@ class PuertosEnMemoria implements PuertosDeLaEntrega {
       e.entregas.filas[retiro.contratoAlumnoId] = retiro;
       e.filasEscritas++;
     }
+    if (excepcion != null) await e.excepciones.agregar([excepcion]);
   }
 
   @override
@@ -303,6 +342,9 @@ class EntregaEnMemoria {
   /// Los renglones de la entrega por partes (pulseras y generales).
   final partes = PartesEnMemoria();
 
+  /// Lo entregado por excepción, con el PIN del jefe (v88).
+  final excepciones = ExcepcionesEnMemoria();
+
   /// Cuántas veces se escribió una fila completa de `entradas_retiro`.
   int filasEscritas = 0;
 
@@ -379,6 +421,7 @@ class EntregaEnMemoria {
   /// llegó a la nube; sin él, sube si hay conexión.
   List<Override> reemplazosDeLasPartes({bool Function(String tabla)? alSubir}) => [
         entradasEntregasRepositoryProvider.overrideWithValue(partes),
+        entregasPorExcepcionRepositoryProvider.overrideWithValue(excepciones),
         entregarParteProvider.overrideWithValue(
           EntregarParte(PuertosEnMemoria(this, alSubir: alSubir)),
         ),

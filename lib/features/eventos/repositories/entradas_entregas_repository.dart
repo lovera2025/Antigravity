@@ -109,6 +109,10 @@ class EntradasEntregasRepository {
           SELECT r.contrato_alumno_id AS alumno FROM _sync_queue q
             JOIN entradas_retiro r ON r.id = q.registro_id
             WHERE q.tabla = 'entradas_retiro'
+          UNION
+          SELECT x.contrato_alumno_id AS alumno FROM _sync_queue q
+            JOIN entregas_por_excepcion x ON x.id = q.registro_id
+            WHERE q.tabla = 'entregas_por_excepcion'
         )
       ''');
       return (filas.first['n'] as num?)?.toInt() ?? 0;
