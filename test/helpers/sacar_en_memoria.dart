@@ -56,6 +56,10 @@ class PuertosDeSacarEnMemoria implements PuertosDeSacar {
   final lasDevoluciones = <Devolucion>[];
   Set<int> lasFijadas = {};
   int compradas = 0;
+
+  /// Cómo está cada caja. Sin anotar: cerrada el 1/12, en otra PC.
+  final cajas = <String, ({DateTime? cerradaAt, bool deEstaPc})>{};
+  final horasGuardadas = <Map<String, DateTime>>[];
   int? otraPc = 0;
   bool baja = true;
   int bajadas = 0;
@@ -111,7 +115,9 @@ class PuertosDeSacarEnMemoria implements PuertosDeSacar {
     required String? quien,
     required MovimientoMesas? movimiento,
     required DateTime ahora,
+    required Map<String, DateTime> horaPorCaja,
   }) async {
+    horasGuardadas.add(horaPorCaja);
     guardados.add((
       cambio: cambio,
       datos: datosDeLaFicha,
@@ -164,6 +170,13 @@ class PuertosDeSacarEnMemoria implements PuertosDeSacar {
     despuesLlamado++;
     return null;
   }
+
+  @override
+  Future<({DateTime? cerradaAt, bool deEstaPc})?> estadoDeLaCaja(
+    String sesionCajaId,
+  ) async =>
+      cajas[sesionCajaId] ??
+      (cerradaAt: DateTime.utc(2026, 12, 1, 23), deEstaPc: false);
 
   @override
   Future<String> nombreDeLaCaja(String? sesionCajaId) async => switch (sesionCajaId) {

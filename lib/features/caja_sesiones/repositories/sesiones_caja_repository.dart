@@ -104,6 +104,7 @@ class SesionesCajaRepository {
       FROM pagos_contrato_alumno
       WHERE sesion_caja_id = ?
         AND (anulado IS NULL OR anulado = 0)
+        AND COALESCE(concepto, '') NOT LIKE 'Devoluci%'
     ''',
       [sesionId],
     );

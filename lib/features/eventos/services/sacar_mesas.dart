@@ -149,6 +149,9 @@ class SacarMesas {
     final pagos = c.pagos;
     final a = c.ficha;
     if (pagos == null) return SacarDelContrato.noSePuede(que, _sinPagos);
+    if (_faltaUnaDevolucion(c)) {
+      return const SacarDelContrato.noSePuede(que, _devolucionSinBajar);
+    }
     final extra = SalonMesas.mesasExtra(a);
     if (n < 1 || n > extra) {
       return const SacarDelContrato.noSePuede(
@@ -193,8 +196,15 @@ class SacarMesas {
       devolverGross,
     );
     if (pedazos == null) return const SacarDelContrato.noSePuede(que, _sinCobros);
+    // El saldo, sin recortarlo antes de sumar lo devuelto: con la familia
+    // debiendo, recortarlo en 0 dejaba un saldo de más.
     final editado = base.copyWith(
-      saldoDeudor: _r2(max(0.0, base.saldoDeudor + devolverGross)),
+      saldoDeudor: _r2(max(
+        0.0,
+        a.saldoDeudor +
+            (base.montoTotalPactado - a.montoTotalPactado) +
+            devolverGross,
+      )),
     );
     final restantes = [
       for (final x in numeros)
@@ -261,6 +271,9 @@ class SacarMesas {
     final pagos = c.pagos;
     final a = c.ficha;
     if (pagos == null) return SacarDelContrato.noSePuede(que, _sinPagos);
+    if (_faltaUnaDevolucion(c)) {
+      return const SacarDelContrato.noSePuede(que, _devolucionSinBajar);
+    }
     final sillas = SalonMesas.sillasExtra(a);
     if (sillas < 1) {
       return const SacarDelContrato.noSePuede(
@@ -308,6 +321,20 @@ class SacarMesas {
 
   static const _sinPagos =
       'No se pudieron leer sus pagos: sin ellos no se sabe cuánto devolver.';
+  static const _devolucionSinBajar =
+      'Una devolución anterior todavía no bajó entera de la otra PC: probá en un '
+      'momento.';
+
+  /// Hay un renglón de devolución cuya fila de `devoluciones` todavía no está:
+  /// sin ella no se sabe de qué cobro salió, y se podría devolver dos veces.
+  static bool _faltaUnaDevolucion(ContextoDelContrato c) {
+    final conocidos = c.renglonesDeDevolucion;
+    if (conocidos == null) return false;
+    return c.pagos!.any((p) =>
+        esDevolucion(p) &&
+        ((p['anulado'] as num?)?.toInt() ?? 0) == 0 &&
+        !conocidos.contains(p['id']?.toString()));
+  }
   static const _sinCobros =
       'No se encuentran los cobros de esa plata: revisá sus pagos antes de '
       'sacar.';
@@ -348,8 +375,9 @@ class SacarMesas {
       if (segunPagos != SalonMesas.mesasExtra(editado)) {
         return SacarDelContrato.noSePuede(
           que,
-          'Los pagos de sus mesas están anotados en otra mesa: así no se saca '
-          'bien. Revisá sus pagos.',
+          'Sus pagos de mesas no dicen bien de qué mesa es cada uno (entregas '
+          'viejas o anotados en otra mesa): así la cuenta quedaría mal. Revisá '
+          'sus pagos antes de sacar.',
         );
       }
     }
@@ -439,31 +467,38 @@ class SacarMesas {
       DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Si el − de Mesa Extra de Editar alumno tiene que mandar a la sección: la
-  /// adicional que baja (la última) tiene número o pagos. Sin los pagos,
-  /// manda siempre que tenga número (lo de la plata ya lo frena el −).
+  /// adicional que baja ([ahora]: cuántas se ven en el contador; baja la
+  /// última) es de las guardadas y tiene número o pagos. Una que se sumó en la
+  /// misma ficha y todavía no se guardó baja como siempre. Sin los pagos (la
+  /// sección todavía los está leyendo), alcanza con que la ficha diga algo
+  /// pagado de las mesas.
   static bool menosDeMesaVaPorSacar(
     ContratoAlumno a,
-    Iterable<Map<String, dynamic>>? pagos,
-  ) {
+    Iterable<Map<String, dynamic>>? pagos, {
+    required int ahora,
+  }) {
     final extra = SalonMesas.mesasExtra(a);
-    if (extra < 1) return false;
+    if (ahora < 1 || ahora > extra) return false;
     final numeros = SalonMesas.enOrdenDelContrato(a);
-    if (extra < numeros.length) return true;
-    if (pagos == null) return false;
+    if (ahora < numeros.length) return true;
+    if (pagos == null) return a.mesaExtraPagado > 0.01;
     final reparto = _repartoMesas(a, pagos);
-    return reparto.isNotEmpty && reparto.last > 0.01;
+    return ahora <= reparto.length && reparto[ahora - 1] > 0.01;
   }
 
   /// Si el − de Sillas Extras tiene que mandar a la sección: la silla que baja
-  /// tiene algo pagado.
+  /// ([ahora]: cuántas se ven en el contador) es de las guardadas y tiene algo
+  /// pagado. Sin los pagos, alcanza con que la ficha diga algo pagado.
   static bool menosDeSillaVaPorSacar(
     ContratoAlumno a,
-    Iterable<Map<String, dynamic>>? pagos,
-  ) {
+    Iterable<Map<String, dynamic>>? pagos, {
+    required int ahora,
+  }) {
     final sillas = SalonMesas.sillasExtra(a);
-    if (sillas < 1 || pagos == null) return false;
+    if (ahora < 1 || ahora > sillas) return false;
+    if (pagos == null) return a.sillasExtraPagado > 0.01;
     final pagado = grossHistoricoClaseCobro(pagos, CobroConceptoClase.sillas);
-    return pagado > _unitarioSilla(a) * (sillas - 1) + 0.01;
+    return pagado > _unitarioSilla(a) * (ahora - 1) + 0.01;
   }
 }
 
@@ -482,6 +517,11 @@ class ContextoDelContrato {
   /// Las mesas fijadas para ella en el plano: esas se sueltan desde el PLANO.
   final Set<int> fijadas;
 
+  /// Los renglones en negativo que tienen su fila en `devoluciones`. Si hay un
+  /// renglón de devolución que no está acá, la fila todavía no bajó de la otra
+  /// PC y no se saca. Null: no se mira (las cuentas que no guardan).
+  final Set<String>? renglonesDeDevolucion;
+
   /// Las entradas de sus lugares adicionales que ya compró (con y sin
   /// descuento), en ventas que cuentan.
   final int entradasCompradasAparte;
@@ -492,6 +532,7 @@ class ContextoDelContrato {
     this.yaDevuelto = const {},
     this.fijadas = const {},
     this.entradasCompradasAparte = 0,
+    this.renglonesDeDevolucion,
   });
 }
 

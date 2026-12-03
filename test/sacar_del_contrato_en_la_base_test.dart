@@ -249,4 +249,28 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('"Generar Recibo" (el último lote) no junta la devolución con el cobro, y '
+      'la hora de una caja cerrada va después de su cierre', () async {
+    await sembrar();
+    final cambio = SacarMesas.sacarAdicional(await contexto(), 1);
+    await repo.sacarDelContrato(
+      cambio: cambio,
+      eventoId: _evento,
+      datosDeLaFicha: null,
+      medio: 'Efectivo',
+      motivo: 'La familia viene con menos gente',
+      hechoPor: 'Jefe',
+      ahora: DateTime.utc(2026, 12, 3, 21, 40),
+      horaPorCaja: {'caja-B': DateTime.utc(2026, 12, 3, 22, 0, 1)},
+    );
+    final lote = await repo.getUltimosPagosLote(_id);
+    expect(lote.every((p) => (p['monto'] as num) > 0), isTrue);
+    final db = await LocalDatabase.instance;
+    final negB = (await db.query('pagos_contrato_alumno',
+            where: "monto < 0 AND sesion_caja_id = 'caja-B'"))
+        .single;
+    expect(negB['created_at'], '2026-12-03T22:00:01.000Z');
+  });
 }
+

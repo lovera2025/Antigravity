@@ -338,6 +338,12 @@ class ContratosRepository {
     String? deviceId,
     MovimientoMesas? movimiento,
     DateTime? ahora,
+
+    /// La hora del renglón en negativo de cada caja (id → hora). Para una caja
+    /// ya cerrada va un segundo después de su cierre si el reloj de esta PC
+    /// estuviera atrasado: así la caja la cuenta siempre "después del cierre"
+    /// y queda como cerró.
+    Map<String, DateTime> horaPorCaja = const {},
   }) async {
     final antes = cambio.antes;
     if (!cambio.sePuede || antes == null) {
@@ -391,7 +397,8 @@ class ContratosRepository {
           'descuento_porcentaje': 0.0,
           'concepto': p.concepto,
           'fecha_pago': p.fechaCobro.isEmpty ? now : p.fechaCobro,
-          'created_at': now,
+          'created_at':
+              horaPorCaja[p.sesionCajaId]?.toUtc().toIso8601String() ?? now,
           'updated_at': now,
           'medio_pago': medio,
           if (p.sesionCajaId != null) 'sesion_caja_id': p.sesionCajaId,
@@ -1058,9 +1065,13 @@ class ContratosRepository {
   /// Obtiene todos los pagos del ├║ltimo lote.
   Future<List<Map<String, dynamic>>> getUltimosPagosLote(String contratoId) async {
     final db = await LocalDatabase.instance;
+    // Una devolución (6.9.13) no es un cobro: lleva la fecha del que devuelve y,
+    // si no, el recibo saldría con los dos.
+    const sinDevoluciones = "AND COALESCE(concepto, '') NOT LIKE 'Devoluci%'";
     final ultimo = await db.query(
       'pagos_contrato_alumno',
-      where: 'contrato_alumno_id = ? AND (anulado IS NULL OR anulado = 0)',
+      where: 'contrato_alumno_id = ? AND (anulado IS NULL OR anulado = 0) '
+          '$sinDevoluciones',
       whereArgs: [contratoId],
       orderBy: 'fecha_pago DESC',
       limit: 1,
@@ -1074,7 +1085,7 @@ class ContratosRepository {
     final umbralInferior = ultimaFecha.subtract(const Duration(seconds: 10)).toIso8601String();
 
     final lote = await db.query('pagos_contrato_alumno',
-        where: 'contrato_alumno_id = ? AND fecha_pago >= ?',
+        where: 'contrato_alumno_id = ? AND fecha_pago >= ? $sinDevoluciones',
         whereArgs: [contratoId, umbralInferior],
         orderBy: 'fecha_pago ASC');
     return lote;

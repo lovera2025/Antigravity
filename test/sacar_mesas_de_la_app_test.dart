@@ -100,6 +100,7 @@ void main() {
           monto: 35000,
           montoGross: 35000,
           pagoId: 'm2',
+          renglonId: 'neg',
           createdAt: DateTime.utc(2026, 12, 3),
           updatedAt: DateTime.utc(2026, 12, 3),
         ));
@@ -129,4 +130,26 @@ void main() {
     expect(g.movimiento!.despues, {'lapacho': '10, 12'});
     expect(g.movimiento!.motivo, SacarMesasDeLaApp.motivoNumeroDeMas);
   });
+
+  test('de la caja abierta de otra PC no se devuelve: que la cierren primero',
+      () async {
+    p.cajas['B'] = (cerradaAt: null, deEstaPc: false);
+    final r = await devolverLaMesa();
+    expect(r.problema, contains('sigue abierta en otra PC'));
+    expect(r.problema, contains('la caja del 10/11 (jefe)'));
+    expect(p.guardados, isEmpty);
+  });
+
+  test('de la caja abierta de esta PC sí, a la hora de ahora; de una cerrada, '
+      'siempre después de su cierre aunque el reloj esté atrasado', () async {
+    p.cajas['B'] = (cerradaAt: null, deEstaPc: true);
+    // La caja A cerró "en el futuro" para el reloj de esta PC.
+    p.cajas['A'] = (cerradaAt: DateTime.utc(2026, 12, 3, 22, 0), deEstaPc: false);
+    final r = await devolverLaMesa();
+    expect(r.hecho, isTrue, reason: r.problema);
+    final horas = p.horasGuardadas.single;
+    expect(horas.containsKey('B'), isFalse, reason: 'abierta: la hora de ahora');
+    expect(horas['A'], DateTime.utc(2026, 12, 3, 22, 0, 1));
+  });
 }
+

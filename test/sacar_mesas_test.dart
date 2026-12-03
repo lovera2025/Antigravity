@@ -328,16 +328,100 @@ void main() {
   group('el − de Editar alumno', () {
     test('la mesa con número o con pagos va por SACAR', () {
       final c = _lapacho();
-      expect(SacarMesas.menosDeMesaVaPorSacar(c.ficha, c.pagos), isTrue);
+      expect(SacarMesas.menosDeMesaVaPorSacar(c.ficha, c.pagos, ahora: 1), isTrue);
       final sinNumeroNiPagos = _ficha('ceibo', extras: 2, numero: '21, 22');
-      expect(SacarMesas.menosDeMesaVaPorSacar(sinNumeroNiPagos, const []),
+      // Baja la Adicional 2: sin número ni pagos, va como siempre.
+      expect(
+          SacarMesas.menosDeMesaVaPorSacar(sinNumeroNiPagos, const [], ahora: 2),
           isFalse);
-      expect(SacarMesas.menosDeSillaVaPorSacar(c.ficha, c.pagos), isTrue);
+      // El segundo − baja la Adicional 1, que tiene la 22: va por SACAR.
+      expect(
+          SacarMesas.menosDeMesaVaPorSacar(sinNumeroNiPagos, const [], ahora: 1),
+          isTrue);
+      // Una que se sumó en la misma ficha y no se guardó: como siempre.
+      expect(SacarMesas.menosDeMesaVaPorSacar(c.ficha, c.pagos, ahora: 2), isFalse);
+    });
+
+    test('la silla con pagos va por SACAR SILLAS, también en el segundo −', () {
+      final f = _ficha('x', extras: 1, sillas: 2, numero: '1, 2');
+      final unaPaga = [
+        _pago('s1', 'Sillas extra (1/2)', 12000, cuando: '2026-10-20T14:00:00Z'),
+      ];
+      // Con una pagada, la primera que baja no tiene plata...
+      expect(SacarMesas.menosDeSillaVaPorSacar(f, unaPaga, ahora: 2), isFalse);
+      // ...y la segunda sí.
+      expect(SacarMesas.menosDeSillaVaPorSacar(f, unaPaga, ahora: 1), isTrue);
+      expect(SacarMesas.menosDeSillaVaPorSacar(f, const [], ahora: 2), isFalse);
+      // Sin los pagos todavía, alcanza con lo que dice la ficha.
       expect(
         SacarMesas.menosDeSillaVaPorSacar(
-            _ficha('x', extras: 1, sillas: 2, numero: '1, 2'), const []),
-        isFalse,
+            f.copyWith(sillasExtraPagado: 12000), null, ahora: 2),
+        isTrue,
       );
+      expect(SacarMesas.menosDeSillaVaPorSacar(f, null, ahora: 2), isFalse);
+    });
+  });
+
+  group('lo que encontró la revisión del 3-dic', () {
+    test('con la familia debiendo, el saldo no se recorta antes de sumar lo '
+        'devuelto', () {
+      final c = ContextoDelContrato(
+        ficha: _ficha('lapacho', extras: 1, numero: '10, 12')
+            .copyWith(saldoDeudor: 20000),
+        pagos: [
+          _pago('m1', 'Mesa Extra', 70000, cuando: '2026-10-01T10:00:00Z', caja: 'A'),
+        ],
+      );
+      final r = SacarMesas.sacarAdicional(c, 1);
+      // Debía 20.000; sin la mesa el total baja 70.000 y se le devuelven 70.000.
+      expect(r.editado!.saldoDeudor, 20000);
+    });
+
+    test('si una devolución anterior no bajó entera de la otra PC, no se saca',
+        () {
+      final c = _lapacho(masPagos: [
+        {
+          ..._pago('neg', 'Devolución Sillas extra', -12000,
+              cuando: '2026-11-15T12:00:00Z', caja: 'D'),
+          'monto_gross': -12000,
+        },
+      ]);
+      final conLaFila = ContextoDelContrato(
+        ficha: c.ficha,
+        pagos: c.pagos,
+        yaDevuelto: const {'s2': 12000},
+        renglonesDeDevolucion: const {'neg'},
+      );
+      final sinLaFila = ContextoDelContrato(
+        ficha: c.ficha,
+        pagos: c.pagos,
+        renglonesDeDevolucion: const {},
+      );
+      expect(SacarMesas.sacarSillas(conLaFila, 1).sePuede, isTrue);
+      expect(SacarMesas.sacarSillas(sinLaFila, 1).problema,
+          contains('todavía no bajó entera'));
+      expect(SacarMesas.sacarAdicional(sinLaFila, 1).problema,
+          contains('todavía no bajó entera'));
+    });
+
+    test('en el Estado de cuenta el cobro y su devolución no se juntan como un '
+        'mixto', () {
+      final c = ContextoDelContrato(
+        ficha: _ficha('lapacho', extras: 1, numero: '10, 12'),
+        pagos: [
+          _pago('m1', 'Mesa Extra - Entrega', 70000,
+              cuando: '2026-10-01T10:00:00Z', caja: 'A', medio: 'Transferencia'),
+        ],
+      );
+      final r = SacarMesas.sacarAdicional(c, 1);
+      final pagos = [
+        ...c.pagos!,
+        for (final x in r.renglonesDePrueba())
+          {...x, 'medio_pago': 'Efectivo', 'created_at': '2026-12-03T21:40:00Z'},
+      ];
+      final filas = ConceptoPagoDisplay.enriquecerPagosHistorial(c.ficha, pagos);
+      expect(filas, hasLength(2));
+      expect(filas.where((f) => f['es_devolucion'] == true), hasLength(1));
     });
   });
 

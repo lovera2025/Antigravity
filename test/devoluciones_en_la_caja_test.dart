@@ -228,4 +228,30 @@ void main() {
     expect((await db.query(pagos, where: 'COALESCE(anulado, 0) <> 0')).single['id'],
         'p1');
   });
+
+  test('aunque la fila de devoluciones no haya bajado, el renglón en negativo '
+      'frena anular su cobro; y cambiar la fecha tildando otra línea del mismo '
+      'cobro, también', () async {
+    await sembrar(devueltoEl: '2026-12-03T21:40:00.000Z', deLaCaja: 'caja-1010');
+    const pagos = 'pagos_contrato_alumno';
+    // Sin fila en `devoluciones`: el renglón d1 lleva la fecha y la caja de p2.
+    await expectLater(
+      finanzas.anularPagosConMotivo(
+          [(tabla: pagos, id: 'p2')], 'me equivoqué de cobro'),
+      throwsA(isA<StateError>()),
+    );
+    // p1 (la cuota) es del mismo cobro que p2: cambiarle la fecha movería
+    // también la mesa ya devuelta.
+    await expectLater(
+      finanzas.actualizarFechaPagoRegistro(
+          tabla: pagos, id: 'p1', nuevaFecha: DateTime.utc(2026, 10, 12)),
+      throwsA(isA<StateError>()),
+    );
+    final db = await LocalDatabase.instance;
+    expect(
+      (await db.query(pagos, where: 'id = ?', whereArgs: ['p1'])).single['fecha_pago'],
+      '2026-10-10T15:00:01.000Z',
+    );
+  });
 }
+

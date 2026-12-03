@@ -824,14 +824,57 @@ ORDER BY pay.fecha_pago DESC LIMIT 80
   static Future<void> frenarSiEsDeUnaDevolucion(
     DatabaseExecutor db,
     String tabla,
-    Map<String, Object?> fila, {
+    Map<String, Object?> filaVista, {
     required String que,
   }) async {
     if (tabla != 'pagos_contrato_alumno') return;
+    // Una fila que vino de otra consulta puede no traer todo (las líneas del
+    // mismo cobro no traen el alumno): se relee entera.
+    var fila = filaVista;
+    if (fila['contrato_alumno_id'] == null ||
+        fila['fecha_pago'] == null ||
+        fila['concepto'] == null) {
+      final entera = await db.query(
+        tabla,
+        where: 'id = ?',
+        whereArgs: [fila['id']],
+        limit: 1,
+      );
+      if (entera.isNotEmpty) fila = entera.first;
+    }
     if (DevolucionEnLaCaja.esDevolucion(fila['concepto']?.toString())) {
       throw StateError(
         'Es una devolución: no se le puede $que. Queda en el Estado de cuenta '
         'con su comprobante.',
+      );
+    }
+    // Aunque la fila de `devoluciones` todavía no haya bajado de la otra PC, el
+    // renglón en negativo ya dice qué cobro devolvió: lleva su fecha, su caja
+    // y su clase (mesa o sillas). Una línea de la base nunca se devuelve.
+    final concepto = (fila['concepto']?.toString() ?? '').toLowerCase();
+    final clase = concepto.contains('mesa')
+        ? 'Devolución Mesa%'
+        : concepto.contains('silla')
+            ? 'Devolución Silla%'
+            : null;
+    final enNegativo = clase == null
+        ? const <Map<String, Object?>>[]
+        : await db.rawQuery(
+            'SELECT 1 FROM pagos_contrato_alumno '
+            'WHERE contrato_alumno_id = ? AND COALESCE(anulado, 0) = 0 '
+            'AND concepto LIKE ? AND fecha_pago = ? '
+            "AND COALESCE(sesion_caja_id, '') = ? LIMIT 1",
+            [
+              fila['contrato_alumno_id'],
+              clase,
+              fila['fecha_pago'],
+              fila['sesion_caja_id']?.toString() ?? '',
+            ],
+          );
+    if (enNegativo.isNotEmpty) {
+      throw StateError(
+        'De este cobro ya se devolvió plata (${fila['concepto'] ?? 'cobro'}): '
+        'no se le puede $que.',
       );
     }
     try {
@@ -904,6 +947,11 @@ ORDER BY pay.fecha_pago DESC LIMIT 80
     final esMasivo = tabla == 'pagos_contrato_alumno';
     // Antes de cambiar nada: después la tildada ya no está a la misma hora.
     final hermanas = esMasivo ? await lineasDelMismoCobro(id) : const <Map<String, dynamic>>[];
+    // Las otras líneas del mismo cobro cambian con esta: si alguna ya se
+    // devolvió (6.9.13), tampoco.
+    for (final h in hermanas) {
+      await frenarSiEsDeUnaDevolucion(db, tabla, h, que: 'cambiar la fecha');
+    }
     final ahora = (reloj ?? DateTime.now)();
 
     // Las líneas de un mismo cobro comparten la caja (`esDelMismoCobro`): lo que

@@ -3111,6 +3111,34 @@ class SyncEngine {
     'sorteos_mesas',
   ];
 
+  /// Lo que SACAR (6.9.13) mira antes de guardar, además de
+  /// [tablasDeLosLugares]: lo ya devuelto, las mesas fijadas del plano, las
+  /// entradas compradas y si cada caja sigue abierta.
+  static const tablasParaSacar = [
+    ...tablasDeLosLugares,
+    'devoluciones',
+    'planos_evento',
+    'entradas_ventas',
+    'entradas_anulaciones',
+    'sesiones_caja',
+  ];
+
+  /// Baja ya las [tablasParaSacar]. Devuelve si bajaron todas. Como
+  /// [bajarParaLosLugares]: no espera al motor ni cambia su estado.
+  Future<bool> bajarParaSacar() async {
+    if (_connectivity.currentStatus == AppConnectivity.offline) return false;
+    try {
+      final db = await LocalDatabase.instance;
+      final bien = await Future.wait([
+        for (final tabla in tablasParaSacar) _pullTable(db, tabla, 'updated_at'),
+      ]);
+      return bien.every((b) => b);
+    } catch (e) {
+      debugPrint('⚠️ No bajó lo que hace falta para sacar: $e');
+      return false;
+    }
+  }
+
   /// Baja ya las [tablasDeLosLugares]. Devuelve si bajaron **todas**: con una
   /// sola que falte, la lista no se acepta. Lo pide el jefe una vez por fiesta,
   /// al apretar ACEPTAR; no corre en reposo. Como [bajarParaLaPuerta]: no

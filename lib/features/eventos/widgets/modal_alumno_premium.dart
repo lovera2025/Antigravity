@@ -1088,13 +1088,10 @@ class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
                                   // número o con pagos va por SACAR (6.9.13).
                                   if (isEdit &&
                                       widget.alumno != null &&
-                                      _mesasExtraCant <=
-                                          SalonMesas.mesasExtra(
-                                            widget.alumno!,
-                                          ) &&
                                       SacarMesas.menosDeMesaVaPorSacar(
                                         widget.alumno!,
                                         _pagosDeLaFicha,
+                                        ahora: _mesasExtraCant,
                                       )) {
                                     _mandarALaSeccion(
                                       'Esa mesa tiene número o pagos',
@@ -1292,13 +1289,10 @@ class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
                                   // va por SACAR SILLAS (6.9.13).
                                   if (isEdit &&
                                       widget.alumno != null &&
-                                      _sillasExtraCant <=
-                                          SalonMesas.sillasExtra(
-                                            widget.alumno!,
-                                          ) &&
                                       SacarMesas.menosDeSillaVaPorSacar(
                                         widget.alumno!,
                                         _pagosDeLaFicha,
+                                        ahora: _sillasExtraCant,
                                       )) {
                                     _mandarALaSeccion(
                                       'Esa silla tiene pagos',

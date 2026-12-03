@@ -1,0 +1,66 @@
+R1 el Estado de cuenta junta el cobro y su devolución como un mixto
+lib/features/eventos/services/concepto_pago_display.dart
+test/sacar_mesas_test.dart
+      if (MesasExtraUtils.esConceptoDevolucion(a['concepto']?.toString()) ||
+      if (false &&
+---
+R2 cambiar la fecha de otra línea del cobro mueve la mesa devuelta
+lib/features/mi_empresa/repositories/finanzas_repository.dart
+test/devoluciones_en_la_caja_test.dart
+      await frenarSiEsDeUnaDevolucion(db, tabla, h, que: 'cambiar la fecha');
+
+---
+R3 sin la fila de devoluciones, el cobro devuelto se anula
+lib/features/mi_empresa/repositories/finanzas_repository.dart
+test/devoluciones_en_la_caja_test.dart
+    if (enNegativo.isNotEmpty) {
+    if (false) {
+---
+R4 el − de mesa mira lo guardado y no el contador
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+    if (ahora < numeros.length) return true;
+    if (extra < numeros.length) return true;
+---
+R5 el − de sillas mira lo guardado y no el contador
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+    return pagado > _unitarioSilla(a) * (ahora - 1) + 0.01;
+    return pagado > _unitarioSilla(a) * (sillas - 1) + 0.01;
+---
+R6 "Generar Recibo" junta la devolución con el último cobro
+lib/features/eventos/repositories/contratos_repository.dart
+test/sacar_del_contrato_en_la_base_test.dart
+        where: 'contrato_alumno_id = ? AND fecha_pago >= ? $sinDevoluciones',
+        where: 'contrato_alumno_id = ? AND fecha_pago >= ?',
+---
+R7 el saldo se recorta antes de sumar lo devuelto
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+        a.saldoDeudor +
+        base.saldoDeudor +
+---
+R8 se saca con una devolución que no bajó entera
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+    if (conocidos == null) return false;
+    return false;
+---
+R9 se devuelve desde la caja abierta de otra PC
+lib/features/eventos/services/sacar_mesas_de_la_app.dart
+test/sacar_mesas_de_la_app_test.dart
+      if (estado != null && cerrada == null && !estado.deEstaPc) {
+      if (false) {
+---
+R10 el renglón de una caja cerrada va con la hora de un reloj atrasado
+lib/features/eventos/services/sacar_mesas_de_la_app.dart
+test/sacar_mesas_de_la_app_test.dart
+        horaPorCaja[sid] = despues.isAfter(ahora) ? despues : ahora;
+        horaPorCaja[sid] = ahora;
+---
+R11 sacarDelContrato no usa la hora de cada caja
+lib/features/eventos/repositories/contratos_repository.dart
+test/sacar_del_contrato_en_la_base_test.dart
+              horaPorCaja[p.sesionCajaId]?.toUtc().toIso8601String() ?? now,
+              now,
+---

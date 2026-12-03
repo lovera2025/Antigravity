@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/instalacion_id.dart';
 import '../../../core/services/sync_engine.dart';
 import '../../../core/utils/ar_time.dart';
 import '../../../core/utils/uuid_utils.dart';
@@ -56,6 +57,7 @@ abstract class PuertosDeSacar {
     required String? quien,
     required MovimientoMesas? movimiento,
     required DateTime ahora,
+    required Map<String, DateTime> horaPorCaja,
   });
 
   /// Lo de después, con lo guardado: la cuenta rehecha desde los pagos, las
@@ -69,6 +71,11 @@ abstract class PuertosDeSacar {
 
   /// "la caja del 10/11 (Maxi)".
   Future<String> nombreDeLaCaja(String? sesionCajaId);
+
+  /// Si una caja sigue abierta y si es de esta PC. Null: no está en esta PC.
+  Future<({DateTime? cerradaAt, bool deEstaPc})?> estadoDeLaCaja(
+    String sesionCajaId,
+  );
 }
 
 /// SACAR, SACAR Y DEVOLVER y SACAR SILLAS de "Mesas y sillas del contrato"
@@ -108,6 +115,10 @@ class SacarMesasDeLaApp {
       ficha: ficha,
       pagos: pagos,
       yaDevuelto: DevolucionesRepository.yaDevueltoPorCobro(devueltas),
+      renglonesDeDevolucion: {
+        for (final d in devueltas)
+          if (d.renglonId != null) d.renglonId!,
+      },
       fijadas: await _p.fijadas(eventoId, ficha.id),
       entradasCompradasAparte:
           await _p.entradasCompradasAparte(eventoId, ficha.id),
@@ -173,6 +184,30 @@ class SacarMesasDeLaApp {
     }
 
     final ahora = _reloj().toUtc();
+    // De qué caja sale cada pedazo. **De la caja abierta de otra PC no se
+    // devuelve**: esa plata está en un cajón de otro equipo, que tiene que
+    // cerrar primero. De una caja ya cerrada, el renglón va después de su
+    // cierre aunque el reloj de esta PC estuviera atrasado: así la caja queda
+    // siempre como cerró.
+    final horaPorCaja = <String, DateTime>{};
+    for (final sid in {
+      for (final p in cambio.pedazos)
+        if (p.sesionCajaId != null) p.sesionCajaId!,
+    }) {
+      final estado = await _p.estadoDeLaCaja(sid);
+      final cerrada = estado?.cerradaAt;
+      if (estado != null && cerrada == null && !estado.deEstaPc) {
+        return ResultadoDeSacar.noSePudo(
+          'Parte de esa plata está en ${await _p.nombreDeLaCaja(sid)}, que '
+          'sigue abierta en otra PC. Que la cierren primero, y después se '
+          'devuelve.',
+        );
+      }
+      if (cerrada != null) {
+        final despues = cerrada.toUtc().add(const Duration(seconds: 1));
+        horaPorCaja[sid] = despues.isAfter(ahora) ? despues : ahora;
+      }
+    }
     final mesa = cambio.mesaQueSale;
     final movimiento = mesa == null
         ? null
@@ -210,6 +245,7 @@ class SacarMesasDeLaApp {
       quien: quien,
       movimiento: movimiento,
       ahora: ahora,
+      horaPorCaja: horaPorCaja,
     );
     String? fallo;
     try {
@@ -382,8 +418,7 @@ class _PuertosDeLaApp implements PuertosDeSacar {
       _contratos.mesasDeOtraPcSinBajar(eventoId);
 
   @override
-  Future<bool> bajarLoUltimo() =>
-      _ref.read(syncEngineProvider).bajarParaLosLugares();
+  Future<bool> bajarLoUltimo() => _ref.read(syncEngineProvider).bajarParaSacar();
 
   @override
   Future<String?> guardar({
@@ -395,6 +430,7 @@ class _PuertosDeLaApp implements PuertosDeSacar {
     required String? quien,
     required MovimientoMesas? movimiento,
     required DateTime ahora,
+    required Map<String, DateTime> horaPorCaja,
   }) =>
       _contratos.sacarDelContrato(
         cambio: cambio,
@@ -405,6 +441,7 @@ class _PuertosDeLaApp implements PuertosDeSacar {
         hechoPor: quien,
         movimiento: movimiento,
         ahora: ahora,
+        horaPorCaja: horaPorCaja,
       );
 
   @override
@@ -448,6 +485,17 @@ class _PuertosDeLaApp implements PuertosDeSacar {
       ].join(' ');
     }
     return fallo;
+  }
+
+  @override
+  Future<({DateTime? cerradaAt, bool deEstaPc})?> estadoDeLaCaja(
+    String sesionCajaId,
+  ) async {
+    final s =
+        await _ref.read(sesionesCajaRepositoryProvider).getById(sesionCajaId);
+    if (s == null) return null;
+    final esta = await InstalacionId.inicializar();
+    return (cerradaAt: s.cerradaAt, deEstaPc: s.deviceId == esta);
   }
 
   @override

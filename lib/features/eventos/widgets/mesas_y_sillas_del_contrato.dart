@@ -486,8 +486,9 @@ class _CartelDeSacarState extends State<_CartelDeSacar> {
                       ),
                     ),
                   Text(
-                    'Cada caja queda como cerró, con una línea más: "Devuelto '
-                    'el…". La caja de hoy no se toca.',
+                    'Una caja ya cerrada queda como cerró, con una línea más: '
+                    '"Devuelto el…". Si la caja de ese cobro sigue abierta en '
+                    'esta PC, sale de ese cajón.',
                     style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                   ),
                   const SizedBox(height: 12),
@@ -517,9 +518,12 @@ class _CartelDeSacarState extends State<_CartelDeSacar> {
                     maxLines: 2,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      labelText: 'Motivo (queda en el comprobante y en la caja)',
-                      helperText:
-                          faltan > 0 ? 'Faltan $faltan letras.' : null,
+                      labelText: 'Motivo',
+                      helperText: faltan > 0
+                          ? 'Faltan $faltan letras. Queda en el comprobante y '
+                              'en la caja.'
+                          : 'Queda en el comprobante y en la caja.',
+                      helperMaxLines: 2,
                       border: const OutlineInputBorder(),
                     ),
                   ),

@@ -10,6 +10,7 @@ import '../../../models/transaccion.dart';
 import '../../../models/contrato_alumno.dart';
 import '../../common/services/pdf_service.dart';
 import '../../eventos/services/cobro_abono_acumulado.dart';
+import '../../eventos/services/mesas_extra_utils.dart';
 import '../../eventos/services/recibo_de_un_cobro.dart';
 import 'package:flutter/material.dart';
 import '../../../main.dart';
@@ -779,6 +780,14 @@ class FinanzasNotifier extends AsyncNotifier<FinanzasState> {
           throw Exception('No se encontró el pago en la base de datos local.');
         }
         final resP = Map<String, dynamic>.from(pagoRows.first);
+        // Una devolución (6.9.13) no tiene recibo: su comprobante se reimprime
+        // desde el Estado de cuenta de la familia.
+        if (MesasExtraUtils.esConceptoDevolucion(resP['concepto']?.toString())) {
+          throw Exception(
+            'Es una devolución: su comprobante se reimprime desde el Estado de '
+            'cuenta de la familia.',
+          );
+        }
 
         final String contratoId = resP['contrato_alumno_id'] as String;
         final contratoRows = await db.query(

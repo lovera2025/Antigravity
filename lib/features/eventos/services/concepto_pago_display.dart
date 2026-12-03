@@ -310,6 +310,12 @@ class ConceptoPagoDisplay {
       if (esMora(a) || esMora(b) || esCargoCanal(a) || esCargoCanal(b)) {
         return false;
       }
+      // Una devolución (6.9.13) lleva la fecha de su cobro: no es la otra
+      // mitad de un cobro mixto.
+      if (MesasExtraUtils.esConceptoDevolucion(a['concepto']?.toString()) ||
+          MesasExtraUtils.esConceptoDevolucion(b['concepto']?.toString())) {
+        return false;
+      }
       final ma = medioNorm(a);
       final mb = medioNorm(b);
       if (ma == null || mb == null || ma == mb) return false;
