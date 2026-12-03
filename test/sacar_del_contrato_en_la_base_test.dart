@@ -253,7 +253,10 @@ void main() {
   test('"Generar Recibo" (el último lote) no junta la devolución con el cobro, y '
       'la hora de una caja cerrada va después de su cierre', () async {
     await sembrar();
-    final cambio = SacarMesas.sacarAdicional(await contexto(), 1);
+    // La silla del cobro más nuevo (el 15/11, caja-D): su devolución lleva la
+    // misma fecha que ese cobro, que es el último de la familia.
+    final cambio = SacarMesas.sacarSillas(await contexto(), 1);
+    expect([for (final p in cambio.pedazos) p.sesionCajaId], ['caja-D']);
     await repo.sacarDelContrato(
       cambio: cambio,
       eventoId: _evento,
@@ -262,15 +265,16 @@ void main() {
       motivo: 'La familia viene con menos gente',
       hechoPor: 'Jefe',
       ahora: DateTime.utc(2026, 12, 3, 21, 40),
-      horaPorCaja: {'caja-B': DateTime.utc(2026, 12, 3, 22, 0, 1)},
+      horaPorCaja: {'caja-D': DateTime.utc(2026, 12, 3, 22, 0, 1)},
     );
     final lote = await repo.getUltimosPagosLote(_id);
+    expect(lote, isNotEmpty);
     expect(lote.every((p) => (p['monto'] as num) > 0), isTrue);
     final db = await LocalDatabase.instance;
-    final negB = (await db.query('pagos_contrato_alumno',
-            where: "monto < 0 AND sesion_caja_id = 'caja-B'"))
+    final neg = (await db.query('pagos_contrato_alumno',
+            where: "monto < 0 AND sesion_caja_id = 'caja-D'"))
         .single;
-    expect(negB['created_at'], '2026-12-03T22:00:01.000Z');
+    expect(neg['created_at'], '2026-12-03T22:00:01.000Z');
   });
 }
 
