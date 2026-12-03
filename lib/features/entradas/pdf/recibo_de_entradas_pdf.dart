@@ -75,6 +75,14 @@ class ContenidoDelRecibo {
   /// Cruzado sobre la hoja, en rojo claro ("ANULADA"). Null: nada.
   final String? marcaDeAgua;
 
+  /// Lo que va antes del nombre: "Recibí de: " (el comprobante de una
+  /// devolución dice "Devolví a: ", 6.9.13).
+  final String rotuloDelNombre;
+
+  /// El rótulo del recuadro del total: "TOTAL DE ESTE RECIBO" (la devolución,
+  /// "TOTAL DEVUELTO").
+  final String rotuloDelTotal;
+
   const ContenidoDelRecibo({
     required this.titulo,
     required this.bajoElTitulo,
@@ -93,6 +101,8 @@ class ContenidoDelRecibo {
     this.pie = const [],
     this.enRojo = const [],
     this.marcaDeAgua,
+    this.rotuloDelNombre = 'Recibí de: ',
+    this.rotuloDelTotal = 'TOTAL DE ESTE RECIBO',
   });
 }
 
@@ -350,7 +360,7 @@ class ReciboDeEntradasPdf {
                   text: pw.TextSpan(
                     children: [
                       pw.TextSpan(
-                        text: 'Recibí de: ',
+                        text: c.rotuloDelNombre,
                         style: pw.TextStyle(fontSize: d.fs(10)),
                       ),
                       pw.TextSpan(
@@ -432,7 +442,7 @@ class ReciboDeEntradasPdf {
                         crossAxisAlignment: pw.CrossAxisAlignment.end,
                         children: [
                           pw.Text(
-                            'TOTAL DE ESTE RECIBO',
+                            c.rotuloDelTotal,
                             style: pw.TextStyle(
                               fontSize: d.fs(9),
                               fontWeight: pw.FontWeight.bold,
