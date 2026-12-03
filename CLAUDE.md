@@ -1165,7 +1165,8 @@ navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redi
 - OPERADORES: el PIN con un ojito, y la lista con los PIN para imprimir (`ListaDeOperadoresPdf`, con
   `entregarListaDeOperadoresProvider`). Las dos cosas solo en modo jefe, y la lista con un cartel antes.
 
-**3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR.** Entrada:
+**3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR; el usuario
+dio el OK a las hojas de las 9 fiestas el 3-dic.** Entrada:
 "Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. **Va en la 6.9.13 junto con sacar mesas
 y sillas con la devolución** (plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`; la maqueta la aprobó el
 3-dic: "Mandale"). **Programado y probado el 3-dic a la noche, sin publicar** (revisión independiente, roturas 42 de

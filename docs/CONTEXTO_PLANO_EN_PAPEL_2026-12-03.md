@@ -9,7 +9,8 @@ final).
 ## Para retomar en otro chat
 
 **Dónde estamos (3-dic, noche).** La 6.9.13 lleva dos cosas, **las dos programadas y probadas, sin publicar**:
-- **el plano en papel**, completo, en hoja horizontal o vertical (`c85e121`; el detalle, abajo);
+- **el plano en papel**, completo, en hoja horizontal o vertical (`c85e121`; el detalle, abajo). **Con su OK** a las
+  hojas de las 9 fiestas (3-dic: "Sí, están bien");
 - **sacar mesas y sillas con la devolución de lo pagado** (plan: `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`;
   la maqueta `docs/maqueta_sacar_mesas_y_devoluciones_2026-12-03.html` la aprobó: "Mandale"; preguntó si iba a tener
   la forma de la app: **sí, la maqueta era un boceto de qué va y qué dice**).
@@ -202,7 +203,10 @@ horizontal y vertical. Lo vio en una maqueta interactiva (el cartel responsive, 
   renglón contra la mesa de abajo); se miró en las muestras.
 
 **Lo que falta, en orden:**
-1. Que el usuario mire las muestras y dé el OK.
+1. ~~Que el usuario mire las muestras y dé el OK.~~ **Hecho el 3-dic a la tarde:** se volvieron a armar las 9 fiestas
+   con el programa como quedó (sobre `build/copia_base_3dic/data.db`, en `build/plano_completo/fiestas_3dic/`, fuera de
+   git), se le mandaron las 7 que no había visto (seis horizontales y Puerto Viejo en vertical) y dijo "Sí, están
+   bien".
 2. Publicar la 6.9.13 cuando él diga: foto de la mora "antes", versión, instalador, release, web. Sola, alcanzaba con
    instalarla en la PC que imprime el plano; **ahora sale junto con sacar mesas y las devoluciones** (con SQL y la
    v89), así que va a todas las PCs.
