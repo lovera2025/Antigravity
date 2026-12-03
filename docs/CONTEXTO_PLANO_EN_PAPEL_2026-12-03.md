@@ -28,6 +28,34 @@ final).
   programar la Parte A (LIBERAR) y la Parte B (SACAR y devolver); las reglas de los tests guardianes y las roturas;
   las ventanas de prueba y el simulacro sobre una copia de la base; la suite entera, una revisión independiente y el
   recorrido con el mouse; las capturas para él; y publicar la 6.9.13 con él (con SQL: las PCs van de la v88 a la v89).
+- **Avance del 3-dic a la noche (la maqueta la aprobó: "Mandale")** — programado, probado y guardado, sin publicar:
+  - **los CHECK de la nube**: `pagos_contrato_alumno` no tiene ninguno (solo PK, FK y los dos disparadores de
+    `updated_at`): un renglón en negativo entra. `sesiones_caja.id` y `pagos.sesion_caja_id` son **texto**, no uuid;
+  - **Parte A, LIBERAR SUS MESAS** (`3d11faf`): `CambiosDeMesa.liberarDeBaja` + `motivoBaja`, `deshacer` lo rechaza,
+    `_liberarDeBaja` en la pantalla del plano (por `_cambiarMesas`, con `conDeshacer: false`), el botón en la tarjeta
+    (`liberar_de_baja`, apagado con `kSoloEnModoJefe`), la regla en `test/solo_modo_jefe_test.dart` y
+    `test/liberar_de_baja_test.dart` (la pantalla entera en memoria);
+  - **la cuenta, `SacarMesas`** (`0dbf748`, `eventos/services/sacar_mesas.dart`): filas, `sacarAdicional`,
+    `sacarNumeroDeMas`, `sacarSillas`, los frenos y los pedazos por caja. **Los cobros se recorren primero los de la
+    mesa de número más alto y, de cada una, del más nuevo al más viejo** (así la mesa que se devuelve queda en cero
+    y la cantidad no vuelve a subir: `maxMesaNumeradaEnPagos` ya no cuenta una mesa devuelta, y
+    `reconciliarDesdePagos` resta la devolución de su mesa). El concepto del renglón es "Devolución Mesa Extra N" con
+    **el N del cobro que devuelve** (o sin número), o "Devolución Sillas extra". **Una silla extra da 1 entrada, no
+    2** (lo del plan estaba mal): el freno de las entradas compara lo comprado aparte con
+    `RetiroEntradas.entradasDe(ficha como queda).aComprar`. `BajaDeAdicional.de(al, conPagos: true)`;
+  - **el guardado** (`ee63e59`): `ContratosRepository.sacarDelContrato` (una transacción), la tabla `devoluciones`
+    (v89, `models/devolucion.dart`, `DevolucionesRepository`), el motor de sync y el SQL
+    `supabase/migrations/20261203120000_devoluciones.sql` (**sin correr**); pruebas contra SQLite de verdad;
+  - **la lectura** (`da5ae2c`): la caja de aquel día (`DevolucionEnLaCaja`, `FinanzasRepository.devolucionesDeSesiones`,
+    `DatosCierreSesion.devoluciones` y `devueltoDespues`: pantalla, cartel de cerrar caja, ticket del día y hoja A4),
+    `esDelMismoCobro` nunca junta una devolución, `PagoAlumno.desdePagos` no la cuenta como pago, el Estado de cuenta
+    la marca `es_devolucion`, y **un cobro ya devuelto o la devolución misma no se anulan ni se les cambia la fecha o
+    el medio** (`FinanzasRepository.frenarSiEsDeUnaDevolucion`).
+  - **Falta, en orden:** el renglón rojo del Estado de cuenta con REIMPRIMIR; el comprobante (media A4); el adaptador
+    `sacar_mesas_de_la_app.dart`; la sección y los carteles en `modal_alumno_premium.dart` (y el − que manda a la
+    sección); las reglas guardianas nuevas; `tool/plano_prueba.dart` con una familia de baja y las muestras; la
+    migración v89 sobre una copia; el simulacro; la suite, las roturas, una revisión independiente, el mouse; las
+    capturas; publicar con él.
 - **Para preguntarle en el camino** (no frena): en una familia de Rotonda la ficha pasó de "26, 41" a "41" (se fue
   la principal), ¿fue a propósito?; y la familia de baja con mesa en la fiesta del 7-dic, ¿LIBERAR cuando esté
   instalada?
