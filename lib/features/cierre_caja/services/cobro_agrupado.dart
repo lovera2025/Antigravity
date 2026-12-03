@@ -1,4 +1,5 @@
 import '../../../core/utils/pago_interes_mora.dart';
+import '../../eventos/services/mesas_extra_utils.dart';
 import '../../mi_empresa/models/ingreso_detallado.dart';
 import '../models/medio_pago_caja.dart';
 
@@ -27,6 +28,12 @@ bool esDelMismoCobro(
   Map<String, dynamic> b, {
   Duration ventana = kVentanaCobro,
 }) {
+  // Una devolución (6.9.13) nunca es parte de un cobro: lleva la fecha y la
+  // caja del cobro que devuelve, y sin esto el recibo reimpreso la juntaba.
+  if (MesasExtraUtils.esConceptoDevolucion(a['concepto']?.toString()) ||
+      MesasExtraUtils.esConceptoDevolucion(b['concepto']?.toString())) {
+    return false;
+  }
   final ca = a['contrato_alumno_id']?.toString();
   final cb = b['contrato_alumno_id']?.toString();
   if (ca != null && cb != null && ca != cb) return false;

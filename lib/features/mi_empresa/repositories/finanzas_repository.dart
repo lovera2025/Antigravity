@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:sqflite_common/sqlite_api.dart' show DatabaseExecutor;
+import 'package:sqflite_common/sqlite_api.dart'
+    show DatabaseException, DatabaseExecutor;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../main.dart';
 import '../../../core/database/local_database.dart';
@@ -13,6 +14,7 @@ import '../../../models/contrato_alumno.dart';
 import '../../../models/transaccion.dart';
 import '../../eventos/services/mora_tracked_recovery.dart';
 import '../../cierre_caja/services/cobro_agrupado.dart';
+import '../../cierre_caja/services/devoluciones_en_la_caja.dart';
 import '../../cierre_caja/services/fecha_y_caja.dart';
 import '../models/ingreso_detallado.dart';
 
@@ -291,6 +293,44 @@ class FinanzasRepository {
           'AND sesion_caja_id IN (${List.filled(sesionIds.length, '?').join(',')})',
       whereArgs: sesionIds.toList(),
     );
+  }
+
+  /// Lo devuelto desde estas cajas (6.9.13): los renglones en negativo que
+  /// dejó SACAR Y DEVOLVER, con cuándo se hizo cada uno y cuándo cerró su caja
+  /// (`DevolucionEnLaCaja`). Una devolución nunca cuenta como cobro.
+  Future<List<DevolucionEnLaCaja>> devolucionesDeSesiones(
+    Set<String> sesionIds,
+  ) async {
+    if (sesionIds.isEmpty) return [];
+    final db = await LocalDatabase.instance;
+    final ph = List.filled(sesionIds.length, '?').join(',');
+    final rows = await db.rawQuery('''
+      SELECT p.id, p.monto, p.concepto, p.medio_pago, p.created_at,
+        p.sesion_caja_id, ca.nombre_alumno, s.cerrada_at
+      FROM pagos_contrato_alumno p
+      LEFT JOIN contratos_alumnos ca ON p.contrato_alumno_id = ca.id
+      LEFT JOIN sesiones_caja s ON s.id = p.sesion_caja_id
+      WHERE COALESCE(p.anulado, 0) = 0
+        AND p.sesion_caja_id IN ($ph)
+        AND p.concepto LIKE 'Devoluci%'
+    ''', sesionIds.toList());
+    return [
+      for (final r in rows)
+        if (DevolucionEnLaCaja.esDevolucion(r['concepto']?.toString()))
+          DevolucionEnLaCaja(
+            renglonId: r['id'].toString(),
+            sesionCajaId: r['sesion_caja_id']?.toString(),
+            monto: ((r['monto'] as num?)?.toDouble() ?? 0).abs(),
+            medioPago: r['medio_pago']?.toString(),
+            concepto: r['concepto']?.toString() ?? '',
+            alumno: r['nombre_alumno']?.toString() ?? '',
+            creada: DateTime.tryParse(r['created_at']?.toString() ?? '')
+                    ?.toUtc() ??
+                ArTime.nowUtc(),
+            cerradaAt:
+                DateTime.tryParse(r['cerrada_at']?.toString() ?? '')?.toUtc(),
+          ),
+    ];
   }
 
   /// Caché de RPC compartida por todas las instancias (proyección cloud).
@@ -759,6 +799,8 @@ ORDER BY pay.fecha_pago DESC LIMIT 80
                       '(${rows.first['concepto'] ?? c.id}). No se cambió ninguno.',
           );
         }
+        await frenarSiEsDeUnaDevolucion(txn, c.tabla, rows.first,
+            que: 'cambiar el medio');
         await txn.update(
           c.tabla,
           {'medio_pago': medio},
@@ -774,6 +816,42 @@ ORDER BY pay.fecha_pago DESC LIMIT 80
         );
       }
     });
+  }
+
+  /// Una devolución (6.9.13) y un cobro ya devuelto no se anulan ni se les
+  /// cambia la fecha o el medio: la devolución está atada a ese cobro y a su
+  /// caja, y la cuenta de la familia quedaría mal. Tira con el porqué.
+  static Future<void> frenarSiEsDeUnaDevolucion(
+    DatabaseExecutor db,
+    String tabla,
+    Map<String, Object?> fila, {
+    required String que,
+  }) async {
+    if (tabla != 'pagos_contrato_alumno') return;
+    if (DevolucionEnLaCaja.esDevolucion(fila['concepto']?.toString())) {
+      throw StateError(
+        'Es una devolución: no se le puede $que. Queda en el Estado de cuenta '
+        'con su comprobante.',
+      );
+    }
+    try {
+      final devuelto = await db.query(
+        'devoluciones',
+        columns: ['id'],
+        where: 'pago_id = ?',
+        whereArgs: [fila['id']],
+        limit: 1,
+      );
+      if (devuelto.isNotEmpty) {
+        throw StateError(
+          'De este cobro ya se devolvió plata (${fila['concepto'] ?? 'cobro'}): '
+          'no se le puede $que.',
+        );
+      }
+    } on DatabaseException catch (e) {
+      // Una base sin la tabla (no migró): no hay devoluciones.
+      if (!e.toString().contains('no such table')) rethrow;
+    }
   }
 
   /// Sin repetidos y solo de las tablas que se pueden corregir.
@@ -821,6 +899,8 @@ ORDER BY pay.fecha_pago DESC LIMIT 80
     if (((rows.first['anulado'] as num?)?.toInt() ?? 0) != 0) {
       throw StateError('El cobro está anulado; no se puede cambiar la fecha.');
     }
+    await frenarSiEsDeUnaDevolucion(db, tabla, rows.first,
+        que: 'cambiar la fecha');
     final esMasivo = tabla == 'pagos_contrato_alumno';
     // Antes de cambiar nada: después la tildada ya no está a la misma hora.
     final hermanas = esMasivo ? await lineasDelMismoCobro(id) : const <Map<String, dynamic>>[];
@@ -956,6 +1036,7 @@ ORDER BY pay.fecha_pago DESC LIMIT 80
                       '(${row['concepto'] ?? c.id}). No se anuló ninguno.',
           );
         }
+        await frenarSiEsDeUnaDevolucion(txn, c.tabla, row, que: 'anular');
         final updates = <String, dynamic>{
           'anulado': 1,
           'motivo_anulacion': m,

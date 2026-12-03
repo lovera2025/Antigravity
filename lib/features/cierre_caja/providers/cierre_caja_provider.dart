@@ -18,6 +18,7 @@ import '../models/guia_cambio_movimiento.dart';
 import '../models/turno_caja.dart';
 import '../repositories/cierre_caja_repository.dart';
 import '../services/aviso_cambios_caja.dart';
+import '../services/devoluciones_en_la_caja.dart';
 import '../services/datos_cierre_sesion.dart';
 
 class CierreCajaState {
@@ -64,6 +65,13 @@ class CierreCajaState {
   /// totales ya no lo cuentan, el arqueo guardado sí.
   final AnuladoPostCierre anuladoPostCierre;
 
+  /// Lo devuelto con la caja abierta (6.9.13): resta de lo que tiene que haber.
+  final List<DevolucionEnLaCaja> devoluciones;
+
+  /// Lo devuelto de cobros de una caja ya cerrada: la caja queda como cerró, y
+  /// va una línea por cada una.
+  final List<DevolucionEnLaCaja> devueltoDespues;
+
   final bool cargando;
   final Object? error;
 
@@ -96,6 +104,8 @@ class CierreCajaState {
     this.guiaTotalUsos = 0,
     this.anuladasSinVer = const [],
     this.anuladoPostCierre = AnuladoPostCierre.cero,
+    this.devoluciones = const [],
+    this.devueltoDespues = const [],
     this.cargando = false,
     this.error,
   });
@@ -130,6 +140,8 @@ class CierreCajaState {
     double? guiaTotalUsos,
     List<IngresoDetallado>? anuladasSinVer,
     AnuladoPostCierre? anuladoPostCierre,
+    List<DevolucionEnLaCaja>? devoluciones,
+    List<DevolucionEnLaCaja>? devueltoDespues,
     bool? cargando,
     Object? error,
     bool clearError = false,
@@ -167,6 +179,8 @@ class CierreCajaState {
       guiaTotalUsos: guiaTotalUsos ?? this.guiaTotalUsos,
       anuladasSinVer: anuladasSinVer ?? this.anuladasSinVer,
       anuladoPostCierre: anuladoPostCierre ?? this.anuladoPostCierre,
+      devoluciones: devoluciones ?? this.devoluciones,
+      devueltoDespues: devueltoDespues ?? this.devueltoDespues,
       cargando: cargando ?? this.cargando,
       error: clearError ? null : (error ?? this.error),
     );
@@ -735,6 +749,8 @@ class CierreCajaNotifier extends Notifier<CierreCajaState> {
         guiaTotalUsos: guia.totalUsos,
         anuladasSinVer: anuladasSinVer,
         anuladoPostCierre: anuladoPostCierre,
+        devoluciones: datos.devoluciones,
+        devueltoDespues: datos.devueltoDespues,
         cargando: false,
         clearError: true,
       );

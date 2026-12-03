@@ -6265,6 +6265,15 @@ class PdfService {
 
     /// Desglose por sesión/operario para el PDF consolidado del día.
     List<ResumenSesionPdf> resumenSesiones = const [],
+
+    /// Lo devuelto con la caja abierta (6.9.13): salió del cajón y resta del
+    /// neto. Lo cobrado (el bruto) no cambia.
+    double devueltoEfectivo = 0,
+    double devueltoTransferencia = 0,
+
+    /// "Devuelto el 03/12: …" de cobros de una caja ya cerrada: la caja queda
+    /// como cerró, y esto lo cuenta.
+    List<String> lineasDevueltoDespues = const [],
   }) async {
     final fontRegular = await PdfGoogleFonts.outfitRegular();
     final fontBold = await PdfGoogleFonts.outfitBold();
@@ -6283,8 +6292,9 @@ class PdfService {
       logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
     } catch (_) {}
 
-    final efectivoNeto = efectivoBruto - retirosEfectivo;
-    final transferenciaNeta = transferenciaBruta - retirosTransferencia;
+    final efectivoNeto = efectivoBruto - retirosEfectivo - devueltoEfectivo;
+    final transferenciaNeta =
+        transferenciaBruta - retirosTransferencia - devueltoTransferencia;
     final totalNeto = efectivoNeto + transferenciaNeta;
 
     final fechaEmision = ArTime.formatFechaHora(ArTime.nowUtc());
@@ -6335,6 +6345,8 @@ class PdfService {
               transferenciaBruta: transferenciaBruta,
               retirosTransferencia: retirosTransferencia,
               transferenciaNeta: transferenciaNeta,
+              devueltoEfectivo: devueltoEfectivo,
+              devueltoTransferencia: devueltoTransferencia,
             ),
             if (sesionCambioInicial != null) ...[
               pw.SizedBox(height: 10),
@@ -6347,6 +6359,18 @@ class PdfService {
                 cerradaAt: sesionCerradaAt,
               ),
             ],
+            for (final l in lineasDevueltoDespues)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 3),
+                child: pw.Text(
+                  '$l. La caja queda como cerró.',
+                  style: pw.TextStyle(
+                    fontSize: 8,
+                    fontWeight: pw.FontWeight.bold,
+                    color: _darkText,
+                  ),
+                ),
+              ),
             if (resumenSesiones.isNotEmpty) ...[
               pw.SizedBox(height: 10),
               _ticketCajaSeccionTitulo('POR SESIÓN / OPERARIO'),
@@ -6778,6 +6802,8 @@ class PdfService {
             transferenciaBruta: datos.transferenciaBruta,
             retirosTransferencia: datos.egresosTransferencia,
             transferenciaNeta: datos.transferenciaNeta,
+            devueltoEfectivo: datos.devolucionesEfectivo,
+            devueltoTransferencia: datos.devolucionesTransferencia,
           ),
           pw.SizedBox(height: a.sp(6)),
           // El arqueo se compara contra el MISMO neto que muestra el resumen de
@@ -6791,6 +6817,20 @@ class PdfService {
             abiertaAt: sesion.abiertaAt,
             cerradaAt: sesion.cerradaAt,
           ),
+          // Lo devuelto de cobros de esta caja después de cerrarla (6.9.13):
+          // la caja queda como cerró, y esto lo cuenta.
+          for (final d in datos.devueltoDespues)
+            pw.Padding(
+              padding: pw.EdgeInsets.only(top: a.sp(3)),
+              child: pw.Text(
+                '${d.linea}. La caja queda como cerró.',
+                style: pw.TextStyle(
+                  fontSize: a.fs(8),
+                  fontWeight: pw.FontWeight.bold,
+                  color: _darkText,
+                ),
+              ),
+            ),
           if (a.subtextos && (nota.isNotEmpty || guiaCambioSaldo.abs() > 0.001))
             pw.Padding(
               padding: pw.EdgeInsets.only(top: a.sp(6)),
@@ -7255,6 +7295,9 @@ class PdfService {
     required double transferenciaBruta,
     required double retirosTransferencia,
     required double transferenciaNeta,
+    // Lo devuelto con la caja abierta (6.9.13): salió del cajón.
+    double devueltoEfectivo = 0,
+    double devueltoTransferencia = 0,
   }) {
     return pw.Container(
       decoration: pw.BoxDecoration(
@@ -7288,6 +7331,12 @@ class PdfService {
             '− ${retirosEfectivo.toCurrency()}',
             color: _redAccent,
           ),
+          if (devueltoEfectivo > 0.004)
+            _ticketCajaResumenLine(
+              '  Devuelto',
+              '− ${devueltoEfectivo.toCurrency()}',
+              color: _redAccent,
+            ),
           _ticketCajaResumenLine(
             '  Neto',
             efectivoNeto.toCurrency(),
@@ -7306,6 +7355,12 @@ class PdfService {
             '− ${retirosTransferencia.toCurrency()}',
             color: _redAccent,
           ),
+          if (devueltoTransferencia > 0.004)
+            _ticketCajaResumenLine(
+              '  Devuelto',
+              '− ${devueltoTransferencia.toCurrency()}',
+              color: _redAccent,
+            ),
           _ticketCajaResumenLine(
             '  Neto',
             transferenciaNeta.toCurrency(),

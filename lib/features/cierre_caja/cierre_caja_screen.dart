@@ -26,6 +26,7 @@ import 'providers/entradas_del_dia_provider.dart' show fiestasDeEntradasDelDiaPr
 import 'services/aviso_cambios_caja.dart';
 import 'services/cobro_agrupado.dart';
 import 'services/datos_cierre_sesion.dart';
+import 'services/devoluciones_en_la_caja.dart';
 import 'services/sector_del_cierre.dart';
 import 'widgets/anotacion_pdf_section.dart';
 import 'widgets/guia_cambio_section.dart';
@@ -197,6 +198,13 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
           egresosEfectivo += e.monto;
         }
       }
+      // Lo devuelto con la caja abierta también salió del cajón (6.9.13): sin
+      // esto, la diferencia de esa sesión daría de más.
+      for (final d in state.devoluciones) {
+        if (d.sesionCajaId == s.id && !d.esTransferencia) {
+          egresosEfectivo += d.monto;
+        }
+      }
       final esJefe = esOperadorModoJefeId(s.operadorId);
       return ResumenSesionPdf(
         operador: esJefe
@@ -246,6 +254,9 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
         resumenSesiones: state.consolidado && !state.sinSesiones
             ? _resumenPorSesion(state)
             : const [],
+        devueltoEfectivo: _devuelto(state, transferencia: false),
+        devueltoTransferencia: _devuelto(state, transferencia: true),
+        lineasDevueltoDespues: [for (final d in state.devueltoDespues) d.linea],
       );
     } catch (e) {
       if (!context.mounted) return;
@@ -960,6 +971,7 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
               icon: Icons.payments_outlined,
               ingresoBruto: state.efectivoBruto,
               egresosBruto: state.egresosEfectivo,
+              devuelto: _devuelto(state, transferencia: false),
               neto: state.efectivoNeto,
               cantEgresos: cantEgEfectivo,
               onTap: () => _abrirDetalleBucket(context, state, 'efectivo'),
@@ -975,6 +987,7 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
               icon: Icons.swap_horiz_rounded,
               ingresoBruto: state.transferenciaBruta,
               egresosBruto: state.egresosTransferencia,
+              devuelto: _devuelto(state, transferencia: true),
               neto: state.transferenciaNeta,
               cantEgresos: cantEgTransf,
               onTap: () => _abrirDetalleBucket(context, state, 'transferencia'),
@@ -985,6 +998,12 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
     );
   }
 
+  /// Lo devuelto de este cajón con la caja abierta (6.9.13), de un medio.
+  static double _devuelto(CierreCajaState state, {required bool transferencia}) =>
+      state.devoluciones
+          .where((d) => d.esTransferencia == transferencia)
+          .fold(0.0, (s, d) => s + d.monto);
+
   Widget _bucketCard({
     required BuildContext context,
     required bool isDark,
@@ -993,6 +1012,7 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
     required IconData icon,
     required double ingresoBruto,
     required double egresosBruto,
+    double devuelto = 0,
     required double neto,
     required int cantEgresos,
     required VoidCallback onTap,
@@ -1116,6 +1136,24 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
                             .withValues(alpha: 0.35),
                       ),
                     ),
+                  // Lo devuelto con la caja abierta (6.9.13): salió de este
+                  // cajón. No es un egreso ni resta de lo cobrado.
+                  if (devuelto > 0.004)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Devuelto: −${devuelto.toCurrency()}',
+                        key: Key('devuelto_$label'),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _redAccent,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1178,7 +1216,79 @@ class _CierreCajaScreenState extends ConsumerState<CierreCajaScreen> {
             ],
           ),
         ],
+        if (state.devoluciones.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _devolucionesDeLaCaja(state.devoluciones),
+        ],
+        // Lo devuelto con la caja ya cerrada (6.9.13): la caja queda como
+        // cerró, y esto lo cuenta.
+        for (final d in state.devueltoDespues) ...[
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.undo_rounded,
+                size: 14,
+                color: Colors.orangeAccent,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${d.linea}. La caja queda como cerró.',
+                  key: Key('devuelto_despues_${d.renglonId}'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.orangeAccent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
+    );
+  }
+
+  /// DEVOLUCIONES (6.9.13): lo devuelto con la caja abierta. Salió de este
+  /// cajón, así que resta de lo que tiene que haber; lo cobrado no cambia.
+  Widget _devolucionesDeLaCaja(List<DevolucionEnLaCaja> devoluciones) {
+    final total = devoluciones.fold(0.0, (s, d) => s + d.monto);
+    return Container(
+      key: const Key('devoluciones_de_la_caja'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: _redAccent.withValues(alpha: 0.08),
+        border: Border.all(color: _redAccent.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'DEVOLUCIONES · −${total.toCurrency()}',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1,
+              color: _redAccent,
+            ),
+          ),
+          const SizedBox(height: 4),
+          for (final d in devoluciones)
+            Text(
+              '−${d.monto.toCurrency()} · ${d.queYDeQuien} · '
+              '${d.medioEnPalabras} · ${ArTime.formatHora(d.creada)}',
+              style: const TextStyle(fontSize: 12, color: _redAccent),
+            ),
+          const SizedBox(height: 4),
+          const Text(
+            'Salió de este cajón: resta de lo que tiene que haber.',
+            style: TextStyle(fontSize: 11, color: _redAccent),
+          ),
+        ],
+      ),
     );
   }
 

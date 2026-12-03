@@ -307,6 +307,9 @@ class _CerrarCajaDialogState extends ConsumerState<CerrarCajaDialog> {
               ('cambio inicial', sesion.cambioInicial),
               ('cobrado en efectivo', datos.efectivoBruto),
               ('retiros / gastos', -datos.egresosEfectivo),
+              // Lo devuelto hoy desde este cajón (6.9.13).
+              if (datos.devolucionesEfectivo > 0.004)
+                ('devuelto', -datos.devolucionesEfectivo),
             ],
           ),
           const SizedBox(height: 14),
@@ -317,6 +320,8 @@ class _CerrarCajaDialogState extends ConsumerState<CerrarCajaDialog> {
             detalle: [
               ('cobrado por transferencia', datos.transferenciaBruta),
               ('retiros / gastos', -datos.egresosTransferencia),
+              if (datos.devolucionesTransferencia > 0.004)
+                ('devuelto', -datos.devolucionesTransferencia),
             ],
           ),
         ],

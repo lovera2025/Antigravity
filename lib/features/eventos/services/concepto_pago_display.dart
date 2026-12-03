@@ -356,6 +356,22 @@ class ConceptoPagoDisplay {
       final p = activos[i];
       final next = i + 1 < activos.length ? activos[i + 1] : null;
 
+      // Una devolución (6.9.13) va tal cual, antes de mirar si es de una mesa o
+      // de la base: no es un pago ni rotula cuotas. Lleva la fecha del cobro
+      // que devuelve; cuándo se devolvió lo dice el subtexto.
+      if (MesasExtraUtils.esConceptoDevolucion(p['concepto']?.toString())) {
+        final creada = DateTime.tryParse(p['created_at']?.toString() ?? '');
+        appendEnriquecido(
+          p,
+          conceptoDisplay: p['concepto']?.toString() ?? 'Devolución',
+          subtextoConcepto: creada == null
+              ? null
+              : 'devuelto el ${ArTime.formatFechaCorta(creada).substring(0, 5)}',
+        );
+        enriquecidos.last['es_devolucion'] = true;
+        continue;
+      }
+
       if (next != null && esParMixtoPlan(p, next)) {
         final g1 = grossPago(p);
         final g2 = grossPago(next);

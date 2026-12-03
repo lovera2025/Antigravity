@@ -37,6 +37,11 @@ class PagoAlumno {
           !pagoCuentaParaClaseCobro(p, CobroConceptoClase.sillas)) {
         continue;
       }
+      // Una devolución (6.9.13) no es un pago: si contara, devolver hoy
+      // pasaría por "pagó después del sorteo".
+      if (MesasExtraUtils.esConceptoDevolucion(p['concepto']?.toString())) {
+        continue;
+      }
       final cuando = _hora(p['created_at']) ?? _hora(p['fecha_pago']);
       if (cuando != null && (ultimo == null || cuando.isAfter(ultimo))) {
         ultimo = cuando;

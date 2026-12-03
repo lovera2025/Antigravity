@@ -4,6 +4,7 @@ import '../../mi_empresa/models/ingreso_detallado.dart';
 import '../../mi_empresa/repositories/finanzas_repository.dart';
 import '../models/medio_pago_caja.dart';
 import '../models/turno_caja.dart';
+import 'devoluciones_en_la_caja.dart';
 
 /// Movimientos y totales de un alcance de caja (una sesión, varias, o el día
 /// sin sesiones), ya clasificados por medio de pago.
@@ -31,6 +32,16 @@ class DatosCierreSesion {
   final double retirosEfectivo;
   final double retirosTransferencia;
 
+  /// Lo devuelto con la caja abierta (6.9.13): salió de este cajón y resta de
+  /// lo que tiene que haber. Nunca es un cobro: no está en [ingresos].
+  final List<DevolucionEnLaCaja> devoluciones;
+  final double devolucionesEfectivo;
+  final double devolucionesTransferencia;
+
+  /// Lo devuelto de cobros de esta caja **después de cerrarla**: no cambia
+  /// nada de la caja; va en una línea, "Devuelto el…".
+  final List<DevolucionEnLaCaja> devueltoDespues;
+
   const DatosCierreSesion({
     this.ingresos = const [],
     this.egresos = const [],
@@ -42,10 +53,16 @@ class DatosCierreSesion {
     this.egresosTransferencia = 0,
     this.retirosEfectivo = 0,
     this.retirosTransferencia = 0,
+    this.devoluciones = const [],
+    this.devolucionesEfectivo = 0,
+    this.devolucionesTransferencia = 0,
+    this.devueltoDespues = const [],
   });
 
-  double get efectivoNeto => efectivoBruto - egresosEfectivo;
-  double get transferenciaNeta => transferenciaBruta - egresosTransferencia;
+  double get efectivoNeto =>
+      efectivoBruto - egresosEfectivo - devolucionesEfectivo;
+  double get transferenciaNeta =>
+      transferenciaBruta - egresosTransferencia - devolucionesTransferencia;
   double get totalNeto => efectivoNeto + transferenciaNeta;
 
   /// Lo que tiene que haber en el cajón: el cambio con el que se abrió más lo
@@ -56,7 +73,8 @@ class DatosCierreSesion {
   /// no el bruto cobrado: contra el bruto, el arqueo daría diferencia siempre.
   double efectivoEsperado(double cambioInicial) => cambioInicial + efectivoNeto;
 
-  bool get vacio => ingresos.isEmpty && egresos.isEmpty;
+  bool get vacio =>
+      ingresos.isEmpty && egresos.isEmpty && devoluciones.isEmpty;
 }
 
 /// Carga y clasifica los movimientos de un alcance de caja.
@@ -91,6 +109,8 @@ Future<DatosCierreSesion> cargarDatosCierreSesion({
   double transferenciaBruta = 0;
   final ingresos = <IngresoDetallado>[];
   for (final i in ingresosFull) {
+    // Una devolución (6.9.13) nunca es un cobro: va aparte, abajo.
+    if (DevolucionEnLaCaja.esDevolucion(i.concepto)) continue;
     if (sinSesiones) {
       final sid = i.sesionCajaId?.trim();
       if (sid != null && sid.isNotEmpty) continue;
@@ -137,6 +157,27 @@ Future<DatosCierreSesion> cargarDatosCierreSesion({
   egresos.sort(_porFechaDesc);
   retiros.sort(_porFechaDesc);
 
+  // Lo devuelto (6.9.13): con la caja abierta resta del cajón; con la caja ya
+  // cerrada, la caja queda como cerró y va una línea.
+  final devueltas = sinSesiones
+      ? const <DevolucionEnLaCaja>[]
+      : await finanzasRepo.devolucionesDeSesiones(sesionIds);
+  final dentro = DevolucionEnLaCaja.juntar(
+    devueltas.where((d) => !d.despuesDelCierre),
+  );
+  final despues = DevolucionEnLaCaja.juntar(
+    devueltas.where((d) => d.despuesDelCierre),
+  );
+  double devolucionesEfectivo = 0;
+  double devolucionesTransferencia = 0;
+  for (final d in dentro) {
+    if (d.esTransferencia) {
+      devolucionesTransferencia += d.monto;
+    } else {
+      devolucionesEfectivo += d.monto;
+    }
+  }
+
   return DatosCierreSesion(
     ingresos: ingresos,
     egresos: egresos,
@@ -150,6 +191,10 @@ Future<DatosCierreSesion> cargarDatosCierreSesion({
     egresosTransferencia: egresosTransferencia,
     retirosEfectivo: retirosEfectivo,
     retirosTransferencia: retirosTransferencia,
+    devoluciones: dentro,
+    devolucionesEfectivo: devolucionesEfectivo,
+    devolucionesTransferencia: devolucionesTransferencia,
+    devueltoDespues: despues,
   );
 }
 
