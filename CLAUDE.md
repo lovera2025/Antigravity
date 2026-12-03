@@ -1168,8 +1168,8 @@ navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redi
 **3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR.** Entrada:
 "Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. **Va en la 6.9.13 junto con sacar mesas
 y sillas con la devolución** (plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`; la maqueta la aprobó el
-3-dic: "Mandale"). **Programado y probado el 3-dic a la noche, sin publicar** (lo hecho y lo que falta, en el
-CONTEXTO). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO; en Editar
+3-dic: "Mandale"). **Programado y probado el 3-dic a la noche, sin publicar** (revisión independiente, roturas 42 de
+42, la suite y las capturas mandadas; falta su OK a las capturas, el mouse y publicar: en el CONTEXTO). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO; en Editar
 alumno, "Mesas y sillas del contrato" con SACAR, SACAR Y DEVOLVER y SACAR SILLAS, en el momento; **la plata pagada se
 devuelve y sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy; **una caja cerrada queda como
 cerró**, con la línea "Devuelto el dd/mm: $X"; tabla nueva `devoluciones` (v89, SQL
@@ -1184,6 +1184,10 @@ cerró**, con la línea "Devuelto el dd/mm: $X"; tabla nueva `devoluciones` (v89
   `devueltoDespues`), `esDelMismoCobro` no la junta, `PagoAlumno.desdePagos` no la cuenta, y **un cobro ya devuelto o
   la devolución no se anulan ni se les cambia la fecha o el medio** (`FinanzasRepository.frenarSiEsDeUnaDevolucion`).
   Algo nuevo que sume cobros de una caja tiene que saltear `MesasExtraUtils.esConceptoDevolucion`.
+- **De la caja abierta de otra PC no se devuelve** ("que la cierren primero"); de una caja ya cerrada, el renglón en
+  negativo va un segundo después de su cierre si el reloj de esta PC estuviera atrasado (`horaPorCaja`): la caja
+  cerrada queda siempre como cerró. Con una devolución que no bajó entera (el renglón sin su fila de
+  `devoluciones`), no se saca. Lo encontró la revisión independiente del 3-dic (10 cosas, todas arregladas).
 - **No usar SACAR, las devoluciones ni LIBERAR hasta que todas las PCs tengan la 6.9.13**: una 6.9.12 lee la
   devolución como un cobro raro. Pedido: "que vertical y horizontal, a su
 manera, salga completo como se muestra el plano mismo"; **para él acostado = horizontal: se dice horizontal y

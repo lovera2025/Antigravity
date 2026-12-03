@@ -86,18 +86,57 @@ La 6.9.12 está instalada en todos los equipos y cerrada (foto "después" `569ba
 - **para contarle**: en 56 pedazos la plata viene de **cobros viejos, de antes de las cajas** ("sin caja"): esos no
   salen en ninguna caja, solo en Finanzas de aquel día.
 
+- **la revisión independiente (3-dic, noche) encontró 10 cosas, todas arregladas** (`62f96cd`, con sus roturas en
+  `tool/roturas_sacar_mesas_revision.txt`):
+  - el Estado de cuenta juntaba el cobro y su devolución como un "mixto" (misma fecha, distinto medio):
+    `esParMixtoPlan` no junta una devolución;
+  - cambiar la fecha tildando **otra** línea del mismo cobro movía la mesa ya devuelta fuera de su caja: se frenan
+    también las líneas hermanas;
+  - el freno de anular o cambiar dependía de que bajara la fila de `devoluciones`: ahora también mira **el renglón en
+    negativo** (misma fecha, misma caja, misma clase mesa/silla; una línea de la base nunca se devuelve), y
+    `frenarSiEsDeUnaDevolucion` relee la línea entera si le falta algo;
+  - el − de Editar alumno miraba lo guardado: ahora mira el contador (`ahora:`), también en el segundo −, y sin los
+    pagos todavía usa lo que dice la ficha;
+  - "Generar Recibo" (`getUltimosPagosLote`) y lo cobrado de una sesión (`totalCobradoSesion`) no cuentan la
+    devolución; REIMPRIMIR de Finanzas sobre una devolución dice que su comprobante va desde el Estado de cuenta;
+  - el saldo de la ficha se recortaba en 0 antes de sumar lo devuelto;
+  - **si una devolución anterior no bajó entera de la otra PC** (está el renglón pero no su fila de `devoluciones`),
+    no se saca (`renglonesDeDevolucion`); y antes de guardar se baja también `devoluciones`, el plano, las ventas de
+    entradas y las cajas (`SyncEngine.bajarParaSacar`);
+  - **de la caja abierta de otra PC no se devuelve** ("que la cierren primero"); de una caja ya cerrada, el renglón
+    va **un segundo después de su cierre si el reloj de esta PC estuviera atrasado** (`horaPorCaja`): así una caja
+    cerrada queda siempre como cerró, sin comparar relojes de dos PCs a ciegas;
+  - el cartel ya no dice "la caja de hoy no se toca" y el rótulo del motivo no se corta en el celular.
+
+**Lo hecho después de la revisión (3-dic, noche, ~90 %):**
+- **las roturas a propósito, 42 de 42 atrapadas**: `tool/roturas_sacar_mesas.txt` (31) y
+  `tool/roturas_sacar_mesas_revision.txt` (11). La R6 ("Generar Recibo" junta la devolución con el último cobro) no se
+  atrapaba: la prueba de `sacar_del_contrato_en_la_base_test.dart` ahora devuelve la silla del cobro más nuevo
+  (`ed385dd`);
+- **la suite entera** (`bash tool/suite_por_tandas.sh`): 7.693 pruebas; la única que falló fue
+  `salto_a_la_tele_2_test`, por la carga de la máquina (sola pasa 3 de 3);
+- **las capturas, mandadas** (`tool/sacar_mesas_muestra_test.dart`, en `build/capturas_sacar_mesas/`, fuera de git):
+  la tarjeta del plano con LIBERAR, la sección de Editar alumno, los carteles de SACAR Y DEVOLVER y SACAR SILLAS (en la
+  PC y en el celular), la caja cerrada con "Devuelto el…" y el comprobante. **Falta que las mire y dé el OK.**
+
 **Lo que falta, en orden:**
-1. Las roturas a propósito (`tool/roturas_sacar_mesas.txt`, 31 casos), la suite entera (`bash
-   tool/suite_por_tandas.sh`) y **una revisión independiente** (toca la caja, Finanzas y la cuenta de cada familia).
-2. Las capturas (`tool/sacar_mesas_muestra_test.dart`, más el plano en `tool/plano_prueba.dart`) y mandárselas.
-3. El recorrido con el mouse, con la huella de la base antes y después.
-4. Publicar la 6.9.13 con él: foto de la mora "antes", **el SQL de `devoluciones` con su OK** (conteos iguales), la
-   versión, el instalador, el release y la web. Las PCs van de la v88 a la v89. **No usar SACAR, las devoluciones ni
-   LIBERAR hasta que todas las PCs tengan la 6.9.13.** Después, la foto "después".
+1. Que el usuario mire las capturas y dé el OK (si pide cambios, se hacen y se vuelven a sacar).
+2. El recorrido con el mouse en `tool/plano_prueba.dart` (LIBERAR en CHAJA), con la huella de la base antes y después
+   (`python -I tool/huella_de_la_base.py`, `--comparar`). Editar alumno no tiene ventana de prueba: queda cubierto por
+   la prueba montada y las capturas.
+3. Publicar la 6.9.13 con él: foto de la mora "antes", **el SQL de `devoluciones` con su OK** (conteos iguales y una
+   escritura de prueba que se deshace sola), la versión (`6.9.13+88`, novedades a elegir con él), el instalador (antes,
+   borrar `build\windows`, `build\flutter_assets`, `build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build`),
+   el release con el Setup y los dos APK, y la web. Las PCs van de la v88 a la v89 (probado sobre una copia). **No usar
+   SACAR, las devoluciones ni LIBERAR hasta que todas las PCs tengan la 6.9.13.** Después, la foto "después".
 
 **Lo que no se probó:** el − de Editar alumno que manda a la sección se probó en su cuenta pura
-(`menosDeMesaVaPorSacar`), no con la ventana de Editar alumno montada (es enorme); la caja de hoy con una devolución se
-probó en los datos, no con la pantalla del cierre montada; nada contra la nube de verdad.
+(`menosDeMesaVaPorSacar`, `menosDeSillaVaPorSacar`), no con la ventana de Editar alumno montada (es enorme); la caja de
+hoy con una devolución se probó en los datos, no con la pantalla del cierre montada; `totalCobradoSesion` y
+REIMPRIMIR de Finanzas sobre una devolución no tienen prueba propia; nada contra la nube de verdad.
+
+**Para contarle:** en 56 pedazos del simulacro la plata viene de cobros de antes de las cajas ("sin caja"): esos no
+salen en ninguna caja, solo en Finanzas de aquel día. Y una silla extra da 1 entrada, no 2 como decía el plan.
 
 **Para preguntarle en el camino** (no frena): en una familia de Rotonda la ficha pasó de "26, 41" a "41" (se fue la
 principal), ¿fue a propósito?; y la familia de baja con mesa en la fiesta del 7-dic, ¿LIBERAR cuando esté instalada?
