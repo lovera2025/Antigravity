@@ -465,6 +465,7 @@ class SyncEngine {
     'entradas_entregas': 'updated_at',
     'entradas_para_rendir': 'updated_at',
     'entregas_por_excepcion': 'updated_at',
+    'devoluciones': 'updated_at',
   };
 
   /// Tablas con fecha calendario mínima para pull/probe (rollout cierre operativo).
@@ -1618,6 +1619,9 @@ class SyncEngine {
     'sesiones_caja',
     'contratos_alumnos',
     'pagos_contrato_alumno',
+    // Las devoluciones (v89, 6.9.13): van con su renglón en negativo de los
+    // pagos, y la caja de aquel día las muestra.
+    'devoluciones',
     'notas_operativas_contrato',
     'egresos',
     'cierre_caja_guia_movimientos',
@@ -2157,6 +2161,9 @@ class SyncEngine {
       // La entrega por excepción (v88) nombra su renglón de la entrega: sube
       // después de él.
       if (table == 'entregas_por_excepcion') return 5;
+      // Las devoluciones (v89) nombran su renglón en negativo de los pagos:
+      // suben después de él.
+      if (table == 'devoluciones') return 5;
       // Las entradas para rendir (v82): el renglón de lo rendido nombra su
       // venta, así que la venta (4) sube antes. En la nube no hay claves
       // foráneas: es para que quien mira no vea un "vendió" sin su plata.
@@ -2536,6 +2543,7 @@ class SyncEngine {
       _pullTable(db, 'entradas_entregas', 'updated_at'),
       _pullTable(db, 'entradas_para_rendir', 'updated_at'),
       _pullTable(db, 'entregas_por_excepcion', 'updated_at'),
+      _pullTable(db, 'devoluciones', 'updated_at'),
     ]);
 
     // Lo borrado en otra PC, antes de la mora: la mora se rehace desde los
@@ -4013,6 +4021,29 @@ class SyncEngine {
         'created_at',
         'updated_at',
       ],
+      // La v89, las devoluciones: exactamente las de `Devolucion.toMap()` y
+      // las del SQL (`test/sync_tablas_v89_test.dart` las compara).
+      'devoluciones': [
+        'id',
+        'acto',
+        'evento_id',
+        'contrato_alumno_id',
+        'que',
+        'mesa',
+        'cantidad',
+        'monto',
+        'monto_gross',
+        'medio_pago',
+        'sesion_caja_id',
+        'pago_id',
+        'renglon_id',
+        'fecha_cobro',
+        'motivo',
+        'hecho_por',
+        'device_id',
+        'created_at',
+        'updated_at',
+      ],
       'entradas_retiro': [
         'id',
         'contrato_alumno_id',
@@ -4210,6 +4241,8 @@ class SyncEngine {
     'entradas_para_rendir': 'solo se agregan renglones; anular es otro renglón',
     'entregas_por_excepcion':
         'solo se agregan filas: la autorización del jefe y quién cobró después',
+    'devoluciones':
+        'solo se agregan filas: cada pedazo de lo devuelto, con su motivo; nunca se borra',
   };
 
   /// Para los tests: las tablas que se revisan.

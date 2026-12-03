@@ -26,7 +26,7 @@ import 'sync_queue.dart';
 class LocalDatabase {
   static Database? _db;
   static const String _dbName = 'data.db';
-  static const int _version = 88;
+  static const int _version = 89;
 
   /// Las ventanas de prueba (`tool/*_prueba.dart`) la cierran al arrancar
   /// (6.9.0, etapa 7): si algún camino que no se reemplazó en memoria quiere
@@ -195,6 +195,11 @@ class LocalDatabase {
       await crearTablasV88(db);
     } catch (e) {
       debugPrint('⚠️ Tabla v88 sin crear: $e');
+    }
+    try {
+      await crearTablasV89(db);
+    } catch (e) {
+      debugPrint('⚠️ Tabla v89 sin crear: $e');
     }
     return db;
   }
@@ -792,6 +797,7 @@ class LocalDatabase {
     await crearTablasV86(db);
     await crearTablasV87(db);
     await crearTablasV88(db);
+    await crearTablasV89(db);
 
     debugPrint('✅ Esquema SQLite creado exitosamente');
   }
@@ -1672,6 +1678,49 @@ class LocalDatabase {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_entregas_por_excepcion_evento ON entregas_por_excepcion(evento_id)',
+    );
+  }
+
+  /// La tabla de la v89 (3-dic-2026, 6.9.13): **las devoluciones**
+  /// (`Devolucion`). Al sacarle a una familia una mesa adicional o sillas
+  /// extra que ya había pagado, la plata se devuelve desde la caja donde entró:
+  /// un renglón en negativo de `pagos_contrato_alumno` por cada cobro, y una
+  /// fila acá con el motivo, quién, cómo y de qué cobro. **Solo se agregan
+  /// filas.** Solo `CREATE ... IF NOT EXISTS`; una versión anterior no la
+  /// conoce (ve el renglón en negativo como un cobro raro: por eso no se usa
+  /// SACAR hasta que todas las PCs tengan la versión).
+  static Future<void> crearTablasV89(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS devoluciones (
+        id TEXT PRIMARY KEY,
+        acto TEXT NOT NULL,
+        evento_id TEXT,
+        contrato_alumno_id TEXT NOT NULL,
+        que TEXT NOT NULL,
+        mesa INTEGER,
+        cantidad INTEGER NOT NULL DEFAULT 1,
+        monto REAL NOT NULL,
+        monto_gross REAL NOT NULL,
+        medio_pago TEXT,
+        sesion_caja_id TEXT,
+        pago_id TEXT,
+        renglon_id TEXT,
+        fecha_cobro TEXT,
+        motivo TEXT,
+        hecho_por TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_devoluciones_contrato ON devoluciones(contrato_alumno_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_devoluciones_sesion ON devoluciones(sesion_caja_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_devoluciones_acto ON devoluciones(acto)',
     );
   }
 
@@ -4058,6 +4107,17 @@ class LocalDatabase {
         debugPrint('✅ Migración v88 completada');
       } catch (e) {
         debugPrint('  ❌ Error migración v88: $e');
+      }
+    }
+
+    // La misma guarda: pidiendo la 88, la tabla de la v89 no aparece.
+    if (oldVersion < 89 && newVersion >= 89) {
+      debugPrint('  🔧 v89: las devoluciones de lo pagado de una mesa o sillas');
+      try {
+        await crearTablasV89(db);
+        debugPrint('✅ Migración v89 completada');
+      } catch (e) {
+        debugPrint('  ❌ Error migración v89: $e');
       }
     }
 

@@ -23,8 +23,11 @@ import '../services/mora_cuota_calculator.dart';
 import '../services/mora_tracked_recovery.dart';
 import '../../../models/mesa_extra_item.dart';
 import '../../../models/movimiento_mesas.dart';
+import '../../../models/devolucion.dart';
 import '../../../models/plano_evento.dart';
 import '../../plano/repositories/mesas_movimientos_repository.dart';
+import '../services/sacar_mesas.dart';
+import 'devoluciones_repository.dart';
 import '../../plano/repositories/planos_evento_repository.dart';
 import 'sorteos_mesas_repository.dart';
 
@@ -304,6 +307,130 @@ class ContratosRepository {
         await PlanosEventoRepository.guardarEn(txn, plano);
       }
     });
+  }
+
+  /// SACAR de "Mesas y sillas del contrato" (6.9.13), en **una sola
+  /// transacción**: o queda todo, o nada. Lo llama solo
+  /// `sacar_mesas_de_la_app.dart`, después de mirar el modo jefe, bajar lo
+  /// último de la otra PC y volver a hacer la cuenta.
+  ///
+  /// - el N° de mesa sin el número que sale ([SacarDelContrato.mesaQueSale]),
+  ///   con la principal primera, y su renglón [movimiento] en
+  ///   `mesas_movimientos` para el HISTORIAL;
+  /// - la ficha como queda ([datosDeLaFicha], lo que arma
+  ///   `datosEdicionAlumno`: sin el N° de mesa, que va aparte);
+  /// - **un renglón en negativo de `pagos_contrato_alumno` por cada pedazo**,
+  ///   en la caja de su cobro y con su fecha (Finanzas lo resta de aquel día y
+  ///   la caja de hoy no cambia); `created_at` es ahora, así se sabe que vino
+  ///   después del cierre. **Los cobros no se tocan**;
+  /// - una fila de `devoluciones` por pedazo, todas con el mismo acto.
+  ///
+  /// Devuelve el acto (el id del SACAR Y DEVOLVER), o null si no hubo nada
+  /// que devolver. La cuenta del alumno se rehace después
+  /// ([recalcularProgresoContrato] y [reconciliarMesasEstadoContrato]).
+  Future<String?> sacarDelContrato({
+    required SacarDelContrato cambio,
+    required String? eventoId,
+    required Map<String, dynamic>? datosDeLaFicha,
+    required String medio,
+    required String motivo,
+    required String? hechoPor,
+    String? deviceId,
+    MovimientoMesas? movimiento,
+    DateTime? ahora,
+  }) async {
+    final antes = cambio.antes;
+    if (!cambio.sePuede || antes == null) {
+      throw StateError('No se saca: ${cambio.problema}');
+    }
+    final m = motivo.trim();
+    if (cambio.hayQueDevolver && m.length < 8) {
+      throw ArgumentError('Describí el motivo con al menos 8 letras.');
+    }
+    final id = antes.id;
+    final cuando = (ahora ?? DateTime.now()).toUtc();
+    final now = cuando.toIso8601String();
+    final acto = cambio.hayQueDevolver ? UuidUtils.generate() : null;
+    final db = await LocalDatabase.instance;
+    await db.transaction((txn) async {
+      final nuevo = cambio.numeroMesaNuevo;
+      if (cambio.mesaQueSale != null && nuevo != null) {
+        final filas = await txn.query(
+          'contratos_alumnos',
+          columns: ['numero_mesa'],
+          where: 'id = ?',
+          whereArgs: [id],
+          limit: 1,
+        );
+        final escrito = filas.isEmpty ? null : filas.first['numero_mesa'] as String?;
+        final queda = nuevo.trim().isEmpty
+            ? null
+            : MesasExtraUtils.conLaPrincipalDeAntes(escrito, nuevo);
+        await _actualizarContratoEn(txn, id, {'numero_mesa': queda});
+        if (movimiento != null) {
+          await MesasMovimientosRepository.registrarEn(txn, movimiento);
+        }
+      }
+      final datos = datosDeLaFicha;
+      if (datos != null && datos.isNotEmpty) {
+        await _actualizarContratoEn(
+          txn,
+          id,
+          Map<String, dynamic>.from(datos)..remove('numero_mesa'),
+        );
+      }
+      if (acto == null) return;
+      final filas = <Devolucion>[];
+      for (final p in cambio.pedazos) {
+        final renglonId = UuidUtils.generate();
+        final renglon = <String, dynamic>{
+          'id': renglonId,
+          'contrato_alumno_id': id,
+          'monto': -p.monto,
+          'monto_gross': -p.gross,
+          'descuento_porcentaje': 0.0,
+          'concepto': p.concepto,
+          'fecha_pago': p.fechaCobro.isEmpty ? now : p.fechaCobro,
+          'created_at': now,
+          'updated_at': now,
+          'medio_pago': medio,
+          if (p.sesionCajaId != null) 'sesion_caja_id': p.sesionCajaId,
+        };
+        await txn.insert('pagos_contrato_alumno', renglon);
+        await SyncQueue.enqueue(
+          executor: txn,
+          tabla: 'pagos_contrato_alumno',
+          operacion: SyncOperation.insert,
+          registroId: renglonId,
+          payload: renglon,
+        );
+        filas.add(Devolucion(
+          id: UuidUtils.generate(),
+          acto: acto,
+          eventoId: eventoId,
+          contratoAlumnoId: id,
+          que: cambio.que == QueSeSaca.sillas
+              ? Devolucion.queSillas
+              : Devolucion.queMesa,
+          mesa: cambio.mesaQueSale,
+          cantidad: cambio.cantidad,
+          monto: p.monto,
+          montoGross: p.gross,
+          medioPago: medio,
+          sesionCajaId: p.sesionCajaId,
+          pagoId: p.pagoId,
+          renglonId: renglonId,
+          fechaCobro: p.fechaCobro,
+          motivo: m,
+          hechoPor: hechoPor,
+          deviceId: deviceId,
+          createdAt: cuando,
+          updatedAt: cuando,
+        ));
+      }
+      await DevolucionesRepository.agregarEn(txn, filas);
+    });
+    return acto;
   }
 
   /// Carga los acompañantes y la música que vinieron en el Excel del delegado
