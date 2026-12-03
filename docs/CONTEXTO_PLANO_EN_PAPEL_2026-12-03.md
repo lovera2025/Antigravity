@@ -1,6 +1,6 @@
 # La 6.9.13: el plano en papel completo, y sacar mesas y sillas con la devolución (3-dic-2026)
 
-Sin publicar. Es la entrada de la 6.9.13, que sale **toda junta**: el plano en papel y sacar mesas y sillas con la
+**PUBLICADA el 3-dic-2026 como la 6.9.13** (ver "Para retomar"). Es la entrada de la 6.9.13, que salió **toda junta**: el plano en papel y sacar mesas y sillas con la
 devolución de lo pagado (las dos programadas y probadas el 3-dic). Plan del plano en papel:
 `C:\Users\lover\.claude\plans\decime-donde-nos-quedamos-unified-nygaard-of-6bcce634-9a1a-4ded-8ebb-a186b954a219.md`.
 Plan de sacar mesas: **`docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`** (con "Lo que ya se sabe del código" al
@@ -8,7 +8,39 @@ final).
 
 ## Para retomar en otro chat
 
-**Dónde estamos (3-dic, noche).** La 6.9.13 lleva dos cosas, **las dos programadas y probadas, sin publicar**:
+**PUBLICADA el 3-dic a las ~13 hs, con el usuario** ("todo entra entonces? si es así publica ahora mismo"; antes dio
+el OK a los planos de las 9 fiestas: "Sí, están bien"). Cómo se publicó:
+- Ningún nombre real en lo agregado desde `v6.9.12` (9.941 renglones contra la lista: 0 nombres completos; solo dos
+  apellidos comunes en nombres inventados de las pruebas).
+- Foto de la mora "antes de 6.9.13": `4601aee5…` (656). Contra "después de 6.9.12" (`569bafc0…`): **nada
+  sospechoso**, 11 fichas tocadas por cobros.
+- **El SQL `20261203120000_devoluciones.sql`, corrido** (la primera vez el conector no contestó; se miró que no hubiera
+  quedado nada y se corrió de nuevo): conteos iguales antes y después (6.372 pagos, 656 contratos, 286 cajas, 19
+  movimientos); la tabla vacía, con RLS, una policy, sus dos disparadores, 5 índices y fuera de Realtime; probada con
+  una escritura que se deshace sola (con usuario escribe, la hora se pone sola al insertar y al cambiar, un anónimo no
+  ve nada).
+- El armado de cero (borrados antes `build\windows`, `build\flutter_assets`, `build\puesto`, `build\barra_pagina` y
+  `.dart_tool\flutter_build`): `ISCC` con 431 archivos, sin `kernel_blob.bin`, las dos páginas con 146 archivos cada
+  una y sus tres letras; `Setup Junior Eventos v6.9.13.exe` (42.835.624) y los dos APK firmados (88.539.418 y
+  88.071.850). Registro en `build/armado_6913/`.
+- Commit de la versión `885f700` (`6.9.13+88`), tag `v6.9.13`, release "Junior Eventos 6.9.13" (el último) con
+  `Setup.Junior.Eventos.v6.9.13.exe`, `Junior.Eventos.v6.9.13.apk` y `Junior.Eventos.v6.9.13.32.bits.apk`; novedades
+  **"El plano impreso sale completo, en hoja horizontal o vertical, y nuevas capacidades en el modo jefe"** (sin nombrar
+  las devoluciones: las novedades las ve cualquiera).
+- La web: `build\web` (151) a `.vercel\output\static`, `npx vercel deploy --prebuilt --prod`; `version.json` dice
+  6.9.13 / 88.
+- **No se hizo el recorrido con el mouse** (pidió publicar ya): LIBERAR está probado con la pantalla del plano montada
+  en las pruebas, no a mano. Las capturas de sacar mesas no tuvieron un OK propio: publicó con "si es así publica".
+
+**Lo que falta, en orden:**
+1. Que la instale (las PCs van de la **v88 a la v89**, probado sobre una copia; las notebooks, las tablets y las teles)
+   y avise.
+2. **No usar SACAR, SACAR Y DEVOLVER ni LIBERAR SUS MESAS hasta que todas las PCs tengan la 6.9.13**: una 6.9.12 lee la
+   devolución como un cobro raro.
+3. La foto de la mora "después de 6.9.13" contra `4601aee5…`.
+4. Las preguntas de abajo (Rotonda "26, 41" y la familia de baja del 7-dic).
+
+**Dónde estaba antes de publicar (3-dic, noche).** La 6.9.13 lleva dos cosas, **las dos programadas y probadas, sin publicar**:
 - **el plano en papel**, completo, en hoja horizontal o vertical (`c85e121`; el detalle, abajo). **Con su OK** a las
   hojas de las 9 fiestas (3-dic: "Sí, están bien");
 - **sacar mesas y sillas con la devolución de lo pagado** (plan: `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`;

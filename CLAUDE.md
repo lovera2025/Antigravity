@@ -539,8 +539,8 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v89 (`devoluciones`, 3-dic, sale en la 6.9.13; las PCs tienen la 88): no correr la
-  app desde esta carpeta contra la base de verdad.** La v87 (`entradas_correcciones`) y la v88
+- **La base del equipo va por la v89 (`devoluciones`, 3-dic, salió en la 6.9.13; las PCs tienen la 88 hasta
+  instalarla): no correr la app desde esta carpeta contra la base de verdad.** La v87 (`entradas_correcciones`) y la v88
   (`entregas_por_excepcion`) salieron en la 6.9.11.
   La v86 es del 30-nov (`lugares_vistos`, salió en la 6.9.8).
 - **La v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
@@ -1165,12 +1165,16 @@ navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redi
 - OPERADORES: el PIN con un ojito, y la lista con los PIN para imprimir (`ListaDeOperadoresPdf`, con
   `entregarListaDeOperadoresProvider`). Las dos cosas solo en modo jefe, y la lista con un cartel antes.
 
-**3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR; el usuario
-dio el OK a las hojas de las 9 fiestas el 3-dic.** Entrada:
-"Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. **Va en la 6.9.13 junto con sacar mesas
-y sillas con la devolución** (plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`; la maqueta la aprobó el
-3-dic: "Mandale"). **Programado y probado el 3-dic a la noche, sin publicar** (revisión independiente, roturas 42 de
-42, la suite y las capturas mandadas; falta su OK a las capturas, el mouse y publicar: en el CONTEXTO). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO; en Editar
+**La 6.9.13: el plano en papel completo, LIBERAR SUS MESAS y sacar mesas y sillas con la devolución — PUBLICADA el
+3-dic a las ~13 hs, con el usuario** ("si es así publica ahora mismo"; antes, el OK a los planos de las 9 fiestas).
+Versión `6.9.13+88`, tag `v6.9.13` en `885f700`, release "Junior Eventos 6.9.13" con el Setup y los dos APK, novedades
+"El plano impreso sale completo, en hoja horizontal o vertical, y nuevas capacidades en el modo jefe", y la web
+(6.9.13 / 88). **El SQL de `devoluciones` corrido el 3-dic** (conteos iguales, probado con una escritura que se deshace
+sola); las PCs van de la **v88 a la v89**. Foto de la mora "antes de 6.9.13": `4601aee5…`, nada sospechoso. **Falta
+que la instale y avise, y la foto "después de 6.9.13"**. No se hizo el recorrido con el mouse (pidió publicar ya).
+Entrada: "Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. Va junto con sacar mesas
+y sillas con la devolución (plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`; la maqueta la aprobó el
+3-dic: "Mandale"; revisión independiente, roturas 42 de 42 y la suite). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO; en Editar
 alumno, "Mesas y sillas del contrato" con SACAR, SACAR Y DEVOLVER y SACAR SILLAS, en el momento; **la plata pagada se
 devuelve y sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy; **una caja cerrada queda como
 cerró**, con la línea "Devuelto el dd/mm: $X"; tabla nueva `devoluciones` (v89, SQL
