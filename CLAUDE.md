@@ -1164,9 +1164,14 @@ navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redi
 - OPERADORES: el PIN con un ojito, y la lista con los PIN para imprimir (`ListaDeOperadoresPdf`, con
   `entregarListaDeOperadoresProvider`). Las dos cosas solo en modo jefe, y la lista con un cartel antes.
 
-**3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR** (va en la
-6.9.13 cuando el usuario diga; sin SQL ni migración; alcanza con instalarla en la PC que imprime el plano). Entrada:
-"Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. Pedido: "que vertical y horizontal, a su
+**3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR.** Entrada:
+"Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. **Va en la 6.9.13 junto con sacar mesas
+y sillas con la devolución: plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`, sin programar** (lo primero
+es la maqueta y su OK). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO;
+en Editar alumno, "Mesas y sillas del contrato" con SACAR, SACAR Y DEVOLVER y SACAR SILLAS, en el momento; **la plata
+pagada se devuelve y sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy; **una caja cerrada queda
+como cerró**, con la línea "Devuelto el dd/mm: $X"; tabla nueva `devoluciones` (v89, con su SQL). Se publica todo
+junto, con él. Pedido: "que vertical y horizontal, a su
 manera, salga completo como se muestra el plano mismo"; **para él acostado = horizontal: se dice horizontal y
 vertical**, y viene elegida Horizontal (el cartel no nombra a nadie).
 - **El papel lleva el playón entero, con el Ingreso y todos los sectores** (`PlanoPapel.marco(entero: true)`, que

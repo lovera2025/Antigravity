@@ -1,9 +1,38 @@
-# El plano en papel, completo: horizontal o vertical (3-dic-2026)
+# La 6.9.13: el plano en papel completo, y sacar mesas y sillas con la devolución (3-dic-2026)
 
-Sin publicar. Va en la 6.9.13 cuando el usuario diga (sin SQL ni migración). Plan aprobado:
+Sin publicar. Es la entrada de la 6.9.13, que sale **toda junta**: el plano en papel (hecho) y sacar mesas y sillas
+con la devolución de lo pagado (sin programar). Plan del plano en papel:
 `C:\Users\lover\.claude\plans\decime-donde-nos-quedamos-unified-nygaard-of-6bcce634-9a1a-4ded-8ebb-a186b954a219.md`.
+Plan de sacar mesas: **`docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`** (con "Lo que ya se sabe del código" al
+final).
 
 ## Para retomar en otro chat
+
+**Dónde estamos (3-dic a la tarde).**
+- **Hecho:** el plano en papel, completo, en hoja horizontal o vertical (`c85e121`; el detalle, abajo). La 6.9.12
+  está instalada en todos los equipos y cerrada (foto "después" `569bafc0…`, nada revivió).
+- **Lo que sigue:** el plan de `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`, **empezando por la maqueta**
+  (HTML interactivo con varias pantallas: la tarjeta de la familia de baja con LIBERAR SUS MESAS, "Mesas y sillas del
+  contrato" en Editar alumno, el cartel de SACAR Y DEVOLVER con sus cajas, el comprobante, la caja cerrada con
+  "Devuelto el…" y el Estado de cuenta). **No se programa nada hasta que la apruebe.**
+- **Lo que decidió el usuario el 3-dic:**
+  - a una familia de baja se le liberan las mesas desde su tarjeta del PLANO (LIBERAR SUS MESAS);
+  - una adicional o sillas extra **ya pagadas se pueden sacar, y la plata se devuelve**;
+  - la devolución **sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy;
+  - **una caja cerrada queda como cerró**, con una línea más: "Devuelto el dd/mm: $X";
+  - las sillas extra pagadas van igual que las mesas;
+  - **SACAR hace todo en el momento**, con su cartel, como ANULAR del plano (no espera a GUARDAR);
+  - una tabla nueva, `devoluciones` (v89, con su SQL; solo se agregan filas);
+  - **se publica todo junto en la 6.9.13**, con él presente.
+- **Lo que falta, en orden:** la maqueta y su OK; los CHECK de `pagos_contrato_alumno` en la nube (solo lectura);
+  programar la Parte A (LIBERAR) y la Parte B (SACAR y devolver); las reglas de los tests guardianes y las roturas;
+  las ventanas de prueba y el simulacro sobre una copia de la base; la suite entera, una revisión independiente y el
+  recorrido con el mouse; las capturas para él; y publicar la 6.9.13 con él (con SQL: las PCs van de la v88 a la v89).
+- **Para preguntarle en el camino** (no frena): en una familia de Rotonda la ficha pasó de "26, 41" a "41" (se fue
+  la principal), ¿fue a propósito?; y la familia de baja con mesa en la fiesta del 7-dic, ¿LIBERAR cuando esté
+  instalada?
+
+## El plano en papel (lo hecho)
 
 **Qué pidió.** El plano impreso de la Técnica (fiesta del viernes 4-dic) "se nota todo cortado": terminaba en la
 última fila de mesas (el papel decía "el hormigón sigue 11 m más hacia el fondo, con el Ingreso"), los apellidos
@@ -65,5 +94,6 @@ horizontal y vertical. Lo vio en una maqueta interactiva (el cartel responsive, 
 
 **Lo que falta, en orden:**
 1. Que el usuario mire las muestras y dé el OK.
-2. Publicar la 6.9.13 cuando él diga: foto de la mora "antes", versión, instalador, release, web. **Alcanza con
-   instalarla en la PC que imprime el plano.**
+2. Publicar la 6.9.13 cuando él diga: foto de la mora "antes", versión, instalador, release, web. Sola, alcanzaba con
+   instalarla en la PC que imprime el plano; **ahora sale junto con sacar mesas y las devoluciones** (con SQL y la
+   v89), así que va a todas las PCs.
