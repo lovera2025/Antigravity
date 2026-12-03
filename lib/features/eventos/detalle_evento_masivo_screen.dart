@@ -101,6 +101,12 @@ import 'widgets/dialogo_seleccion_cuotas_plan.dart';
 import 'widgets/contratos_firmados_bulk_dialog.dart';
 import 'widgets/deshacer_sorteo_dialog.dart';
 import 'widgets/modal_alumno_premium.dart';
+import 'widgets/mesas_y_sillas_del_contrato.dart' show FichaParaReabrir;
+import 'pdf/comprobante_devolucion_pdf.dart'
+    show abrirComprobanteDeDevolucionProvider;
+import 'repositories/devoluciones_repository.dart';
+import 'services/sacar_mesas_de_la_app.dart'
+    show fiestaParaElComprobante, sacarMesasProvider;
 import 'widgets/nota_operativa_bottom_sheet.dart';
 import 'widgets/opciones_planilla_sorteo_dialog.dart';
 import 'widgets/perdonar_mora_alumno_dialog.dart';
@@ -5475,18 +5481,66 @@ class _DetalleEventoMasivoScreenState
   }
 
   Future<void> _mostrarModalEditarAlumno(ContratoAlumno alumno) async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => ModalAlumnoPremium(
-        evento: widget.evento,
-        alumno: alumno,
-        precios: PreciosHabituales.de(_alumnos),
-        fiestaSorteada: hayMesasSorteadas(_alumnos),
-        sumadasEnLaPuerta: _sumadasEnLaPuerta(alumno.id),
-      ),
-    );
-    if (mounted && result == true) await _refreshAlumnos();
+    var aQuien = alumno;
+    while (mounted) {
+      final result = await showDialog<Object?>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => ModalAlumnoPremium(
+          evento: widget.evento,
+          alumno: aQuien,
+          precios: PreciosHabituales.de(_alumnos),
+          fiestaSorteada: hayMesasSorteadas(_alumnos),
+          sumadasEnLaPuerta: _sumadasEnLaPuerta(aQuien.id),
+        ),
+      );
+      if (!mounted) return;
+      // Después de SACAR (6.9.13) la ficha se vuelve a abrir con lo nuevo.
+      if (result is FichaParaReabrir) {
+        await _refreshAlumnos();
+        aQuien = result.ficha;
+        continue;
+      }
+      if (result == true) await _refreshAlumnos();
+      return;
+    }
+  }
+
+  /// REIMPRIMIR de una devolución del Estado de cuenta (6.9.13): su
+  /// COMPROBANTE DE DEVOLUCIÓN, con COPIA.
+  Future<void> _reimprimirDevolucion(
+    ContratoAlumno alumno,
+    Map<String, dynamic> renglon,
+  ) async {
+    final filas = await DevolucionesRepository().delContrato(alumno.id);
+    final acto = filas
+        .where((d) => d.renglonId == renglon['id']?.toString())
+        .firstOrNull
+        ?.acto;
+    final datos = acto == null
+        ? null
+        : await ref.read(sacarMesasProvider).comprobanteDe(
+              acto,
+              contratoId: alumno.id,
+              fiesta: fiestaParaElComprobante(
+                widget.evento,
+                institucion: alumno.institucion,
+              ),
+              copia: true,
+            );
+    if (!mounted) return;
+    if (datos == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Esa devolución todavía no bajó entera de la otra PC: probá en un '
+            'momento.',
+          ),
+        ),
+      );
+      return;
+    }
+    await ref.read(abrirComprobanteDeDevolucionProvider)(datos, context: context);
   }
 
   Future<void> _mostrarPerdonarMora(ContratoAlumno alumno) async {
@@ -9307,11 +9361,26 @@ class _DetalleEventoMasivoScreenState
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.w900,
                                                   fontSize: s(12),
-                                                  color: Colors.green,
+                                                  // Una devolución (6.9.13)
+                                                  // va en rojo, en negativo.
+                                                  color:
+                                                      p['es_devolucion'] == true
+                                                          ? Colors.red
+                                                          : Colors.green,
                                                 ),
                                               ),
                                               InkWell(
                                                 onTap: () {
+                                                  // Una devolución: su
+                                                  // comprobante, con COPIA.
+                                                  if (p['es_devolucion'] ==
+                                                      true) {
+                                                    _reimprimirDevolucion(
+                                                      alumno,
+                                                      p,
+                                                    );
+                                                    return;
+                                                  }
                                                   final fechaOrig =
                                                       DateTime.tryParse(
                                                         p['fecha_pago'] ?? '',

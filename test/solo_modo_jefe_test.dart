@@ -1031,7 +1031,11 @@ void main() {
     expect(anular, contains('if (!x.sePuedeAnular) {'));
     expect(anular, contains('final baja = BajaDeAdicional.de(a);'));
     expect(archivosCon('CambiosDeMesa.soltarUna('), {pantallaPlano});
-    expect(archivosCon('BajaDeAdicional.de('), {pantallaPlano});
+    // Y SACAR de Editar alumno (6.9.13), con la devolución de lo pagado.
+    expect(archivosCon('BajaDeAdicional.de('), {
+      pantallaPlano,
+      'lib/features/eventos/services/sacar_mesas.dart',
+    });
 
     // El contrato se baja por el camino de Editar alumno, que es uno solo.
     expect(archivosCon('guardarEdicionDeAlumno('), {
@@ -1092,5 +1096,52 @@ void main() {
     expect(archivosCon('onLiberarDeBaja'), {pantallaPlano, cuerpoDelPlano});
     // El cuerpo del plano la recibe solo en modo jefe (`acciones: esJefe`).
     expect(plano, contains('onLiberarDeBaja: _liberarDeBaja,'));
+  });
+
+  test('SACAR y devolver lo pagado (6.9.13): se guarda por un solo camino, en '
+      'modo jefe, desde "Mesas y sillas del contrato"', () {
+    Set<String> archivosCon(String texto) => {
+          for (final f in Directory('lib').listSync(recursive: true))
+            if (f is File &&
+                f.path.endsWith('.dart') &&
+                f.readAsStringSync().contains(texto))
+              f.path.replaceAll('\\', '/'),
+        };
+    const adaptador = 'lib/features/eventos/services/sacar_mesas_de_la_app.dart';
+    const seccion =
+        'lib/features/eventos/widgets/mesas_y_sillas_del_contrato.dart';
+    // Lo único que guarda: el repositorio lo define y solo el adaptador lo
+    // llama.
+    expect(archivosCon('.sacarDelContrato('), {adaptador});
+    expect(archivosCon('DevolucionesRepository.agregarEn('), {
+      'lib/features/eventos/repositories/contratos_repository.dart',
+    });
+    // Hacerlo lo pide solo la sección, que pregunta por el modo jefe antes.
+    expect(archivosCon('.hacer('), contains(seccion));
+    expect(
+      {
+        for (final f in archivosCon('sacarMesasProvider'))
+          if (leer(f).contains('.hacer(')) f,
+      },
+      {seccion},
+    );
+    final s = leer(seccion);
+    final cuerpo =
+        s.substring(s.indexOf('  Future<void> _sacar('), s.indexOf('  Future<void> _listo('));
+    final llave = cuerpo.indexOf('if (!ref.read(esRolJefeProvider) || _ocupado) return;');
+    expect(llave, greaterThan(0));
+    expect(llave, lessThan(cuerpo.indexOf('await ')));
+    expect(cuerpo, contains('esJefe: ref.read(esRolJefeProvider),'));
+    // Y el adaptador no guarda sin modo jefe.
+    final a = leer(adaptador);
+    final hacer = a.substring(a.indexOf('  Future<ResultadoDeSacar> hacer('));
+    expect(
+      hacer.indexOf('if (!esJefe) return const ResultadoDeSacar.noSePudo(soloEnModoJefe);'),
+      lessThan(hacer.indexOf('await ')),
+    );
+    // Editar alumno no guarda nada de esto por su cuenta: solo la incluye.
+    final ficha = leer('lib/features/eventos/widgets/modal_alumno_premium.dart');
+    expect(ficha, isNot(contains('sacarMesasProvider')));
+    expect(ficha, contains('MesasYSillasDelContrato('));
   });
 }

@@ -6,6 +6,7 @@ import '../../../core/utils/ar_time.dart';
 import '../../../core/utils/uuid_utils.dart';
 import '../../../models/contrato_alumno.dart';
 import '../../../models/devolucion.dart';
+import '../../../models/evento.dart';
 import '../../../models/movimiento_mesas.dart';
 import '../../barra/cuentas/pesos.dart';
 import '../../caja_sesiones/models/modo_jefe_caja.dart';
@@ -111,6 +112,21 @@ class SacarMesasDeLaApp {
       entradasCompradasAparte:
           await _p.entradasCompradasAparte(eventoId, ficha.id),
     );
+  }
+
+  /// La ficha como está ahora (para volver a abrirla con lo nuevo).
+  Future<ContratoAlumno?> fichaDe(String contratoId) => _p.ficha(contratoId);
+
+  /// El nombre de cada caja de sus cobros ("la caja del 10/11 (Maxi)"), para
+  /// que el cartel diga de dónde sale cada pedazo.
+  Future<Map<String?, String>> nombresDeLasCajas(ContextoDelContrato c) async {
+    final ids = <String?>{
+      for (final p in c.pagos ?? const <Map<String, dynamic>>[])
+        (p['sesion_caja_id']?.toString().trim().isEmpty ?? true)
+            ? null
+            : p['sesion_caja_id'].toString().trim(),
+    };
+    return {for (final id in ids) id: await _p.nombreDeLaCaja(id)};
   }
 
   /// Hace [mostrado] si, con todo recién bajado, [calcular] da lo mismo.
@@ -284,6 +300,16 @@ class SacarMesasDeLaApp {
       if (concepto.isNotEmpty) concepto,
     ].join(' · ');
   }
+}
+
+/// "ESCUELA 25 DE MAYO · fiesta 13/12/2026", para el comprobante.
+String fiestaParaElComprobante(Evento evento, {String? institucion}) {
+  final f = evento.fechaEvento;
+  final dia = '${f.day.toString().padLeft(2, '0')}/'
+      '${f.month.toString().padLeft(2, '0')}/${f.year}';
+  final nombre =
+      (evento.cliente?.nombreCompleto ?? institucion ?? evento.tipo).trim();
+  return '$nombre · fiesta $dia';
 }
 
 /// Lo que pasó con un SACAR.

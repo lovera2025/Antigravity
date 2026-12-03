@@ -13,6 +13,9 @@ import '../../../models/mesa_extra_item.dart';
 import '../repositories/contratos_repository.dart';
 import '../repositories/lugares_vistos_repository.dart';
 import '../services/edicion_de_alumno.dart';
+import '../services/sacar_mesas.dart';
+import '../services/sacar_mesas_de_la_app.dart' show fiestaParaElComprobante;
+import 'mesas_y_sillas_del_contrato.dart';
 import '../services/mesas_extra_utils.dart';
 import '../services/salon_mesas.dart';
 import '../../../core/utils/uuid_utils.dart';
@@ -183,6 +186,12 @@ class ModalAlumnoPremium extends ConsumerStatefulWidget {
 
 class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
   final _formKey = GlobalKey<FormState>();
+
+  // "Mesas y sillas del contrato" (6.9.13): a dónde mandan los − cuando lo que
+  // bajan tiene número o pagos, y los pagos que leyó la sección.
+  final _claveDeLaSeccion = GlobalKey();
+  bool _resaltarSeccion = false;
+  List<Map<String, dynamic>>? _pagosDeLaFicha;
 
   // Controladores principales
   late final TextEditingController _nombreCtrl;
@@ -404,6 +413,36 @@ class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
           ],
         ),
       );
+
+  /// Para el comprobante de una devolución: "ESCUELA 25 DE MAYO · fiesta
+  /// 13/12/2026".
+  String get _textoDeLaFiesta => fiestaParaElComprobante(
+        widget.evento,
+        institucion: widget.alumno?.institucion,
+      );
+
+  /// El − de Mesa Extra o de Sillas bajó algo con número o con pagos: eso se
+  /// saca con SACAR, en "Mesas y sillas del contrato" (6.9.13). Lo dice y
+  /// lleva a la sección.
+  void _mandarALaSeccion(String que) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$que: sacala con SACAR, en "Mesas y sillas del contrato".',
+        ),
+        backgroundColor: Colors.orangeAccent,
+      ),
+    );
+    setState(() => _resaltarSeccion = true);
+    final c = _claveDeLaSeccion.currentContext;
+    if (c != null) {
+      Scrollable.ensureVisible(
+        c,
+        duration: const Duration(milliseconds: 300),
+        alignment: 0.2,
+      );
+    }
+  }
 
   /// Institución del colegio: viene del cliente del evento masivo (sin campo redundante en el formulario).
   String? _institucionParaPersistir() {
@@ -1045,6 +1084,23 @@ class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
                                 gold,
                                 _mesasExtraCant,
                                 () {
+                                  // Bajar de lo guardado una adicional con
+                                  // número o con pagos va por SACAR (6.9.13).
+                                  if (isEdit &&
+                                      widget.alumno != null &&
+                                      _mesasExtraCant <=
+                                          SalonMesas.mesasExtra(
+                                            widget.alumno!,
+                                          ) &&
+                                      SacarMesas.menosDeMesaVaPorSacar(
+                                        widget.alumno!,
+                                        _pagosDeLaFicha,
+                                      )) {
+                                    _mandarALaSeccion(
+                                      'Esa mesa tiene número o pagos',
+                                    );
+                                    return;
+                                  }
                                   setState(() {
                                     final prev = isEdit && widget.alumno != null
                                         ? MesasExtraUtils.estadoDesdeContrato(
@@ -1231,7 +1287,26 @@ class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
                                 isDark,
                                 gold,
                                 _sillasExtraCant,
-                                () => setState(() => _sillasExtraCant--),
+                                () {
+                                  // Bajar de lo guardado una silla con pagos
+                                  // va por SACAR SILLAS (6.9.13).
+                                  if (isEdit &&
+                                      widget.alumno != null &&
+                                      _sillasExtraCant <=
+                                          SalonMesas.sillasExtra(
+                                            widget.alumno!,
+                                          ) &&
+                                      SacarMesas.menosDeSillaVaPorSacar(
+                                        widget.alumno!,
+                                        _pagosDeLaFicha,
+                                      )) {
+                                    _mandarALaSeccion(
+                                      'Esa silla tiene pagos',
+                                    );
+                                    return;
+                                  }
+                                  setState(() => _sillasExtraCant--);
+                                },
                                 sumarTrabado: !_puedeSumarSillas,
                                 () {
                                   if (_sillasExtraCant >= _maxSillas) {
@@ -1380,6 +1455,18 @@ class _ModalAlumnoPremiumState extends ConsumerState<ModalAlumnoPremium> {
                         ],
                       ),
                     ),
+                    if (isEdit && widget.alumno != null) ...[
+                      const SizedBox(height: 24),
+                      MesasYSillasDelContrato(
+                        key: _claveDeLaSeccion,
+                        ficha: widget.alumno!,
+                        fiesta: _textoDeLaFiesta,
+                        resaltada: _resaltarSeccion,
+                        dorado: gold,
+                        oscuro: isDark,
+                        alLeer: (c) => _pagosDeLaFicha = c.pagos,
+                      ),
+                    ],
                   ],
                 ),
               ),

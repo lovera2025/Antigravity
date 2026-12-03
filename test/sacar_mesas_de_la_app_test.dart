@@ -5,153 +5,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/features/eventos/services/sacar_mesas.dart';
 import 'package:arguello_events/features/eventos/services/sacar_mesas_de_la_app.dart';
-import 'package:arguello_events/models/contrato_alumno.dart';
 import 'package:arguello_events/models/devolucion.dart';
-import 'package:arguello_events/models/movimiento_mesas.dart';
 
-const _evento = 'e0000000-0000-4000-8000-000000000001';
+import 'helpers/sacar_en_memoria.dart';
 
-ContratoAlumno _ficha({String numero = '10, 12'}) => ContratoAlumno(
-      id: 'lapacho',
-      eventoId: _evento,
-      nombreAlumno: 'LAPACHO, SOFÍA',
-      cantidadAcompanantes: 3,
-      montoTotalPactado: 520000,
-      saldoDeudor: 450000,
-      mesaExtraPrecio: 70000,
-      mesaExtraCantidad: 1,
-      mesaExtraCuotas: 2,
-      numeroMesa: numero,
-      cursoDivision: '5° A',
-    );
-
+const _evento = eventoDeSacar;
 Map<String, dynamic> _pago(String id, double monto, String cuando, String caja) =>
-    {
-      'id': id,
-      'contrato_alumno_id': 'lapacho',
-      'concepto': 'Mesa Extra (1/2)',
-      'monto': monto,
-      'monto_gross': monto,
-      'fecha_pago': cuando,
-      'created_at': cuando,
-      'sesion_caja_id': caja,
-      'anulado': 0,
-    };
-
-class _Puertos implements PuertosDeSacar {
-  ContratoAlumno laFicha = _ficha();
-  List<Map<String, dynamic>> losPagos = [
-    _pago('m1', 35000, '2026-10-10T15:00:00Z', 'A'),
-    _pago('m2', 35000, '2026-11-10T15:00:00Z', 'B'),
-  ];
-  final lasDevoluciones = <Devolucion>[];
-  int? otraPc = 0;
-  bool baja = true;
-  int bajadas = 0;
-
-  /// Lo que pasa entre que se muestra y se guarda: la otra PC cobró algo.
-  void Function()? alBajar;
-
-  final guardados = <({
-    SacarDelContrato cambio,
-    Map<String, dynamic>? datos,
-    MovimientoMesas? movimiento,
-    String medio,
-    String motivo,
-  })>[];
-  int despuesLlamado = 0;
-
-  @override
-  Future<ContratoAlumno?> ficha(String contratoId) async => laFicha;
-
-  @override
-  Future<List<Map<String, dynamic>>> pagos(String contratoId) async =>
-      [for (final p in losPagos) Map.of(p)];
-
-  @override
-  Future<List<Devolucion>> devoluciones(String contratoId) async =>
-      List.of(lasDevoluciones);
-
-  @override
-  Future<Set<int>> fijadas(String eventoId, String contratoId) async => {};
-
-  @override
-  Future<int> entradasCompradasAparte(String eventoId, String contratoId) async =>
-      0;
-
-  @override
-  Future<int?> mesasDeOtraPcSinBajar(String eventoId) async => otraPc;
-
-  @override
-  Future<bool> bajarLoUltimo() async {
-    bajadas++;
-    alBajar?.call();
-    return baja;
-  }
-
-  @override
-  Future<String?> guardar({
-    required SacarDelContrato cambio,
-    required String eventoId,
-    required Map<String, dynamic>? datosDeLaFicha,
-    required String medio,
-    required String motivo,
-    required String? quien,
-    required MovimientoMesas? movimiento,
-    required DateTime ahora,
-  }) async {
-    guardados.add((
-      cambio: cambio,
-      datos: datosDeLaFicha,
-      movimiento: movimiento,
-      medio: medio,
-      motivo: motivo,
-    ));
-    if (!cambio.hayQueDevolver) return null;
-    for (final p in cambio.pedazos) {
-      lasDevoluciones.add(Devolucion(
-        id: 'dv-${p.pagoId}',
-        acto: 'acto1',
-        eventoId: eventoId,
-        contratoAlumnoId: 'lapacho',
-        que: Devolucion.queMesa,
-        mesa: cambio.mesaQueSale,
-        monto: p.monto,
-        montoGross: p.gross,
-        medioPago: medio,
-        sesionCajaId: p.sesionCajaId,
-        pagoId: p.pagoId,
-        fechaCobro: p.fechaCobro,
-        motivo: motivo,
-        hechoPor: quien,
-        createdAt: ahora,
-        updatedAt: ahora,
-      ));
-    }
-    return 'acto1';
-  }
-
-  @override
-  Future<String?> despues({
-    required SacarDelContrato cambio,
-    required String eventoId,
-    required DateTime ahora,
-  }) async {
-    despuesLlamado++;
-    return null;
-  }
-
-  @override
-  Future<String> nombreDeLaCaja(String? sesionCajaId) async =>
-      sesionCajaId == 'A' ? 'la caja del 10/10 (Maxi)' : 'la caja del 10/11 (jefe)';
-}
+    pagoDeSacar(id, 'Mesa Extra (1/2)', monto, cuando, caja);
+final _ficha = fichaDeSacar;
 
 void main() {
-  late _Puertos p;
+  late PuertosDeSacarEnMemoria p;
   late SacarMesasDeLaApp app;
 
   setUp(() {
-    p = _Puertos();
+    p = PuertosDeSacarEnMemoria();
     app = SacarMesasDeLaApp(p, reloj: () => DateTime.utc(2026, 12, 3, 21, 42));
   });
 
