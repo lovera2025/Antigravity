@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
 
 import 'package:arguello_events/features/common/services/pdf_service.dart';
 import 'package:arguello_events/features/common/services/plano_pdf.dart';
@@ -247,9 +248,153 @@ void main() {
     });
   });
 
+  group('el plano completo, en hoja horizontal o vertical (3-dic-2026)', () {
+    // El salón con el Ingreso contra el fondo, lejos de la última fila.
+    final conIngreso = ArmarAMedida.acomodar(
+      ArmarAMedida.vacio(PlayonReal.costaSurubi),
+      cantidad: 60,
+    ).armado;
+    Future<Uint8List> papel(
+      ArmadoSalon armado,
+      List<ContratoAlumno> alumnos, {
+      bool vertical = false,
+    }) =>
+        PlanoPdf.construir(
+          institucion: 'ESCUELA DE PRUEBA',
+          plano: PlanoDeLaFiesta.desde(
+            armado: armado,
+            config: ConfigPlano.vacia,
+            alumnos: alumnos,
+          ),
+          estilo: EstiloPlano.arquitecto,
+          blancoYNegro: true,
+          generada: _cuando,
+          vertical: vertical,
+        );
+
+    for (final vertical in [false, true]) {
+      final hoja = vertical ? 'vertical' : 'horizontal';
+      test('$hoja: sale el playón entero, con el Ingreso, en una hoja A4 $hoja',
+          () async {
+        final bytes = await papel(conIngreso, [
+          alumno('a', 'GÓMEZ, SOFÍA', mesas: [1, 2]),
+          alumno('b', 'ÑANDUBAY, TOMÁS', mesas: [3]),
+        ], vertical: vertical);
+        final texto = contenidoDelPdf(bytes);
+        expect(texto.contains('INGRESO'), isTrue, reason: 'el Ingreso');
+        expect(texto.contains('hasta donde'), isFalse);
+        expect(texto.contains('sigue'), isFalse);
+        expect(paginasDelPdf(bytes), 1);
+        final a4 = PdfPageFormat.a4;
+        final ancho = vertical ? a4.width : a4.height;
+        final alto = vertical ? a4.height : a4.width;
+        expect(altoDeLaHoja(bytes), closeTo(alto, 0.5));
+        // Nada se sale de la hoja, y ninguna letra es enorme: el 2-dic, en los
+        // apellidos de dos renglones, la letra salía multiplicada ("GM…").
+        for (final p in palabrasDelPdf(bytes)) {
+          expect(p.x, greaterThanOrEqualTo(-0.5), reason: p.texto);
+          expect(p.x + p.ancho, lessThanOrEqualTo(ancho + 0.5), reason: p.texto);
+          expect(p.y, inInclusiveRange(-0.5, alto + 0.5), reason: p.texto);
+          expect(p.cuerpo, lessThanOrEqualTo(16), reason: p.texto);
+        }
+      });
+    }
+
+    test('horizontal: el título y la leyenda van en una columna a la derecha',
+        () async {
+      final bytes = await papel(conIngreso, [
+        alumno('a', 'GÓMEZ, SOFÍA', mesas: [1]),
+      ]);
+      final palabras = palabrasDelPdf(bytes);
+      final escuela = palabras.firstWhere((p) => p.texto == 'ESCUELA');
+      final escenario = palabras.firstWhere((p) => p.texto.contains('ESCENARIO'));
+      expect(escuela.x, greaterThan(escenario.x + escenario.ancho));
+      expect(escuela.x, greaterThan(PdfPageFormat.a4.height * 0.6));
+    });
+
+    test('vertical: el título va arriba del plano', () async {
+      final bytes = await papel(conIngreso, [
+        alumno('a', 'GÓMEZ, SOFÍA', mesas: [1]),
+      ], vertical: true);
+      final palabras = palabrasDelPdf(bytes);
+      final escuela = palabras.firstWhere((p) => p.texto == 'ESCUELA');
+      final escenario = palabras.firstWhere((p) => p.texto.contains('ESCENARIO'));
+      // El PDF cuenta desde abajo: arriba es más.
+      expect(escuela.y, greaterThan(escenario.y));
+    });
+
+    test('un apellido compuesto que no entra va en dos renglones, entero',
+        () async {
+      // A 2,5 m hay lugar debajo para el segundo renglón.
+      final armado = ArmarAMedida.armar(
+        OpcionesAMedida(
+          playon: PlayonReal.costaSurubi,
+          cantidad: 60,
+          lugarM: 2.5,
+        ),
+      ).armado;
+      final bytes = await papel(armado, [
+        alumno('a', 'QUIROGA FERNANDEZ, ANA', mesas: [20]),
+      ]);
+      final texto = contenidoDelPdf(bytes);
+      // En uno solo no entra: van las dos palabras, cada una en su renglón y
+      // entera (sin la letra de la app, lo cortado termina en ".").
+      expect(texto.contains('(QUIROGA FERNANDEZ)'), isFalse);
+      expect(texto.contains('(QUIROGA)'), isTrue);
+      expect(texto.contains('(FERNANDEZ)'), isTrue);
+    });
+
+    test(
+        'si con las sillas no entran los apellidos, la hoja va sin sillas y '
+        'con los apellidos', () async {
+      // Un playón más chico, a 2 m entre mesas.
+      final armado = ArmarAMedida.armar(
+        const OpcionesAMedida(
+          playon: PlayonReal(frenteM: 22, fondoM: 30, profundidadM: 26),
+          cantidad: 60,
+        ),
+      ).armado;
+      ({double tam, bool sillas}) a(double escala, {bool hayApellidos = true}) =>
+          PlanoPdf.letraYSillas(
+            armado: armado,
+            hoja: 'A',
+            estilo: EstiloPlano.arquitecto,
+            escala: escala,
+            hayApellidos: hayApellidos,
+          );
+      // A esta escala, con las sillas el apellido no entra entre las filas y
+      // sin ellas sí: la hoja va sin sillas.
+      expect(a(0.29).sillas, isFalse);
+      expect(a(0.29).tam, greaterThan(0));
+      // Con lugar, van las dos cosas; sin apellidos que escribir, las sillas.
+      expect(a(0.38).sillas, isTrue);
+      expect(a(0.38).tam, greaterThan(0));
+      expect(a(0.29, hayApellidos: false).sillas, isTrue);
+      // Y si ni sin sillas entra, las sillas quedan y el apellido no va.
+      expect(a(0.22), (tam: 0.0, sillas: true));
+      final bytes = await papel(armado, [
+        alumno('a', 'GÓMEZ, SOFÍA', mesas: [1, 2]),
+        alumno('b', 'ÑANDUBAY, TOMÁS', mesas: [3]),
+      ]);
+      final texto = contenidoDelPdf(bytes);
+      expect(texto.contains('(GÓMEZ)'), isTrue);
+      expect(texto.contains('(ÑANDUBAY)'), isTrue);
+      expect(texto.contains('no se leen'), isFalse);
+    });
+  });
+
   group('lo que dice el papel', () {
     test('los números, los apellidos y lo que mide el playón', () async {
-      final armado = aMedida(60);
+      // Con el plano completo (3-dic-2026) el playón entero entra en la hoja: a
+      // 2 m entre mesas no queda lugar para el apellido entre una fila y la de
+      // abajo, a 2,5 m sí (la Técnica tiene 2,5 m de una fila a la otra).
+      final armado = ArmarAMedida.armar(
+        OpcionesAMedida(
+          playon: PlayonReal.costaSurubi,
+          cantidad: 60,
+          lugarM: 2.5,
+        ),
+      ).armado;
       final plano = PlanoDeLaFiesta.desde(
         armado: armado,
         config: ConfigPlano.vacia,
@@ -264,7 +409,7 @@ void main() {
       // La segunda mesa de una familia no repite el apellido.
       expect('(GÓMEZ)'.allMatches(texto).length, 1);
       expect(texto.contains('(60)'), isTrue, reason: '(60)');
-      // El hormigón queda cortado: sus medidas van en el encabezado.
+      // Lo que mide el playón va en el encabezado.
       expect(texto.contains('frente'), isTrue, reason: 'frente');
       expect(texto.contains('costado'), isTrue, reason: 'costado');
       expect(texto.contains('aproximadas'), isTrue, reason: 'aproximadas');

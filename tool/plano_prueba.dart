@@ -753,6 +753,14 @@ class _PruebaDelPlanoState extends State<PruebaDelPlano> {
       context,
       hojas: plano.armado.hojas.length,
       hayFamilias: plano.familias.hayAlguna,
+      vistaPrevia: ({required vertical, required familias}) =>
+          PdfService.vistaDelPlano(
+        _evento,
+        plano,
+        estilo: EstiloPlano.arquitecto,
+        familias: familias,
+        vertical: vertical,
+      ),
     );
     if (como == null || !mounted) return;
     try {
@@ -762,12 +770,14 @@ class _PruebaDelPlanoState extends State<PruebaDelPlano> {
         estilo: EstiloPlano.arquitecto,
         blancoYNegro: como.blancoYNegro,
         familias: como.familias,
+        vertical: como.vertical,
       );
       final carpeta = Directory('build/plano_prueba').absolute
         ..createSync(recursive: true);
       final hora = DateTime.now().millisecondsSinceEpoch;
       final archivo = File(
-        '${carpeta.path}/${hora}_${como.blancoYNegro ? 'bn' : 'color'}'
+        '${carpeta.path}/${hora}_${como.vertical ? 'vertical' : 'horizontal'}'
+        '_${como.blancoYNegro ? 'bn' : 'color'}'
         '_${como.familias ? 'familias' : 'sin_familias'}.pdf',
       )..writeAsBytesSync(bytes);
       if (!mounted) return;

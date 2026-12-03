@@ -411,6 +411,10 @@ void main() {
       await tester.tap(find.text('abrir'));
       await tester.pumpAndSettle();
       if (destildar) {
+        // En una pantalla chica lo que se elige puede quedar más abajo, en el
+        // cartel que se desliza (3-dic-2026, el cartel con la hoja de muestra).
+        await tester.ensureVisible(find.byKey(const Key('imprimir_familias')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('imprimir_familias')));
         await tester.pumpAndSettle();
       }

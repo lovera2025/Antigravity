@@ -163,6 +163,74 @@ void main() {
         );
       });
 
+      test(
+          'entero (el papel, 3-dic-2026): el playón completo, con el Ingreso, '
+          'y no dice hasta dónde se ve', () {
+        final a = acomodado(vacio, 60);
+        final marco = PlanoPapel.marco(a, 'A', entero: true);
+        for (final s in a.sectores) {
+          expect(adentro(marco, s.caja), isTrue, reason: s.texto);
+        }
+        for (final p in a.hojas.single.contorno!.puntos) {
+          expect(
+            p.x >= marco.x && p.x <= marco.derecha && p.y >= marco.y &&
+                p.y <= marco.abajo,
+            isTrue,
+            reason: 'el borde del playón en $p quedó afuera',
+          );
+        }
+        for (final m in a.mesas) {
+          expect(marco.contieneCirculo(m.x, m.y, a.radio), isTrue,
+              reason: 'la mesa ${m.numero} quedó afuera');
+        }
+        expect(PlanoPapel.hormigonFueraM(a, 'A', marco), 0);
+        expect(PlanoPapel.textoAlFondo(a, 'A', marco), isNull);
+        // Y no es la hoja de la pantalla con todo su margen: solo lo dibujado.
+        expect(marco.ancho, lessThan(a.hojas.single.caja.ancho));
+      });
+
+      test(
+          'entero: un sector afuera del playón, más allá del fondo (la cabina '
+          'del DJ de la Rotonda), también entra', () {
+        // Entre el fondo del playón y el borde de la hoja.
+        final hoja = vacio.hojas.single;
+        final fondo = hoja.contorno!.puntos
+            .map((p) => p.y)
+            .reduce((x, y) => x > y ? x : y);
+        final libre = hoja.caja.abajo - fondo;
+        final conCabina = vacio.copyWith(sectores: [
+          ...vacio.sectores,
+          SectorPlano(
+            tipo: TipoSector.otro,
+            texto: 'Cabina',
+            hoja: 'A',
+            caja: RectPlano(
+              hoja.caja.centroX - 100,
+              fondo + libre * 0.2,
+              200,
+              libre * 0.6,
+            ),
+          ),
+        ]);
+        final a = acomodado(conCabina, 60);
+        final cabina = a.sectores.firstWhere((s) => s.texto == 'Cabina');
+        expect(cabina.caja.y, greaterThan(fondo), reason: 'queda afuera');
+        expect(adentro(PlanoPapel.marco(a, 'A', entero: true), cabina.caja),
+            isTrue);
+      });
+
+      test('entero, en un armado del Canva: lo mismo que siempre', () {
+        for (final armado in ArmadosPredefinidos.todos) {
+          for (final hoja in armado.hojas) {
+            expect(
+              PlanoPapel.marco(armado, hoja.id, entero: true),
+              PlanoPapel.marco(armado, hoja.id),
+              reason: hoja.id,
+            );
+          }
+        }
+      });
+
       test('una pista entre las mesas entra entera', () {
         final conPista = vacio.copyWith(sectores: [
           ...vacio.sectores,

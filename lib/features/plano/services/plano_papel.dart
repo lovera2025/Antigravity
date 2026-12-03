@@ -114,12 +114,21 @@ class PlanoPapel {
   /// [proporcion] es el ancho sobre el alto del lugar donde se dibuja. [abajo] es
   /// lo que hace falta de más debajo de la última fila de mesas, para lo que se
   /// escribe ahí: no cuenta para decidir qué sector queda más al fondo.
+  ///
+  /// **[entero]: el plano completo, como se ve en la pantalla** (3-dic-2026,
+  /// pedido del usuario: "que salga completo como se muestra el plano mismo";
+  /// el papel de la Técnica terminaba en la última fila y el Ingreso no salía).
+  /// Con el borde del hormigón entran el borde entero, todos los sectores y
+  /// todas las mesas, sin el salto del sector del fondo ni [gananciaMinima]. Una
+  /// hoja sin borde (Canva) queda como siempre: ajustada a lo dibujado, con todo
+  /// adentro. Lo usa el plano en papel ([PlanoPdf]).
   static RectPlano marco(
     ArmadoSalon armado,
     String hojaId, {
     double proporcion = 1.6,
     double gananciaMinima = 1.2,
     double abajo = 0,
+    bool entero = false,
   }) {
     final hoja = armado.hoja(hojaId);
     if (hoja == null) return const RectPlano(0, 0, 1, 1);
@@ -144,13 +153,20 @@ class PlanoPapel {
     final fondoDeLasMesas = y1;
     if (mesas.isNotEmpty) y1 += abajo;
     for (final s in sectores) {
-      if (hoja.contorno != null &&
+      if (!entero &&
+          hoja.contorno != null &&
           mesas.isNotEmpty &&
           s.tipo != TipoSector.escenario &&
           s.caja.y > fondoDeLasMesas) {
         continue;
       }
       incluir(s.caja.x - 12, s.caja.y - 12, s.caja.derecha + 12, s.caja.abajo + 12);
+    }
+    final borde = hoja.contorno;
+    if (entero && borde != null) {
+      for (final p in borde.puntos) {
+        incluir(p.x - 12, p.y - 12, p.x + 12, p.y + 12);
+      }
     }
     // Nunca más que la hoja.
     x0 = math.max(x0, caja.x);
@@ -159,7 +175,7 @@ class PlanoPapel {
     y1 = math.min(y1, caja.abajo);
     if (x1 - x0 < 1 || y1 - y0 < 1) return caja;
     final usado = RectPlano(x0, y0, x1 - x0, y1 - y0);
-    if (hoja.contorno == null) return usado;
+    if (hoja.contorno == null || entero) return usado;
 
     double escala(RectPlano r) => math.min(proporcion / r.ancho, 1 / r.alto);
     return escala(usado) >= escala(caja) * gananciaMinima ? usado : caja;

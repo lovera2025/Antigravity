@@ -95,8 +95,19 @@ class _HojaPapel {
   /// Alto de la letra de los apellidos, en puntos. Cero: no se escriben.
   final double tamApellido;
 
-  /// Lo que queda para el dibujo entre el encabezado y el pie.
+  /// Lo que queda para el dibujo: a lo alto, entre el encabezado y el pie (o la
+  /// hoja entera, con la columna al costado); a lo ancho, la hoja o lo que deja
+  /// la columna.
   final double alto;
+  final double ancho;
+
+  /// El encabezado y la leyenda van en una columna a la derecha del plano (la
+  /// hoja horizontal, cuando así el plano sale más grande).
+  final bool alCostado;
+
+  /// Se dibujan las sillas (si el estilo las lleva y se ven). False: se dejan
+  /// afuera para que entren los apellidos.
+  final bool sillas;
 
   /// Con qué se midieron el encabezado y el pie. Se dibujan con esto mismo:
   /// así ocupan exactamente lo que se midió y el dibujo no pasa de hoja.
@@ -109,12 +120,17 @@ class _HojaPapel {
     required this.escala,
     required this.tamApellido,
     required this.alto,
+    required this.ancho,
+    required this.alCostado,
+    required this.sillas,
     required this.marcoDelEncabezado,
     required this.avisaSinApellidos,
   });
 }
 
-/// El plano del salón en papel: una hoja A4 acostada por cada hoja del armado.
+/// El plano del salón en papel: una hoja A4, horizontal o vertical, por cada hoja
+/// del armado, con el plano completo (3-dic-2026: el playón entero, con el
+/// Ingreso; antes terminaba en la última fila de mesas).
 ///
 /// Las cuentas (qué se recorta, la leyenda, dónde va el nombre de cada
 /// división) las hace [PlanoPapel], con tests. Acá solo se dibuja.
@@ -129,7 +145,16 @@ class _HojaPapel {
 class PlanoPdf {
   PlanoPdf._();
 
-  static final PdfPageFormat _formato = PdfPageFormat.a4.landscape;
+  /// La hoja: A4 horizontal (la de siempre, la que viene elegida) o vertical
+  /// (2-dic-2026, pedido del usuario: la planilla del sorteo ya lo preguntaba y
+  /// el plano no).
+  static PdfPageFormat formatoDe({required bool vertical}) =>
+      vertical ? PdfPageFormat.a4 : PdfPageFormat.a4.landscape;
+
+  /// La columna del costado de la hoja horizontal (el encabezado y la leyenda)
+  /// y lo que la separa del plano, en puntos.
+  static const double _anchoColumna = 126;
+  static const double _separacionColumna = 8;
 
   /// Con la letra más chica que esto un apellido no se lee impreso.
   static const double apellidoMinimoPt = 4.3;
@@ -146,16 +171,26 @@ class PlanoPdf {
   static String _dos(int n) => n.toString().padLeft(2, '0');
 
   /// El radio de lo que se dibuja de una mesa, con sus sillas, en unidades
-  /// del plano.
-  static double ocupa(ArmadoSalon armado, EstiloPlano estilo, double escala) {
+  /// del plano. [sillas] en false: la hoja va sin sillas (ver [tamApellido]).
+  static double ocupa(
+    ArmadoSalon armado,
+    EstiloPlano estilo,
+    double escala, {
+    bool sillas = true,
+  }) {
     final tema = TemaPlano.de(estilo);
     final r = armado.radio * tema.escalaMesa;
-    return r + (_conSillas(estilo, escala) ? 13 : 2);
+    return r + (_conSillas(estilo, escala, sillas: sillas) ? 13 : 2);
   }
 
-  /// Arquitecto dibuja las ocho sillas si en el papel se llegan a ver.
-  static bool _conSillas(EstiloPlano estilo, double escala) =>
-      TemaPlano.de(estilo).sillas && 12 * escala >= 2.6;
+  /// Arquitecto dibuja las ocho sillas si en el papel se llegan a ver, y si la
+  /// hoja no las dejó afuera para que entren los apellidos ([sillas]).
+  static bool _conSillas(
+    EstiloPlano estilo,
+    double escala, {
+    bool sillas = true,
+  }) =>
+      sillas && TemaPlano.de(estilo).sillas && 12 * escala >= 2.6;
 
   /// El alto de la letra de los apellidos en una hoja, en puntos. Cero si no
   /// entran a un tamaño que se lea: tienen que caber entre una mesa y la de
@@ -165,11 +200,12 @@ class PlanoPdf {
     required String hoja,
     required EstiloPlano estilo,
     required double escala,
+    bool sillas = true,
   }) {
     final paso = PlanoPapel.pasoVertical(armado, hoja);
     final hueco = paso == null
         ? double.infinity
-        : (paso - 2 * ocupa(armado, estilo, escala)) * escala;
+        : (paso - 2 * ocupa(armado, estilo, escala, sillas: sillas)) * escala;
     final radioPt = armado.radio * TemaPlano.de(estilo).escalaMesa * escala;
     // La letra sigue al tamaño de la mesa, pero una mesa chica con lugar alrededor
     // (un salón con el playón entero, a 3 m) igual lleva el apellido, con la letra
@@ -189,6 +225,36 @@ class PlanoPdf {
     return tam >= apellidoMinimoPt ? tam : 0;
   }
 
+  /// La letra de los apellidos de una hoja y si se dibujan las sillas. Si con
+  /// las sillas el apellido no entra entre una fila y la de abajo y sin ellas
+  /// sí, la hoja va sin sillas: el apellido sirve más que las sillas
+  /// (3-dic-2026, con el plano completo las mesas salen más chicas).
+  static ({double tam, bool sillas}) letraYSillas({
+    required ArmadoSalon armado,
+    required String hoja,
+    required EstiloPlano estilo,
+    required double escala,
+    required bool hayApellidos,
+  }) {
+    final conSillas = tamApellido(
+      armado: armado,
+      hoja: hoja,
+      estilo: estilo,
+      escala: escala,
+    );
+    if (conSillas > 0 || !hayApellidos) return (tam: conSillas, sillas: true);
+    final sinSillas = tamApellido(
+      armado: armado,
+      hoja: hoja,
+      estilo: estilo,
+      escala: escala,
+      sillas: false,
+    );
+    return sinSillas > 0
+        ? (tam: sinSillas, sillas: false)
+        : (tam: 0.0, sillas: true);
+  }
+
   /// Lo que el apellido y la flecha de la última fila necesitan por debajo del aire
   /// que ya deja [PlanoPapel.marco], en unidades del plano. Si no se les hace lugar
   /// quedan afuera del recorte, y el número de la otra mesa no se puede perder.
@@ -201,6 +267,7 @@ class PlanoPdf {
     required double escala,
     required double tamApellido,
     required bool conFlecha,
+    bool sillas = true,
   }) {
     if (tamApellido == 0 && !conFlecha) return 0;
     final radioPt = armado.radio * TemaPlano.de(estilo).escalaMesa * escala;
@@ -209,7 +276,7 @@ class PlanoPdf {
         : tamApellido;
     final textoPt =
         tamApellido * 1.15 + (conFlecha ? letraFlecha * 1.15 : 0) + 1.5;
-    final falta = PlanoPdf.ocupa(armado, estilo, escala) +
+    final falta = PlanoPdf.ocupa(armado, estilo, escala, sillas: sillas) +
         textoPt / escala -
         armado.radio * PlanoPapel.aireEnRadios;
     return falta <= 0 ? 0 : (falta / 5).ceil() * 5.0;
@@ -232,7 +299,11 @@ class PlanoPdf {
     /// planillas.
     pw.Font? letraPlano,
     DateTime? generada,
+
+    /// La hoja vertical en vez de horizontal.
+    bool vertical = false,
   }) async {
+    final formato = formatoDe(vertical: vertical);
     final tema = PlanillaTema(blancoYNegro: blancoYNegro);
     final tinta = _Tinta(
       blancoYNegro,
@@ -270,41 +341,129 @@ class PlanoPdf {
           if (ReservaDeMesa.deMotivo(e.value.motivo) case final r?)
             (mesa: e.key, reserva: r),
     ];
-    final ancho = _formato.width - 2 * PlanillaTema.margen;
+    final ancho = formato.width - 2 * PlanillaTema.margen;
 
-    pw.Widget encabezado(HojaPlano hoja, RectPlano? marco) {
+    // Lo que se dice del salón debajo del título: el título y el subtítulo del
+    // plano, cuántas mesas, lo que mide el playón y, si no entra entero, hasta
+    // dónde se ve.
+    List<String> datosDelSalon(HojaPlano hoja, RectPlano? marco) {
       final titulo = plano.config.titulo?.trim() ?? '';
       final subtitulo = plano.config.subtitulo?.trim() ?? '';
       final alFondo =
           marco == null ? null : PlanoPapel.textoAlFondo(armado, hoja.id, marco);
-      return tema.encabezado(
-        titulo: hojas.length > 1 && hoja.titulo.trim().isNotEmpty
+      return [
+        if (titulo.isNotEmpty) titulo,
+        if (subtitulo.isNotEmpty) subtitulo,
+        resumen.texto,
+        ?_textoPlayon(armado, hoja, plano.medidas.playon.aproximado),
+        ?alFondo,
+      ];
+    }
+
+    String tituloDeLaHoja(HojaPlano hoja) =>
+        hojas.length > 1 && hoja.titulo.trim().isNotEmpty
             ? 'Plano del salón · ${hoja.titulo}'
-            : 'Plano del salón',
+            : 'Plano del salón';
+    final version = armado.nombre.trim().isEmpty ? 'Plano' : armado.nombre;
+    String paginacion(int numero) =>
+        hojas.length > 1 ? 'Plano · hoja $numero de ${hojas.length}' : 'Plano';
+
+    pw.Widget encabezado(HojaPlano hoja, RectPlano? marco) {
+      return tema.encabezado(
+        titulo: tituloDeLaHoja(hoja),
         institucion: institucion,
-        version: armado.nombre.trim().isEmpty ? 'Plano' : armado.nombre,
+        version: version,
         generada: textoGenerada,
         extra: lineaSorteo,
-        control: [
-          if (titulo.isNotEmpty) titulo,
-          if (subtitulo.isNotEmpty) subtitulo,
-          resumen.texto,
-          ?_textoPlayon(armado, hoja, plano.medidas.playon.aproximado),
-          ?alFondo,
-        ].join(' · '),
+        control: datosDelSalon(hoja, marco).join(' · '),
       );
     }
 
-    pw.Widget pie(int numero, {double? escala, required bool sinApellidos}) {
-      final letra = tema.estilo(size: 7.5, color: tema.textoSuave);
-      pw.Widget item(pw.Widget simbolo, String texto) => pw.Row(
-            mainAxisSize: pw.MainAxisSize.min,
-            children: [
-              simbolo,
-              pw.SizedBox(width: 3),
-              pw.Text(texto, style: letra),
-            ],
-          );
+    // El mismo encabezado, en la columna del costado de la hoja horizontal: lo
+    // mismo, uno debajo del otro.
+    pw.Widget encabezadoAlCostado(HojaPlano hoja, RectPlano? marco) {
+      final suave =
+          tema.estilo(size: PlanillaTema.secundario, color: tema.textoSuave);
+      return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          pw.Container(height: 3, color: tema.acento),
+          pw.SizedBox(height: 6),
+          pw.Text(
+            tituloDeLaHoja(hoja).toUpperCase(),
+            style: tema.estilo(
+              size: PlanillaTema.secundario,
+              negrita: true,
+              color: tema.acento,
+              espaciado: 1.6,
+            ),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Text(institucion, style: tema.estilo(size: 15, negrita: true)),
+          pw.SizedBox(height: 5),
+          pw.Text(
+            version.toUpperCase(),
+            style: tema.estilo(
+              size: PlanillaTema.secundario,
+              negrita: true,
+              color: tema.textoSuave,
+              espaciado: 1.2,
+            ),
+          ),
+          pw.SizedBox(height: 2),
+          pw.Text(textoGenerada, style: suave),
+          if (lineaSorteo != null) ...[
+            pw.SizedBox(height: 1),
+            pw.Text(lineaSorteo, style: suave),
+          ],
+          pw.SizedBox(height: 4),
+          for (final d in datosDelSalon(hoja, marco))
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 1.5),
+              child: pw.Text(
+                d,
+                style: tema.estilo(size: 8.5, color: tema.textoSuave),
+              ),
+            ),
+          pw.SizedBox(height: 6),
+          pw.Container(height: 0.6, color: tema.linea),
+          pw.SizedBox(height: 8),
+        ],
+      );
+    }
+
+    final letraPie = tema.estilo(size: 7.5, color: tema.textoSuave);
+
+    // La leyenda: las divisiones, las marcas y quiénes se sientan en cada
+    // reservada. En el pie va en renglones que siguen; en la columna del
+    // costado ([enColumna]), una cosa debajo de la otra, y el texto que no entra
+    // baja de renglón.
+    List<pw.Widget> leyenda(
+      int numero, {
+      required bool sinApellidos,
+      bool enColumna = false,
+    }) {
+      pw.Widget item(pw.Widget simbolo, String texto) => enColumna
+          ? pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Container(
+                  width: 14,
+                  padding: const pw.EdgeInsets.only(top: 0.5),
+                  child: simbolo,
+                ),
+                pw.SizedBox(width: 3),
+                pw.Expanded(child: pw.Text(texto, style: letraPie)),
+              ],
+            )
+          : pw.Row(
+              mainAxisSize: pw.MainAxisSize.min,
+              children: [
+                simbolo,
+                pw.SizedBox(width: 3),
+                pw.Text(texto, style: letraPie),
+              ],
+            );
       pw.Widget mesa({
         bool llena = false,
         bool libre = false,
@@ -337,13 +496,135 @@ class PlanoPdf {
             ),
           );
 
-      final regla = escala == null
+      return [
+        for (final d in divisiones)
+          item(
+            pw.Container(
+              width: 7,
+              height: 7,
+              decoration: pw.BoxDecoration(
+                color: tinta.relleno(d.indice),
+                shape: pw.BoxShape.circle,
+                border: pw.Border.all(
+                  color: tinta.trazo(d.indice),
+                  width: 0.6,
+                ),
+              ),
+            ),
+            d.texto,
+          ),
+        if (resumen.pasto > 0)
+          item(mesa(pasto: true), 'Pasto: avisar a la familia'),
+        // Las que no se usan y, aparte, las que son para alguien
+        // que no es alumno (los profes): esas llevan su nombre.
+        if (estado.mesas.any(
+          (i) => i.libre && i.nombreDeReservada == null,
+        ))
+          item(mesa(libre: true), 'Libre: no se usa'),
+        if (estado.mesas.any((i) => i.nombreDeReservada != null))
+          item(
+            mesa(libre: true, reservada: true),
+            'Reservada: no es de un alumno',
+          ),
+        if (estado.mesas.any((i) => i.conCandado))
+          item(mesa(fijada: true), 'Fijada antes del sorteo'),
+        if (resumen.sillasExtra > 0)
+          item(mesa(llena: true, sillasExtra: 1), 'Lleva sillas extra'),
+        if (resumen.conflictos > 0)
+          item(mesa(conflicto: true), 'Revisar: no cierra'),
+        if (marcas?.hayJuntas ?? false)
+          item(
+            pw.Container(
+              width: 13,
+              height: 7,
+              decoration: pw.BoxDecoration(
+                borderRadius: pw.BorderRadius.circular(3.5),
+                border: pw.Border.all(
+                  color: _Tinta.negro,
+                  width: 0.6,
+                ),
+              ),
+            ),
+            'Juntas',
+          ),
+        if (marcas?.haySeparadas ?? false)
+          item(
+            pw.CustomPaint(
+              size: const PdfPoint(9, 9),
+              painter: (g, size) {
+                g
+                  ..setStrokeColor(_Tinta.negro)
+                  ..setLineWidth(0.6)
+                  ..setLineDashPattern([1.2, 1])
+                  ..drawEllipse(size.x / 2, size.y / 2, 3.6, 3.6)
+                  ..strokePath()
+                  ..setLineDashPattern();
+              },
+            ),
+            'Separadas: al lado, la otra mesa',
+          ),
+        if (sinApellidos)
+          pw.Text(
+            'A este tamaño los apellidos no se leen: están en la '
+            'planilla del sorteo.',
+            style: letraPie,
+          ),
+        // Quiénes se sientan en cada reservada de esta hoja.
+        for (final r in reservas)
+          if (armado.mesa(r.mesa)?.hoja == hojas[numero - 1].id)
+            pw.Text(
+              'Mesa ${r.mesa} · ${r.reserva.para.toUpperCase()}'
+              '${r.reserva.quienes.isEmpty ? '' : ': ${r.reserva.quienes.join(' · ')}'}',
+              style: tema.estilo(size: 7.5, negrita: true),
+            ),
+      ];
+    }
+
+    // La regla en metros. Su lugar es fijo: así lo que ocupa no depende de la
+    // escala, que a su vez depende de lo que ocupa.
+    pw.Widget regla(double? escala, {bool alIzquierda = false}) {
+      final r = escala == null
           ? null
           : MedirSalon.reglaPara(
               escala,
               armado.metrosPorUnidad,
               maxPx: _anchoRegla - 34,
             );
+      return pw.SizedBox(
+        width: _anchoRegla,
+        height: _altoRegla,
+        child: r == null
+            ? null
+            : pw.Row(
+                mainAxisAlignment: alIzquierda
+                    ? pw.MainAxisAlignment.start
+                    : pw.MainAxisAlignment.end,
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Container(
+                    width: r.px,
+                    height: 4,
+                    margin: const pw.EdgeInsets.only(bottom: 1.5),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border(
+                        left: pw.BorderSide(color: tema.texto, width: 0.9),
+                        right: pw.BorderSide(color: tema.texto, width: 0.9),
+                        bottom: pw.BorderSide(color: tema.texto, width: 0.9),
+                      ),
+                    ),
+                  ),
+                  pw.SizedBox(width: 4),
+                  pw.Text(
+                    MedirSalon.metros(r.metros),
+                    style: tema.estilo(size: 7.5, negrita: true),
+                  ),
+                ],
+              ),
+      );
+    }
+
+    // El pie, debajo del plano: la leyenda, la regla y la hoja.
+    pw.Widget pie(int numero, {double? escala, required bool sinApellidos}) {
       return pw.Container(
         margin: const pw.EdgeInsets.only(top: 6),
         child: pw.Row(
@@ -354,136 +635,58 @@ class PlanoPdf {
                 spacing: 10,
                 runSpacing: 2,
                 crossAxisAlignment: pw.WrapCrossAlignment.center,
-                children: [
-                  for (final d in divisiones)
-                    item(
-                      pw.Container(
-                        width: 7,
-                        height: 7,
-                        decoration: pw.BoxDecoration(
-                          color: tinta.relleno(d.indice),
-                          shape: pw.BoxShape.circle,
-                          border: pw.Border.all(
-                            color: tinta.trazo(d.indice),
-                            width: 0.6,
-                          ),
-                        ),
-                      ),
-                      d.texto,
-                    ),
-                  if (resumen.pasto > 0)
-                    item(mesa(pasto: true), 'Pasto: avisar a la familia'),
-                  // Las que no se usan y, aparte, las que son para alguien
-                  // que no es alumno (los profes): esas llevan su nombre.
-                  if (estado.mesas.any(
-                    (i) => i.libre && i.nombreDeReservada == null,
-                  ))
-                    item(mesa(libre: true), 'Libre: no se usa'),
-                  if (estado.mesas.any((i) => i.nombreDeReservada != null))
-                    item(
-                      mesa(libre: true, reservada: true),
-                      'Reservada: no es de un alumno',
-                    ),
-                  if (estado.mesas.any((i) => i.conCandado))
-                    item(mesa(fijada: true), 'Fijada antes del sorteo'),
-                  if (resumen.sillasExtra > 0)
-                    item(mesa(llena: true, sillasExtra: 1), 'Lleva sillas extra'),
-                  if (resumen.conflictos > 0)
-                    item(mesa(conflicto: true), 'Revisar: no cierra'),
-                  if (marcas?.hayJuntas ?? false)
-                    item(
-                      pw.Container(
-                        width: 13,
-                        height: 7,
-                        decoration: pw.BoxDecoration(
-                          borderRadius: pw.BorderRadius.circular(3.5),
-                          border: pw.Border.all(
-                            color: _Tinta.negro,
-                            width: 0.6,
-                          ),
-                        ),
-                      ),
-                      'Juntas',
-                    ),
-                  if (marcas?.haySeparadas ?? false)
-                    item(
-                      pw.CustomPaint(
-                        size: const PdfPoint(9, 9),
-                        painter: (g, size) {
-                          g
-                            ..setStrokeColor(_Tinta.negro)
-                            ..setLineWidth(0.6)
-                            ..setLineDashPattern([1.2, 1])
-                            ..drawEllipse(size.x / 2, size.y / 2, 3.6, 3.6)
-                            ..strokePath()
-                            ..setLineDashPattern();
-                        },
-                      ),
-                      'Separadas: al lado, la otra mesa',
-                    ),
-                  if (sinApellidos)
-                    pw.Text(
-                      'A este tamaño los apellidos no se leen: están en la '
-                      'planilla del sorteo.',
-                      style: letra,
-                    ),
-                  // Quiénes se sientan en cada reservada de esta hoja.
-                  for (final r in reservas)
-                    if (armado.mesa(r.mesa)?.hoja == hojas[numero - 1].id)
-                      pw.Text(
-                        'Mesa ${r.mesa} · ${r.reserva.para.toUpperCase()}'
-                        '${r.reserva.quienes.isEmpty ? '' : ': ${r.reserva.quienes.join(' · ')}'}',
-                        style: tema.estilo(size: 7.5, negrita: true),
-                      ),
-                ],
+                children: leyenda(numero, sinApellidos: sinApellidos),
               ),
             ),
             pw.SizedBox(width: 10),
-            pw.SizedBox(
-              width: _anchoRegla,
-              height: _altoRegla,
-              child: regla == null
-                  ? null
-                  : pw.Row(
-                      mainAxisAlignment: pw.MainAxisAlignment.end,
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Container(
-                          width: regla.px,
-                          height: 4,
-                          margin: const pw.EdgeInsets.only(bottom: 1.5),
-                          decoration: pw.BoxDecoration(
-                            border: pw.Border(
-                              left: pw.BorderSide(color: tema.texto, width: 0.9),
-                              right: pw.BorderSide(color: tema.texto, width: 0.9),
-                              bottom: pw.BorderSide(color: tema.texto, width: 0.9),
-                            ),
-                          ),
-                        ),
-                        pw.SizedBox(width: 4),
-                        pw.Text(
-                          MedirSalon.metros(regla.metros),
-                          style: tema.estilo(size: 7.5, negrita: true),
-                        ),
-                      ],
-                    ),
-            ),
+            regla(escala),
             pw.SizedBox(width: 12),
-            pw.Text(
-              hojas.length > 1 ? 'Plano · hoja $numero de ${hojas.length}' : 'Plano',
-              style: letra,
-            ),
+            pw.Text(paginacion(numero), style: letraPie),
           ],
         ),
       );
     }
 
-    // El dibujo ocupa lo que dejan el encabezado y el pie, y su escala sale de
-    // ese alto. Pero lo que dicen el encabezado ("el hormigón sigue…") y el
-    // pie ("los apellidos no se leen") sale de la escala: se mide, se decide,
-    // y si lo decidido les cambia el texto se vuelve a medir.
-    final altoUtil = _formato.height - 2 * PlanillaTema.margen;
-    Future<_HojaPapel> decidir(int i) async {
+    // La columna del costado de la hoja horizontal: el encabezado, la leyenda
+    // y, abajo de todo, la regla y la hoja. [paraMedir]: sin el espacio que
+    // empuja la regla al fondo, para saber cuánto ocupa.
+    pw.Widget columna(
+      int numero,
+      HojaPlano hoja, {
+      required double? escala,
+      required bool sinApellidos,
+      required RectPlano? marco,
+      bool paraMedir = false,
+    }) {
+      return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        mainAxisSize: paraMedir ? pw.MainAxisSize.min : pw.MainAxisSize.max,
+        children: [
+          encabezadoAlCostado(hoja, marco),
+          for (final w in leyenda(
+            numero,
+            sinApellidos: sinApellidos,
+            enColumna: true,
+          ))
+            pw.Padding(padding: const pw.EdgeInsets.only(bottom: 3), child: w),
+          if (paraMedir) pw.SizedBox(height: 8) else pw.Spacer(),
+          regla(escala, alIzquierda: true),
+          pw.SizedBox(height: 3),
+          pw.Text(paginacion(numero), style: letraPie),
+        ],
+      );
+    }
+
+    // El dibujo ocupa lo que dejan el encabezado y la leyenda, y su escala sale
+    // de ese lugar. Pero lo que dice la leyenda ("los apellidos no se leen")
+    // sale de la escala: se mide, se decide, y si lo decidido le cambia el
+    // texto se vuelve a medir.
+    //
+    // [alCostado]: la hoja horizontal con el encabezado y la leyenda en una
+    // columna a la derecha, y el plano a todo el alto. Null si esa columna no
+    // entra a lo alto.
+    final altoUtil = formato.height - 2 * PlanillaTema.margen;
+    Future<_HojaPapel?> decidir(int i, {required bool alCostado}) async {
       final hoja = hojas[i];
       final hayApellidos = armado.mesasDeHoja(hoja.id).any((m) {
         final info = estado.info(m.numero);
@@ -495,30 +698,56 @@ class PlanoPdf {
       final conFlecha = familias && plano.familias.haySeparadas;
       late _HojaPapel decidida;
       for (var vuelta = 0; vuelta < 4; vuelta++) {
-        final ocupado = await _medirAlto(
-          theme,
-          ancho,
-          () => [
-            encabezado(hoja, marcoMedido),
-            pie(i + 1, sinApellidos: avisa),
-          ],
-        );
-        // Dos puntos de aire, para que un redondeo no mande el dibujo a la
-        // hoja siguiente. Y un piso: con un encabezado desmedido el dibujo
-        // sale chico, pero sale.
-        final alto = math.max(80.0, altoUtil - ocupado - 2);
+        final double anchoDibujo;
+        final double alto;
+        if (alCostado) {
+          final mide = await _medirAlto(
+            theme,
+            _anchoColumna,
+            () => [
+              columna(
+                i + 1,
+                hoja,
+                escala: null,
+                sinApellidos: avisa,
+                marco: marcoMedido,
+                paraMedir: true,
+              ),
+            ],
+          );
+          if (mide > altoUtil - 2) return null;
+          anchoDibujo = ancho - _anchoColumna - _separacionColumna;
+          alto = altoUtil - 2;
+        } else {
+          final ocupado = await _medirAlto(
+            theme,
+            ancho,
+            () => [
+              encabezado(hoja, marcoMedido),
+              pie(i + 1, sinApellidos: avisa),
+            ],
+          );
+          anchoDibujo = ancho;
+          // Dos puntos de aire, para que un redondeo no mande el dibujo a la
+          // hoja siguiente. Y un piso: con un encabezado desmedido el dibujo
+          // sale chico, pero sale.
+          alto = math.max(80.0, altoUtil - ocupado - 2);
+        }
         final marco = PlanoPapel.marco(
           armado,
           hoja.id,
-          proporcion: ancho / alto,
+          proporcion: anchoDibujo / alto,
           abajo: abajo,
+          entero: true,
         );
-        final escala = math.min(ancho / marco.ancho, alto / marco.alto);
-        final tam = tamApellido(
+        final escala =
+            math.min(anchoDibujo / marco.ancho, alto / marco.alto);
+        final (:tam, :sillas) = letraYSillas(
           armado: armado,
           hoja: hoja.id,
           estilo: estilo,
           escala: escala,
+          hayApellidos: hayApellidos,
         );
         decidida = _HojaPapel(
           hoja: hoja,
@@ -526,6 +755,9 @@ class PlanoPdf {
           escala: escala,
           tamApellido: tam,
           alto: alto,
+          ancho: anchoDibujo,
+          alCostado: alCostado,
+          sillas: sillas,
           marcoDelEncabezado: marcoMedido,
           avisaSinApellidos: avisa,
         );
@@ -536,6 +768,7 @@ class PlanoPdf {
           escala: escala,
           tamApellido: tam,
           conFlecha: conFlecha,
+          sillas: sillas,
         );
         if (marco == marcoMedido && faltan == avisa && debajo == abajo) break;
         marcoMedido = marco;
@@ -545,9 +778,18 @@ class PlanoPdf {
       return decidida;
     }
 
-    final decididas = [
-      for (var i = 0; i < hojas.length; i++) await decidir(i),
-    ];
+    // Cada hoja "a su manera" (3-dic-2026, maqueta aprobada por el usuario): la
+    // horizontal, con lo del encabezado y la leyenda al costado si así el plano
+    // sale más grande (no quedan costados vacíos); un salón muy ancho y bajo, o
+    // la hoja vertical, con el encabezado arriba y la leyenda debajo del plano.
+    final decididas = <_HojaPapel>[];
+    for (var i = 0; i < hojas.length; i++) {
+      final arriba = (await decidir(i, alCostado: false))!;
+      final costado = vertical ? null : await decidir(i, alCostado: true);
+      decididas.add(
+        costado != null && costado.escala >= arriba.escala ? costado : arriba,
+      );
+    }
 
     final doc = pw.Document(
       theme: theme,
@@ -556,37 +798,73 @@ class PlanoPdf {
     );
     for (var i = 0; i < decididas.length; i++) {
       final h = decididas[i];
-      doc.addPage(
-        pw.MultiPage(
-          pageFormat: _formato,
-          margin: const pw.EdgeInsets.all(PlanillaTema.margen),
-          maxPages: 4,
-          header: (_) => encabezado(h.hoja, h.marcoDelEncabezado),
-          footer: (_) => pie(
-            i + 1,
-            escala: h.escala,
-            sinApellidos: h.avisaSinApellidos,
-          ),
-          build: (_) => [
-            pw.SizedBox(
-              width: double.infinity,
-              height: h.alto,
-              child: _DibujoPlano(
-                armado: armado,
-                hoja: h,
-                estado: estado,
-                familias: marcas,
-                estilo: estilo,
-                tinta: tinta,
-                bloques: plano.config.bloques,
-                letraNumeros: letraNumeros,
-                letraApellidos: letraApellidos,
-                letraEtiquetas: letraEtiquetas,
-              ),
-            ),
-          ],
-        ),
+      final dibujo = _DibujoPlano(
+        armado: armado,
+        hoja: h,
+        estado: estado,
+        familias: marcas,
+        estilo: estilo,
+        tinta: tinta,
+        bloques: plano.config.bloques,
+        letraNumeros: letraNumeros,
+        letraApellidos: letraApellidos,
+        letraEtiquetas: letraEtiquetas,
       );
+      if (h.alCostado) {
+        doc.addPage(
+          pw.MultiPage(
+            pageFormat: formato,
+            margin: const pw.EdgeInsets.all(PlanillaTema.margen),
+            maxPages: 4,
+            build: (_) => [
+              pw.SizedBox(
+                height: h.alto,
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.SizedBox(width: h.ancho, height: h.alto, child: dibujo),
+                    pw.SizedBox(width: _separacionColumna),
+                    pw.SizedBox(
+                      width: _anchoColumna,
+                      height: h.alto,
+                      child: columna(
+                        i + 1,
+                        h.hoja,
+                        escala: h.escala,
+                        sinApellidos: h.avisaSinApellidos,
+                        marco: h.marcoDelEncabezado,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      } else {
+        doc.addPage(
+          pw.MultiPage(
+            pageFormat: formato,
+            margin: const pw.EdgeInsets.all(PlanillaTema.margen),
+            maxPages: 4,
+            header: (_) => encabezado(h.hoja, h.marcoDelEncabezado),
+            build: (_) => [
+              // La leyenda va pegada debajo del plano: en la hoja vertical el
+              // plano llena el ancho y abajo sobra lugar.
+              pw.SizedBox(
+                width: double.infinity,
+                height: math.min(h.alto, h.marco.alto * h.escala + 1),
+                child: dibujo,
+              ),
+              pie(
+                i + 1,
+                escala: h.escala,
+                sinApellidos: h.avisaSinApellidos,
+              ),
+            ],
+          ),
+        );
+      }
     }
     return doc.save();
   }
@@ -878,10 +1156,11 @@ class _DibujoPlano extends pw.Widget {
     final fApellidos = letraApellidos.getFont(context);
     final fEtiquetas = letraEtiquetas.getFont(context);
     final tema = TemaPlano.de(estilo);
-    final conSillas = PlanoPdf._conSillas(estilo, s);
+    final conSillas = PlanoPdf._conSillas(estilo, s, sillas: hoja.sillas);
     final r = armado.radio * tema.escalaMesa * s;
-    final ocupa = PlanoPdf.ocupa(armado, estilo, s);
+    final ocupa = PlanoPdf.ocupa(armado, estilo, s, sillas: hoja.sillas);
     final paso = PlanoPapel.pasoHorizontal(armado, hoja.hoja.id);
+    var masRenglones = 1;
     // Entre el apellido de una mesa y el de la de al lado queda aire.
     final anchoApellido = (paso ?? armado.radio * 3) * 0.86;
     // Una sola medida de letra para toda la hoja: la que deja entrar un
@@ -1045,6 +1324,37 @@ class _DibujoPlano extends pw.Widget {
               ? (info.ocupante ?? info.fijadaPara!).apellido
               : info.nombreDeReservada?.toUpperCase() ??
                   marca?.apellidoQueFalta(yaLoLleva: false);
+      // El apellido, en uno o en dos renglones (2-dic-2026, pedido del usuario: los
+      // compuestos salían cortados, "BLANCO SANCH…"). Se arma antes que la flecha de
+      // la otra mesa, que va debajo del último renglón.
+      final franjaApellido = apellidoDeLaMesa == null
+          ? null
+          : PlanoPapel.franjaApellido(m, ocupa: ocupa, ancho: anchoApellido, alto: tamApellido / s);
+      final apellido = franjaApellido == null
+          ? null
+          : _apellidoEnRenglones(
+              fApellidos,
+              _seguro(fApellidos, apellidoDeLaMesa!),
+              tamApellido,
+              franjaApellido.ancho * s,
+              hasta: _renglonesQueEntran(
+                franjaApellido,
+                limite: _hastaDondeBaja(
+                  m,
+                  franjaApellido,
+                  mesas: mesas,
+                  sectores: sectores,
+                  // La mesa de abajo con sus sillas, o la línea de "Juntas"
+                  // que la rodea, que va un poco más afuera.
+                  rodea: armado.radio * tema.escalaMesa + (conSillas ? 14 : 5),
+                  fondo: marco.abajo,
+                ),
+                conFlecha: marca?.otra != null,
+              ),
+            );
+      if (apellido != null) {
+        masRenglones = math.max(masRenglones, apellido.renglones.length);
+      }
       if (marca != null) {
         if (marca.separada) {
           g
@@ -1086,44 +1396,32 @@ class _DibujoPlano extends pw.Widget {
             texto,
             math.max(4.3, tamApellido == 0 ? r * 0.5 : tamApellido * 0.9),
             cx,
-            py(franja.centroY + (debajo ? franja.alto * 1.15 : 0)),
+            py(franja.centroY +
+                (debajo ? franja.alto * 1.15 * (apellido?.renglones.length ?? 1) : 0)),
             _Tinta.negro,
             referencia: 'H',
           );
         }
       }
 
-      if (apellidoDeLaMesa != null) {
-        final franja = PlanoPapel.franjaApellido(
-          m,
-          ocupa: ocupa,
-          ancho: anchoApellido,
-          alto: tamApellido / s,
-        );
-        var apellido = _seguro(fApellidos, apellidoDeLaMesa);
-        var tamEste = tamApellido;
-        final maximo = franja.ancho * s;
-        final medido = fApellidos.stringMetrics(apellido).advanceWidth * tamEste;
-        // Si no entra, primero se achica (hasta el 85 %) y después se corta.
-        if (medido > maximo) {
-          tamEste = math.max(tamApellido * 0.85, tamEste * maximo / medido);
-          apellido = _recortar(fApellidos, apellido, tamEste, maximo);
+      if (apellido != null && franjaApellido != null) {
+        for (var k = 0; k < apellido.renglones.length; k++) {
+          final renglon = apellido.renglones[k];
+          // Sin salirse de lo que se ve.
+          final mitad = fApellidos.stringMetrics(renglon).advanceWidth * apellido.tam / 2;
+          final desde = px(marco.x) + mitad + 1;
+          final hasta = math.max(desde, px(marco.derecha) - mitad - 1);
+          _escribir(
+            g,
+            fApellidos,
+            renglon,
+            apellido.tam,
+            cx.clamp(desde, hasta).toDouble(),
+            py(franjaApellido.centroY + franjaApellido.alto * 1.15 * k),
+            tinta.apellido,
+            referencia: 'H',
+          );
         }
-        // Sin salirse de lo que se ve.
-        final mitad =
-            fApellidos.stringMetrics(apellido).advanceWidth * tamEste / 2;
-        final desde = px(marco.x) + mitad + 1;
-        final hasta = math.max(desde, px(marco.derecha) - mitad - 1);
-        _escribir(
-          g,
-          fApellidos,
-          apellido,
-          tamEste,
-          cx.clamp(desde, hasta).toDouble(),
-          py(franja.centroY),
-          tinta.apellido,
-          referencia: 'H',
-        );
       }
     }
 
@@ -1148,7 +1446,10 @@ class _DibujoPlano extends pw.Widget {
       llevaApellido: (n) =>
           llevaApellido(n) || (familias?.marcas[n]?.separada ?? false),
       anchoApellido: anchoApellido,
-      altoApellido: tamApellido / s,
+      // Con apellidos en dos o tres renglones, el nombre de la división no los
+      // pisa.
+      altoApellido:
+          tamApellido / s * (masRenglones == 1 ? 1 : 1.15 * masRenglones),
     );
     for (final e in etiquetas) {
       final c = e.caja;
@@ -1208,6 +1509,137 @@ class _DibujoPlano extends pw.Widget {
         // salía más ancho de lo medido, y corrido de su mesa.
         charSpace: espaciado,
       );
+  }
+
+  /// **El apellido de una mesa, en uno, dos o tres renglones** (2 y 3-dic-2026,
+  /// pedido del usuario: los compuestos salían cortados, "BLANCO SANCH…"). Si no
+  /// entra, primero se achica (hasta el 85 %); si así tampoco y es de más de una
+  /// palabra y hay lugar debajo ([hasta] renglones), va en dos renglones (o en
+  /// tres) partido donde quedan más parejos, con la letra que entre hasta el 70 %
+  /// (nunca menos de la que se lee); si no, en un renglón con esa letra. Solo se
+  /// corta con "…" lo que ni así entra.
+  ({List<String> renglones, double tam}) _apellidoEnRenglones(
+    PdfFont f,
+    String texto,
+    double tam,
+    double maximo, {
+    required int hasta,
+  }) {
+    // Los anchos de [f] son con letra de 1 punto: la letra con que un texto
+    // entra en [maximo] es maximo / ancho. (Multiplicarla otra vez por [tam]
+    // daba letras enormes y encimadas: "GM…" en vez de "GOMEZ FURTADO", en la
+    // muestra de la Técnica del 2-dic.)
+    double ancho(String t) => f.stringMetrics(t).advanceWidth;
+    bool entra(String t, double letra) => ancho(t) * letra <= maximo + 0.01;
+    if (entra(texto, tam)) return (renglones: [texto], tam: tam);
+    // Primero, un poco más chico en un renglón.
+    final achicado = math.max(tam * 0.85, maximo / ancho(texto));
+    if (entra(texto, achicado)) return (renglones: [texto], tam: achicado);
+    // Lo más chico que se le permite a un apellido que no entra (3-dic-2026: "se
+    // nota todo cortado"): hasta el 70 % de la letra de la hoja, sin bajar de la
+    // que se lee impresa.
+    final piso = math.min(tam, math.max(PlanoPdf.apellidoMinimoPt, tam * 0.7));
+    double letraPara(double unidad) =>
+        math.min(tam, math.max(piso, maximo / unidad));
+    final palabras = texto.split(' ').where((p) => p.isNotEmpty).toList();
+    // El texto partido en [n] renglones donde quedan más parejos, y el ancho
+    // del más largo.
+    (List<String>, double)? partir(int n) {
+      if (n > hasta || palabras.length < n) return null;
+      List<String>? mejor;
+      var mejorAncho = double.infinity;
+      void probar(List<String> r) {
+        final w = r.map(ancho).reduce(math.max);
+        if (w < mejorAncho) {
+          mejorAncho = w;
+          mejor = r;
+        }
+      }
+      for (var i = 1; i < palabras.length; i++) {
+        if (n == 2) {
+          probar([
+            palabras.take(i).join(' '),
+            palabras.skip(i).join(' '),
+          ]);
+          continue;
+        }
+        for (var j = i + 1; j < palabras.length; j++) {
+          probar([
+            palabras.take(i).join(' '),
+            palabras.sublist(i, j).join(' '),
+            palabras.skip(j).join(' '),
+          ]);
+        }
+      }
+      final m = mejor;
+      return m == null ? null : (m, mejorAncho);
+    }
+
+    final enDos = partir(2), enTres = partir(3);
+    // En dos renglones y, si no, en tres, con la letra que entre.
+    for (final p in [?enDos, ?enTres]) {
+      final t = letraPara(p.$2);
+      if (p.$2 * t <= maximo + 0.01) return (renglones: p.$1, tam: t);
+    }
+    // En un renglón, más chico.
+    final t1 = letraPara(ancho(texto));
+    if (entra(texto, t1)) return (renglones: [texto], tam: t1);
+    // Ni así entra entero: se corta con "…", en los renglones que haya.
+    final p = enTres ?? enDos;
+    if (p != null) {
+      final t = letraPara(p.$2);
+      return (
+        renglones: [for (final r in p.$1) _recortar(f, r, t, maximo)],
+        tam: t,
+      );
+    }
+    return (renglones: [_recortar(f, texto, t1, maximo)], tam: t1);
+  }
+
+  /// Hasta dónde puede bajar el apellido de la mesa [m], en unidades del plano:
+  /// hasta lo que de verdad hay debajo, a lo ancho de su franja (la mesa de
+  /// abajo con lo que la [rodea], o un sector), y si no hay nada, hasta el borde
+  /// de lo que se ve. (3-dic-2026: medido contra una fila supuesta, un apellido
+  /// de la última fila se cortaba con "…" teniendo lugar, y uno de dos renglones
+  /// pisaba la línea de "Juntas" de la fila de abajo.)
+  static double _hastaDondeBaja(
+    MesaPlano m,
+    RectPlano franja, {
+    required List<MesaPlano> mesas,
+    required List<SectorPlano> sectores,
+    required double rodea,
+    required double fondo,
+  }) {
+    var limite = fondo;
+    for (final o in mesas) {
+      if (o.y <= m.y + 1) continue;
+      if (o.x + rodea < franja.x || o.x - rodea > franja.derecha) continue;
+      limite = math.min(limite, o.y - rodea);
+    }
+    for (final sec in sectores) {
+      final c = sec.caja;
+      if (c.y <= m.y) continue;
+      if (c.derecha < franja.x || c.x > franja.derecha) continue;
+      limite = math.min(limite, c.y - 2);
+    }
+    return limite;
+  }
+
+  /// Cuántos renglones del apellido (1 a 3) entran debajo de la mesa, con la
+  /// flecha a la otra mesa si la lleva, sin pasar del [limite].
+  static int _renglonesQueEntran(
+    RectPlano franja, {
+    required double limite,
+    required bool conFlecha,
+  }) {
+    final renglon = franja.alto * 1.15;
+    for (var n = 3; n >= 2; n--) {
+      final hasta = franja.centroY +
+          renglon * (n - 1 + (conFlecha ? 1 : 0)) +
+          franja.alto / 2;
+      if (hasta <= limite) return n;
+    }
+    return 1;
   }
 
   /// Corta [texto] con "…" hasta que entre en [maximo] puntos.
@@ -1304,16 +1736,34 @@ class _DibujoPlano extends pw.Widget {
       final ancho = f.stringMetrics(texto).advanceWidth * tam / s;
       final x = mx + nx * (altoU * 0.9 + ancho / 2 * nx.abs());
       var y = my + ny * altoU * 0.9;
-      // Si cae sobre un sector (el escenario está pegado al frente), va del
-      // otro lado del sector.
-      for (final sec in sectores) {
-        final c = sec.caja;
-        if (x < c.x - 4 || x > c.derecha + 4 || y < c.y - 4 || y > c.abajo + 4) {
-          continue;
+      // Si cae sobre un sector (el escenario está pegado al frente, el Ingreso
+      // al fondo), va del otro lado del sector; si ahí cae sobre otro, del otro
+      // lado de ese. Se mira todo el texto, no solo su medio: el "46 m" del
+      // fondo se encimaba con el INGRESO (3-dic-2026, con el plano completo).
+      bool pisa(RectPlano c) =>
+          x + ancho / 2 > c.x - 4 &&
+          x - ancho / 2 < c.derecha + 4 &&
+          y + altoU / 2 > c.y - 4 &&
+          y - altoU / 2 < c.abajo + 4;
+      var libre = false;
+      for (var vuelta = 0; vuelta <= sectores.length; vuelta++) {
+        final choca = [
+          for (final sec in sectores)
+            if (pisa(sec.caja)) sec.caja,
+        ];
+        if (choca.isEmpty) {
+          libre = true;
+          break;
         }
-        if (ny < -0.9) y = c.y - altoU * 0.9;
-        if (ny > 0.9) y = c.abajo + altoU * 0.9;
+        if (ny < -0.9) {
+          y = choca.map((c) => c.y).reduce(math.min) - 4 - altoU * 0.55;
+        } else if (ny > 0.9) {
+          y = choca.map((c) => c.abajo).reduce(math.max) + 4 + altoU * 0.55;
+        } else {
+          break;
+        }
       }
+      if (!libre) continue;
       if (x - ancho / 2 < marco.x ||
           x + ancho / 2 > marco.derecha ||
           y - altoU / 2 < marco.y ||

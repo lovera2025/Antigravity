@@ -4645,6 +4645,7 @@ class PdfService {
     bool blancoYNegro = false,
     bool familias = true,
     DateTime? generada,
+    bool vertical = false,
   }) async {
     final fuentes = await _fuentesOutfit();
     return PlanoPdf.construir(
@@ -4658,7 +4659,37 @@ class PdfService {
       negrita: fuentes?.$2,
       letraPlano: await _letraDelPlano(estilo),
       generada: generada,
+      vertical: vertical,
     );
+  }
+
+  /// La primera hoja del plano en papel, pasada a imagen (PNG), para mostrarla
+  /// en el cartel de IMPRIMIR antes de imprimir: es el PDF de verdad, así la
+  /// muestra no puede mentir. Null si no se pudo (sin el lector de PDF, en una
+  /// prueba): el cartel lo dice y se imprime igual.
+  static Future<Uint8List?> vistaDelPlano(
+    Evento evento,
+    PlanoDeLaFiesta plano, {
+    required EstiloPlano estilo,
+    String? lineaSorteo,
+    bool familias = true,
+    bool vertical = false,
+  }) async {
+    try {
+      final bytes = await construirPlanoPdf(
+        evento,
+        plano,
+        estilo: estilo,
+        lineaSorteo: lineaSorteo,
+        familias: familias,
+        vertical: vertical,
+      );
+      final hoja = await Printing.raster(bytes, pages: const [0], dpi: 110).first;
+      return await hoja.toPng();
+    } catch (e) {
+      debugPrint('⚠️ Plano: no se pudo armar la vista de la hoja ($e)');
+      return null;
+    }
   }
 
   static Future<void> generarPlanoPdf(
@@ -4668,6 +4699,7 @@ class PdfService {
     String? lineaSorteo,
     bool blancoYNegro = false,
     bool familias = true,
+    bool vertical = false,
   }) async {
     final bytes = await construirPlanoPdf(
       evento,
@@ -4676,6 +4708,7 @@ class PdfService {
       lineaSorteo: lineaSorteo,
       blancoYNegro: blancoYNegro,
       familias: familias,
+      vertical: vertical,
     );
     final safeName = (evento.cliente?.nombreCompleto ?? 'Evento').replaceAll(
       RegExp(r'[^a-zA-Z0-9_\-\.]'),

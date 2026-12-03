@@ -1536,26 +1536,39 @@ class _PlanoEventoScreenState extends ConsumerState<PlanoEventoScreen> {
     final plano = _plano;
     final vista = _vista;
     if (_ocupado || plano == null || vista == null) return;
+    final estilo = plano.estiloPlano ?? EstiloPlano.arquitecto;
+    final lineaSorteo = RegistroSorteo.lineaParaPlanilla(
+      RegistroSorteo.resumir(
+        _registros,
+        _alumnos,
+        movimientos: _movimientos,
+      ),
+    );
     final como = await elegirComoImprimirPlano(
       context,
       hojas: vista.armado.hojas.length,
       hayFamilias: vista.familias.hayAlguna,
+      // La hoja tal como va a salir, horizontal o vertical (3-dic-2026).
+      vistaPrevia: ({required vertical, required familias}) =>
+          PdfService.vistaDelPlano(
+        widget.evento,
+        vista,
+        estilo: estilo,
+        lineaSorteo: lineaSorteo,
+        familias: familias,
+        vertical: vertical,
+      ),
     );
     if (como == null || !mounted) return;
     try {
       await PdfService.generarPlanoPdf(
         widget.evento,
         vista,
-        estilo: plano.estiloPlano ?? EstiloPlano.arquitecto,
-        lineaSorteo: RegistroSorteo.lineaParaPlanilla(
-          RegistroSorteo.resumir(
-            _registros,
-            _alumnos,
-            movimientos: _movimientos,
-          ),
-        ),
+        estilo: estilo,
+        lineaSorteo: lineaSorteo,
         blancoYNegro: como.blancoYNegro,
         familias: como.familias,
+        vertical: como.vertical,
       );
     } catch (e) {
       _decir('No se pudo armar el plano para imprimir.', error: e);

@@ -1131,7 +1131,7 @@ el plan en `docs/PLAN_ENTREGA_POR_EXCEPCION_2026-12-02.md`, la maqueta aprobada 
 con el usuario** ("Pública si"; sin SQL ni migración; foto de la mora "antes de 6.9.12" `701c4f22…`, nada revivió; tag
 `v6.9.12` en `f0974d2`, release con el Setup y los dos APK, novedades "Teles: cada recepcionista ocupa su tele y se
 libera desde el menú; Recepción más cómoda en la tablet, y nuevas capacidades en el modo jefe", y la web 6.9.12 / 87).
-**Falta que la instale (las dos teles juntas) y avise, y la foto "después de 6.9.12".** Entrada: "Para retomar en otro
+**Instalada en todos los equipos (PCs, notebooks, tablets y teles; lo dijo el usuario el 2-dic a la noche) y cerrada: la foto "después de 6.9.12" (`569bafc0…`) contra `701c4f22…` no mostró nada revivido** (un solo cambio: un cobro del 2-dic que dejó $600 de mora de una cuota). Entrada: "Para retomar en otro
 chat" de `docs/CONTEXTO_TELES_Y_TABLET_2026-12-02.md`. A la noche: las roturas de las tres partes, una revisión
 independiente con 10 arreglos (con sus roturas, `tool/roturas_revision_teles_2dic.txt`) y el sandbox de punta a punta
 (`tool/teles_ocupadas_sandbox_test.dart`: la central de verdad de la Tele 1 sin pantalla, y los celulares en el
@@ -1163,6 +1163,23 @@ navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redi
 - CONFIGURACIÓN es `dashboard/widgets/configuracion_sheet.dart`.
 - OPERADORES: el PIN con un ojito, y la lista con los PIN para imprimir (`ListaDeOperadoresPdf`, con
   `entregarListaDeOperadoresProvider`). Las dos cosas solo en modo jefe, y la lista con un cartel antes.
+
+**3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR** (va en la
+6.9.13 cuando el usuario diga; sin SQL ni migración; alcanza con instalarla en la PC que imprime el plano). Entrada:
+"Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. Pedido: "que vertical y horizontal, a su
+manera, salga completo como se muestra el plano mismo"; **para él acostado = horizontal: se dice horizontal y
+vertical**, y viene elegida Horizontal (el cartel no nombra a nadie).
+- **El papel lleva el playón entero, con el Ingreso y todos los sectores** (`PlanoPapel.marco(entero: true)`, que
+  pide siempre `PlanoPdf`): ya no dice "se ve hasta donde hay mesas". La pantalla del PLANO no cambió.
+- **Horizontal:** el plano a todo el alto y una columna de 126 pt a la derecha con el título y la leyenda, si así
+  sale más grande (medida: con más ancho, la Normal Mariano Iloza perdía los apellidos). **Vertical:** encabezado
+  arriba y la leyenda pegada debajo del plano.
+- **Los apellidos que no entran van en dos o tres renglones** (letra hasta el 70 %, nunca menos de la que se lee),
+  bajan hasta lo que de verdad hay debajo (`_hastaDondeBaja`), y si con las sillas no entran, la hoja va sin sillas
+  (`PlanoPdf.letraYSillas`). Solo lo que ni así entra lleva "…".
+- **El cartel de IMPRIMIR muestra la hoja tal como sale: el PDF de verdad pasado a imagen** (`PdfService.vistaDelPlano`)
+  y se acomoda a la pantalla (apilado si es angosta o parada; la hoja a la izquierda si es acostada y ancha).
+- **En vertical, los salones anchos salen chicos y sin apellidos:** para esos, horizontal.
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica

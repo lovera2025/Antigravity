@@ -1,0 +1,60 @@
+P1 el recorte "entero" vuelve a la cuenta de la ganancia (sale la hoja de la pantalla con su margen)
+lib/features/plano/services/plano_papel.dart
+test/plano_papel_test.dart
+    if (hoja.contorno == null || entero) return usado;
+    if (hoja.contorno == null) return usado;
+---
+P2 el borde del playón no entra en el recorte entero
+lib/features/plano/services/plano_papel.dart
+test/plano_papel_test.dart
+        incluir(p.x - 12, p.y - 12, p.x + 12, p.y + 12);
+
+---
+P3 el sector del fondo (el Ingreso) vuelve a quedar afuera aunque se pida entero
+lib/features/plano/services/plano_papel.dart
+test/plano_papel_test.dart
+      if (!entero &&
+      if (
+---
+P4 el papel vuelve a cortar el plano en la última fila
+lib/features/common/services/plano_pdf.dart
+test/plano_pdf_test.dart
+          entero: true,
+          entero: false,
+---
+P5 la hoja vertical sale horizontal
+lib/features/common/services/plano_pdf.dart
+test/plano_pdf_test.dart
+      vertical ? PdfPageFormat.a4 : PdfPageFormat.a4.landscape;
+      PdfPageFormat.a4.landscape;
+---
+P6 la letra de los renglones vuelve a multiplicarse (el garabato "GM…")
+lib/features/common/services/plano_pdf.dart
+test/plano_pdf_test.dart
+        math.min(tam, math.max(piso, maximo / unidad));
+        math.max(piso, tam * maximo / unidad);
+---
+P7 el apellido compuesto no se parte en renglones
+lib/features/common/services/plano_pdf.dart
+test/plano_pdf_test.dart
+    final enDos = partir(2), enTres = partir(3);
+    final enDos = partir(9), enTres = partir(9);
+---
+P8 la hoja horizontal no pone el título y la leyenda al costado
+lib/features/common/services/plano_pdf.dart
+test/plano_pdf_test.dart
+        costado != null && costado.escala >= arriba.escala ? costado : arriba,
+        arriba,
+---
+P9 las sillas no se dejan afuera aunque así entren los apellidos
+lib/features/common/services/plano_pdf.dart
+test/plano_pdf_test.dart
+    if (conSillas > 0 || !hayApellidos) return (tam: conSillas, sillas: true);
+    return (tam: conSillas, sillas: true);
+---
+P10 el cartel no devuelve la hoja elegida
+lib/features/plano/widgets/imprimir_plano_dialog.dart
+test/imprimir_plano_dialog_test.dart
+        vertical: _vertical,
+        vertical: false,
+---

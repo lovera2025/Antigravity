@@ -22,7 +22,12 @@
 - La web: `build\web` (151) a `.vercel\output\static`, `npx vercel deploy --prebuilt --prod`; `version.json` dice
   6.9.12 / 87.
 
-**Lo que falta, en orden (después de publicar):**
+**Instalada en todos los equipos y cerrada (2-dic, noche):** el usuario la instaló en las PCs, las notebooks, las tablets
+y las teles; la foto de la mora "después de 6.9.12" (`569bafc0…`, 656) contra `701c4f22…`: nada revivió (un solo
+cambio, un cobro del 2-dic a las 19:40 que dejó $600 de mora de una cuota, sin perdón ni eximición de antes). Lo que
+sigue es el plano en papel: `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`.
+
+**Lo que faltaba, en orden (después de publicar; hecho):**
 1. Que la instale (las PCs, las notebooks, las tablets y **las dos teles juntas**, desde su menú con el PIN: una Tele 2
    vieja no tiene LIBERAR) y avise.
 2. En la tele: CONFIGURACIÓN → bajar hasta BUSCAR ACTUALIZACIÓN.
