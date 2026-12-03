@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · Sacar mesas y sillas, y devolver lo pagado</title>
+<style>
+  :root {
+    --oro:#d4af37; --oro-osc:#a8861c; --oro-suave:#faf4de; --oro-borde:rgba(212,175,55,.35);
+    --rojo:#c62828; --rojo-suave:#fdecea; --rojo-borde:#f3b8b3;
+    --verde:#2e7d32; --verde-suave:#e8f5e9;
+    --naranja:#e65100; --naranja-suave:#fff3e0; --naranja-borde:#ffcc80;
+    --azul:#1565c0; --azul-suave:#e3f2fd;
+    --gris:#616161; --gris-claro:#9e9e9e; --borde:#e0e0e0; --fondo:#f3f1ea; --tarjeta:#fafafa;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:#1f1f1f; font-family:"Outfit","Segoe UI",Roboto,Arial,sans-serif; font-size:15px; line-height:1.4; }
+  button { font-family:inherit; }
+  .arriba { max-width:1240px; margin:0 auto; padding:14px 14px 4px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .nota { color:var(--gris); font-size:13px; margin:0 0 10px; }
+  .controles { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin-bottom:8px; }
+  .grupo { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .grupo > span { font-size:12px; font-weight:800; color:var(--gris); letter-spacing:.04em; text-transform:uppercase; margin-right:2px; }
+  .chip-sel { border:1px solid #c9c2aa; background:#fff; border-radius:18px; padding:6px 12px; font-size:13px; font-weight:700; cursor:pointer; color:#333; }
+  .chip-sel.on { background:#1f1f1f; color:#fff; border-color:#1f1f1f; }
+  .pantallas { display:flex; gap:6px; overflow-x:auto; padding:4px 0 8px; scrollbar-width:thin; }
+  .pantallas button { flex:none; border:1px solid #c9c2aa; background:#fff; border-radius:10px; padding:7px 11px; font-size:13px; font-weight:700; cursor:pointer; text-align:left; }
+  .pantallas button b { display:block; font-size:11px; color:var(--oro-osc); letter-spacing:.05em; }
+  .pantallas button.on { border-color:var(--oro); background:var(--oro-suave); box-shadow:0 0 0 2px var(--oro-borde); }
+  .como-se-llega { background:#fff; border:1px dashed #cbbf95; border-radius:10px; padding:8px 12px; font-size:13px; margin:2px 0 10px; }
+  .como-se-llega b { color:var(--oro-osc); }
+  .envoltura { max-width:1240px; margin:0 auto; padding:0 14px 30px; overflow-x:auto; }
+  .marco { position:relative; margin:0 auto; background:#fff; border:1px solid #d6d0bd; border-radius:16px; overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.08); container-type:inline-size; min-height:560px; }
+  .marco.auto { width:100%; } .marco.cel { width:380px; } .marco.tab { width:800px; } .marco.pc { width:1200px; }
+  .que-mirar { max-width:1240px; margin:0 auto; padding:0 14px 40px; }
+  .que-mirar h3 { font-size:14px; margin:0 0 4px; color:var(--oro-osc); letter-spacing:.04em; text-transform:uppercase; }
+  .que-mirar ul { margin:0; padding-left:18px; font-size:14px; }
+  .que-mirar li { margin:3px 0; }
+
+  /* ── la app ── */
+  .appbar { background:#1f1f1f; color:#fff; display:flex; align-items:center; gap:10px; padding:10px 14px; flex-wrap:wrap; }
+  .appbar .tit { font-weight:900; letter-spacing:.06em; font-size:15px; }
+  .appbar .sub { opacity:.7; font-size:12px; }
+  .appbar .esp { flex:1; }
+  .appbar .ab { border:1px solid rgba(255,255,255,.35); border-radius:18px; padding:5px 11px; font-size:12px; font-weight:800; letter-spacing:.04em; }
+  .appbar .ab.oro { background:var(--oro); border-color:var(--oro); color:#1f1f1f; }
+  .btn { border-radius:20px; padding:9px 16px; font-weight:800; font-size:13px; letter-spacing:.03em; border:0; cursor:pointer; display:inline-flex; gap:6px; align-items:center; justify-content:center; }
+  .btn.oro { background:var(--oro); color:#1f1f1f; }
+  .btn.rojo { background:var(--rojo); color:#fff; }
+  .btn.borde { background:#fff; color:#1f1f1f; border:1px solid #bdbdbd; }
+  .btn.borde-rojo { background:#fff; color:var(--rojo); border:1px solid var(--rojo); }
+  .btn.borde-oro { background:#fff; color:#6d5410; border:1px solid var(--oro); }
+  .btn.chico { padding:6px 12px; font-size:12px; }
+  .btn[disabled] { opacity:.45; cursor:not-allowed; }
+  .apagado-motivo { display:block; font-size:11px; color:var(--gris-claro); font-weight:700; margin-top:3px; text-align:right; }
+  .chip { display:inline-block; border-radius:8px; padding:2px 7px; font-size:11px; font-weight:800; letter-spacing:.02em; vertical-align:middle; }
+  .chip.naranja { background:var(--naranja-suave); color:var(--naranja); }
+  .chip.verde { background:var(--verde-suave); color:var(--verde); }
+  .chip.rojo { background:var(--rojo-suave); color:var(--rojo); }
+  .chip.gris { background:#eee; color:#555; }
+  .chip.azul { background:var(--azul-suave); color:var(--azul); }
+  .chip.oro { background:var(--oro-suave); color:#7a5f10; }
+
+  /* plano */
+  .plano { display:grid; grid-template-columns:minmax(0,1fr); }
+  @container (min-width:700px) { .plano { grid-template-columns:minmax(0,1fr) 330px; } }
+  .dibujo { background:#f4efe1; min-height:300px; padding:14px; position:relative; border-bottom:1px solid var(--borde); }
+  @container (min-width:700px) { .dibujo { border-bottom:0; border-right:1px solid var(--borde); min-height:470px; } }
+  .escenario { background:#3b3b3b; color:#fff; text-align:center; border-radius:8px; padding:6px; font-size:12px; font-weight:800; letter-spacing:.1em; margin:0 auto 14px; max-width:60%; }
+  .mesas { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:12px 8px; max-width:520px; margin:0 auto; }
+  .mesa { aspect-ratio:1; border-radius:50%; border:2px solid #8d8d8d; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; font-size:14px; position:relative; }
+  @container (max-width:480px) { .mesa { font-size:12px; } .mesa small { display:none; } }
+  .mesa small { font-size:8px; font-weight:700; color:var(--gris); max-width:90%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .mesa.ocupada { background:#e8eef7; border-color:#5c7fb3; }
+  .mesa.baja { background:var(--naranja-suave); border-color:var(--naranja); box-shadow:0 0 0 3px rgba(230,81,0,.25); }
+  .mesa.libre { background:#fff; border-style:dashed; }
+  .pasarela { grid-column:1/-1; height:10px; background:#d9cfae; border-radius:4px; }
+  .panel { padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .buscar { border:1px solid #9e9e9e; border-radius:4px; padding:8px 10px; color:var(--gris-claro); font-size:14px; }
+  .tarjeta-fam { border:1px solid var(--borde); border-radius:10px; padding:12px; background:#fff; }
+  .tarjeta-fam h4 { margin:0 0 2px; font-size:16px; }
+  .tarjeta-fam .linea { font-size:14px; margin:3px 0; }
+  .naranja-txt { color:var(--naranja); font-size:14px; }
+  .acciones { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; justify-content:flex-end; }
+  .aviso-plano { display:flex; gap:8px; align-items:center; background:var(--verde-suave); color:var(--verde); border-radius:8px; padding:8px 10px; font-size:13px; font-weight:700; }
+  .pie-plano { border-top:1px solid var(--borde); padding:10px 12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:flex-end; }
+  .historial { border:1px solid var(--borde); border-radius:10px; overflow:hidden; }
+  .historial h5 { margin:0; padding:8px 10px; background:#f5f5f5; font-size:12px; letter-spacing:.06em; }
+  .historial .reng { padding:8px 10px; border-top:1px solid #eee; font-size:13px; }
+  .historial .reng .q { color:var(--gris); font-size:12px; }
+
+  /* editar alumno */
+  .fondo-dialogo { background:rgba(0,0,0,.35); padding:14px 8px; min-height:560px; display:flex; justify-content:center; align-items:flex-start; }
+  .dlg-alumno { width:100%; max-width:700px; background:#fff; border-radius:24px; border:1.5px solid var(--oro-borde); box-shadow:0 10px 20px rgba(0,0,0,.25); overflow:hidden; }
+  .dlg-alumno .cab { background:rgba(212,175,55,.1); padding:14px 20px; display:flex; align-items:center; gap:10px; }
+  .dlg-alumno .cab .t { font-weight:900; letter-spacing:.07em; font-size:17px; flex:1; }
+  .dlg-alumno .cuerpo { padding:16px 18px; display:flex; flex-direction:column; gap:16px; }
+  @container (max-width:480px) { .dlg-alumno .cuerpo { padding:12px; } .dlg-alumno .cab { padding:12px 14px; } }
+  .sec-tit { display:flex; align-items:center; gap:8px; font-weight:800; font-size:16px; margin-bottom:8px; }
+  .sec-tit .ic { color:var(--oro); font-size:18px; }
+  .sec-tit .nuevo { background:var(--oro); color:#1f1f1f; font-size:10px; letter-spacing:.08em; border-radius:6px; padding:2px 6px; }
+  .card { background:rgba(0,0,0,.02); border:1px solid rgba(0,0,0,.12); border-radius:16px; padding:16px; }
+  @container (max-width:480px) { .card { padding:12px; } }
+  .card.resaltada { box-shadow:0 0 0 3px var(--oro); transition:box-shadow .3s; }
+  .colapsado { color:var(--gris); font-size:13px; }
+  .campo-txt { border:1px solid rgba(0,0,0,.15); border-radius:12px; padding:10px 12px; background:#fff; font-size:14px; }
+  .campo-txt small { display:block; font-size:11px; color:var(--gris); }
+  .fila-cont { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .stepper { display:inline-flex; border:1px solid rgba(212,175,55,.5); border-radius:12px; overflow:hidden; background:#fff; }
+  .stepper button { border:0; background:transparent; padding:8px 14px; font-size:18px; font-weight:900; color:var(--oro-osc); cursor:pointer; }
+  .stepper button[disabled] { color:#bdbdbd; cursor:not-allowed; }
+  .stepper span { padding:8px 16px; background:rgba(212,175,55,.06); font-weight:900; font-size:17px; }
+  .mini-mesa { font-size:13px; color:var(--gris); margin-top:6px; }
+  .reng-cont { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid #ececec; flex-wrap:wrap; }
+  .reng-cont:first-of-type { border-top:0; }
+  .reng-cont .izq { flex:1 1 220px; min-width:0; }
+  .reng-cont .q { font-weight:800; }
+  .reng-cont .d { font-size:13px; color:var(--gris); }
+  .reng-cont .der { flex:0 0 auto; margin-left:auto; text-align:right; max-width:100%; }
+  .porque { font-size:12px; color:#6d4c00; background:#fff8e1; border:1px solid #ffe082; border-radius:8px; padding:5px 8px; max-width:280px; text-align:left; }
+  @container (max-width:480px) { .porque { max-width:none; } .reng-cont .der { margin-left:0; width:100%; text-align:left; } .reng-cont .der .btn { width:100%; } .apagado-motivo { text-align:left; } }
+  .familias { display:flex; flex-wrap:wrap; gap:6px; margin:10px 12px 0; }
+  .familias button { border:1px solid #c9c2aa; background:#fff; border-radius:14px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; }
+  .familias button.on { background:var(--oro-suave); border-color:var(--oro); }
+  .pie-dlg { padding:12px 18px; border-top:1px solid rgba(0,0,0,.08); background:#fafafa; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .pie-dlg .total small { display:block; font-size:11px; color:var(--gris); font-weight:800; letter-spacing:.08em; }
+  .pie-dlg .total b { color:var(--oro-osc); font-size:20px; }
+  .toast { position:fixed; left:50%; transform:translateX(-50%); bottom:18px; background:#ffab40; color:#1f1f1f; border-radius:6px; padding:10px 14px; font-size:13px; font-weight:700; max-width:92%; box-shadow:0 3px 8px rgba(0,0,0,.25); z-index:30; }
+
+  /* carteles */
+  .velo { position:absolute; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:flex-start; justify-content:center; padding:24px 10px; z-index:20; overflow:auto; }
+  .cartel { width:100%; max-width:540px; background:#fff; border-radius:16px; box-shadow:0 12px 30px rgba(0,0,0,.35); overflow:hidden; }
+  @container (max-width:480px) { .velo { padding:0; align-items:stretch; } .cartel { max-width:none; border-radius:0; min-height:100%; } }
+  .cartel .ct { padding:16px 18px 6px; font-size:18px; font-weight:900; }
+  .cartel .cc { padding:6px 18px 12px; font-size:14px; display:flex; flex-direction:column; gap:10px; }
+  .cartel .cb { padding:12px 18px 16px; display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; border-top:1px solid #eee; }
+  @container (max-width:480px) { .cartel .cb { flex-direction:column-reverse; } .cartel .cb .btn { width:100%; } }
+  .cajas { border:1px solid var(--borde); border-radius:10px; overflow:hidden; }
+  .cajas .r { display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border-top:1px solid #eee; font-size:14px; flex-wrap:wrap; }
+  .cajas .r:first-child { border-top:0; }
+  .cajas .r .m { font-weight:800; white-space:nowrap; }
+  .cajas .r .e { font-size:12px; color:var(--gris); flex-basis:100%; }
+  .etq { font-size:12px; font-weight:800; color:var(--gris); letter-spacing:.04em; text-transform:uppercase; margin-bottom:4px; }
+  .segmento { display:flex; border:1px solid #9e9e9e; border-radius:10px; overflow:hidden; }
+  .segmento button { flex:1; border:0; background:#fff; padding:10px; font-weight:800; font-size:14px; cursor:pointer; }
+  .segmento button + button { border-left:1px solid #9e9e9e; }
+  .segmento button.on { background:#1f1f1f; color:#fff; }
+  textarea.motivo { width:100%; border:1px solid #9e9e9e; border-radius:10px; padding:9px 11px; font:inherit; font-size:14px; min-height:58px; resize:vertical; }
+  .cuenta-motivo { font-size:12px; color:var(--gris); }
+  .info { background:var(--azul-suave); border-radius:10px; padding:9px 11px; font-size:13px; }
+  .alerta { background:var(--naranja-suave); border:1px solid var(--naranja-borde); border-radius:10px; padding:9px 11px; font-size:13px; }
+  .grande { font-size:22px; font-weight:900; }
+  .listo { background:var(--verde-suave); border:1px solid #a5d6a7; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .listo b { color:var(--verde); }
+
+  /* papel */
+  .mesa-papel { background:#e9e6df; padding:18px 10px; min-height:560px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .hoja { width:100%; max-width:760px; aspect-ratio:210/148.5; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.25); padding:3.2% 4%; font-family:Roboto,Arial,sans-serif; color:#111; display:flex; flex-direction:column; font-size:clamp(7px, 1.55cqw, 12.5px); }
+  @container (max-width:600px) { .hoja { aspect-ratio:auto; font-size:11px; padding:14px; } }
+  .hoja .h1 { display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #111; padding-bottom:.6em; gap:1em; }
+  .hoja .logo { font-weight:900; letter-spacing:.12em; font-size:1.35em; }
+  .hoja .logo small { display:block; font-weight:600; letter-spacing:.02em; font-size:.68em; color:#555; }
+  .hoja .tt { text-align:right; }
+  .hoja .tt b { display:block; font-size:1.3em; letter-spacing:.06em; }
+  .hoja .datos { display:grid; grid-template-columns:1fr 1fr; gap:.25em 1.5em; margin:.8em 0; }
+  .hoja .datos div span { color:#555; }
+  .hoja table { width:100%; border-collapse:collapse; margin:.4em 0; }
+  .hoja th { text-align:left; font-size:.85em; letter-spacing:.05em; border-bottom:1px solid #111; padding:.35em .3em; }
+  .hoja td { padding:.4em .3em; border-bottom:1px solid #ddd; }
+  .hoja td.m, .hoja th.m { text-align:right; white-space:nowrap; }
+  .hoja .tot td { border-bottom:0; font-weight:900; font-size:1.12em; }
+  .hoja .pie { margin-top:auto; display:flex; justify-content:space-between; gap:1em; border-top:1px solid #bbb; padding-top:.5em; font-size:.9em; color:#333; flex-wrap:wrap; }
+
+  /* caja */
+  .caja-pant { padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .antes-despues { display:flex; gap:6px; flex-wrap:wrap; }
+  .resumen-caja { display:grid; grid-template-columns:1fr; gap:10px; }
+  @container (min-width:640px) { .resumen-caja { grid-template-columns:1fr 1fr; } }
+  .bloque { border:1px solid var(--borde); border-radius:12px; overflow:hidden; background:#fff; }
+  .bloque h5 { margin:0; padding:9px 12px; background:#f5f5f5; font-size:12px; letter-spacing:.07em; display:flex; justify-content:space-between; }
+  .bloque .r { display:flex; justify-content:space-between; gap:10px; padding:8px 12px; border-top:1px solid #eee; font-size:14px; flex-wrap:wrap; }
+  .bloque .r .q { color:var(--gris); font-size:12px; flex-basis:100%; }
+  .bloque .r b { white-space:nowrap; }
+  .bloque.rojo { border-color:var(--rojo-borde); }
+  .bloque.rojo h5 { background:var(--rojo-suave); color:var(--rojo); }
+  .bloque.rojo .r b { color:var(--rojo); }
+  .totales .r b { font-size:15px; }
+  .linea-devuelto { display:flex; gap:8px; align-items:flex-start; color:var(--naranja); font-weight:700; font-size:13px; background:var(--naranja-suave); border-radius:10px; padding:9px 11px; }
+  .cambio { animation:latido 1.2s ease-in-out 2; }
+  @keyframes latido { 50% { box-shadow:0 0 0 4px rgba(230,81,0,.35); } }
+
+  /* estado de cuenta */
+  .ec { padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .ec .cabe { display:flex; gap:8px; align-items:center; font-weight:900; letter-spacing:.1em; color:#333; }
+  .ec .cabe .ic { color:var(--oro); }
+  .ec .mesas-ec div { font-size:14px; color:#555; padding:2px 0; }
+  .pago { display:flex; gap:10px; align-items:center; justify-content:space-between; border:1px solid var(--borde); border-radius:12px; padding:10px 12px; flex-wrap:wrap; background:#fff; }
+  .pago .izq { flex:1 1 220px; min-width:0; }
+  .pago .c { font-weight:800; }
+  .pago .f { font-size:12px; color:var(--gris-claro); }
+  .pago .md { font-size:12px; color:#757575; font-weight:600; }
+  .pago .der { display:flex; gap:10px; align-items:center; margin-left:auto; }
+  .pago .monto { font-weight:900; font-size:16px; white-space:nowrap; }
+  .pago.dev { border-color:var(--rojo-borde); background:#fffafa; }
+  .pago.dev .monto { color:var(--rojo); }
+  .pago.tachada .c, .pago.tachada .monto { color:#9e9e9e; }
+</style>
+</head>
+<body>
+<div class="arriba">
+  <h1>Maqueta · Sacar mesas y sillas, y devolver lo pagado</h1>
+  <p class="nota">Para la 6.9.13. Los nombres, las fiestas y los montos son inventados. Todo se puede tocar: los botones
+    abren el cartel de verdad, y con <b>Modo jefe: No</b> se ve cómo queda para el operario.</p>
+  <div class="controles">
+    <div class="grupo" id="g-tam"><span>Tamaño</span></div>
+    <div class="grupo" id="g-jefe"><span>Modo jefe</span></div>
+    <div class="grupo"><button class="chip-sel" id="reiniciar">↺ Empezar de nuevo</button></div>
+  </div>
+  <div class="pantallas" id="pantallas"></div>
+  <div class="como-se-llega" id="llega"></div>
+</div>
+<div class="envoltura"><div class="marco auto" id="marco"></div></div>
+<div class="que-mirar" id="mirar"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const pesos = n => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('es-AR');
+  const SOLO = 'Solo en modo jefe';
+
+  const PANTALLAS = [
+    { id:'plano', n:'1', t:'PLANO · familia de baja' },
+    { id:'ficha', n:'2', t:'Editar alumno' },
+    { id:'devolver', n:'3', t:'Sacar y devolver' },
+    { id:'sillas', n:'4', t:'Sacar sillas' },
+    { id:'papel', n:'5', t:'El comprobante' },
+    { id:'cerrada', n:'6', t:'Caja cerrada' },
+    { id:'abierta', n:'7', t:'Caja de hoy' },
+    { id:'cuenta', n:'8', t:'Estado de cuenta' },
+  ];
+
+  const LLEGA = {
+    plano: '<b>Cómo se llega:</b> la fiesta → <b>PLANO</b> → tocar la familia de baja (o su mesa). El botón está en su tarjeta.',
+    ficha: '<b>Cómo se llega:</b> la fiesta → la fila del alumno → <b>Editar</b>. La sección nueva, <b>Mesas y sillas del contrato</b>, va debajo de Sillas Extras (solo al editar).',
+    devolver: '<b>Cómo se llega:</b> Editar alumno → Mesas y sillas del contrato → <b>SACAR Y DEVOLVER</b> en la mesa adicional pagada.',
+    sillas: '<b>Cómo se llega:</b> Editar alumno → Mesas y sillas del contrato → <b>SACAR SILLAS</b>.',
+    papel: '<b>Cómo se llega:</b> al terminar, <b>IMPRIMIR EL COMPROBANTE</b> (nada se imprime solo). Después, desde el Estado de cuenta → <b>REIMPRIMIR</b>.',
+    cerrada: '<b>Cómo se llega:</b> Cierre de caja → la sesión de aquel día (pantalla, ticket y hoja A4 reimpresa).',
+    abierta: '<b>Cómo se llega:</b> Cierre de caja → la caja de hoy, todavía abierta.',
+    cuenta: '<b>Cómo se llega:</b> la fiesta → la fila del alumno → <b>Estado de cuenta</b>.',
+  };
+
+  const MIRAR = {
+    plano: [
+      'Hoy una familia de baja conserva sus mesas y ningún botón se las saca. Ahora su tarjeta tiene <b>LIBERAR SUS MESAS</b>.',
+      'El cartel lleva el motivo fijo ("Dado de baja: se liberaron sus mesas"), se hace solo con internet y <b>no ofrece DESHACER</b>: si vuelve, se le da mesa con DAR MESA.',
+      'El aviso va al lado de los botones del pie, no tapa nada. Queda el renglón en HISTORIAL.',
+      'Con Modo jefe: No, el botón se ve apagado con "Solo en modo jefe".',
+    ],
+    ficha: [
+      'Elegí arriba otra familia: hay una con todo pago, otra con una adicional sin pagar, un número de más, y las que <b>no se pueden sacar</b> con el porqué.',
+      'Cada botón hace todo <b>en el momento</b>, con su cartel. No espera a GUARDAR CAMBIOS.',
+      'Probá el <b>−</b> de Mesa Extra con LAPACHO: como la mesa tiene número y pagos, te manda a la sección nueva.',
+      'La principal no se saca nunca.',
+    ],
+    devolver: [
+      'La plata sale de <b>la caja donde entró, cada caja lo suyo</b>: acá, $35.000 de cada una. La caja de hoy no se toca.',
+      'Las dos cajas están cerradas: quedan como cerraron, con una línea "Devuelto el 03/12".',
+      'Sin elegir Efectivo o Transferencia y sin motivo (8 letras o más), el botón no se prende.',
+      'Elegí abajo "queda otra sin pagar" para ver el caso en que no se devuelve nada.',
+    ],
+    sillas: [
+      'Se elige cuántas sacar. Se devuelve lo pagado que pasa lo que cuestan las sillas que quedan.',
+      'Con 1: $12.000 del cobro más nuevo. Con 2: un pedazo de cada caja.',
+      'Si una silla ya tiene sus 2 entradas con descuento compradas, no se saca: primero se anula esa venta en VENTAS.',
+    ],
+    papel: [
+      'Media A4, con la forma del recibo. Dice la familia, qué se sacó, de qué caja sale cada pedazo, cómo se devolvió, el motivo, cuándo y quién.',
+      'Sin lugar para firmas.',
+      'Si hiciste la devolución de las sillas en la pantalla 4, el papel muestra esa.',
+    ],
+    cerrada: [
+      'Tocá "Antes" y "Después": <b>lo que tenía que haber, lo contado y la diferencia no cambian</b>.',
+      'Lo único nuevo es la línea "Devuelto el 03/12: $35.000 · Mesa adicional de LAPACHO · efectivo". Sale también en el papel reimpreso.',
+      'Lo cobrado ese día sigue siendo lo que entró.',
+    ],
+    abierta: [
+      'Si se cobró hoy y se devuelve hoy, con la caja abierta, la plata sale de este cajón.',
+      'Va en el bloque <b>DEVOLUCIONES</b>, en rojo, y resta de lo que tiene que haber.',
+    ],
+    cuenta: [
+      'La devolución es un renglón en rojo, en negativo, con "devuelto el 03/12" y REIMPRIMIR.',
+      'Los cobros que se devolvieron quedan como estaban (no se anulan), con la marca DEVUELTO.',
+      'La mesa adicional ya no figura en las mesas del contrato.',
+    ],
+  };
+
+  // ── familias inventadas de Editar alumno ──
+  const BASE = 450000, MESA = 70000, SILLA = 12000;
+  const FAMILIAS = {
+    lapacho: { corto:'LAPACHO · todo pagado', nombre:'LAPACHO, SOFÍA', div:'5° A', numero:'10, 12', extras:1, sillas:2,
+      filas:[
+        { tipo:'principal', q:'Principal · mesa 10', d:'La mesa del contrato.' },
+        { tipo:'adicional', id:'lap-ad1', q:'Adicional 1 · mesa 12 · pagada $70.000', d:'Pagada en dos cobros: 10/10 y 10/11.', accion:'devolver' },
+        { tipo:'sillas', id:'lap-si', q:'Sillas extra: 2 · pagadas $24.000', d:'$12.000 cada una.', accion:'sillas' },
+      ] },
+    ceibo: { corto:'CEIBO · queda otra sin pagar', nombre:'CEIBO, MARCOS', div:'5° B', numero:'21, 22', extras:2, sillas:0,
+      filas:[
+        { tipo:'principal', q:'Principal · mesa 21', d:'La mesa del contrato.' },
+        { tipo:'adicional', id:'cei-ad1', q:'Adicional 1 · mesa 22 · pagada $70.000', d:'Si se saca, lo pagado pasa a la Adicional 2: no se devuelve nada.', accion:'sacar-pagada' },
+        { tipo:'adicional', id:'cei-ad2', q:'Adicional 2 · sin número · sin pagos', d:'Todavía no tiene mesa en el plano.', accion:'sacar' },
+      ] },
+    guayacan: { corto:'GUAYACÁN · número de más', nombre:'GUAYACÁN, LUIS', div:'5° A', numero:'30, 31', extras:0, sillas:0,
+      filas:[
+        { tipo:'principal', q:'Principal · mesa 30', d:'La mesa del contrato.' },
+        { tipo:'demas', id:'gua-31', q:'Número de más · 31', d:'Está en su N° de mesa pero no en su contrato.', accion:'sacar' },
+      ] },
+    tala: { corto:'TALA · lo que no se saca', nombre:'TALA, LUCÍA', div:'5° C', numero:'40, 41, 42', extras:2, sillas:2,
+      filas:[
+        { tipo:'principal', q:'Principal · mesa 40', d:'La mesa del contrato.' },
+        { tipo:'adicional', q:'Adicional 1 · mesa 41 · pagada $70.000', d:'', frena:'Está fijada en el plano: se suelta desde el PLANO.' },
+        { tipo:'adicional', q:'Adicional 2 · mesa 42 · pagada $70.000', d:'', frena:'Ya compró las 8 entradas con descuento de esta mesa: primero anulá esa venta en VENTAS.' },
+        { tipo:'sillas', q:'Sillas extra: 2 · pagadas $24.000', d:'', frena:'Ya compró las 4 entradas con descuento de sus sillas: primero anulá esa venta en VENTAS.' },
+      ] },
+    nandubay: { corto:'ÑANDUBAY · primero las sillas', nombre:'ÑANDUBAY, ROSA', div:'5° B', numero:'50, 51', extras:1, sillas:4,
+      filas:[
+        { tipo:'principal', q:'Principal · mesa 50', d:'La mesa del contrato.' },
+        { tipo:'adicional', q:'Adicional 1 · mesa 51 · sin pagos', d:'', frena:'Tiene 4 sillas extra y con una mesa menos entran 2: primero sacá 2 con SACAR SILLAS.' },
+        { tipo:'sillas', id:'nan-si', q:'Sillas extra: 4 · sin pagos', d:'Si se sacan, no hay nada que devolver.', accion:'sillas-sin' },
+      ] },
+  };
+
+  const estadoInicial = () => ({
+    pantalla:'plano', tam:'auto', jefe:true,
+    liberado:false, cartel:null,
+    familia:'lapacho', hechos:{}, toast:null, resaltar:false,
+    medio:null, motivo:'', variante:'paga',
+    sillasCant:1, sillasMedio:null, sillasMotivo:'',
+    ultimo:'mesa', // qué muestra el comprobante
+    cajaCerrada:'despues',
+  });
+  let E = estadoInicial();
+
+  function pintarControles() {
+    const tam = $('#g-tam');
+    tam.innerHTML = '<span>Tamaño</span>' + [['auto','Automático'],['cel','Celular'],['tab','Tablet'],['pc','PC']]
+      .map(([k,t]) => `<button class="chip-sel ${E.tam===k?'on':''}" data-tam="${k}">${t}</button>`).join('');
+    const jefe = $('#g-jefe');
+    jefe.innerHTML = '<span>Modo jefe</span>' + [[true,'Sí'],[false,'No']]
+      .map(([k,t]) => `<button class="chip-sel ${E.jefe===k?'on':''}" data-jefe="${k}">${t}</button>`).join('');
+    $('#pantallas').innerHTML = PANTALLAS.map(p =>
+      `<button class="${E.pantalla===p.id?'on':''}" data-pant="${p.id}"><b>PANTALLA ${p.n}</b>${p.t}</button>`).join('');
+    $('#llega').innerHTML = LLEGA[E.pantalla];
+    $('#mirar').innerHTML = '<h3>Qué mirar</h3><ul>' + MIRAR[E.pantalla].map(x => `<li>${x}</li>`).join('') + '</ul>';
+    $('#marco').className = 'marco ' + E.tam;
+  }
+
+  const botonJefe = (texto, accion, clase='borde', extra='') => E.jefe
+    ? `<button class="btn ${clase} chico" data-acc="${accion}" ${extra}>${texto}</button>`
+    : `<button class="btn ${clase} chico" disabled>${texto}</button><span class="apagado-motivo">${SOLO}</span>`;
+
+  // ── 1 · PLANO ──
+  function plano() {
+    const ocupadas = { 1:'MIRLO', 2:'MIRLO', 3:'TERO', 4:'ZORZAL', 5:'CARDENAL', 6:'HORNERO', 7:'BENTEVEO', 8:'CALANDRIA', 9:'TORDO', 10:'LAPACHO', 11:'CEIBO', 12:'LAPACHO', 13:'TALA' };
+    const celdas = [];
+    for (let n = 1; n <= 18; n++) {
+      if (n === 7) celdas.push('<div class="pasarela"></div>');
+      let cls = 'mesa', sub = '';
+      if (n === 14 || n === 15) { cls += E.liberado ? ' libre' : ' baja'; sub = E.liberado ? 'libre' : 'CHAJÁ'; }
+      else if (ocupadas[n]) { cls += ' ocupada'; sub = ocupadas[n]; }
+      else { cls += ' libre'; sub = 'libre'; }
+      celdas.push(`<div class="${cls}">${n}<small>${sub}</small></div>`);
+    }
+    const tarjeta = E.liberado ? `
+      <div class="tarjeta-fam">
+        <h4>CHAJÁ, PEDRO <span class="chip naranja">DE BAJA</span></h4>
+        <div class="linea">5° B · 10 personas</div>
+        <div class="linea">Está de baja y no tiene mesa. Si vuelve, se le da mesa con DAR MESA.</div>
+      </div>` : `
+      <div class="tarjeta-fam">
+        <h4>CHAJÁ, PEDRO <span class="chip naranja">DE BAJA</span></h4>
+        <div class="linea">5° B · 10 personas</div>
+        <div class="linea naranja-txt">Está de baja y conserva sus mesas 14 y 15: el sorteo no se las da a nadie. Si no vuelve, liberá sus mesas desde acá.</div>
+        <div class="linea">Mesa 14: 8 sillas</div>
+        <div class="linea">Mesa 15: 10 sillas</div>
+        <div class="acciones"><div>${botonJefe('⤫ LIBERAR SUS MESAS','liberar','borde-rojo')}</div></div>
+      </div>`;
+    const hist = `
+      <div class="historial">
+        <h5>HISTORIAL</h5>
+        ${E.liberado ? `<div class="reng"><b>CHAJÁ, PEDRO</b> · mesas 14 y 15 → sin mesa<div class="q">03/12 18:40 · jefe · Dado de baja: se liberaron sus mesas</div></div>` : ''}
+        ${E.hechos['lap-ad1'] ? `<div class="reng"><b>LAPACHO, SOFÍA</b> · mesas 10 y 12 → 10<div class="q">03/12 18:42 · jefe · Mesa 12 sacada del contrato (se devolvieron $70.000)</div></div>` : ''}
+        <div class="reng"><b>TERO, ANA</b> · mesa 3 ↔ mesa 6<div class="q">28/11 11:05 · jefe · Cambio pedido por las familias</div></div>
+      </div>`;
+    return `
+      <div class="appbar"><span class="tit">PLANO</span><span class="sub">ESCUELA 25 DE MAYO · sáb 13/12</span><span class="esp"></span>
+        <span class="ab">ACOMODAR</span><span class="ab">PERSONALIZAR</span><span class="ab">IMPRIMIR</span></div>
+      <div class="plano">
+        <div class="dibujo"><div class="escenario">ESCENARIO</div><div class="mesas">${celdas.join('')}</div></div>
+        <div class="panel">
+          <div class="buscar">🔍 Buscar familia o mesa</div>
+          ${tarjeta}
+          ${hist}
+        </div>
+      </div>
+      <div class="pie-plano">
+        ${E.liberado ? '<div class="aviso-plano">✓ Se liberaron las mesas 14 y 15 de CHAJÁ, PEDRO.</div>' : ''}
+        <button class="btn borde chico">HISTORIAL</button><button class="btn oro chico">LISTO</button>
+      </div>
+      ${E.cartel === 'liberar' ? cartelLiberar() : ''}`;
+  }
+  function cartelLiberar() {
+    return `<div class="velo"><div class="cartel">
+      <div class="ct">Liberar las mesas de CHAJÁ, PEDRO</div>
+      <div class="cc">
+        <div>Está de baja. Sus mesas <b>14 y 15</b> quedan libres: el sorteo o DAR MESA se las pueden dar a otra familia.</div>
+        <div><div class="etq">Motivo (queda en el HISTORIAL)</div><div class="campo-txt">Dado de baja: se liberaron sus mesas</div></div>
+        <div class="alerta">No se deshace. Si la familia vuelve, se le da mesa con <b>DAR MESA</b>.</div>
+        <div class="info">Se hace con internet: antes se baja lo último de la otra PC.</div>
+      </div>
+      <div class="cb"><button class="btn borde" data-acc="cerrar">CANCELAR</button><button class="btn rojo" data-acc="liberar-ok">LIBERAR</button></div>
+    </div></div>`;
+  }
+
+  // ── 2 · EDITAR ALUMNO ──
+  function filasDe(f) {
+    const out = [];
+    for (const x of f.filas) {
+      const h = x.id ? E.hechos[x.id] : undefined;
+      if (x.tipo === 'sillas' && typeof h === 'number') {
+        const total = x.id === 'nan-si' ? 4 : 2, rem = total - h;
+        if (rem > 0) out.push({ ...x, q: x.id === 'nan-si' ? `Sillas extra: ${rem} · sin pagos` : `Sillas extra: ${rem} · pagada${rem===1?'':'s'} ${pesos(rem*SILLA)}`, d: `Se sacaron ${h} el 03/12.` });
+        continue;
+      }
+      if (h) continue;
+      if (x.id === 'cei-ad2' && E.hechos['cei-ad1'])
+        { out.push({ ...x, q:'Adicional 1 · sin número · pagada $70.000', d:'Lo pagado de la mesa 22 quedó en esta. Ahora es la única adicional: si se saca, se devuelve.', accion:'nota' }); continue; }
+      if (x.id === 'cei-ad1' && E.hechos['cei-ad2'])
+        { out.push({ ...x, d:'Ahora es la única adicional: si se saca, se devuelven los $70.000 (como en LAPACHO).', accion:'nota' }); continue; }
+      out.push(x);
+    }
+    return out;
+  }
+  function ficha() {
+    const f = FAMILIAS[E.familia];
+    const filas = filasDe(f);
+    const quedanExtras = filas.filter(x => x.tipo === 'adicional').length;
+    const sillasFila = filas.find(x => x.tipo === 'sillas');
+    const sillas = E.familia === 'lapacho' && E.hechos['lap-si'] ? Math.max(0, 2 - E.hechos['lap-si']) : (E.familia === 'nandubay' && E.hechos['nan-si'] ? 4 - E.hechos['nan-si'] : f.sillas);
+    const numero = E.familia === 'lapacho' && E.hechos['lap-ad1'] ? '10' : E.familia === 'guayacan' && E.hechos['gua-31'] ? '30' : f.numero;
+    const extras = f.extras - (f.filas.filter(x => x.tipo === 'adicional' && x.id && E.hechos[x.id]).length);
+    const total = BASE + extras * MESA + sillas * SILLA;
+    const reng = x => {
+      let der;
+      if (x.tipo === 'principal') der = `<span class="chip gris">No se saca</span>`;
+      else if (x.frena) der = `<div class="porque">${x.frena}</div>`;
+      else if (x.accion === 'devolver') der = botonJefe('SACAR Y DEVOLVER', 'abrir-devolver', 'borde-rojo');
+      else if (x.accion === 'nota') der = `<span class="chip oro">SACAR Y DEVOLVER</span>`;
+      else if (x.accion === 'sillas' || x.accion === 'sillas-sin') der = botonJefe('SACAR SILLAS', 'abrir-sillas:' + x.id, 'borde-rojo');
+      else der = botonJefe('SACAR', 'abrir-sacar:' + x.id, 'borde-rojo');
+      return `<div class="reng-cont"><div class="izq"><div class="q">${x.q}</div>${x.d ? `<div class="d">${x.d}</div>` : ''}</div><div class="der">${der}</div></div>`;
+    };
+    const mesasExtraTxt = extras === 0 ? '<div class="mini-mesa">Sin mesas extra.</div>' :
+      Array.from({length: extras}, (_, i) => `<div class="mini-mesa">Mesa ${i+1} · ${E.familia==='ceibo' && i===1 ? 'Deuda $70.000 · Cuota 0/2' : E.familia==='nandubay' ? 'Deuda $70.000 · Cuota 0/2' : 'Liquidada · $70.000'}</div>`).join('');
+    return `
+      <div class="fondo-dialogo" style="position:relative">
+        <div style="width:100%;max-width:700px">
+          <div class="familias" style="margin:0 0 10px">${Object.entries(FAMILIAS).map(([k,v]) =>
+            `<button class="${E.familia===k?'on':''}" data-fam="${k}">${v.corto}</button>`).join('')}</div>
+          <div class="dlg-alumno">
+            <div class="cab"><span style="color:var(--oro);font-size:22px">✎</span><span class="t">Editar Alumno</span><span style="font-size:20px;color:#777">✕</span></div>
+            <div class="cuerpo">
+              <div><div class="sec-tit"><span class="ic">👤</span>Datos Personales</div>
+                <div class="card" style="display:flex;flex-direction:column;gap:10px">
+                  <div class="campo-txt"><small>Nombre completo del alumno *</small>${f.nombre}</div>
+                  <div class="campo-txt"><small>N° de Mesa Asignada / Contrato</small>${numero}</div>
+                </div></div>
+              <div class="colapsado">… Acompañantes y Cotización Base, como siempre …</div>
+              <div><div class="sec-tit"><span class="ic">▦</span>Mesa Extra</div>
+                <div class="card">
+                  <div class="fila-cont"><span>Cantidad de Mesas Extras a agregar:</span>
+                    <div class="stepper"><button data-acc="menos-mesa" ${extras < 1 ? 'disabled' : ''}>−</button><span>${extras}</span><button>+</button></div></div>
+                  ${mesasExtraTxt}
+                </div></div>
+              <div><div class="sec-tit"><span class="ic">🪑</span>Sillas Extras</div>
+                <div class="card"><div class="fila-cont"><span>Cantidad de Sillas Extras a agregar:</span>
+                  <div class="stepper"><button data-acc="menos-silla" ${sillas < 1 ? 'disabled' : ''}>−</button><span>${sillas}</span><button>+</button></div></div>
+                  <div class="mini-mesa">Hasta ${2 * (1 + extras)} sillas extra con ${1 + extras} mesa(s): 2 por mesa.</div></div></div>
+              <div id="sec-nueva"><div class="sec-tit"><span class="ic">⇄</span>Mesas y sillas del contrato <span class="nuevo">NUEVO</span></div>
+                <div class="card ${E.resaltar ? 'resaltada' : ''}">
+                  ${filas.map(reng).join('')}
+                  ${!sillasFila && f.sillas === 0 ? '<div class="reng-cont"><div class="izq"><div class="q">Sin sillas extra</div></div></div>' : ''}
+                  <div class="d" style="margin-top:8px;font-size:12px;color:var(--gris)">Cada botón se hace en el momento, con su cartel. Si no se pudieron leer los pagos, esta sección lo dice y no deja sacar nada.</div>
+                </div></div>
+            </div>
+            <div class="pie-dlg"><div class="total"><small>TOTAL ACUERDO PACTADO</small><b>${pesos(total)}</b></div>
+              <button class="btn oro">GUARDAR CAMBIOS</button></div>
+          </div>
+        </div>
+        ${E.toast ? `<div class="toast">${E.toast}</div>` : ''}
+      </div>
+      ${E.cartel && E.cartel.startsWith('sacar:') ? cartelSacar(E.cartel.slice(6)) : ''}
+      ${E.cartel === 'devolver' ? cartelDevolver() : ''}
+      ${E.cartel && E.cartel.startsWith('sillas:') ? cartelSillas(E.cartel.slice(7)) : ''}
+      ${E.cartel === 'listo-mesa' ? cartelListo('mesa') : ''}
+      ${E.cartel === 'listo-sillas' ? cartelListo('sillas') : ''}
+      ${E.cartel === 'listo-simple' ? cartelListo('simple') : ''}`;
+  }
+
+  const avisoNoGuardado = '<div class="alerta">Lo otro que cambiaste en la ficha y no guardaste se pierde: <b>guardalo primero</b>.</div>';
+
+  function cartelSacar(id) {
+    const textos = {
+      'cei-ad1': { t:'Sacar la mesa 22', c:`<div>CEIBO, MARCOS pagó <b>$70.000</b> de mesas. Sin la mesa 22 le queda una adicional (la que todavía no tiene número), y esos $70.000 ya la pagan entera.</div>
+        <div class="info"><b>No se devuelve nada:</b> lo pagado sigue pagando la mesa que queda.</div>
+        <div>El contrato baja de ${pesos(BASE + 2*MESA)} a ${pesos(BASE + MESA)}. La mesa 22 queda libre en el plano.</div>`, m:'Mesa sacada del contrato' },
+      'cei-ad2': { t:'Sacar la Adicional 2', c:`<div>Sin número y sin pagos. El contrato baja de ${pesos(BASE + 2*MESA)} a ${pesos(BASE + MESA)}.</div>`, m:'Mesa adicional sacada del contrato' },
+      'gua-31': { t:'Sacar el número 31', c:`<div>GUAYACÁN, LUIS tiene en su N° de mesa <b>30, 31</b>, pero su contrato es de una sola mesa. Queda <b>30</b> y la mesa 31 queda libre en el plano.</div>
+        <div>El contrato y la plata no cambian.</div>`, m:'Número de más: no estaba en su contrato' },
+    }[id];
+    return `<div class="velo"><div class="cartel">
+      <div class="ct">${textos.t}</div>
+      <div class="cc">${textos.c}
+        <div><div class="etq">Motivo (queda en el HISTORIAL del plano)</div><div class="campo-txt">${textos.m}</div></div>
+        ${avisoNoGuardado}
+        <div class="info">Se hace en el momento y con internet.</div>
+      </div>
+      <div class="cb"><button class="btn borde" data-acc="cerrar">CANCELAR</button><button class="btn rojo" data-acc="sacar-ok:${id}">SACAR</button></div>
+    </div></div>`;
+  }
+
+  function cartelDevolver() {
+    const paga = E.variante === 'paga';
+    const listo = E.medio && E.motivo.trim().length >= 8;
+    const faltan = Math.max(0, 8 - E.motivo.trim().length);
+    const variante = `<div class="segmento" style="font-size:12px">
+        <button class="${paga?'on':''}" data-acc="var:paga">Caso: todo pagado</button>
+        <button class="${!paga?'on':''}" data-acc="var:otra">Caso: queda otra sin pagar</button></div>`;
+    if (!paga) {
+      return `<div class="velo"><div class="cartel">
+        <div class="ct">Sacar la mesa 12</div>
+        <div class="cc">${variante}
+          <div>LAPACHO, SOFÍA pagó <b>$70.000</b> de mesas. Sin la mesa 12 le queda una adicional sin número y sin pagar, y esos $70.000 ya la pagan entera.</div>
+          <div class="info"><b>No se devuelve nada:</b> lo pagado sigue pagando la mesa que queda. Si la familia quiere la plata, primero se saca la otra adicional.</div>
+          ${avisoNoGuardado}
+        </div>
+        <div class="cb"><button class="btn borde" data-acc="cerrar">CANCELAR</button><button class="btn rojo" data-acc="cerrar">SACAR</button></div>
+      </div></div>`;
+    }
+    return `<div class="velo"><div class="cartel">
+      <div class="ct">Sacar la mesa 12 y devolver $70.000</div>
+      <div class="cc">${variante}
+        <div>LAPACHO, SOFÍA · Adicional 1 · pagada entera. El contrato baja de ${pesos(BASE+MESA+2*SILLA)} a ${pesos(BASE+2*SILLA)} y la mesa 12 queda libre en el plano.</div>
+        <div><div class="etq">De qué caja sale la plata</div>
+          <div class="cajas">
+            <div class="r"><span>Caja del 10/11 (jefe)</span><span class="m">$35.000</span><span class="e">Cerrada: queda como cerró, con la línea "Devuelto el 03/12".</span></div>
+            <div class="r"><span>Caja del 10/10 (Maxi)</span><span class="m">$35.000</span><span class="e">Cerrada: queda como cerró, con la línea "Devuelto el 03/12".</span></div>
+            <div class="r" style="background:#fafafa"><b>Total a devolver</b><span class="m grande" style="font-size:17px">$70.000</span></div>
+          </div></div>
+        <div><div class="etq">Cómo se devuelve</div>
+          <div class="segmento"><button class="${E.medio==='Efectivo'?'on':''}" data-acc="medio:Efectivo">Efectivo</button><button class="${E.medio==='Transferencia'?'on':''}" data-acc="medio:Transferencia">Transferencia</button></div></div>
+        <div><div class="etq">Motivo (queda en el comprobante y en la caja)</div>
+          <textarea class="motivo" id="motivo" placeholder="Por qué se saca la mesa">${E.motivo}</textarea>
+          <div class="cuenta-motivo" id="cuenta-motivo">${faltan ? `Faltan ${faltan} letras.` : '✓'}</div></div>
+        ${avisoNoGuardado}
+        <div class="info">Se hace en el momento y con internet. No se deshace: si la quiere de nuevo, se le agrega y paga el precio del día, sin descuento.</div>
+      </div>
+      <div class="cb"><button class="btn borde" data-acc="cerrar">CANCELAR</button><button class="btn rojo" id="ok-devolver" data-acc="devolver-ok" ${listo?'':'disabled'}>SACAR Y DEVOLVER $70.000</button></div>
+    </div></div>`;
+  }
+
+  function cartelSillas(id) {
+    const sinPagos = id === 'nan-si';
+    const max = sinPagos ? 4 : 2;
+    const k = Math.min(E.sillasCant, max);
+    const devolver = sinPagos ? 0 : k * SILLA;
+    const pedazos = sinPagos ? [] : k === 1 ? [['Caja del 15/11 (Maxi)', 12000]] : [['Caja del 15/11 (Maxi)', 12000], ['Caja del 20/10 (jefe)', 12000]];
+    const listo = sinPagos || (E.sillasMedio && E.sillasMotivo.trim().length >= 8);
+    const faltan = Math.max(0, 8 - E.sillasMotivo.trim().length);
+    const quedan = (sinPagos ? 4 : 2) - k;
+    return `<div class="velo"><div class="cartel">
+      <div class="ct">Sacar sillas extra</div>
+      <div class="cc">
+        <div class="fila-cont"><span>¿Cuántas?</span>
+          <div class="stepper"><button data-acc="sil-menos" ${k<=1?'disabled':''}>−</button><span>${k}</span><button data-acc="sil-mas" ${k>=max?'disabled':''}>+</button></div></div>
+        <div>Quedan <b>${quedan}</b> silla${quedan===1?'':'s'} extra. ${sinPagos ? 'No tiene pagos de sillas: <b>no hay nada que devolver</b>.' :
+          `Pagó $24.000; las que quedan cuestan ${pesos(quedan*SILLA)}: <b>se devuelven ${pesos(devolver)}</b>.`}</div>
+        ${sinPagos ? '' : `<div><div class="etq">De qué caja sale la plata</div><div class="cajas">
+          ${pedazos.map(([c,m]) => `<div class="r"><span>${c}</span><span class="m">${pesos(m)}</span><span class="e">Cerrada: queda como cerró, con la línea "Devuelto el 03/12".</span></div>`).join('')}
+          </div></div>
+        <div><div class="etq">Cómo se devuelve</div>
+          <div class="segmento"><button class="${E.sillasMedio==='Efectivo'?'on':''}" data-acc="smedio:Efectivo">Efectivo</button><button class="${E.sillasMedio==='Transferencia'?'on':''}" data-acc="smedio:Transferencia">Transferencia</button></div></div>
+        <div><div class="etq">Motivo (queda en el comprobante y en la caja)</div>
+          <textarea class="motivo" id="smotivo" placeholder="Por qué se sacan las sillas">${E.sillasMotivo}</textarea>
+          <div class="cuenta-motivo" id="scuenta">${faltan ? `Faltan ${faltan} letras.` : '✓'}</div></div>`}
+        ${avisoNoGuardado}
+      </div>
+      <div class="cb"><button class="btn borde" data-acc="cerrar">CANCELAR</button><button class="btn rojo" id="ok-sillas" data-acc="sillas-ok:${id}" ${listo?'':'disabled'}>${sinPagos ? `SACAR ${k} SILLA${k===1?'':'S'}` : `SACAR ${k} SILLA${k===1?'':'S'} Y DEVOLVER ${pesos(devolver)}`}</button></div>
+    </div></div>`;
+  }
+
+  function cartelListo(que) {
+    const txt = que === 'mesa' ? 'Se sacó la mesa 12 y se devolvieron <b>$70.000</b> (' + (E.medio || 'efectivo').toLowerCase() + '): $35.000 de la caja del 10/11 y $35.000 de la del 10/10.'
+      : que === 'sillas' ? `Se sacaron ${E.sillasCant} silla${E.sillasCant===1?'':'s'} extra y se devolvieron <b>${pesos(E.sillasCant*SILLA)}</b>.`
+      : 'Listo. La ficha se volvió a abrir con lo nuevo.';
+    return `<div class="velo"><div class="cartel">
+      <div class="ct">Listo</div>
+      <div class="cc"><div class="listo"><div>${txt}</div>
+        ${que !== 'simple' ? '<div style="font-size:13px">La ficha se volvió a abrir con lo nuevo. El comprobante no sale solo:</div>' : ''}</div></div>
+      <div class="cb">${que !== 'simple' ? '<button class="btn borde" data-acc="cerrar">CERRAR</button><button class="btn oro" data-acc="ir-papel">IMPRIMIR EL COMPROBANTE</button>' : '<button class="btn oro" data-acc="cerrar">LISTO</button>'}</div>
+    </div></div>`;
+  }
+
+  // ── 3 y 4: atajos a los carteles sobre la ficha de LAPACHO ──
+  function devolver() { E.familia = 'lapacho'; if (!E.cartel || !['devolver','listo-mesa'].includes(E.cartel)) E.cartel = 'devolver'; return ficha(); }
+  function sillas() { E.familia = 'lapacho'; if (!E.cartel || !(E.cartel.startsWith('sillas:') || E.cartel === 'listo-sillas')) E.cartel = 'sillas:lap-si'; return ficha(); }
+
+  // ── 5 · EL PAPEL ──
+  function papel() {
+    const esSillas = E.ultimo === 'sillas';
+    const k = E.sillasCant;
+    const medio = (esSillas ? E.sillasMedio : E.medio) || 'Efectivo';
+    const motivo = (esSillas ? E.sillasMotivo : E.motivo).trim() || (esSillas ? 'Una abuela no viene' : 'La familia no usa la mesa: vienen menos de lo pensado');
+    const filas = esSillas
+      ? (k === 1 ? [['Caja del 15/11 (Maxi)','Cobro del 15/11 · Sillas extra',12000]] : [['Caja del 15/11 (Maxi)','Cobro del 15/11 · Sillas extra',12000],['Caja del 20/10 (jefe)','Cobro del 20/10 · Sillas extra',12000]])
+      : [['Caja del 10/11 (jefe)','Cobro del 10/11 · Mesa Extra 1 (2/2)',35000],['Caja del 10/10 (Maxi)','Cobro del 10/10 · Mesa Extra 1 (1/2)',35000]];
+    const total = filas.reduce((a, f) => a + f[2], 0);
+    return `
+      <div class="mesa-papel">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+          <button class="btn oro chico">IMPRIMIR</button><button class="btn borde chico">GUARDAR PDF</button>
+          <button class="btn borde chico" data-acc="papel:${esSillas?'mesa':'sillas'}">Ver el de ${esSillas?'la mesa':'las sillas'}</button></div>
+        <div class="hoja">
+          <div class="h1">
+            <div class="logo">JUNIOR EVENTOS<small>Comprobante para la familia</small></div>
+            <div class="tt"><b>COMPROBANTE DE DEVOLUCIÓN</b>03/12/2026 · 18:42 hs</div>
+          </div>
+          <div class="datos">
+            <div><span>Alumno:</span> <b>LAPACHO, SOFÍA</b></div>
+            <div><span>Fiesta:</span> ESCUELA 25 DE MAYO · sáb 13/12</div>
+            <div><span>División:</span> 5° A</div>
+            <div><span>Se sacó:</span> <b>${esSillas ? `${k} silla${k===1?'':'s'} extra` : 'Mesa adicional 1 (mesa 12)'}</b></div>
+          </div>
+          <table>
+            <thead><tr><th>DE QUÉ CAJA</th><th>LO QUE SE DEVUELVE</th><th class="m">MONTO</th></tr></thead>
+            <tbody>
+              ${filas.map(f => `<tr><td>${f[0]}</td><td>${f[1]}</td><td class="m">${pesos(f[2])}</td></tr>`).join('')}
+              <tr class="tot"><td colspan="2">TOTAL DEVUELTO · ${medio.toUpperCase()}</td><td class="m">${pesos(total)}</td></tr>
+            </tbody>
+          </table>
+          <div style="margin-top:.4em"><span style="color:#555">Motivo:</span> ${motivo}</div>
+          <div style="margin-top:.25em"><span style="color:#555">Cómo queda el contrato:</span> ${esSillas ? `${E.hechos['lap-ad1'] ? 'mesa principal 10' : 'mesa principal 10 y mesa adicional 12'} · ${2-k === 0 ? 'sin sillas extra' : `${2-k} silla${2-k===1?'':'s'} extra`}` : `mesa principal 10 · ${typeof E.hechos['lap-si'] === 'number' && E.hechos['lap-si'] >= 2 ? 'sin sillas extra' : '2 sillas extra'}`}</div>
+          <div class="pie"><span>Lo hizo: el jefe (modo jefe) · 03/12/2026 18:42</span><span>Junior Eventos · comprobante de devolución</span></div>
+        </div>
+      </div>`;
+  }
+
+  // ── 6 · CAJA CERRADA ──
+  function cerrada() {
+    const despues = E.cajaCerrada === 'despues';
+    return `
+      <div class="appbar"><span class="tit">CIERRE DE CAJA</span><span class="sub">Caja del 10/10 · Maxi · cerrada 10/10 21:05</span><span class="esp"></span><span class="ab">IMPRIMIR</span></div>
+      <div class="caja-pant">
+        <div class="antes-despues">
+          <button class="chip-sel ${!despues?'on':''}" data-acc="caja:antes">Antes de devolver</button>
+          <button class="chip-sel ${despues?'on':''}" data-acc="caja:despues">Después de devolver</button></div>
+        <div class="resumen-caja">
+          <div class="bloque"><h5><span>COBROS DE LA SESIÓN</span><span>6</span></h5>
+            <div class="r"><span>CEIBO, MARCOS · Cuota 4</span><b>$80.000</b></div>
+            <div class="r"><span>LAPACHO, SOFÍA · Mesa Extra 1 (1/2)</span><b>$35.000</b>${despues ? '<span class="q">Devuelto el 03/12 (no cambia lo cobrado ese día)</span>' : ''}</div>
+            <div class="r"><span>TERO, ANA · Cuota 2</span><b>$80.000</b></div>
+            <div class="r"><span>MIRLO, JUAN · Sillas extra</span><b>$24.000</b></div>
+            <div class="r"><span>TALA, LUCÍA · Cuota 5</span><b>$80.000</b></div>
+            <div class="r"><span>ZORZAL, PIA · Cuota 3 (transferencia)</span><b>$80.000</b></div>
+          </div>
+          <div class="bloque totales"><h5><span>EL CIERRE</span><span>como cerró</span></h5>
+            <div class="r"><span>Cobrado</span><b>$379.000</b></div>
+            <div class="r"><span>Efectivo que tenía que haber</span><b>$299.000</b></div>
+            <div class="r"><span>Contado</span><b>$299.000</b></div>
+            <div class="r"><span>Diferencia</span><b>$0</b></div>
+          </div>
+        </div>
+        ${despues ? `<div class="linea-devuelto cambio">⊖ <span>Devuelto el 03/12: $35.000 · Mesa adicional de LAPACHO · efectivo. Lo que tenía que haber, lo contado y la diferencia quedan como cerró.</span></div>` : ''}
+        <div class="bloque" style="max-width:420px">
+          <h5><span>EL PAPEL REIMPRESO (hoja A4, abajo de todo)</span></h5>
+          <div class="r" style="font-family:Roboto,Arial,sans-serif;font-size:12px"><span>Diferencia</span><b>$0</b></div>
+          ${despues ? '<div class="r" style="font-family:Roboto,Arial,sans-serif;font-size:12px;color:var(--naranja)"><span>Devuelto el 03/12 · Mesa adicional de LAPACHO · efectivo</span><b>$35.000</b></div>' : ''}
+        </div>
+      </div>`;
+  }
+
+  // ── 7 · CAJA DE HOY ──
+  function abierta() {
+    return `
+      <div class="appbar"><span class="tit">CIERRE DE CAJA</span><span class="sub">Caja de hoy · 03/12 · jefe · abierta</span><span class="esp"></span><span class="ab oro">CERRAR CAJA</span></div>
+      <div class="caja-pant">
+        <div class="resumen-caja">
+          <div class="bloque"><h5><span>COBROS DE LA SESIÓN</span><span>3</span></h5>
+            <div class="r"><span>TORDO, EMA · Cuota 6</span><b>$80.000</b></div>
+            <div class="r"><span>MIRLO, JUAN · Sillas extra</span><b>$12.000</b></div>
+            <div class="r"><span>CALANDRIA, LEO · Cuota 1</span><b>$80.000</b></div>
+          </div>
+          <div class="bloque rojo"><h5><span>DEVOLUCIONES</span><span>1</span></h5>
+            <div class="r"><span>MIRLO, JUAN · Sillas extra · efectivo</span><b>−$12.000</b><span class="q">18:45 · Se cobró hoy y se devolvió hoy: sale de este cajón. Motivo: "Se equivocó de cantidad"</span></div>
+          </div>
+        </div>
+        <div class="bloque totales" style="max-width:520px"><h5><span>LO QUE TIENE QUE HABER</span></h5>
+          <div class="r"><span>Cobrado</span><b>$172.000</b></div>
+          <div class="r"><span>Efectivo cobrado</span><b>$172.000</b></div>
+          <div class="r" style="color:var(--rojo)"><span>Devuelto de este cajón</span><b>−$12.000</b></div>
+          <div class="r"><span><b>Tiene que haber en efectivo</b></span><b>$160.000</b></div>
+        </div>
+        <div class="info">"Cobrado" sigue siendo lo que entró. La devolución nunca se junta con un cobro: va aparte, en rojo.</div>
+      </div>`;
+  }
+
+  // ── 8 · ESTADO DE CUENTA ──
+  function cuenta() {
+    return `
+      <div class="ec">
+        <div class="cabe"><span class="ic">▤</span>ESTADO DE CUENTA <span style="font-weight:600;letter-spacing:0;color:#777">· LAPACHO, SOFÍA · 5° A</span></div>
+        <div class="mesas-ec"><div>Mesa principal 10</div><div style="text-decoration:line-through;color:#bbb">Mesa 1 · Liquidada · $70.000</div><div style="font-size:12px;color:var(--rojo)">La mesa adicional 12 se sacó el 03/12 y se devolvieron $70.000.</div></div>
+        <div class="pago dev"><div class="izq"><div class="c">Devolución Mesa Extra 1 <span class="chip rojo">DEVOLUCIÓN</span></div>
+            <div class="md">devuelto el 03/12 · efectivo · $35.000 de la caja del 10/11 y $35.000 de la del 10/10</div>
+            <div class="f">Motivo: La familia no usa la mesa · lo hizo el jefe</div></div>
+          <div class="der"><span class="monto">−$70.000</span><button class="btn borde chico" data-acc="ir-papel-mesa">REIMPRIMIR</button></div></div>
+        <div class="pago"><div class="izq"><div class="c">Cuota 5</div><div class="f">20/11/2026 10:12</div><div class="md">Efectivo</div></div>
+          <div class="der"><span class="monto">$80.000</span><button class="btn borde chico">REIMPRIMIR</button></div></div>
+        <div class="pago"><div class="izq"><div class="c">Mesa Extra 1 (2/2) <span class="chip verde">Liquidada</span> <span class="chip gris">DEVUELTO</span></div><div class="f">10/11/2026 17:30</div><div class="md">Efectivo</div></div>
+          <div class="der"><span class="monto">$35.000</span><button class="btn borde chico">REIMPRIMIR</button></div></div>
+        <div class="pago"><div class="izq"><div class="c">Mesa Extra 1 (1/2) <span class="chip gris">DEVUELTO</span></div><div class="f">10/10/2026 12:04</div><div class="md">Efectivo</div></div>
+          <div class="der"><span class="monto">$35.000</span><button class="btn borde chico">REIMPRIMIR</button></div></div>
+        <div class="pago"><div class="izq"><div class="c">Cuota 4</div><div class="f">10/10/2026 12:04</div><div class="md">Efectivo</div></div>
+          <div class="der"><span class="monto">$80.000</span><button class="btn borde chico">REIMPRIMIR</button></div></div>
+      </div>`;
+  }
+
+  const VISTAS = { plano, ficha, devolver, sillas, papel, cerrada, abierta, cuenta };
+
+  let cartelVisto = null;
+  function pintar() {
+    pintarControles();
+    $('#marco').innerHTML = VISTAS[E.pantalla]();
+    const c = $('.cartel');
+    if (c && cartelVisto !== E.cartel) { const y = c.getBoundingClientRect().top + window.scrollY - 12; if (y < window.scrollY || y > window.scrollY + window.innerHeight - 120) window.scrollTo({ top: y }); }
+    cartelVisto = c ? E.cartel : null;
+    const m = $('#motivo');
+    if (m) m.addEventListener('input', () => { E.motivo = m.value; const f = Math.max(0, 8 - m.value.trim().length);
+      $('#cuenta-motivo').textContent = f ? `Faltan ${f} letras.` : '✓'; $('#ok-devolver').disabled = !(E.medio && f === 0); });
+    const s = $('#smotivo');
+    if (s) s.addEventListener('input', () => { E.sillasMotivo = s.value; const f = Math.max(0, 8 - s.value.trim().length);
+      $('#scuenta').textContent = f ? `Faltan ${f} letras.` : '✓'; $('#ok-sillas').disabled = !(E.sillasMedio && f === 0); });
+  }
+
+  function avisar(t) { E.toast = t; pintar(); setTimeout(() => { if (E.toast === t) { E.toast = null; pintar(); } }, 3500); }
+
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.tam) { E.tam = b.dataset.tam; return pintar(); }
+    if (b.dataset.jefe) { E.jefe = b.dataset.jefe === 'true'; E.cartel = null; return pintar(); }
+    if (b.dataset.pant) { E.pantalla = b.dataset.pant; E.cartel = null; E.toast = null; E.resaltar = false;
+      if (E.pantalla === 'devolver') { delete E.hechos['lap-ad1']; E.variante = 'paga'; }
+      if (E.pantalla === 'sillas') { delete E.hechos['lap-si']; E.sillasCant = 1; }
+      return pintar(); }
+    if (b.dataset.fam) { E.familia = b.dataset.fam; E.cartel = null; E.resaltar = false; return pintar(); }
+    if (b.id === 'reiniciar') { const t = E.tam; E = estadoInicial(); E.tam = t; return pintar(); }
+    const a = b.dataset.acc; if (!a) return;
+    if (a === 'cerrar') { E.cartel = null; if (E.pantalla === 'devolver' || E.pantalla === 'sillas') E.pantalla = 'ficha'; return pintar(); }
+    if (a === 'liberar') { E.cartel = 'liberar'; return pintar(); }
+    if (a === 'liberar-ok') { E.liberado = true; E.cartel = null; return pintar(); }
+    if (a === 'abrir-devolver') { E.cartel = 'devolver'; E.variante = 'paga'; return pintar(); }
+    if (a.startsWith('abrir-sacar:')) { E.cartel = 'sacar:' + a.split(':')[1]; return pintar(); }
+    if (a.startsWith('abrir-sillas:')) { E.cartel = 'sillas:' + a.split(':')[1]; E.sillasCant = 1; return pintar(); }
+    if (a.startsWith('var:')) { E.variante = a.split(':')[1]; return pintar(); }
+    if (a.startsWith('medio:')) { E.medio = a.split(':')[1]; return pintar(); }
+    if (a.startsWith('smedio:')) { E.sillasMedio = a.split(':')[1]; return pintar(); }
+    if (a === 'sil-mas') { E.sillasCant++; return pintar(); }
+    if (a === 'sil-menos') { E.sillasCant = Math.max(1, E.sillasCant - 1); return pintar(); }
+    if (a === 'devolver-ok') { E.hechos['lap-ad1'] = true; E.ultimo = 'mesa'; E.cartel = 'listo-mesa'; return pintar(); }
+    if (a.startsWith('sillas-ok:')) { const id = a.split(':')[1]; E.hechos[id] = E.sillasCant;
+      if (id === 'lap-si') { E.ultimo = 'sillas'; E.cartel = 'listo-sillas'; } else E.cartel = 'listo-simple'; return pintar(); }
+    if (a.startsWith('sacar-ok:')) { E.hechos[a.split(':')[1]] = true; E.cartel = 'listo-simple'; return pintar(); }
+    if (a === 'ir-papel') { E.pantalla = 'papel'; E.cartel = null; return pintar(); }
+    if (a === 'ir-papel-mesa') { E.ultimo = 'mesa'; E.pantalla = 'papel'; return pintar(); }
+    if (a.startsWith('papel:')) { E.ultimo = a.split(':')[1]; return pintar(); }
+    if (a.startsWith('caja:')) { E.cajaCerrada = a.split(':')[1]; return pintar(); }
+    if (a === 'menos-mesa') {
+      const f = FAMILIAS[E.familia];
+      const ultima = filasDe(f).filter(x => x.tipo === 'adicional').pop();
+      if (ultima && (/mesa \d+/.test(ultima.q) || /pagada/.test(ultima.q))) {
+        E.resaltar = true;
+        avisar('Esa mesa tiene número o pagos: sacala con SACAR, en "Mesas y sillas del contrato".');
+        const s = document.getElementById('sec-nueva'); if (s) s.scrollIntoView({ behavior:'smooth', block:'center' });
+      } else avisar('Sin número y sin pagos: el − la baja como siempre, al GUARDAR CAMBIOS.');
+      return;
+    }
+    if (a === 'menos-silla') {
+      const f = FAMILIAS[E.familia];
+      const fila = filasDe(f).find(x => x.tipo === 'sillas');
+      if (fila && /pagadas/.test(fila.q)) { E.resaltar = true; avisar('Esas sillas tienen pagos: sacalas con SACAR SILLAS, en "Mesas y sillas del contrato".'); }
+      else avisar('Sin pagos: el − las baja como siempre, al GUARDAR CAMBIOS.');
+      return;
+    }
+  });
+
+  pintar();
+})();
+</script>
+</body>
+</html>
