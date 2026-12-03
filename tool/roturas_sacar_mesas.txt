@@ -1,0 +1,186 @@
+S1 LIBERAR acepta a una familia que no está de baja
+lib/features/plano/services/cambios_de_mesa.dart
+test/cambios_de_mesa_test.dart
+    if (!a.esBajaTemporal) {
+    if (false) {
+---
+S2 deshacer vuelve a dar las mesas liberadas de una baja
+lib/features/plano/services/cambios_de_mesa.dart
+test/cambios_de_mesa_test.dart
+    if (movimiento.motivo.trim() == motivoBaja) {
+    if (false) {
+---
+S3 LIBERAR ofrece DESHACER
+lib/features/plano/plano_evento_screen.dart
+test/solo_modo_jefe_test.dart test/liberar_de_baja_test.dart
+      conDeshacer: false,
+      conDeshacer: true,
+---
+S4 el botón LIBERAR se prende sin la acción del jefe
+lib/features/plano/widgets/plano_evento_cuerpo.dart
+test/plano_evento_cuerpo_test.dart test/liberar_de_baja_test.dart
+                libre && liberar != null ? () => liberar(alumnoId) : null,
+                () => liberar?.call(alumnoId),
+---
+S6 se devuelve aunque quede otra adicional sin pagar
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+    final devolverGross = _r2(min(unit, max(0.0, pagado - quedan * unit)));
+    final devolverGross = _r2(min(unit, pagado));
+---
+S7 los cobros se devuelven del más viejo al más nuevo
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+        return _cuando(y).compareTo(_cuando(x));
+        return _cuando(x).compareTo(_cuando(y));
+---
+S8 sin empezar por la mesa de número más alto
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+          if (nx != ny) return ny.compareTo(nx);
+
+---
+S9 un cobro ya devuelto se devuelve de nuevo
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+      final disponible = _r2(_gross(p) - (c.yaDevuelto[id] ?? 0));
+      final disponible = _r2(_gross(p));
+---
+S10 se devuelve el bruto y no lo que entró a la caja
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+        monto: _r2(g * proporcion),
+        monto: g,
+---
+S11 se saca una mesa fijada en el plano
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+    if (mesa != null && c.fijadas.contains(mesa)) {
+    if (false) {
+---
+S12 se saca sin mirar las entradas ya compradas
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+    if (c.entradasCompradasAparte > quedanEntradas) {
+    if (false) {
+---
+S13 se saca la mesa aunque las sillas extra ya no entren
+lib/features/eventos/services/sacar_mesas.dart
+test/sacar_mesas_test.dart
+    if (sillas > entran) {
+    if (false) {
+---
+S14 la mesa devuelta vuelve a contar para la cantidad
+lib/features/eventos/services/mesas_extra_utils.dart
+test/mesas_extra_utils_test.dart test/sacar_mesas_test.dart
+      if (conDevolucion.contains(n) && (neto[n] ?? 0) <= 0.01) continue;
+
+---
+S15 lo pagado de cada mesa no resta la devolución
+lib/features/eventos/services/mesas_extra_utils.dart
+test/mesas_extra_utils_test.dart
+      if (esConceptoDevolucion(concepto) && gross < -0.001) {
+      if (false) {
+---
+S16 el renglón en negativo va con la fecha de hoy (Finanzas de hoy cambiaría)
+lib/features/eventos/repositories/contratos_repository.dart
+test/sacar_del_contrato_en_la_base_test.dart
+          'fecha_pago': p.fechaCobro.isEmpty ? now : p.fechaCobro,
+          'fecha_pago': now,
+---
+S17 el renglón en negativo sale sin la caja de su cobro
+lib/features/eventos/repositories/contratos_repository.dart
+test/sacar_del_contrato_en_la_base_test.dart
+          if (p.sesionCajaId != null) 'sesion_caja_id': p.sesionCajaId,
+
+---
+S18 se devuelve sin motivo
+lib/features/eventos/repositories/contratos_repository.dart
+test/sacar_del_contrato_en_la_base_test.dart
+    if (cambio.hayQueDevolver && m.length < 8) {
+    if (false) {
+---
+S19 la devolución cuenta como cobro en la caja
+lib/features/cierre_caja/services/datos_cierre_sesion.dart
+test/devoluciones_en_la_caja_test.dart
+    if (DevolucionEnLaCaja.esDevolucion(i.concepto)) continue;
+
+---
+S20 una caja cerrada resta lo devuelto después
+lib/features/cierre_caja/services/devoluciones_en_la_caja.dart
+test/devoluciones_en_la_caja_test.dart
+    return c != null && creada.isAfter(c);
+    return false;
+---
+S21 el recibo reimpreso junta la devolución con su cobro
+lib/features/cierre_caja/services/cobro_agrupado.dart
+test/devoluciones_en_la_caja_test.dart
+  if (MesasExtraUtils.esConceptoDevolucion(a['concepto']?.toString()) ||
+  if (false &&
+---
+S22 se anula un cobro ya devuelto
+lib/features/mi_empresa/repositories/finanzas_repository.dart
+test/devoluciones_en_la_caja_test.dart
+        await frenarSiEsDeUnaDevolucion(txn, c.tabla, row, que: 'anular');
+
+---
+S23 devolver cuenta como pagar después del sorteo
+lib/features/eventos/services/pago_para_sorteo.dart
+test/sacar_mesas_test.dart
+      if (MesasExtraUtils.esConceptoDevolucion(p['concepto']?.toString())) {
+      if (false) {
+---
+S24 el Estado de cuenta no marca la devolución
+lib/features/eventos/services/concepto_pago_display.dart
+test/sacar_mesas_test.dart
+      if (MesasExtraUtils.esConceptoDevolucion(p['concepto']?.toString())) {
+      if (false) {
+---
+S25 guarda aunque la cuenta ya no dé lo que se mostró
+lib/features/eventos/services/sacar_mesas_de_la_app.dart
+test/sacar_mesas_de_la_app_test.dart
+    if (!cambio.esElMismoQue(mostrado)) {
+    if (false) {
+---
+S26 guarda sin modo jefe
+lib/features/eventos/services/sacar_mesas_de_la_app.dart
+test/sacar_mesas_de_la_app_test.dart test/solo_modo_jefe_test.dart
+    if (!esJefe) return const ResultadoDeSacar.noSePudo(soloEnModoJefe);
+
+---
+S27 guarda sin bajar lo último de la otra PC
+lib/features/eventos/services/sacar_mesas_de_la_app.dart
+test/sacar_mesas_de_la_app_test.dart
+    if (!await _p.bajarLoUltimo()) {
+    if (false) {
+---
+S28 el comprobante sale solo
+lib/features/eventos/widgets/mesas_y_sillas_del_contrato.dart
+test/mesas_y_sillas_del_contrato_test.dart
+      await _listo(r);
+      if (r.comprobante != null) await ref.read(abrirComprobanteDeDevolucionProvider)(r.comprobante!); await _listo(r);
+---
+S29 la sección guarda sin la llave del modo jefe
+lib/features/eventos/widgets/mesas_y_sillas_del_contrato.dart
+test/solo_modo_jefe_test.dart
+    if (!ref.read(esRolJefeProvider) || _ocupado) return;
+    if (_ocupado) return;
+---
+S30 los botones se prenden sin modo jefe
+lib/features/eventos/widgets/mesas_y_sillas_del_contrato.dart
+test/mesas_y_sillas_del_contrato_test.dart
+            onPressed: esJefe && !_ocupado ? () => _sacar(f) : null,
+            onPressed: !_ocupado ? () => _sacar(f) : null,
+---
+S31 las devoluciones no bajan con lo del cobro
+lib/core/services/sync_engine.dart
+test/sync_tablas_v89_test.dart
+    'devoluciones',
+
+---
+S32 el comprobante dice "Recibí de" en vez de "Devolví a"
+lib/features/eventos/pdf/comprobante_devolucion_pdf.dart
+test/comprobante_devolucion_test.dart
+      rotuloDelNombre: 'Devolví a: ',
+
+---

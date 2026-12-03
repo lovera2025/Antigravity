@@ -156,6 +156,9 @@ List<ContratoAlumno> alumnosDePrueba({Map<String, List<int>>? asignaciones}) {
     f('dos', 'PEREZ, JUAN', extras: 1),
     f('tres', 'RODRIGUEZ, MARTA', extras: 2),
     f('otra', 'SOSA, PEDRO', extras: 1),
+    // De baja y con sus mesas (6.9.13): con "Familias con mesa", su tarjeta
+    // tiene LIBERAR SUS MESAS.
+    f('baja', '[BAJA] CHAJA, PEDRO', extras: 1),
     for (var i = 1; i <= 24; i++) f('s$i', 'FAMILIA $i, ALUMNO'),
   ];
 }
@@ -715,8 +718,9 @@ class _PruebaDelPlanoState extends State<PruebaDelPlano> {
   Future<void> _cambiarMesas(
     CambioDeMesas cambio,
     String titulo,
-    String boton,
-  ) async {
+    String boton, {
+    bool pedirMotivo = true,
+  }) async {
     if (!cambio.sePuede) {
       setState(() => _aviso = AvisoDelPlano(cambio.problema!, esError: true));
       return;
@@ -731,6 +735,7 @@ class _PruebaDelPlanoState extends State<PruebaDelPlano> {
       avisos: cambio.avisos,
       sugerencias: motivosParaCambiar,
       textoConfirmar: boton,
+      pedirMotivo: pedirMotivo,
     );
     if (motivo == null || !mounted) return;
     setState(() {
@@ -924,6 +929,18 @@ class _PruebaDelPlanoState extends State<PruebaDelPlano> {
             : AccionesPlano(
           onCobrarAConfirmar: _cobrarAConfirmar,
           onAnularAConfirmar: _anularAConfirmar,
+          // LIBERAR SUS MESAS (6.9.13): con el motivo fijo, como en la app.
+          onLiberarDeBaja: (a) => _cambiarMesas(
+            CambiosDeMesa.liberarDeBaja(
+              config: _config,
+              alumnos: _alumnos,
+              alumnoId: a,
+            ),
+            'Liberar las mesas de '
+                '${CambiosDeMesa.apellido(_alumnos.firstWhere((x) => x.id == a))}',
+            'LIBERAR',
+            pedirMotivo: false,
+          ),
           onFijarEnMesa: (_) {},
           onFijar: (_, _) {},
           onQuitarFijadas: (_) {},

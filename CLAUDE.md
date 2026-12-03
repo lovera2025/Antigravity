@@ -539,8 +539,9 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v88 (la v87, `entradas_correcciones`, y la v88, `entregas_por_excepcion`, salieron en
-  la 6.9.11; las PCs tienen la 86 hasta que la instalen): no correr la app desde esta carpeta contra la base de verdad.**
+- **La base del equipo va por la v89 (`devoluciones`, 3-dic, sale en la 6.9.13; las PCs tienen la 88): no correr la
+  app desde esta carpeta contra la base de verdad.** La v87 (`entradas_correcciones`) y la v88
+  (`entregas_por_excepcion`) salieron en la 6.9.11.
   La v86 es del 30-nov (`lugares_vistos`, salió en la 6.9.8).
 - **La v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
   recetas de los tragos y los retiros y el cambio de la encargada): no correr la app desde esta carpeta contra la base
@@ -1166,12 +1167,25 @@ navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redi
 
 **3-dic: el plano en papel, completo, en hoja horizontal o vertical — programado y probado, SIN PUBLICAR.** Entrada:
 "Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. **Va en la 6.9.13 junto con sacar mesas
-y sillas con la devolución: plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`, sin programar** (lo primero
-es la maqueta y su OK). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO;
-en Editar alumno, "Mesas y sillas del contrato" con SACAR, SACAR Y DEVOLVER y SACAR SILLAS, en el momento; **la plata
-pagada se devuelve y sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy; **una caja cerrada queda
-como cerró**, con la línea "Devuelto el dd/mm: $X"; tabla nueva `devoluciones` (v89, con su SQL). Se publica todo
-junto, con él. Pedido: "que vertical y horizontal, a su
+y sillas con la devolución** (plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`; la maqueta la aprobó el
+3-dic: "Mandale"). **Programado y probado el 3-dic a la noche, sin publicar** (lo hecho y lo que falta, en el
+CONTEXTO). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO; en Editar
+alumno, "Mesas y sillas del contrato" con SACAR, SACAR Y DEVOLVER y SACAR SILLAS, en el momento; **la plata pagada se
+devuelve y sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy; **una caja cerrada queda como
+cerró**, con la línea "Devuelto el dd/mm: $X"; tabla nueva `devoluciones` (v89, SQL
+`supabase/migrations/20261203120000_devoluciones.sql` **sin correr**). Se publica todo junto, con él.
+- **La devolución es un renglón en negativo de `pagos_contrato_alumno` por cada cobro**, con la caja
+  (`sesion_caja_id`) y la fecha (`fecha_pago`) del cobro que devuelve y `created_at` de ahora; concepto "Devolución
+  Mesa Extra N" (el N del cobro) o "Devolución Sillas extra". **Los cobros no se tocan.** La cuenta es `SacarMesas`
+  (`eventos/services/sacar_mesas.dart`); guarda solo `ContratosRepository.sacarDelContrato` (una transacción), que
+  llama solo `sacar_mesas_de_la_app.dart`, que pide solo `widgets/mesas_y_sillas_del_contrato.dart`
+  (`test/solo_modo_jefe_test.dart`).
+- **Una devolución nunca es un cobro:** la caja la separa (`DevolucionEnLaCaja`, `DatosCierreSesion.devoluciones` y
+  `devueltoDespues`), `esDelMismoCobro` no la junta, `PagoAlumno.desdePagos` no la cuenta, y **un cobro ya devuelto o
+  la devolución no se anulan ni se les cambia la fecha o el medio** (`FinanzasRepository.frenarSiEsDeUnaDevolucion`).
+  Algo nuevo que sume cobros de una caja tiene que saltear `MesasExtraUtils.esConceptoDevolucion`.
+- **No usar SACAR, las devoluciones ni LIBERAR hasta que todas las PCs tengan la 6.9.13**: una 6.9.12 lee la
+  devolución como un cobro raro. Pedido: "que vertical y horizontal, a su
 manera, salga completo como se muestra el plano mismo"; **para él acostado = horizontal: se dice horizontal y
 vertical**, y viene elegida Horizontal (el cartel no nombra a nadie).
 - **El papel lleva el playón entero, con el Ingreso y todos los sectores** (`PlanoPapel.marco(entero: true)`, que
@@ -1415,7 +1429,7 @@ En la historia de git y en las ramas viejas siguen los reales. Un caso nuevo va 
 ## Arquitectura
 
 **Offline-first.** SQLite local (`lib/core/database/local_database.dart`, va por
-la versión 88 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo, de las correcciones de los números de una venta y de la entrega por excepción; las PCs tienen la 86 hasta instalar la 6.9.11) es la fuente de verdad del escritorio; los cambios se encolan en
+la versión 89 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo, de las correcciones de los números de una venta, de la entrega por excepción y de las devoluciones; las PCs tienen la 88 hasta instalar la 6.9.13) es la fuente de verdad del escritorio; los cambios se encolan en
 `_sync_queue` y suben a Supabase cuando hay red. La web va directo a Supabase.
 
 - Escritorio/móvil: `InvitadosRepository` (SQLite + cola de sync).

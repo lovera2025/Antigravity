@@ -3,6 +3,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/features/eventos/services/cobro_abono_acumulado.dart';
+import 'package:arguello_events/features/eventos/services/concepto_pago_display.dart';
+import 'package:arguello_events/features/eventos/services/pago_para_sorteo.dart';
 import 'package:arguello_events/features/eventos/services/mesas_extra_utils.dart';
 import 'package:arguello_events/features/eventos/services/sacar_mesas.dart';
 import 'package:arguello_events/models/contrato_alumno.dart';
@@ -338,4 +340,42 @@ void main() {
       );
     });
   });
+
+  group('la devolución se lee bien', () {
+    test('devolver no cuenta como pagar después del sorteo', () {
+      final c = _lapacho();
+      final r = SacarMesas.sacarAdicional(c, 1);
+      final conLaDevolucion = [
+        ...c.pagos!,
+        for (final x in r.renglonesDePrueba())
+          {...x, 'created_at': '2026-12-03T21:40:00Z'},
+      ];
+      expect(PagoAlumno.desdePagos(conLaDevolucion).ultimo,
+          DateTime.parse('2026-11-15T12:00:00Z'));
+      expect(PagoAlumno.desdePagos(conLaDevolucion).mesas, 0);
+    });
+
+    test('el Estado de cuenta la muestra tal cual, marcada, con cuándo se '
+        'devolvió', () {
+      final c = _lapacho();
+      final r = SacarMesas.sacarAdicional(c, 1);
+      final pagos = [
+        ...c.pagos!,
+        for (final x in r.renglonesDePrueba())
+          {...x, 'created_at': '2026-12-03T21:40:00Z'},
+      ];
+      final filas =
+          ConceptoPagoDisplay.enriquecerPagosHistorial(c.ficha, pagos);
+      final devoluciones = [
+        for (final f in filas)
+          if (f['es_devolucion'] == true) f,
+      ];
+      expect(devoluciones, hasLength(2));
+      expect(devoluciones.first['concepto_detallado'], 'Devolución Mesa Extra');
+      expect(devoluciones.first['subtexto_concepto'], 'devuelto el 03/12');
+      // Los cobros siguen como estaban.
+      expect(filas.where((f) => f['es_devolucion'] != true), hasLength(5));
+    });
+  });
 }
+

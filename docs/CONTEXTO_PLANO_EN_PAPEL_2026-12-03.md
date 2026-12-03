@@ -1,64 +1,106 @@
 # La 6.9.13: el plano en papel completo, y sacar mesas y sillas con la devolución (3-dic-2026)
 
-Sin publicar. Es la entrada de la 6.9.13, que sale **toda junta**: el plano en papel (hecho) y sacar mesas y sillas
-con la devolución de lo pagado (sin programar). Plan del plano en papel:
+Sin publicar. Es la entrada de la 6.9.13, que sale **toda junta**: el plano en papel y sacar mesas y sillas con la
+devolución de lo pagado (las dos programadas y probadas el 3-dic). Plan del plano en papel:
 `C:\Users\lover\.claude\plans\decime-donde-nos-quedamos-unified-nygaard-of-6bcce634-9a1a-4ded-8ebb-a186b954a219.md`.
 Plan de sacar mesas: **`docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`** (con "Lo que ya se sabe del código" al
 final).
 
 ## Para retomar en otro chat
 
-**Dónde estamos (3-dic a la tarde).**
-- **Hecho:** el plano en papel, completo, en hoja horizontal o vertical (`c85e121`; el detalle, abajo). La 6.9.12
-  está instalada en todos los equipos y cerrada (foto "después" `569bafc0…`, nada revivió).
-- **Lo que sigue:** el plan de `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`, **empezando por la maqueta**
-  (HTML interactivo con varias pantallas: la tarjeta de la familia de baja con LIBERAR SUS MESAS, "Mesas y sillas del
-  contrato" en Editar alumno, el cartel de SACAR Y DEVOLVER con sus cajas, el comprobante, la caja cerrada con
-  "Devuelto el…" y el Estado de cuenta). **No se programa nada hasta que la apruebe.**
-- **Lo que decidió el usuario el 3-dic:**
-  - a una familia de baja se le liberan las mesas desde su tarjeta del PLANO (LIBERAR SUS MESAS);
-  - una adicional o sillas extra **ya pagadas se pueden sacar, y la plata se devuelve**;
-  - la devolución **sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy;
-  - **una caja cerrada queda como cerró**, con una línea más: "Devuelto el dd/mm: $X";
-  - las sillas extra pagadas van igual que las mesas;
-  - **SACAR hace todo en el momento**, con su cartel, como ANULAR del plano (no espera a GUARDAR);
-  - una tabla nueva, `devoluciones` (v89, con su SQL; solo se agregan filas);
-  - **se publica todo junto en la 6.9.13**, con él presente.
-- **Lo que falta, en orden:** la maqueta y su OK; los CHECK de `pagos_contrato_alumno` en la nube (solo lectura);
-  programar la Parte A (LIBERAR) y la Parte B (SACAR y devolver); las reglas de los tests guardianes y las roturas;
-  las ventanas de prueba y el simulacro sobre una copia de la base; la suite entera, una revisión independiente y el
-  recorrido con el mouse; las capturas para él; y publicar la 6.9.13 con él (con SQL: las PCs van de la v88 a la v89).
-- **Avance del 3-dic a la noche (la maqueta la aprobó: "Mandale")** — programado, probado y guardado, sin publicar:
-  - **los CHECK de la nube**: `pagos_contrato_alumno` no tiene ninguno (solo PK, FK y los dos disparadores de
-    `updated_at`): un renglón en negativo entra. `sesiones_caja.id` y `pagos.sesion_caja_id` son **texto**, no uuid;
-  - **Parte A, LIBERAR SUS MESAS** (`3d11faf`): `CambiosDeMesa.liberarDeBaja` + `motivoBaja`, `deshacer` lo rechaza,
-    `_liberarDeBaja` en la pantalla del plano (por `_cambiarMesas`, con `conDeshacer: false`), el botón en la tarjeta
-    (`liberar_de_baja`, apagado con `kSoloEnModoJefe`), la regla en `test/solo_modo_jefe_test.dart` y
-    `test/liberar_de_baja_test.dart` (la pantalla entera en memoria);
-  - **la cuenta, `SacarMesas`** (`0dbf748`, `eventos/services/sacar_mesas.dart`): filas, `sacarAdicional`,
-    `sacarNumeroDeMas`, `sacarSillas`, los frenos y los pedazos por caja. **Los cobros se recorren primero los de la
-    mesa de número más alto y, de cada una, del más nuevo al más viejo** (así la mesa que se devuelve queda en cero
-    y la cantidad no vuelve a subir: `maxMesaNumeradaEnPagos` ya no cuenta una mesa devuelta, y
-    `reconciliarDesdePagos` resta la devolución de su mesa). El concepto del renglón es "Devolución Mesa Extra N" con
-    **el N del cobro que devuelve** (o sin número), o "Devolución Sillas extra". **Una silla extra da 1 entrada, no
-    2** (lo del plan estaba mal): el freno de las entradas compara lo comprado aparte con
-    `RetiroEntradas.entradasDe(ficha como queda).aComprar`. `BajaDeAdicional.de(al, conPagos: true)`;
-  - **el guardado** (`ee63e59`): `ContratosRepository.sacarDelContrato` (una transacción), la tabla `devoluciones`
-    (v89, `models/devolucion.dart`, `DevolucionesRepository`), el motor de sync y el SQL
-    `supabase/migrations/20261203120000_devoluciones.sql` (**sin correr**); pruebas contra SQLite de verdad;
-  - **la lectura** (`da5ae2c`): la caja de aquel día (`DevolucionEnLaCaja`, `FinanzasRepository.devolucionesDeSesiones`,
-    `DatosCierreSesion.devoluciones` y `devueltoDespues`: pantalla, cartel de cerrar caja, ticket del día y hoja A4),
-    `esDelMismoCobro` nunca junta una devolución, `PagoAlumno.desdePagos` no la cuenta como pago, el Estado de cuenta
-    la marca `es_devolucion`, y **un cobro ya devuelto o la devolución misma no se anulan ni se les cambia la fecha o
-    el medio** (`FinanzasRepository.frenarSiEsDeUnaDevolucion`).
-  - **Falta, en orden:** el renglón rojo del Estado de cuenta con REIMPRIMIR; el comprobante (media A4); el adaptador
-    `sacar_mesas_de_la_app.dart`; la sección y los carteles en `modal_alumno_premium.dart` (y el − que manda a la
-    sección); las reglas guardianas nuevas; `tool/plano_prueba.dart` con una familia de baja y las muestras; la
-    migración v89 sobre una copia; el simulacro; la suite, las roturas, una revisión independiente, el mouse; las
-    capturas; publicar con él.
-- **Para preguntarle en el camino** (no frena): en una familia de Rotonda la ficha pasó de "26, 41" a "41" (se fue
-  la principal), ¿fue a propósito?; y la familia de baja con mesa en la fiesta del 7-dic, ¿LIBERAR cuando esté
-  instalada?
+**Dónde estamos (3-dic, noche).** La 6.9.13 lleva dos cosas, **las dos programadas y probadas, sin publicar**:
+- **el plano en papel**, completo, en hoja horizontal o vertical (`c85e121`; el detalle, abajo);
+- **sacar mesas y sillas con la devolución de lo pagado** (plan: `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`;
+  la maqueta `docs/maqueta_sacar_mesas_y_devoluciones_2026-12-03.html` la aprobó: "Mandale"; preguntó si iba a tener
+  la forma de la app: **sí, la maqueta era un boceto de qué va y qué dice**).
+
+La 6.9.12 está instalada en todos los equipos y cerrada (foto "después" `569bafc0…`, nada revivió).
+
+**Lo que decidió el usuario el 3-dic:**
+- a una familia de baja se le liberan las mesas desde su tarjeta del PLANO (LIBERAR SUS MESAS);
+- una adicional o sillas extra **ya pagadas se pueden sacar, y la plata se devuelve**;
+- la devolución **sale de la caja donde entró, cada caja lo suyo**, nunca de la de hoy;
+- **una caja cerrada queda como cerró**, con una línea más: "Devuelto el dd/mm: $X";
+- las sillas extra pagadas van igual que las mesas;
+- **SACAR hace todo en el momento**, con su cartel, como ANULAR del plano (no espera a GUARDAR);
+- una tabla nueva, `devoluciones` (v89, con su SQL; solo se agregan filas);
+- **se publica todo junto en la 6.9.13**, con él presente.
+
+**Lo programado (commits del 3-dic a la noche, todos subidos):**
+- **los CHECK de la nube**: `pagos_contrato_alumno` no tiene ninguno (solo PK, FK y los dos disparadores de
+  `updated_at`): un renglón en negativo entra. `sesiones_caja.id` y `pagos.sesion_caja_id` son **texto**, no uuid;
+- **Parte A, LIBERAR SUS MESAS** (`3d11faf`): `CambiosDeMesa.liberarDeBaja` + `motivoBaja` (un "mover" sin mesas
+  después); `deshacer` lo rechaza ("si vuelve, se le da mesa con DAR MESA"); `_liberarDeBaja` en la pantalla del plano
+  (por `_cambiarMesas`, con el motivo fijo, solo con internet y `conDeshacer: false`); el botón `liberar_de_baja` en la
+  tarjeta (apagado con `kSoloEnModoJefe`). Los textos que decían "sacásela en Editar alumno" dicen "liberá sus mesas
+  desde su tarjeta". `tool/plano_prueba.dart` trae una familia de baja (CHAJA) con "Familias con mesa";
+- **la cuenta, `SacarMesas`** (`0dbf748`, `eventos/services/sacar_mesas.dart`): las filas de la sección,
+  `sacarAdicional`, `sacarNumeroDeMas`, `sacarSillas`, los frenos y los pedazos por caja. **Lo que se devuelve es lo
+  pagado de más** (de las mesas: lo que pasa lo que cuestan las que quedan; si queda otra sin pagar, nada). **Los
+  cobros se recorren primero los de la mesa de número más alto y, de cada una, del más nuevo al más viejo**; el
+  concepto del renglón es "Devolución Mesa Extra N" con **el N del cobro que devuelve** (o sin número) o "Devolución
+  Sillas extra". `maxMesaNumeradaEnPagos` ya no cuenta una mesa devuelta y `reconciliarDesdePagos` resta la devolución
+  de su mesa: **la cantidad de mesas no vuelve a subir sola**. Frenos: la principal nunca; una mesa **fijada en el
+  plano** ("se suelta desde el PLANO"); **las entradas ya compradas** (lo comprado aparte contra
+  `RetiroEntradas.entradasDe(ficha como queda).aComprar`: **una silla extra da 1 entrada, no 2** como decía el plan);
+  las sillas que ya no entrarían; las personas que no entrarían; sin pagos leídos; y, para que nada quede raro, que
+  los pagos sigan diciendo la misma cantidad de mesas y que lo pagado no pase el total. `BajaDeAdicional.de(al,
+  conPagos: true)`;
+- **el guardado** (`ee63e59`): `ContratosRepository.sacarDelContrato` (una transacción: el N° de mesa con su renglón
+  de `mesas_movimientos`, la ficha, un renglón en negativo por pedazo **en la caja y con la fecha de su cobro** y
+  `created_at` de ahora, y las filas de `devoluciones` con el mismo acto). Tabla `devoluciones` (v89,
+  `models/devolucion.dart`, `DevolucionesRepository`, en el motor con lo del cobro) y el SQL
+  `supabase/migrations/20261203120000_devoluciones.sql` (**sin correr**);
+- **la lectura** (`da5ae2c`): la caja de aquel día (`DevolucionEnLaCaja`, `FinanzasRepository.devolucionesDeSesiones`,
+  `DatosCierreSesion.devoluciones` y `devueltoDespues`: la pantalla del cierre, el cartel de cerrar caja, el ticket del
+  día y la hoja A4). **Con la caja cerrada** queda como cerró y suma "Devuelto el 03/12: $ 35.000 · Mesa adicional de
+  APELLIDO · efectivo. La caja queda como cerró."; **con la caja abierta** va en DEVOLUCIONES (rojo) y resta de lo que
+  tiene que haber. `esDelMismoCobro` nunca junta una devolución (si no, el recibo reimpreso la metía: lleva la fecha del
+  cobro), `PagoAlumno.desdePagos` no la cuenta como pago (si no, devolver contaba como "pagó después del sorteo"), el
+  Estado de cuenta la marca `es_devolucion`, y **un cobro ya devuelto o la devolución misma no se anulan ni se les
+  cambia la fecha o el medio** (`FinanzasRepository.frenarSiEsDeUnaDevolucion`);
+- **el adaptador y el papel** (`051126f`): `SacarMesasDeLaApp` (`sacar_mesas_de_la_app.dart`, con `PuertosDeSacar`):
+  solo en modo jefe, con internet, sin mesas de la otra PC por bajar, después de `bajarParaLosLugares` y **si la
+  cuenta da lo mismo que se mostró**; después rehace la cuenta, anota lo que se le bajó (`lugaresVistos`), deja la
+  puerta al día y sube. El COMPROBANTE DE DEVOLUCIÓN (`eventos/pdf/comprobante_devolucion_pdf.dart`): media A4 con la
+  forma del recibo ("Devolví a", "TOTAL DEVUELTO"), sin firmas; `ContenidoDelRecibo` sumó `rotuloDelNombre` y
+  `rotuloDelTotal`;
+- **la pantalla** (`6dd9d14`): `widgets/mesas_y_sillas_del_contrato.dart` (la sección y su cartel), incluida en
+  `modal_alumno_premium.dart` solo al editar; **después de sacar, Editar alumno se cierra con `FichaParaReabrir` y la
+  fiesta la vuelve a abrir con lo nuevo** (`_mostrarModalEditarAlumno`); el − de Mesa Extra o de Sillas, si lo que
+  baja (de lo guardado) tiene número o pagos, manda a la sección (`_mandarALaSeccion`). En el Estado de cuenta la
+  devolución va en rojo y REIMPRIMIR saca su comprobante con COPIA (`_reimprimirDevolucion`).
+
+**Lo probado:**
+- las pruebas nuevas: `test/liberar_de_baja_test.dart`, `cambios_de_mesa_test` (grupo de la baja),
+  `sacar_mesas_test` (17), `sacar_del_contrato_en_la_base_test` (SQLite de verdad: todo o nada),
+  `sync_tablas_v89_test`, `devoluciones_en_la_caja_test` (la caja cerrada y abierta, y los frenos),
+  `comprobante_devolucion_test`, `sacar_mesas_de_la_app_test`, `mesas_y_sillas_del_contrato_test` (montada, también a
+  360 de ancho); las guardianas (`solo_modo_jefe_test`, `puerta_sigue_al_salon_test`);
+- **la migración v89 sobre una copia de la base real** (`tool/verificar_migracion_v89_test.dart`, 3-dic): las 129
+  tablas, índices y triggers iguales, `devoluciones` nueva y vacía, ida y vuelta 88↔89 sin perder nada;
+- **el simulacro** (`tool/simulacro_sacar_mesas_test.dart`, informe con nombres en `build/`): 211 familias con mesa
+  adicional o sillas extra; **176 devoluciones de verdad en la copia, 0 problemas** (ninguna mora cambió, el saldo da
+  con los pagos, la cantidad de mesas no volvió a subir, ninguna caja cerrada cambió lo que tenía que haber y todas
+  suman su línea). Frenos encontrados: 25 mesas fijadas en el plano y 15 con sillas que no entrarían;
+- **para contarle**: en 56 pedazos la plata viene de **cobros viejos, de antes de las cajas** ("sin caja"): esos no
+  salen en ninguna caja, solo en Finanzas de aquel día.
+
+**Lo que falta, en orden:**
+1. Las roturas a propósito (`tool/roturas_sacar_mesas.txt`, 31 casos), la suite entera (`bash
+   tool/suite_por_tandas.sh`) y **una revisión independiente** (toca la caja, Finanzas y la cuenta de cada familia).
+2. Las capturas (`tool/sacar_mesas_muestra_test.dart`, más el plano en `tool/plano_prueba.dart`) y mandárselas.
+3. El recorrido con el mouse, con la huella de la base antes y después.
+4. Publicar la 6.9.13 con él: foto de la mora "antes", **el SQL de `devoluciones` con su OK** (conteos iguales), la
+   versión, el instalador, el release y la web. Las PCs van de la v88 a la v89. **No usar SACAR, las devoluciones ni
+   LIBERAR hasta que todas las PCs tengan la 6.9.13.** Después, la foto "después".
+
+**Lo que no se probó:** el − de Editar alumno que manda a la sección se probó en su cuenta pura
+(`menosDeMesaVaPorSacar`), no con la ventana de Editar alumno montada (es enorme); la caja de hoy con una devolución se
+probó en los datos, no con la pantalla del cierre montada; nada contra la nube de verdad.
+
+**Para preguntarle en el camino** (no frena): en una familia de Rotonda la ficha pasó de "26, 41" a "41" (se fue la
+principal), ¿fue a propósito?; y la familia de baja con mesa en la fiesta del 7-dic, ¿LIBERAR cuando esté instalada?
 
 ## El plano en papel (lo hecho)
 
