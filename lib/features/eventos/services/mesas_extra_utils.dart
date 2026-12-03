@@ -332,15 +332,33 @@ class MesasExtraUtils {
     return cant;
   }
 
+  /// Un renglón de devolución (6.9.13, `SacarMesas`): "Devolución Mesa Extra
+  /// 2", "Devolución Sillas extra". Va en negativo, en la caja del cobro que
+  /// devuelve.
+  static bool esConceptoDevolucion(String? concepto) =>
+      (concepto ?? '').trimLeft().startsWith('Devolución');
+
   /// Mayor N en conceptos "Mesa Extra N" del historial de pagos.
+  ///
+  /// **Una mesa que quedó en cero por una devolución no cuenta** (6.9.13): si
+  /// contara, al sacar la última adicional la cantidad volvería a subir sola.
+  /// Sin devoluciones de esa mesa, cuenta como siempre.
   static int maxMesaNumeradaEnPagos(Iterable<Map<String, dynamic>> pagos) {
-    var max = 0;
+    final neto = <int, double>{};
+    final conPagos = <int>{};
+    final conDevolucion = <int>{};
     for (final p in pagos) {
       if (((p['anulado'] as num?)?.toInt() ?? 0) != 0) continue;
       final concepto = p['concepto'] as String? ?? '';
       if (!concepto.toLowerCase().contains('mesa')) continue;
       if (!pagoConceptoTieneMesaNumeradaExplicita(concepto)) continue;
       final n = numeroMesaDesdeConcepto(concepto);
+      neto[n] = (neto[n] ?? 0) + _grossPago(p);
+      (esConceptoDevolucion(concepto) ? conDevolucion : conPagos).add(n);
+    }
+    var max = 0;
+    for (final n in conPagos) {
+      if (conDevolucion.contains(n) && (neto[n] ?? 0) <= 0.01) continue;
       if (n > max) max = n;
     }
     return max;
@@ -396,6 +414,8 @@ class MesasExtraUtils {
       final concepto = p['concepto'] as String? ?? '';
       if (!concepto.toLowerCase().contains('mesa')) return false;
       if (esConceptoMoraOCanal(concepto)) return false;
+      // Una devolución (6.9.13) no es una entrega.
+      if (esConceptoDevolucion(concepto)) return false;
       return true;
     }).toList();
 
@@ -813,6 +833,9 @@ class MesasExtraUtils {
     double acumuladoFifo = 0.0;
     int mesaFifoActual = 1;
     final _regNumero = RegExp(r'mesa\s*extra\s*\d+', caseSensitive: false);
+    // Las devoluciones (6.9.13) restan al final, de su mesa: la que dice su
+    // concepto o, sin número, la última con algo pagado.
+    final devoluciones = <({int? n, double gross})>[];
 
     for (final p in sorted) {
       if (((p['anulado'] as num?)?.toInt() ?? 0) != 0) continue;
@@ -822,6 +845,15 @@ class MesasExtraUtils {
           (p['monto_gross'] as num?)?.toDouble() ??
           (p['monto'] as num?)?.toDouble() ??
           0.0;
+      if (esConceptoDevolucion(concepto) && gross < -0.001) {
+        devoluciones.add((
+          n: _regNumero.hasMatch(concepto)
+              ? numeroMesaDesdeConcepto(concepto).clamp(1, cantidad)
+              : null,
+          gross: -gross,
+        ));
+        continue;
+      }
       if (gross <= 0.001) continue;
 
       final mesaExplicita = numeroMesaDesdeConcepto(concepto);
@@ -845,6 +877,23 @@ class MesasExtraUtils {
       }
 
       pagadoPorMesa[n] = (pagadoPorMesa[n] ?? 0) + gross;
+    }
+
+    for (final d in devoluciones) {
+      var falta = d.gross;
+      final orden = [
+        if (d.n != null) d.n!,
+        for (var i = cantidad; i >= 1; i--)
+          if (i != d.n) i,
+      ];
+      for (final n in orden) {
+        if (falta <= 0.001) break;
+        final tiene = pagadoPorMesa[n] ?? 0;
+        if (tiene <= 0.001) continue;
+        final saca = tiene < falta ? tiene : falta;
+        pagadoPorMesa[n] = tiene - saca;
+        falta -= saca;
+      }
     }
 
     return List.generate(cantidad, (i) {

@@ -152,7 +152,11 @@ class BajaDeAdicional {
 
   bool get sePuede => problema == null;
 
-  static BajaDeAdicional de(ContratoAlumno al) {
+  /// Con [conPagos] (6.9.13, SACAR de "Mesas y sillas del contrato",
+  /// `SacarMesas`) se baja aunque tenga pagos: lo pagado de más se devuelve
+  /// aparte, y esa cuenta mira el saldo con la devolución. Sin él, como
+  /// siempre: con pagos no se baja.
+  static BajaDeAdicional de(ContratoAlumno al, {bool conPagos = false}) {
     // Las mismas dos cuentas con que abre la ventana de Editar alumno.
     final cantidad = al.mesaExtraPrecio > 0
         ? (al.mesaExtraCantidad > 0 ? al.mesaExtraCantidad : 1)
@@ -165,7 +169,7 @@ class BajaDeAdicional {
     final unitario = al.precioUnitarioMesaExtra;
     final nueva = cantidad - 1;
     final estado = MesasExtraUtils.estadoDesdeContrato(al);
-    if (!MesasExtraUtils.puedeReducirCantidad(estado, nueva)) {
+    if (!conPagos && !MesasExtraUtils.puedeReducirCantidad(estado, nueva)) {
       return const BajaDeAdicional.noSePuede(
         'Esa mesa adicional tiene pagos anotados: no se anula desde acá. '
         'Mirala en Editar alumno.',
@@ -187,7 +191,7 @@ class BajaDeAdicional {
     final saldo = double.parse(
       (al.saldoDeudor + (total - al.montoTotalPactado)).toStringAsFixed(2),
     );
-    if (saldo < -0.01) {
+    if (!conPagos && saldo < -0.01) {
       return const BajaDeAdicional.noSePuede(
         'Lo que ya pagó supera el total sin esa mesa: no se anula desde acá. '
         'Mirala en Editar alumno.',

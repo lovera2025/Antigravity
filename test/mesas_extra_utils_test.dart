@@ -645,5 +645,37 @@ void main() {
       )!;
       expect(r.cantidad, 3);
     });
+
+    test('salvo lo devuelto (6.9.13): una mesa que quedó en cero por una '
+        'devolución no cuenta, y la devolución resta de su mesa', () {
+      Map<String, dynamic> devolucion(String concepto, double monto, String f) =>
+          {...pago(concepto, monto, f), 'monto': -monto, 'monto_gross': -monto};
+      final pagos = [
+        pago('Mesa Extra 1 (1/2)', 35000, '2026-04-01T12:00:00Z'),
+        pago('Mesa Extra 1 (2/2)', 35000, '2026-05-01T12:00:00Z'),
+        pago('Mesa Extra 2 (1/2)', 35000, '2026-06-01T12:00:00Z'),
+        devolucion('Devolución Mesa Extra 2', 35000, '2026-06-01T12:00:00Z'),
+      ];
+      expect(MesasExtraUtils.maxMesaNumeradaEnPagos(pagos), 1);
+      final r = MesasExtraUtils.estadoMesasReconciliado(
+        contrato: contrato(precio: 70000, cantidad: 1, cuotas: 2),
+        pagos: pagos,
+      )!;
+      expect(r.cantidad, 1);
+      expect(r.mesas.single.pagado, 70000);
+      // Devuelto a medias, la mesa sigue contando.
+      final aMedias = [
+        ...pagos.take(3),
+        devolucion('Devolución Mesa Extra 2', 10000, '2026-06-01T12:00:00Z'),
+      ];
+      expect(MesasExtraUtils.maxMesaNumeradaEnPagos(aMedias), 2);
+      final dos = MesasExtraUtils.reconciliarDesdePagos(
+        cantidad: 2,
+        precioUnitario: 70000,
+        cuotasPlan: 2,
+        pagos: aMedias,
+      );
+      expect(dos.map((m) => m.pagado), [70000, 25000]);
+    });
   });
 }
