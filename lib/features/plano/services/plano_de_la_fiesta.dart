@@ -385,7 +385,7 @@ class PlanoDeLaFiesta {
       avisos.add(AvisoPlano(
         '${a.nombreAlumno.replaceFirst('[BAJA]', '').trim()} está de baja y '
         'conserva ${mesas.length == 1 ? 'la mesa ${mesas.single}' : 'las mesas ${mesas.join(', ')}'}: '
-        'si no vuelve, sacásela en Editar alumno.',
+        'si no vuelve, liberá sus mesas desde su tarjeta.',
         mesa: armado.existe(mesas.first) ? mesas.first : null,
       ));
     }

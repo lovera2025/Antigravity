@@ -127,6 +127,16 @@ class CambioDeMesas {
     // Dejar una mesa viaja como un "mover" (sin tipo nuevo), pero no pasó a
     // ningún lado.
     if (tipo == TipoMovimientoMesas.mover && ids.length == 1) {
+      // Se le liberaron todas (una familia de baja, 6.9.13).
+      if ((despues[ids.first] ?? '').trim().isEmpty) {
+        final todas = MesasExtraUtils.numerosMesaDesdeTexto(antes[ids.first])
+            .toList()
+          ..sort();
+        return todas.isEmpty
+            ? 'Se liberó la mesa de ${apellidoDe(ids.first)}.'
+            : 'Se liberaron las mesas de ${apellidoDe(ids.first)}: '
+                '${CambiosDeMesa.textoMesas(todas)}.';
+      }
       final dejo = mesasQueDejo(antes[ids.first], despues[ids.first]);
       if (dejo != null) {
         return '${apellidoDe(ids.first)} dejó '
@@ -248,7 +258,7 @@ class CambiosDeMesa {
   /// "La mesa 12 ya la tiene SOSA", o que la conserva alguien de baja.
   static String _ocupadaPor(int mesa, ContratoAlumno otro) => otro.esBajaTemporal
       ? 'La mesa $mesa la conserva ${apellido(otro)}, que está de baja. Si no '
-          'vuelve, sacale la mesa en Editar alumno.'
+          'vuelve, liberá sus mesas desde su tarjeta.'
       : 'La mesa $mesa ya la tiene ${apellido(otro)}.';
 
   /// "la 12", "la 12 y la 13", "la 12, la 13 y la 14".
@@ -586,7 +596,7 @@ class CambiosDeMesa {
       return CambioDeMesas.noSePuede(
         tipo,
         '${apellido(baja)} está de baja: no se la cambia de lugar. Si no '
-        'vuelve, sacale la mesa en Editar alumno.',
+        'vuelve, liberá sus mesas desde su tarjeta.',
       );
     }
     if (a.id == b.id) {
@@ -1003,6 +1013,76 @@ class CambiosDeMesa {
     );
   }
 
+  /// El motivo que queda escrito cuando se liberan las mesas de una familia de
+  /// baja (6.9.13). No dice nada de plata: el Historial lo ve cualquiera.
+  static const motivoBaja = 'Dado de baja: se liberaron sus mesas';
+
+  /// Una familia **de baja deja todas sus mesas**, que quedan vacías (6.9.13).
+  /// Mientras está de baja las conserva y el sorteo no se las da a nadie; si
+  /// no vuelve, el jefe se las libera desde su tarjeta del plano.
+  ///
+  /// Es un "mover" sin mesas después (sin tipo nuevo: una versión anterior lo
+  /// lee y lo aplica igual). Sus fijadas se van con ellas. **No se deshace**
+  /// ([deshacer] lo rechaza por el motivo): si la familia vuelve, se le da mesa
+  /// con DAR MESA.
+  static CambioDeMesas liberarDeBaja({
+    required ConfigPlano config,
+    required List<ContratoAlumno> alumnos,
+    required String alumnoId,
+  }) {
+    const tipo = TipoMovimientoMesas.mover;
+    final a = _alumno(alumnos, alumnoId);
+    if (a == null) {
+      return const CambioDeMesas.noSePuede(
+        tipo,
+        'Esa familia ya no está en la fiesta.',
+      );
+    }
+    if (!a.esBajaTemporal) {
+      return CambioDeMesas.noSePuede(
+        tipo,
+        '${apellido(a)} ya no está de baja: sus mesas no se liberan desde acá.',
+      );
+    }
+    final escrito = (a.numeroMesa ?? '').trim();
+    if (escrito.isEmpty) {
+      return CambioDeMesas.noSePuede(
+        tipo,
+        '${apellido(a)} ya no tiene mesa.',
+      );
+    }
+    final viejas = numerosDe(a);
+    final nombre = apellido(a);
+    final suyas = config.fijadasPorAlumno[a.id] ?? const <int>[];
+    final ordenadas = [...viejas]..sort();
+    return CambioDeMesas._(
+      tipo: tipo,
+      // Si lo escrito no se entiende como números, se libera igual: queda lo
+      // que estaba, tal cual, en el renglón.
+      antes: {
+        a.id: viejas.isEmpty
+            ? escrito
+            : MesasExtraUtils.formatearAsignacionMesas(viejas),
+      },
+      despues: {a.id: null},
+      avisos: [
+        if (ordenadas.length == 1)
+          'La mesa ${ordenadas.single} queda vacía: se le puede dar a otra '
+              'familia.'
+        else if (ordenadas.isNotEmpty)
+          'Las mesas ${ordenadas.join(', ')} quedan vacías: se le pueden dar '
+              'a otras familias.',
+        'No se deshace: si $nombre vuelve, se le da mesa con DAR MESA.',
+      ],
+      config: suyas.isEmpty
+          ? null
+          : config.copyWith(fijadas: {
+              for (final e in config.fijadas.entries)
+                if (e.value.alumnoId != a.id) e.key: e.value,
+            }),
+    );
+  }
+
   /// Dos familias cambian **una mesa por otra**: la [mesa] de una por
   /// [otraMesa], que es de otra familia. Cada una conserva las demás, así que
   /// no hace falta que tengan la misma cantidad.
@@ -1049,7 +1129,7 @@ class CambiosDeMesa {
       return CambioDeMesas.noSePuede(
         tipo,
         '${apellido(baja)} está de baja: no se la cambia de lugar. Si no '
-        'vuelve, sacale la mesa en Editar alumno.',
+        'vuelve, liberá sus mesas desde su tarjeta.',
       );
     }
     final deB = numerosDe(b);
@@ -1117,6 +1197,15 @@ class CambiosDeMesa {
     }
     if (movimientos.any((m) => m.deshaceId == movimiento.id)) {
       return const CambioDeMesas.noSePuede(tipo, 'Este cambio ya se deshizo.');
+    }
+    // Las mesas de una familia de baja que se liberaron (6.9.13) no vuelven
+    // solas: ya pudieron dársele a otra, y la familia puede no volver nunca.
+    if (movimiento.motivo.trim() == motivoBaja) {
+      return const CambioDeMesas.noSePuede(
+        tipo,
+        'Sus mesas se liberaron porque estaba de baja: no se deshace. Si '
+        'vuelve, se le da mesa con DAR MESA.',
+      );
     }
     final involucrados = movimiento.despues.keys.toSet();
     // Un renglón que no dice a dónde fue cada familia, o que no nombra a las

@@ -113,6 +113,10 @@ class AccionesPlano {
   final void Function(String alumnoId)? onCobrarAConfirmar;
   final void Function(String alumnoId, int mesa)? onAnularAConfirmar;
 
+  /// LIBERAR SUS MESAS (6.9.13), en la tarjeta de una familia de baja que
+  /// conserva mesas: las deja todas vacías. Null: el botón queda apagado.
+  final void Function(String alumnoId)? onLiberarDeBaja;
+
   const AccionesPlano({
     required this.onFijarEnMesa,
     required this.onFijar,
@@ -131,6 +135,7 @@ class AccionesPlano {
     this.onGuardarComoPredio,
     this.onCobrarAConfirmar,
     this.onAnularAConfirmar,
+    this.onLiberarDeBaja,
   });
 }
 
@@ -2373,10 +2378,18 @@ class _PlanoEventoCuerpoState extends State<PlanoEventoCuerpo> {
           personas == 1 ? '1 persona' : '$personas personas',
         ].join(' · ')),
         const SizedBox(height: 6),
-        if (alumno.esBajaTemporal)
+        if (alumno.esBajaTemporal &&
+            (alumno.numeroMesa ?? '').trim().isNotEmpty) ...[
           Text(
             'Está de baja y conserva su mesa: el sorteo no se la da a nadie. '
-            'Si no vuelve, sacásela en Editar alumno.',
+            'Si no vuelve, liberá sus mesas desde acá.',
+            style: TextStyle(color: Colors.orange.shade800),
+          ),
+          _liberarEnLaTarjeta(alumno.id),
+        ] else if (alumno.esBajaTemporal)
+          Text(
+            'Está de baja y no tiene mesa. Si vuelve, se le da mesa con DAR '
+            'MESA.',
             style: TextStyle(color: Colors.orange.shade800),
           ),
         if (ocupante == null) ...[
@@ -2493,6 +2506,41 @@ class _PlanoEventoCuerpoState extends State<PlanoEventoCuerpo> {
   /// con algo pagado, esa noche no se anula. Sin modo jefe los dos botones se
   /// ven apagados, con el motivo: si no estuvieran, nadie sabría a quién
   /// pedírselo.
+  /// LIBERAR SUS MESAS (6.9.13), para una familia de baja que conserva mesas.
+  /// Sin modo jefe se ve apagado, con el motivo: si desapareciera, el operario
+  /// no sabría que existe.
+  Widget _liberarEnLaTarjeta(String alumnoId) {
+    final liberar = widget.acciones?.onLiberarDeBaja;
+    final libre = !widget.ocupado && _esperando == null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, right: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OutlinedButton.icon(
+            key: const Key('liberar_de_baja'),
+            onPressed:
+                libre && liberar != null ? () => liberar(alumnoId) : null,
+            icon: const Icon(Icons.event_busy_outlined, size: 16),
+            label: const Text('LIBERAR SUS MESAS'),
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              foregroundColor: Colors.red.shade700,
+            ),
+          ),
+          if (widget.soloJefe) ...[
+            const SizedBox(height: 4),
+            Text(
+              kSoloEnModoJefe,
+              key: const Key('motivo_liberar_de_baja'),
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _aConfirmarEnLaTarjeta(
     String alumnoId,
     int mesa,

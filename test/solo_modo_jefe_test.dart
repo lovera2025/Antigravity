@@ -1064,4 +1064,33 @@ void main() {
       }
     }
   });
+
+  test('LIBERAR SUS MESAS de una familia de baja (6.9.13): solo en el PLANO, en '
+      'modo jefe, por el guardado de mesas de siempre y sin DESHACER', () {
+    Set<String> archivosCon(String texto) => {
+          for (final f in Directory('lib').listSync(recursive: true))
+            if (f is File &&
+                f.path.endsWith('.dart') &&
+                f.readAsStringSync().contains(texto))
+              f.path.replaceAll('\\', '/'),
+        };
+    const cuerpoDelPlano = 'lib/features/plano/widgets/plano_evento_cuerpo.dart';
+    final plano = leer(pantallaPlano);
+    final i = plano.indexOf('  Future<void> _liberarDeBaja(');
+    expect(i, greaterThan(0));
+    final cuerpo = plano.substring(i, plano.indexOf('\n  }\n', i));
+    final llave = cuerpo.indexOf('_frenaSinModoJefe()');
+    expect(llave, greaterThan(0));
+    expect(llave, lessThan(cuerpo.indexOf('await ')));
+    expect(cuerpo, contains('await _cambiarMesas('));
+    expect(cuerpo, contains('CambiosDeMesa.liberarDeBaja('));
+    expect(cuerpo, contains('motivoFijo: CambiosDeMesa.motivoBaja,'));
+    expect(cuerpo, contains('sinInternetNoSeHace: sinInternet,'));
+    expect(cuerpo, contains('await motor.bajarParaLosLugares()'));
+    expect(cuerpo, contains('conDeshacer: false,'));
+    expect(archivosCon('CambiosDeMesa.liberarDeBaja('), {pantallaPlano});
+    expect(archivosCon('onLiberarDeBaja'), {pantallaPlano, cuerpoDelPlano});
+    // El cuerpo del plano la recibe solo en modo jefe (`acciones: esJefe`).
+    expect(plano, contains('onLiberarDeBaja: _liberarDeBaja,'));
+  });
 }

@@ -99,7 +99,7 @@ void main() {
       final a = p.avisos.single;
       expect(a.texto,
           'C, ALUMNO está de baja y conserva las mesas 9, 10: si no vuelve, '
-          'sacásela en Editar alumno.');
+          'liberá sus mesas desde su tarjeta.');
       expect((a.mesa, a.grave), (9, false));
     });
 

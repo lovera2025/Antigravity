@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:arguello_events/features/common/utils/solo_jefe.dart';
 import 'package:arguello_events/features/eventos/services/mesas_extra_utils.dart';
 import 'package:arguello_events/features/plano/dibujo/pintor_acomodo.dart';
 import 'package:arguello_events/features/plano/dibujo/pintor_plano.dart';
@@ -150,6 +151,7 @@ AccionesPlano _acciones(
       onVolverAUsar: (m) => tocados.add('usar $m'),
       onCambiar: (a, b) => tocados.add('cambiar $a con $b'),
       onMover: (a, m) => tocados.add('mover $a a $m'),
+      onLiberarDeBaja: (a) => tocados.add('liberar $a'),
     );
 
 /// Los textos de la tarjeta de lo elegido.
@@ -1213,6 +1215,58 @@ void main() {
       expect(find.byKey(const Key('accion_cambiar')), findsNothing);
       await tester.tap(find.byKey(const Key('soltar')));
       await tester.pump();
+    });
+
+    testWidgets('a una baja con mesa se le liberan las mesas desde su tarjeta '
+        '(6.9.13)', (tester) async {
+      final tocados = <String>[];
+      final armado = _armado();
+      final conBaja = [
+        ..._alumnos,
+        _alumno('paz', '[BAJA] PAZ, IVÁN', mesas: [33]),
+      ];
+      await _mostrar(tester,
+          plano: _plano(armado: armado, alumnos: conBaja),
+          alumnos: conBaja,
+          acciones: _acciones(tocados));
+      await prender(tester);
+      await _tocarMesa(tester, armado, 33);
+      expect(
+        find.textContaining('Si no vuelve, liberá sus mesas desde acá.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('motivo_liberar_de_baja')), findsNothing);
+      await tester.tap(find.byKey(const Key('liberar_de_baja')));
+      await tester.pump();
+      expect(tocados, ['liberar paz']);
+    });
+
+    testWidgets('sin modo jefe, LIBERAR SUS MESAS se ve apagado y con el motivo',
+        (tester) async {
+      final conBaja = [
+        ..._alumnos,
+        _alumno('paz', '[BAJA] PAZ, IVÁN', mesas: [33]),
+      ];
+      await _mostrar(tester,
+          plano: _plano(alumnos: conBaja),
+          alumnos: conBaja,
+          resaltar: 'paz',
+          soloJefe: true);
+      final boton = tester
+          .widget<ButtonStyleButton>(find.byKey(const Key('liberar_de_baja')));
+      expect(boton.onPressed, isNull);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('motivo_liberar_de_baja'))).data,
+        kSoloEnModoJefe,
+      );
+    });
+
+    testWidgets('una baja sin mesa no tiene nada que liberar', (tester) async {
+      final conBaja = [..._alumnos, _alumno('paz', '[BAJA] PAZ, IVÁN')];
+      await _mostrar(tester,
+          plano: _plano(alumnos: conBaja), alumnos: conBaja, resaltar: 'paz');
+      expect(find.byKey(const Key('liberar_de_baja')), findsNothing);
+      expect(find.textContaining('Está de baja y no tiene mesa'), findsOneWidget);
     });
 
     testWidgets('se puede cancelar lo que se estaba por hacer', (tester) async {

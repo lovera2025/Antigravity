@@ -169,8 +169,8 @@ void main() {
         problema(
           alumnos: [alumno('gomez'), alumno('sosa', mesas: [20], baja: true)],
         ),
-        'La mesa 20 la conserva SOSA, que está de baja. Si no vuelve, sacale '
-        'la mesa en Editar alumno.',
+        'La mesa 20 la conserva SOSA, que está de baja. Si no vuelve, liberá '
+        'sus mesas desde su tarjeta.',
       );
       // Con algo escrito en su mesa que no se entiende, ya tiene mesa.
       expect(
@@ -1088,6 +1088,101 @@ void main() {
       final visto = moverUna(26, 81);
       expect(moverUna(26, 81).esElMismoQue(visto), isTrue);
       expect(moverUna(26, 82).esElMismoQue(visto), isFalse);
+    });
+  });
+  group('liberar las mesas de una familia de baja (6.9.13)', () {
+    test('deja todas sus mesas vacías, con sus fijadas, y avisa que no se '
+        'deshace', () {
+      final config = ConfigPlano.vacia.copyWith(fijadas: {
+        14: MesaFijada(alumnoId: 'chaja'),
+        30: MesaFijada(alumnoId: 'sosa'),
+      });
+      final c = CambiosDeMesa.liberarDeBaja(
+        config: config,
+        alumnos: [
+          alumno('chaja', extras: 1, mesas: [14, 15], baja: true),
+          alumno('sosa', mesas: [30]),
+        ],
+        alumnoId: 'chaja',
+      );
+      expect(c.sePuede, isTrue);
+      expect(c.tipo, TipoMovimientoMesas.mover);
+      expect(c.antes, {'chaja': '14, 15'});
+      expect(c.despues, {'chaja': null});
+      expect(c.config!.fijadas.keys, [30]);
+      expect(c.avisos, [
+        'Las mesas 14, 15 quedan vacías: se le pueden dar a otras familias.',
+        'No se deshace: si CHAJA vuelve, se le da mesa con DAR MESA.',
+      ]);
+      expect(c.renglones((id) => id.toUpperCase()), ['CHAJA: 14, 15 → sin mesa']);
+      expect(c.textoHecho((id) => id.toUpperCase()),
+          'Se liberaron las mesas de CHAJA: la 14 y la 15.');
+      // Sin fijadas, el plano no se toca.
+      final sinFijadas = CambiosDeMesa.liberarDeBaja(
+        config: ConfigPlano.vacia,
+        alumnos: [alumno('chaja', mesas: [14], baja: true)],
+        alumnoId: 'chaja',
+      );
+      expect(sinFijadas.config, isNull);
+      expect(sinFijadas.avisos.first,
+          'La mesa 14 queda vacía: se le puede dar a otra familia.');
+    });
+
+    test('solo a una familia de baja, y que todavía tenga mesa', () {
+      String? problema(ContratoAlumno a) => CambiosDeMesa.liberarDeBaja(
+            config: ConfigPlano.vacia,
+            alumnos: [a],
+            alumnoId: a.id,
+          ).problema;
+      expect(problema(alumno('gomez', mesas: [12])),
+          'GOMEZ ya no está de baja: sus mesas no se liberan desde acá.');
+      expect(problema(alumno('gomez', baja: true)), 'GOMEZ ya no tiene mesa.');
+      expect(
+        CambiosDeMesa.liberarDeBaja(
+          config: ConfigPlano.vacia,
+          alumnos: const [],
+          alumnoId: 'gomez',
+        ).problema,
+        'Esa familia ya no está en la fiesta.',
+      );
+    });
+
+    test('lo escrito que no son números también se libera, tal cual', () {
+      final a = alumno('chaja', baja: true).copyWith(numeroMesa: 'PASTO');
+      final c = CambiosDeMesa.liberarDeBaja(
+        config: ConfigPlano.vacia,
+        alumnos: [a],
+        alumnoId: 'chaja',
+      );
+      expect(c.antes, {'chaja': 'PASTO'});
+      expect(c.despues, {'chaja': null});
+      expect(c.avisos.single,
+          'No se deshace: si CHAJA vuelve, se le da mesa con DAR MESA.');
+    });
+
+    test('el renglón que queda no se deshace, aunque la familia vuelva', () {
+      final c = CambiosDeMesa.liberarDeBaja(
+        config: ConfigPlano.vacia,
+        alumnos: [alumno('chaja', extras: 1, mesas: [14, 15], baja: true)],
+        alumnoId: 'chaja',
+      );
+      final renglon = c.movimiento(
+        id: 'm1',
+        eventoId: 'e',
+        motivo: CambiosDeMesa.motivoBaja,
+        hechoPor: 'Jefe',
+        ahora: ahora,
+      );
+      // Volvió de la baja y las mesas 14 y 15 siguen vacías: igual no.
+      final d = CambiosDeMesa.deshacer(
+        movimiento: renglon,
+        movimientos: [renglon],
+        alumnos: [alumno('chaja', extras: 1)],
+      );
+      expect(d.sePuede, isFalse);
+      expect(d.problema,
+          'Sus mesas se liberaron porque estaba de baja: no se deshace. Si '
+          'vuelve, se le da mesa con DAR MESA.');
     });
   });
 }

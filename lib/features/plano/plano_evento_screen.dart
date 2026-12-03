@@ -1182,6 +1182,10 @@ class _PlanoEventoScreenState extends ConsumerState<PlanoEventoScreen> {
     /// Corre con las mesas ya guardadas y antes de subir: lo que el cambio
     /// arrastra fuera del salón. Devuelve lo que hay que decir, y si falló.
     Future<({String texto, bool fallo})> Function()? despues,
+
+    /// Ofrecer DESHACER en el aviso de lo hecho. LIBERAR (6.9.13) no lo
+    /// ofrece: esas mesas no vuelven solas.
+    bool conDeshacer = true,
   }) async {
     final plano = _plano;
     if (!mounted || _ocupado || plano == null || plano.armadoONull == null) {
@@ -1310,15 +1314,16 @@ class _PlanoEventoScreenState extends ConsumerState<PlanoEventoScreen> {
             if (planoNuevo != null) 'planos_evento': [planoNuevo.id],
           });
       // Lo que arrastró fuera del salón no vuelve con DESHACER: no se ofrece.
-      final conDeshacer =
-          cambio.tipo != TipoMovimientoMesas.deshacer && luego == null;
+      final ofrecerDeshacer = conDeshacer &&
+          cambio.tipo != TipoMovimientoMesas.deshacer &&
+          luego == null;
       _decir(
         '${cambio.textoHecho((id) => _apellidoDe(id, alumnos))}'
         '${luego == null ? '' : ' ${luego.texto}'}'
         '${puerta.fallo ? ' ${puerta.renglon}.' : ''}'
         '${subio ? '' : ' Quedó en esta PC; sube cuando vuelva la conexión.'}',
-        accion: conDeshacer ? 'DESHACER' : null,
-        onAccion: conDeshacer
+        accion: ofrecerDeshacer ? 'DESHACER' : null,
+        onAccion: ofrecerDeshacer
             ? () {
                 if (mounted) _deshacer(renglon);
               }
@@ -1530,6 +1535,37 @@ class _PlanoEventoScreenState extends ConsumerState<PlanoEventoScreen> {
     );
   }
 
+  // ── Una familia de baja (6.9.13) ────────────────────────────────────────
+
+  /// LIBERAR SUS MESAS: una familia de baja deja todas sus mesas, que quedan
+  /// vacías para el sorteo o para DAR MESA. Va por [_cambiarMesas] (su renglón
+  /// en el Historial y la puerta al día), con el motivo fijo y **sin
+  /// DESHACER**: si la familia vuelve, se le da mesa con DAR MESA.
+  ///
+  /// **Solo con internet**: antes de guardar se baja lo último de la otra PC.
+  Future<void> _liberarDeBaja(String alumnoId) async {
+    if (!mounted || _ocupado || _frenaSinModoJefe()) return;
+    const sinInternet =
+        'Para liberar sus mesas hace falta internet: antes hay que mirar en '
+        'la nube que la otra PC no las haya tocado recién. Probá de nuevo '
+        'cuando vuelva.';
+    final motor = ref.read(syncEngineProvider);
+    await _cambiarMesas(
+      (plano, alumnos, _) => CambiosDeMesa.liberarDeBaja(
+        config: plano.config,
+        alumnos: alumnos,
+        alumnoId: alumnoId,
+      ),
+      titulo: 'Liberar las mesas de ${_apellidoDe(alumnoId)}',
+      motivoFijo: CambiosDeMesa.motivoBaja,
+      textoConfirmar: 'LIBERAR',
+      sinInternetNoSeHace: sinInternet,
+      antesDeLeer: () async =>
+          await motor.bajarParaLosLugares() ? null : sinInternet,
+      conDeshacer: false,
+    );
+  }
+
   /// El plano en papel, con lo que la pantalla muestra en este momento. Lleva
   /// arriba quién sorteó y cuándo, como la planilla del sorteo.
   Future<void> _imprimir() async {
@@ -1684,6 +1720,7 @@ class _PlanoEventoScreenState extends ConsumerState<PlanoEventoScreen> {
               onGuardarComoPredio: _guardarComoPredio,
               onCobrarAConfirmar: _cobrarAConfirmar,
               onAnularAConfirmar: _anularAConfirmar,
+              onLiberarDeBaja: _liberarDeBaja,
             )
           : null,
       onImprimir: _imprimir,
