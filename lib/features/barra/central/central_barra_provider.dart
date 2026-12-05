@@ -368,9 +368,22 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
   EstadoCentralBarra build() {
     _aviso = ref.read(avisoALaRedProvider);
     _despierta = PcDespierta(avisar: ref.read(avisarUsoAlSistemaProvider));
-    ref.onDispose(() => unawaited(_soltar()));
+    // Bajó algo de la nube o llegó algo de una caja (5-dic-2026): si el catálogo de esta
+    // central cambió (precios nuevos del jefe), se les manda a las cajas. De a una vez
+    // cada 3 s: durante la noche llegan ventas todo el tiempo y el catálogo casi nunca
+    // cambia ([CentralBarra.difundirElCatalogo] no repite lo mismo).
+    ref.listen(operationalSyncRevisionProvider, (_, _) {
+      if (_central == null || (_catalogoEnEspera?.isActive ?? false)) return;
+      _catalogoEnEspera = Timer(const Duration(seconds: 3), () => unawaited(_central?.difundirElCatalogo()));
+    });
+    ref.onDispose(() {
+      _catalogoEnEspera?.cancel();
+      unawaited(_soltar());
+    });
     return const EstadoCentralBarra();
   }
+
+  Timer? _catalogoEnEspera;
 
   /// Prender, volver a prender y apagar van **de a uno, en el orden en que se pidieron**
   /// (26-nov-2026, la revisión independiente): tocar PRENDER mientras [reanudar] todavía
@@ -415,6 +428,9 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
         ref.read(operationalSyncRevisionProvider.notifier).bump();
         subidor?.pedir(eventoId);
       },
+      // El catálogo de esta central para las cajas (5-dic-2026): cada tablet guarda solo lo
+      // más nuevo, así una que no bajó el último precio lo recibe por el wifi del salón.
+      catalogoParaLasCajas: () => ref.read(barraDeLaRedProvider).filasDelCatalogo(eventoId),
       confirmadasEnLaNube: subidor?.confirmadasDe,
       alPreguntarPorLaNube: subidor == null ? null : () => subidor.pedirSiHayInternet(eventoId),
       // La página del iPhone (28-nov-2026): la sirve esta central, con lo que necesita.
@@ -461,6 +477,8 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     _busqueda = busqueda;
     // Lo que se hace en esta notebook (el jefe anula desde CAJAS) va a todas las cajas.
     _aviso.salida = central.difundirDeEstaPc;
+    // Y el catálogo que cambia acá (el jefe guardó un precio), también (5-dic-2026).
+    _aviso.alCambiarElCatalogo = () => unawaited(central.difundirElCatalogo());
     _cajas = central.cambiosDeCajas.listen((cajas) {
       if (identical(_central, central)) state = state.con(cajas: cajas, otras: central.otras);
     });
@@ -586,7 +604,10 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     final central = _central;
     _central = null;
     _despierta?.mantener(false);
-    if (central != null && _aviso.salida == central.difundirDeEstaPc) _aviso.salida = null;
+    if (central != null && _aviso.salida == central.difundirDeEstaPc) {
+      _aviso.salida = null;
+      _aviso.alCambiarElCatalogo = null;
+    }
     _busqueda?.cerrar();
     _busqueda = null;
     await _cambiosDeRed?.cancel();

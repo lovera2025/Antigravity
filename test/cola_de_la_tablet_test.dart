@@ -102,4 +102,46 @@ void main() {
     );
     expect(await enLaCola(), 1);
   });
+
+  group('el catálogo que manda la central', () {
+    Map<String, Object?> precio(double valor, String hora) => PrecioBarra.para(
+          eventoId: _fiesta,
+          productoId: 'a0000000-0000-4000-8000-0000000000aa',
+          precio: valor,
+          ahora: DateTime.parse(hora),
+        ).toMap();
+
+    Future<List<Map<String, Object?>>> precios() => db.query('barra_precios');
+
+    test('se guarda sin encolar, y solo si es más nuevo', () async {
+      expect(await barra.guardarDelCatalogo('barra_precios', precio(5000, '2026-12-04T20:00:00Z')), isTrue);
+      expect(await enLaCola(), 0, reason: 'vino de la nube o del jefe: no se vuelve a subir');
+      expect(await barra.guardarDelCatalogo('barra_precios', precio(4000, '2026-12-04T19:00:00Z')), isFalse,
+          reason: 'uno más viejo no pisa');
+      expect((await precios()).single['precio'], 5000);
+      expect(await barra.guardarDelCatalogo('barra_precios', precio(6000, '2026-12-04T21:00:00Z')), isTrue);
+      expect((await precios()).single['precio'], 6000);
+    });
+
+    test('lo que este equipo cambió y no subió manda', () async {
+      final mio = PrecioBarra.fromMap(precio(4500, '2026-12-04T20:00:00Z'));
+      await barra.guardarPrecio(mio, quien: 'Jefe');
+      expect(await barra.guardarDelCatalogo('barra_precios', precio(7000, '2026-12-05T20:00:00Z')), isFalse);
+      expect((await precios()).single['precio'], 4500);
+    });
+
+    test('el precio de lista y lo que no es del catálogo no se guardan', () async {
+      expect(await barra.guardarDelCatalogo('barra_costos', {...precio(1, '2026-12-05T20:00:00Z')}), isFalse);
+      expect(await barra.guardarDelCatalogo('barra_ventas', {...precio(1, '2026-12-05T20:00:00Z')}), isFalse);
+    });
+
+    test('lo que manda la central: el catálogo de la fiesta, sin el precio de lista', () async {
+      await barra.guardarDelCatalogo('barra_precios', precio(5000, '2026-12-04T20:00:00Z'));
+      final otra = PrecioBarra.para(eventoId: _otra, productoId: 'a0000000-0000-4000-8000-0000000000aa', precio: 1, ahora: reloj);
+      await barra.guardarDelCatalogo('barra_precios', otra.toMap());
+      final catalogo = await barra.filasDelCatalogo(_fiesta);
+      expect(catalogo.keys.toSet(), {'barra_productos', 'barra_precios', 'barra_recetas', 'barra_recargos'});
+      expect(catalogo['barra_precios']!.single['precio'], 5000);
+    });
+  });
 }

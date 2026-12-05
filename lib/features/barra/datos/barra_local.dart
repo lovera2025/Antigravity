@@ -901,6 +901,50 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
     return sacadas;
   }
 
+  // ── El catálogo que la central les manda a las cajas (5-dic-2026) ─────────
+
+  List<Map<String, Object?>> _copias(List<Map<String, Object?>> filas) =>
+      [for (final f in filas) Map<String, Object?>.from(f)];
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> filasDelCatalogo(String eventoId) async => {
+        'barra_productos': _copias(await _leer('barra_productos', orderBy: 'id')),
+        'barra_precios': _copias(await _leer('barra_precios', where: 'evento_id = ?', whereArgs: [eventoId], orderBy: 'id')),
+        'barra_recetas': _copias(await _leer('barra_recetas', where: 'evento_id = ?', whereArgs: [eventoId], orderBy: 'id')),
+        'barra_recargos': _copias(await _leer('barra_recargos', where: 'evento_id = ?', whereArgs: [eventoId], orderBy: 'id')),
+      };
+
+  @override
+  Future<bool> guardarDelCatalogo(String tabla, Map<String, Object?> fila) async {
+    if (!tablasDelCatalogoDeLaPagina.contains(tabla)) return false;
+    final id = fila['id'];
+    if (id is! String || id.length != 36) return false;
+    final db = await _abrir();
+    return db.transaction((txn) async {
+      // Lo que este equipo cambió y todavía no subió manda.
+      final enLaCola = await txn.query(
+        '_sync_queue',
+        columns: ['id'],
+        where: 'tabla = ? AND registro_id = ?',
+        whereArgs: [tabla, id],
+        limit: 1,
+      );
+      final loCambioEsteEquipo = enLaCola.isNotEmpty;
+      if (loCambioEsteEquipo) return false;
+      final columnas = await _columnasDe(txn, tabla);
+      final limpia = {
+        for (final e in fila.entries)
+          if (columnas.contains(e.key)) e.key: e.value,
+      };
+      final ya = await txn.query(tabla, where: 'id = ?', whereArgs: [id], limit: 1);
+      // Solo lo más nuevo: una central con un precio viejo no pisa el que bajó acá.
+      final esMasNueva = ya.isEmpty || cambiaLaFila(nueva: limpia, vieja: ya.first);
+      if (!esMasNueva) return false;
+      await txn.insert(tabla, limpia, conflictAlgorithm: ConflictAlgorithm.replace);
+      return true;
+    });
+  }
+
   @override
   Future<PendientesDeLaBarra> pendientesDeLaBarra() async {
     try {

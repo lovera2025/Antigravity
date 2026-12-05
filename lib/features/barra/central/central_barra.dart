@@ -157,6 +157,8 @@ class EngancheConOtra {
 ///   avisa `{t:'subio'}`; la caja con algo en su cola pregunta `{t:'porSubir', filas:[{tabla,
 ///   id, u}]}` y la central contesta `{t:'enLaNube', filas:[…]}` con lo que subió igual. Una
 ///   versión anterior ignora los tres.
+/// - **el catálogo** (5-dic-2026): `{t:'catalogo', filas:{tabla:[fila…]}}` al conectarse y
+///   cuando cambia; la caja guarda solo lo más nuevo. Una versión anterior lo ignora.
 ///
 /// Solo atiende a su fiesta: una caja de otra fiesta se cierra con 4001.
 ///
@@ -182,6 +184,7 @@ class CentralBarra {
     this.alGuardarDeLaPagina,
     this.confirmadasEnLaNube,
     this.alPreguntarPorLaNube,
+    this.catalogoParaLasCajas,
   })  : _barra = barra,
         _quienEsQuien = quienEsQuien,
         _ahora = ahora ?? DateTime.now;
@@ -216,6 +219,15 @@ class CentralBarra {
   /// Una tablet preguntó por algo que esta central todavía no confirmó: que se dé otra
   /// vuelta de la subida, si hay internet.
   final void Function()? alPreguntarPorLaNube;
+
+  /// **El catálogo de esta central para las cajas** (5-dic-2026): los productos, los
+  /// precios con el stock, las recetas y el recargo ([BarraDeLaRed.filasDelCatalogo]).
+  /// Se les manda al conectarse y cuando cambia ([difundirElCatalogo]); cada tablet guarda
+  /// solo lo más nuevo. Null: no se manda (una central de antes).
+  final Future<Map<String, List<Map<String, Object?>>>> Function()? catalogoParaLasCajas;
+
+  /// El último catálogo que se les mandó a todas, tal cual: si no cambió, no se repite.
+  String? _ultimoCatalogo;
 
   final _fichas = <String, _FichaDeLaNoche>{};
   final _intentos = <String, List<DateTime>>{};
@@ -569,6 +581,12 @@ class CentralBarra {
       // Todo lo de la fiesta, de todas las cajas: la que vuelve de un corte se pone al día.
       final todo = await _encolar(() => _barra.filasDeLaFiesta(eventoId));
       conexion.mandar(jsonEncode({'t': 'filas', 'filas': todo}));
+      // Y el catálogo de esta central (5-dic-2026): la tablet que no bajó el último precio
+      // lo recibe acá. A otra central enganchada no: tiene el suyo.
+      if (!conexion.esCentral) {
+        final catalogo = await _catalogo();
+        if (catalogo != null) conexion.mandar(catalogo);
+      }
     } catch (e) {
       debugPrint('Central de la barra: no se pudo probar el PIN: $e');
       await conexion.cerrar(4006, 'PIN no reconocido');
@@ -958,6 +976,35 @@ class CentralBarra {
       }));
     }
     if (ok.length < pedidas.length) alPreguntarPorLaNube?.call();
+  }
+
+  /// El mensaje del catálogo de esta central, o null si no se manda o no se pudo leer.
+  Future<String?> _catalogo() async {
+    final leer = catalogoParaLasCajas;
+    if (leer == null) return null;
+    try {
+      final filas = await leer();
+      return jsonEncode({
+        't': 'catalogo',
+        'filas': {
+          for (final t in tablasDelCatalogoDeLaPagina) t: filas[t] ?? const <Map<String, Object?>>[],
+        },
+      });
+    } catch (e) {
+      debugPrint('Central de la barra: no se pudo leer el catálogo para las cajas: $e');
+      return null;
+    }
+  }
+
+  /// **El catálogo de esta central cambió** (el jefe guardó un precio acá, o bajó de la
+  /// nube): se les manda a las cajas conectadas, si es distinto del último que se mandó.
+  Future<void> difundirElCatalogo() async {
+    final texto = await _catalogo();
+    if (texto == null || texto == _ultimoCatalogo) return;
+    _ultimoCatalogo = texto;
+    for (final caja in _conexiones.where((c) => !c.esPagina && !c.esCentral)) {
+      caja.mandar(texto);
+    }
   }
 
   /// **Esta central terminó de subir algo a la nube** (5-dic-2026): les avisa a las cajas

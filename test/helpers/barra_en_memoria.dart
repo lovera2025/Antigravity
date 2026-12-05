@@ -543,6 +543,46 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
     return n;
   }
 
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> filasDelCatalogo(String eventoId) async => {
+        'barra_productos': [for (final p in productosGuardados) p.toMap()],
+        'barra_precios': [for (final p in preciosGuardados) if (p.eventoId == eventoId) p.toMap()],
+        'barra_recetas': [for (final r in recetasGuardadas) if (r.eventoId == eventoId) r.toMap()],
+        'barra_recargos': [for (final r in recargosGuardados) if (r.eventoId == eventoId) r.toMap()],
+      };
+
+  /// Cuántas filas del catálogo guardó de la central.
+  var catalogoDeLaCentral = 0;
+
+  @override
+  Future<bool> guardarDelCatalogo(String tabla, Map<String, Object?> fila) async {
+    if (!tablasDelCatalogoDeLaPagina.contains(tabla)) return false;
+    final id = fila['id'];
+    if (id is! String || id.length != 36) return false;
+    if (sinSubir.contains(id) || otrosSinSubir.contains(id)) return false;
+    final m = Map<String, dynamic>.from(fila);
+    bool poner<T>(List<T> lista, T nueva, String Function(T) idDe, Map<String, Object?> Function(T) mapa) {
+      final i = lista.indexWhere((x) => idDe(x) == id);
+      if (i >= 0 && !cambiaLaFila(nueva: fila, vieja: mapa(lista[i]))) return false;
+      if (i >= 0) {
+        lista[i] = nueva;
+      } else {
+        lista.add(nueva);
+      }
+      return true;
+    }
+
+    final cambio = switch (tabla) {
+      'barra_productos' => poner(productosGuardados, ProductoBarra.fromMap(m), (p) => p.id, (p) => p.toMap()),
+      'barra_precios' => poner(preciosGuardados, PrecioBarra.fromMap(m), (p) => p.id, (p) => p.toMap()),
+      'barra_recetas' => poner(recetasGuardadas, RecetaBarra.fromMap(m), (r) => r.id, (r) => r.toMap()),
+      'barra_recargos' => poner(recargosGuardados, RecargoBarra.fromMap(m), (r) => r.id, (r) => r.toMap()),
+      _ => false,
+    };
+    if (cambio) catalogoDeLaCentral++;
+    return cambio;
+  }
+
   /// Como si todo hubiera subido a la nube.
   void subioTodo() {
     sinSubir.clear();

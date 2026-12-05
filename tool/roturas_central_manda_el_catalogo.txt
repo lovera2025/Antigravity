@@ -1,0 +1,54 @@
+la central no manda el catálogo al conectarse una caja
+lib/features/barra/central/central_barra.dart
+test/central_manda_el_catalogo_test.dart
+        if (catalogo != null) conexion.mandar(catalogo);
+
+---
+la central no les manda el catálogo cuando cambia
+lib/features/barra/central/central_barra.dart
+test/central_manda_el_catalogo_test.dart
+      caja.mandar(texto);
+
+---
+la tablet guarda un precio más viejo
+lib/features/barra/datos/barra_local.dart
+test/cola_de_la_tablet_test.dart
+      if (!esMasNueva) return false;
+
+---
+la tablet pisa lo que cambió y no subió
+lib/features/barra/datos/barra_local.dart
+test/cola_de_la_tablet_test.dart
+      if (loCambioEsteEquipo) return false;
+
+---
+la tablet guarda el precio de lista
+lib/features/barra/datos/barra_local.dart
+test/cola_de_la_tablet_test.dart
+    if (!tablasDelCatalogoDeLaPagina.contains(tabla)) return false;
+
+---
+la tablet no guarda el catálogo que le llega
+lib/features/barra/central/cliente_de_la_central.dart
+test/central_manda_el_catalogo_test.dart
+        await _guardarElCatalogo(json['filas']);
+
+---
+guardar un precio en la notebook no avisa a la central
+lib/features/barra/central/barra_con_la_red.dart
+test/central_manda_el_catalogo_test.dart
+    alCambiarElCatalogo?.call();
+
+---
+la app no conecta el aviso del catálogo con la central
+lib/features/barra/central/central_barra_provider.dart
+test/central_manda_el_catalogo_test.dart
+    _aviso.alCambiarElCatalogo = () => unawaited(central.difundirElCatalogo());
+
+---
+el catálogo manda también el precio de lista
+lib/features/barra/central/barra_con_la_red.dart
+test/central_manda_el_catalogo_test.dart
+    return _escribio(await _jefe.guardarCosto(costo, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarCosto(costo, quien: quien));
+---

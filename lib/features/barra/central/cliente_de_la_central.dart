@@ -387,6 +387,29 @@ class ClienteDeLaCentral extends ChangeNotifier {
     });
   }
 
+  /// **El catálogo que mandó la central** (5-dic-2026): los productos, los precios con el
+  /// stock, las recetas y el recargo de su base. Se guarda solo lo más nuevo
+  /// ([BarraDeLaRed.guardarDelCatalogo]) y solo lo de esta fiesta.
+  Future<void> _guardarElCatalogo(Object? filas) async {
+    if (filas is! Map) return;
+    var cambio = false;
+    for (final tabla in tablasDelCatalogoDeLaPagina) {
+      final lista = filas[tabla];
+      if (lista is! List) continue;
+      for (final f in lista) {
+        if (f is! Map) continue;
+        // Los productos son de todas las fiestas; lo demás, solo el de esta.
+        if (tabla != 'barra_productos' && f['evento_id'] != eventoId) continue;
+        try {
+          if (await _barra.guardarDelCatalogo(tabla, Map<String, Object?>.from(f))) cambio = true;
+        } catch (e) {
+          debugPrint('Barra: no se guardó una fila del catálogo de la central ($tabla): $e');
+        }
+      }
+    }
+    if (cambio) alGuardar?.call();
+  }
+
   Future<void> _sacarLoQueSubio(Object? filas) async {
     final enLaNube = EnLaNube.listaDe(filas);
     if (enLaNube.isEmpty) return;
@@ -463,6 +486,8 @@ class ClienteDeLaCentral extends ChangeNotifier {
           if (rechazadas.length > 50) rechazadas.removeAt(0);
           _avisar();
         }
+      case 'catalogo' when _verificada:
+        await _guardarElCatalogo(json['filas']);
       case 'subio' when _verificada:
         await _preguntarQueEstaEnLaNube();
       case 'enLaNube' when _verificada:

@@ -19,6 +19,16 @@ class AvisoALaRed {
 
   void escribio() => escrituras.value++;
 
+  /// **Cambió el catálogo en este equipo** (5-dic-2026: un producto, un precio, una receta
+  /// o el recargo): lo pone la central prendida, que se lo manda a las cajas
+  /// ([CentralBarra.difundirElCatalogo]). Sin central, nada.
+  void Function()? alCambiarElCatalogo;
+
+  void cambioElCatalogo() {
+    escribio();
+    alCambiarElCatalogo?.call();
+  }
+
   void avisar(String tabla, String id) {
     escribio();
     final s = salida;
@@ -278,24 +288,32 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
     return hecho;
   }
 
+  /// Un guardado del catálogo: cuenta como escritura y, con la central prendida en este
+  /// equipo, les llega a las cajas.
+  T _cambioElCatalogo<T>(T hecho) {
+    aviso.cambioElCatalogo();
+    return hecho;
+  }
+
   @override
   Future<ProductoBarra> guardarProducto(ProductoBarra producto, {required String quien}) async {
     _tieneQue(ReglasDeLaBarra.cambiaCatalogoYPrecios, 'El catálogo lo cambia el jefe');
-    return _escribio(await _jefe.guardarProducto(producto, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarProducto(producto, quien: quien));
   }
 
   @override
   Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien}) async {
     _tieneQue(ReglasDeLaBarra.cambiaCatalogoYPrecios, 'Los precios los cambia el jefe');
-    return _escribio(await _jefe.guardarPrecio(precio, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarPrecio(precio, quien: quien));
   }
 
-  /// La receta de un trago y el precio de lista: **solo el jefe** (audio 77). No salen a
-  /// la red del salón: van por la nube, como los precios.
+  /// La receta de un trago y el precio de lista: **solo el jefe** (audio 77). Van por la
+  /// nube; la receta, además, la central se la manda a las cajas con el catálogo
+  /// (5-dic-2026). El precio de lista nunca.
   @override
   Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
     _tieneQue(ReglasDeLaBarra.veElCostoYLaGanancia, 'Las recetas las pone el jefe');
-    return _escribio(await _jefe.guardarReceta(receta, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarReceta(receta, quien: quien));
   }
 
   @override
@@ -317,7 +335,7 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   @override
   Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien}) async {
     _tieneQue(ReglasDeLaBarra.cambiaCatalogoYPrecios, 'El recargo lo cambia el jefe');
-    return _escribio(await _jefe.guardarRecargo(recargo, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarRecargo(recargo, quien: quien));
   }
 
   @override
@@ -403,6 +421,12 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
 
   @override
   Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube) => _red.sacarDeLaCola(enLaNube);
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> filasDelCatalogo(String eventoId) => _red.filasDelCatalogo(eventoId);
+
+  @override
+  Future<bool> guardarDelCatalogo(String tabla, Map<String, Object?> fila) => _red.guardarDelCatalogo(tabla, fila);
 
   @override
   Future<Map<String, Object?>?> filaDeLaRed(String tabla, String id) => _red.filaDeLaRed(tabla, id);

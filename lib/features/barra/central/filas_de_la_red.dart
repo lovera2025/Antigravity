@@ -46,8 +46,12 @@ const tablasDeLaPagina = {
 };
 
 /// Lo que la página necesita además de [tablasDeLaRed] para mostrar LAS CAJAS y STOCK, y
-/// que la central le manda solo a ella al entrar: el catálogo, los precios con el stock
-/// del jefe, las recetas y el recargo. **Nunca el precio de lista** (`barra_costos`).
+/// que la central le manda al entrar: el catálogo, los precios con el stock del jefe, las
+/// recetas y el recargo. **Nunca el precio de lista** (`barra_costos`).
+///
+/// **Desde el 5-dic-2026 la central también se lo manda a las cajas** (al conectarse y
+/// cuando cambia): así una tablet que no bajó el último precio lo recibe por el wifi del
+/// salón. La tablet guarda solo lo más nuevo ([BarraDeLaRed.guardarDelCatalogo]).
 const tablasDelCatalogoDeLaPagina = [
   'barra_productos',
   'barra_precios',
@@ -92,6 +96,18 @@ abstract interface class BarraDeLaRed {
   /// dice lo mismo que lo confirmado (el mismo `updated_at`) y nadie la reescribió en el
   /// medio. Cuántas sacó.
   Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube);
+
+  /// **El catálogo de [eventoId] tal como está en este equipo** (5-dic-2026): los productos
+  /// (todos, también los dados de baja), los precios con el stock del jefe, las recetas
+  /// (también las apagadas: así una tablet se entera de que se apagó) y el recargo. Lo que
+  /// la central les manda a las cajas. **Nunca el precio de lista** (`barra_costos`).
+  Future<Map<String, List<Map<String, Object?>>>> filasDelCatalogo(String eventoId);
+
+  /// **Guarda una fila del catálogo que mandó la central** (5-dic-2026), sin encolarla
+  /// (vino de la nube o del jefe). Solo las tablas de [tablasDelCatalogoDeLaPagina], solo si
+  /// es más nueva que la que hay ([cambiaLaFila]) y no si este equipo la tiene en su cola.
+  /// Así una central con un precio viejo no pisa el nuevo. True si cambió algo.
+  Future<bool> guardarDelCatalogo(String tabla, Map<String, Object?> fila);
 }
 
 /// **Una fila que la nube ya tiene tal como la tiene la central** (5-dic-2026): la central

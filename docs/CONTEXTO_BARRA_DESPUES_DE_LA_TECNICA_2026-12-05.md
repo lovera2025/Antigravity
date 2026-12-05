@@ -19,6 +19,11 @@ si todo va bien. **Dijo "Seguí nomás" con el plan de la etapa 3 a la vista** (
 que ya subió (detalle en "Etapa 3a, programada"); la suite entera en verde (7.765, `build/suite_etapa3a`, con
 `test/sync_tablas_v75_test.dart` apuntado al `runApp` nuevo de `main.dart`) y 16 de 16 roturas atrapadas. Sigue la 3b
 (los precios de la central a las tablets).
+**Etapa 3b hecha el 5-dic a la noche (~76 %)**: el catálogo viaja de la central a las tablets (detalle en "Etapa 3b,
+programada"); la suite entera en verde (7.775, `build/suite_etapa3b`) y 9 de 9 roturas atrapadas. Sigue la 3c (la
+central en el celular Android), ya empezada: `ServicioDeLaCentral.kt`, el canal `junior_eventos/central` en
+`MainActivity.kt`, los permisos y el servicio en el manifiesto, y `build/barra_pagina` en el APK
+(`copiarPaginaDeLaBarra` en `build.gradle.kts`). Falta el lado de Dart y probarlo en el emulador.
 
 ### Lo que falta, en orden
 1. ~~Cerrar la etapa 2~~: **hecho el 5-dic** (ver arriba). Ojo: para esperar a que termine una corrida de roturas no
@@ -74,6 +79,24 @@ Sin SQL ni migración. Lo que hay:
 - **Lo que no hace:** una caja que la nube tiene cerrada y distinta, o un reparto que el jefe cambió, no se toca (lo
   sube el equipo que lo hizo). La tablet que nunca más se conecta a la central y nunca tiene internet: lo suyo está en
   la nube igual (lo subió la central), pero su cola no se entera.
+
+## Etapa 3b, programada (5-dic a la noche): el catálogo viaja de la central a las tablets
+Sin SQL ni migración. Una tablet que no bajó el último precio lo recibe por el wifi del salón.
+- **La central manda `{t:'catalogo', filas:{…}}`** (las cuatro de `tablasDelCatalogoDeLaPagina`: productos, precios con
+  el stock, recetas y recargo; **nunca `barra_costos`**) a cada caja **al conectarse** y **cuando cambia**
+  (`CentralBarra.difundirElCatalogo`, que no repite lo mismo). Lo lee de su base con `BarraDeLaRed.filasDelCatalogo`
+  (también los productos de baja y las recetas apagadas: así la tablet se entera de que se apagaron).
+- **Cuándo cambia:** el jefe guarda un producto, precio, receta o recargo en ese equipo (`BarraConLaRed` →
+  `AvisoALaRed.cambioElCatalogo` → la central; `guardarCosto` no avisa), o baja algo de la nube (la central escucha
+  `operationalSyncRevisionProvider` y, cada 3 s como mucho, vuelve a mirar).
+- **La tablet guarda solo lo más nuevo** (`BarraDeLaRed.guardarDelCatalogo`: solo esas cuatro tablas, sin encolar,
+  no si la tiene en su cola, y solo si `cambiaLaFila` dice que es más nueva) y solo lo de su fiesta. **Esa es la
+  seguridad**, no el rol de quien prendió la central: una central con un precio viejo no pisa nada. Decidido así
+  porque una central la prende solo quien puede (en Android, la 3c lo cierra al jefe y la encargada).
+- Una versión anterior (tablet o central) ignora el mensaje.
+- Pruebas: `test/central_manda_el_catalogo_test.dart` (6, por loopback) y el grupo "el catálogo que manda la central"
+  de `test/cola_de_la_tablet_test.dart` (4, SQLite de verdad). Roturas: `tool/roturas_central_manda_el_catalogo.txt`
+  (**9 de 9**).
 
 ## Etapa 3, el plan detallado (5-dic a la noche, para su OK)
 Lo leído del código: la central guarda lo de las tablets con `BarraLocal.guardarDeOtroEquipo`, **sin cola** y sin
