@@ -169,6 +169,9 @@ void main() {
     for (final f in Directory('lib/features/barra').listSync(recursive: true).whereType<File>()) {
       final ruta = f.path.replaceAll('\\', '/');
       if (!ruta.endsWith('.dart') || ruta.endsWith('cuentas/cierre_de_barra.dart')) continue;
+      // Compara lo que dijo la cajera con lo esperado: no lo muestra (la pantalla que lo
+      // muestra, el cierre, dice por qué da negativo).
+      if (ruta.endsWith('cuentas/lo_que_dijo_la_cajera.dart')) continue;
       // Sin los comentarios: nombrarlo en uno no es mostrarlo.
       final codigo = [
         for (final l in f.readAsLinesSync())

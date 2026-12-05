@@ -81,11 +81,17 @@ void main() {
     expect(cuerpo, isNot(contains('imprimir')), reason: 'los vales se imprimen después, en su pantalla');
   });
 
-  test('contar a ciegas: antes de cerrar, la pantalla no muestra ninguna plata de la caja', () {
+  // 5-dic-2026, después de la Técnica (las 4 cajas cerradas con $0 contado): el usuario
+  // decidió que la cajera ya no cuente a ciegas. La pantalla le dice cuánto debería tener en
+  // efectivo y en transferencia, y nada más: lo vendido y el papel, recién al cerrar.
+  test('contar con lo que tiene que haber: efectivo y transferencia, sin lo vendido ni el papel', () {
     final c = leer('lib/features/barra/widgets/cerrar_caja_barra_screen.dart');
     final i = c.indexOf('Widget _contar() {');
     final contar = c.substring(i, c.indexOf('\n  }\n', i));
-    for (final prohibido in ['efectivoEsperado', '_cuentas', 'pesos(', '_ventas', 'PapelEnPantalla']) {
+    expect(contar, contains('efectivoEsperado'));
+    expect(contar, contains('cuentas.transferencia'));
+    expect(contar, contains('porQueDaNegativo'));
+    for (final prohibido in ['_ventas', 'PapelEnPantalla', 'porProducto', '.total', '.ventas']) {
       expect(contar, isNot(contains(prohibido)), reason: 'el paso de contar muestra $prohibido');
     }
   });

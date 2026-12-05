@@ -1251,8 +1251,12 @@ a las 6. Lo vendido estaba completo.
 - **Las palabras del stock son claras, con números de verdad** (pedido fuerte del usuario: "sin tanto tecnicismo"):
   "Cargaste 120 · Se vendieron 125 · Se vendieron 5 más de las que cargaste", "Quedan 508". Salen de
   `repositor/texto_del_stock.dart`; **una pantalla nueva del stock no arma otro texto al lado**.
-- Falta: el cierre de la cajera con "Deberías tener…" (deja de ser a ciegas), la central también en un celular Android
-  del jefe o la encargada que sube lo de todos, y lo de con internet.
+- **El cierre de la cajera dice cuánto debería tener** (programado el 5-dic a la noche, roturas 8 de 8; falta la suite):
+  "Deberías tener en efectivo $X" y "en transferencia $Y", SÍ, ESTÁ o NO, TENGO OTRA CANTIDAD; **ya no se cuenta a
+  ciegas** (`test/modo_barra_cerrado_test.dart` tiene la regla nueva). La transferencia que dice tener va en la nota con
+  una marca (`cuentas/lo_que_dijo_la_cajera.dart`, sin SQL) y la encargada ve arriba del OK "Tino dice que tiene todo" o,
+  en rojo, lo que le falta. La espera del OK y VENTAS siguen sin plata.
+- Falta: la central también en un celular Android del jefe o la encargada que sube lo de todos, y lo de con internet.
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica

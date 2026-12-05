@@ -153,17 +153,26 @@ void main() {
             const PermisosEfectivos(barra: true),
           );
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('cierre_contado')), '');
-      await tester.pumpAndSettle();
+      // "Deberías tener…" (5-dic-2026): antes de contestar, y con $ 500 menos de efectivo.
+      if (nombre == 'tablet') await guardar(tester, clave, 'Cierre_0_deberias_tener_tablet.png');
       final cuentas = CierreDeBarra.de(
         caja,
         await prueba.barra.ventasDeLaCaja(caja.id),
         await prueba.barra.anulacionesDeLaCaja(caja.id),
       );
       final contado = (cuentas.efectivoEsperado - 500).round();
+      await tester.tap(find.byKey(const Key('cierre_efectivo_otra')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('cierre_contado')), '$contado');
       await tester.pumpAndSettle();
+      if (find.byKey(const Key('cierre_transferencia_esta')).evaluate().isNotEmpty) {
+        await tester.ensureVisible(find.byKey(const Key('cierre_transferencia_esta')));
+        await tester.tap(find.byKey(const Key('cierre_transferencia_esta')));
+        await tester.pumpAndSettle();
+      }
       if (nombre == 'tablet') await guardar(tester, clave, 'Cierre_1_contar_tablet.png');
+      await tester.ensureVisible(find.byKey(const Key('cierre_cerrar')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('cierre_cerrar')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('cierre_confirmar')));

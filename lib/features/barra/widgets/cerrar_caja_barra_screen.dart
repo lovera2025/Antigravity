@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../estilos/disenio_barra.dart';
 import '../central/barra_con_la_red.dart';
 import '../cuentas/cierre_de_barra.dart';
+import '../cuentas/lo_que_dijo_la_cajera.dart';
 import '../cuentas/pedido_de_cierre.dart';
 import '../cuentas/pesos.dart';
 import '../cuentas/reglas_de_la_barra.dart';
@@ -23,9 +24,12 @@ import 'ventas_de_la_caja_screen.dart' show pedirMotivo;
 
 /// Cerrar la caja de barra de la cajera, al terminar la noche (etapa 6, decidido el 7-nov):
 ///
-/// 1. **Contar, a ciegas.** Escribe el efectivo del cajón, con el cambio. La pantalla no
-///    muestra ninguna plata antes: ni lo vendido ni lo esperado. Confirma viendo el número
-///    grande.
+/// 1. **Contar con lo que tiene que haber** (5-dic-2026, decidido por el usuario después de
+///    la Técnica, donde las 4 cajas se cerraron con $0 contado; hasta ahí se contaba a
+///    ciegas): "Deberías tener en efectivo $X" y "Deberías tener en transferencia $Y", y
+///    para cada uno SÍ, ESTÁ o NO, TENGO OTRA CANTIDAD (y escribe lo que tiene). Lo vendido
+///    y el papel se ven recién al cerrar. Confirma viendo los números grandes. Lo de la
+///    transferencia va en la nota ([LoQueDijoLaCajera]).
 /// 2. **Esperar el OK de la encargada** (11-nov-2026, pedido del usuario): la tablet anota
 ///    el pedido (`barra_cierres`), a la encargada le salta el aviso en su aparato, ve los
 ///    totales y acepta. Recién ahí **esta tablet cierra la caja**. Mientras espera la
@@ -51,7 +55,17 @@ class CerrarCajaBarraScreen extends ConsumerStatefulWidget {
 
 class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
   final _contado = TextEditingController();
+  final _transferencia = TextEditingController();
   final _nota = TextEditingController();
+
+  /// Lo que contestó a "Deberías tener…": SÍ, ESTÁ (true), NO, TENGO OTRA CANTIDAD (false)
+  /// o todavía nada (null).
+  bool? _efectivoEsta;
+  bool? _transferenciaEsta;
+
+  /// La caja como está guardada (con el cambio puesto después de abrir y lo que llegó de
+  /// la encargada): de ahí sale lo que tiene que haber. Null: todavía se está leyendo.
+  CajaBarra? _cajaLeida;
 
   /// La caja ya cerrada, como quedó guardada. Null: todavía se está contando.
   CajaBarra? _cerrada;
@@ -89,6 +103,7 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
     } else {
       // Si ya había pedido cerrar (cerró la app, o volvió a entrar), sigue esperando.
       unawaited(_retomarElPedido());
+      unawaited(_cargarLoQueTieneQueHaber());
     }
   }
 
@@ -96,19 +111,61 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
   void dispose() {
     _vigia?.cancel();
     _contado.dispose();
+    _transferencia.dispose();
     _nota.dispose();
     super.dispose();
   }
 
   DateTime _ahora() => ref.read(ahoraEnLaBarraProvider)();
 
-  int? get _contadoEscrito => PesosEnterosFormatter.leer(_contado.text);
+  /// Lee la caja como está guardada y sus ventas: lo que tiene que haber.
+  Future<void> _cargarLoQueTieneQueHaber() async {
+    try {
+      final barra = ref.read(barraDeLaCajaProvider);
+      final enLaBase =
+          (await barra.cajasAbiertas(widget.caja.eventoId)).where((c) => c.id == widget.caja.id).firstOrNull;
+      final caja = enLaBase ?? widget.caja;
+      await _leerVentas(caja);
+      if (mounted) setState(() => _cajaLeida = caja);
+    } catch (_) {
+      if (mounted) setState(() => _cajaLeida = widget.caja);
+    }
+  }
+
+  /// El efectivo que dice tener: lo que tiene que haber si contestó SÍ, ESTÁ; lo que
+  /// escribió si contestó otra cantidad. Null: todavía no contestó.
+  double? get _efectivoQueTiene => switch (_efectivoEsta) {
+        // Si da negativo (se sacó más de lo que entró) no puede tener menos que nada.
+        true => _cuentas.efectivoEsperado < 0 ? 0 : _cuentas.efectivoEsperado,
+        false => PesosEnterosFormatter.leer(_contado.text)?.toDouble(),
+        null => null,
+      };
+
+  /// Sin ventas por transferencia no se pregunta: tiene 0.
+  bool get _sinTransferencias => centavos(_cuentas.transferencia) == 0;
+
+  double? get _transferenciaQueTiene => _sinTransferencias && _transferenciaEsta == null
+      ? 0
+      : switch (_transferenciaEsta) {
+          true => _cuentas.transferencia,
+          false => PesosEnterosFormatter.leer(_transferencia.text)?.toDouble(),
+          null => null,
+        };
+
+  /// Contestó lo del efectivo y lo de la transferencia.
+  bool get _contesto => _cajaLeida != null && _efectivoQueTiene != null && _transferenciaQueTiene != null;
+
+  /// La nota que se guarda: lo que escribió y, si dijo otra transferencia, cuánto tiene.
+  String? get _notaParaGuardar => LoQueDijoLaCajera.notaConLaTransferencia(
+        _nota.text,
+        transferenciaQueTiene: _transferenciaEsta == false ? _transferenciaQueTiene : null,
+      );
 
   /// La categoría de cada bebida del catálogo: el papel corto va por categoría.
   Map<String, String> _categorias = const {};
 
   CierreDeBarra get _cuentas => CierreDeBarra.de(
-        _cerrada ?? widget.caja,
+        _cerrada ?? _cajaLeida ?? widget.caja,
         _ventas,
         _anulaciones,
         categorias: _categorias,
@@ -145,32 +202,41 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
   // ── 1. Contar y cerrar ────────────────────────────────────────────────────
 
   Future<void> _cerrar() async {
-    final contado = _contadoEscrito;
-    if (contado == null || _ocupado) return;
+    final contado = _efectivoQueTiene;
+    final transferencia = _transferenciaQueTiene;
+    if (!_contesto || contado == null || transferencia == null || _ocupado) return;
+    final nota = _notaParaGuardar;
     // El jefe y **la encargada con su propia caja** cierran sin pedirle el OK a nadie
     // (27-nov-2026: "Ella es la encargada"; el 26-nov pedía el OK del jefe). La cajera lo pide.
     final cierraSola = ReglasDeLaBarra.cierraSinPedir(ref.read(rolEnLaBarraProvider));
     final seguro = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('¿Contaste todo el efectivo, con el cambio?'),
+        title: const Text('¿Está bien lo que tenés?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Contaste'),
+            const Text('Efectivo, con el cambio'),
             Text(
-              pesos(contado.toDouble()),
+              pesos(contado),
               key: const Key('cierre_contado_grande'),
               style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            const Text('Transferencia'),
+            Text(
+              pesos(transferencia),
+              key: const Key('cierre_transferencia_grande'),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
               cierraSola
-                  ? 'La caja se cierra con ese número. Después no se cambia: si algo no '
-                      'cierra, lo explicás en la nota.'
-                  : 'Con ese número se le pide el cierre a la encargada. Cuando ella '
-                      'acepte, la caja se cierra y ya no se cambia.',
+                  ? 'La caja se cierra con eso. Después no se cambia: si algo no cierra, lo '
+                      'explicás en la nota.'
+                  : 'Con eso se le pide el OK a la encargada. Cuando ella acepte, la caja se '
+                      'cierra y ya no se cambia.',
               key: const Key('cierre_que_pasa'),
             ),
           ],
@@ -180,16 +246,16 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
           FilledButton(
             key: const Key('cierre_confirmar'),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(cierraSola ? 'SÍ, CERRAR' : 'SÍ, PEDIR EL CIERRE'),
+            child: Text(cierraSola ? 'SÍ, CERRAR' : 'SÍ, PEDIR EL OK'),
           ),
         ],
       ),
     );
     if (seguro != true || !mounted) return;
     if (cierraSola) {
-      await _cerrarDeVerdad(contado.toDouble(), nota: _nota.text);
+      await _cerrarDeVerdad(contado, nota: nota);
     } else {
-      await _pedirElCierre(contado.toDouble());
+      await _pedirElCierre(contado, nota: nota);
     }
   }
 
@@ -234,14 +300,15 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
 
   // ── 2. Esperar el OK de la encargada ───────────────────────────────────────
 
-  /// Anota el pedido de cierre, con lo contado, y se queda esperando.
-  Future<void> _pedirElCierre(double contado) async {
+  /// Anota el pedido de cierre, con lo contado (y en la nota lo de la transferencia), y se
+  /// queda esperando.
+  Future<void> _pedirElCierre(double contado, {String? nota}) async {
     setState(() => _ocupado = true);
     try {
       final paso = await ref.read(barraDeLaCajaProvider).anotarPasoDelCierre(PasoDelCierre.pedir(
             caja: widget.caja,
             efectivoContado: contado,
-            nota: _nota.text,
+            nota: nota,
             hechoPor: quienEnLaBarra(ref, widget.caja),
             ahora: _ahora(),
           ));
@@ -386,6 +453,9 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
       _pedido = null;
       _ocupado = false;
       _contado.clear();
+      _transferencia.clear();
+      _efectivoEsta = null;
+      _transferenciaEsta = null;
       _aviso = (texto: aviso, error: true);
     });
   }
@@ -698,31 +768,54 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
     );
   }
 
+  /// Contar con lo que tiene que haber (5-dic-2026): "Deberías tener en efectivo $X" y en
+  /// transferencia, y para cada uno SÍ, ESTÁ o NO, TENGO OTRA CANTIDAD. Lo vendido y el papel
+  /// se ven recién al cerrar.
   Widget _contar() {
     final tema = Theme.of(context);
+    if (_cajaLeida == null) {
+      return const Center(child: CircularProgressIndicator(key: Key('cierre_leyendo')));
+    }
+    final cuentas = _cuentas;
+    final cierraSola = ReglasDeLaBarra.cierraSinPedir(ref.watch(rolEnLaBarraProvider));
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text('Contá todo el efectivo del cajón, con el cambio.', style: tema.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              'Después de cerrar vas a ver cuánto tenía que haber.',
-              style: tema.textTheme.bodySmall,
+            Text('Contá lo que tenés y fijate si está.', style: tema.textTheme.titleMedium),
+            const SizedBox(height: 14),
+            _pregunta(
+              clave: 'efectivo',
+              titulo: 'Deberías tener en efectivo',
+              monto: cuentas.efectivoEsperado,
+              debajo: ['Con el cambio.', ?cuentas.porQueDaNegativo],
+              esta: _efectivoEsta,
+              alContestar: (v) => setState(() => _efectivoEsta = v),
+              campo: _contado,
+              claveCampo: 'cierre_contado',
+              etiqueta: 'El efectivo que tenés',
             ),
-            const SizedBox(height: 20),
-            TextField(
-              key: const Key('cierre_contado'),
-              controller: _contado,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: const [PesosEnterosFormatter()],
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              decoration: const InputDecoration(labelText: 'Efectivo contado', prefixText: r'$ '),
-              onChanged: (_) => setState(() {}),
-            ),
+            const SizedBox(height: 14),
+            if (_sinTransferencias)
+              Text(
+                'No hubo ventas por transferencia.',
+                key: const Key('cierre_sin_transferencias'),
+                style: tema.textTheme.bodyMedium,
+              )
+            else
+              _pregunta(
+                clave: 'transferencia',
+                titulo: 'Deberías tener en transferencia',
+                monto: cuentas.transferencia,
+                debajo: const ['Lo que entró a Mercado Pago, con el recargo.'],
+                esta: _transferenciaEsta,
+                alContestar: (v) => setState(() => _transferenciaEsta = v),
+                campo: _transferencia,
+                claveCampo: 'cierre_transferencia',
+                etiqueta: 'La transferencia que tenés',
+              ),
             const SizedBox(height: 16),
             TextField(
               key: const Key('cierre_nota'),
@@ -733,9 +826,9 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
             const SizedBox(height: 24),
             FilledButton.icon(
               key: const Key('cierre_cerrar'),
-              onPressed: _contadoEscrito == null || _ocupado ? null : _cerrar,
+              onPressed: !_contesto || _ocupado ? null : _cerrar,
               icon: const Icon(Icons.lock_outline),
-              label: const Text('CERRAR LA CAJA'),
+              label: Text(cierraSola ? 'CERRAR LA CAJA' : 'PEDIR EL OK A LA ENCARGADA'),
             ),
             if (_aviso != null)
               Padding(
@@ -746,6 +839,75 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
                   style: TextStyle(color: _aviso!.error ? tema.colorScheme.error : null),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "Deberías tener en efectivo $ 27.000", con SÍ, ESTÁ y NO, TENGO OTRA CANTIDAD; con la
+  /// segunda, el casillero para escribir lo que tiene.
+  Widget _pregunta({
+    required String clave,
+    required String titulo,
+    required double monto,
+    required List<String> debajo,
+    required bool? esta,
+    required ValueChanged<bool> alContestar,
+    required TextEditingController campo,
+    required String claveCampo,
+    required String etiqueta,
+  }) {
+    final tema = Theme.of(context);
+    final barra = TemaBarra.of(context);
+    Widget opcion(String texto, bool valor) {
+      final elegida = esta == valor;
+      final alTocar = _ocupado ? null : () => alContestar(valor);
+      final hijo = Text(texto, textAlign: TextAlign.center);
+      final llave = Key('cierre_${clave}_${valor ? 'esta' : 'otra'}');
+      return elegida
+          ? FilledButton(key: llave, onPressed: alTocar, child: hijo)
+          : OutlinedButton(key: llave, onPressed: alTocar, child: hijo);
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: esta == null ? barra.linea : (esta ? barra.bien : barra.atencion), width: 1.5),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(titulo, key: Key('cierre_${clave}_titulo'), style: tema.textTheme.titleSmall),
+            Text(
+              pesos(monto),
+              key: Key('cierre_${clave}_esperado'),
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
+            ),
+            for (final d in debajo) Text(d, style: tema.textTheme.bodySmall),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: opcion('SÍ, ESTÁ', true)),
+                const SizedBox(width: 8),
+                Expanded(child: opcion('NO, TENGO OTRA CANTIDAD', false)),
+              ],
+            ),
+            if (esta == false) ...[
+              const SizedBox(height: 10),
+              TextField(
+                key: Key(claveCampo),
+                controller: campo,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                inputFormatters: const [PesosEnterosFormatter()],
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                decoration: InputDecoration(labelText: etiqueta, prefixText: r'$ '),
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
           ],
         ),
       ),

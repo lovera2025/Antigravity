@@ -9,16 +9,20 @@ corta (`docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`). Sin SQL ni migración 
 
 **Cómo se cuenta el avance:** diagnóstico 5 % · etapa 1, el stock, 25 % · etapa 2, el cierre, 15 % · etapa 3, la central
 en el celular con la subida de lo de todos, 35 % · etapa 4, con internet, 5 % · capturas y publicar, 15 %.
-**Al 5-dic a la tarde: 30 %** (diagnóstico y etapa 1 hechos). El usuario pidió que se le avise al empezar y al terminar
-cada etapa, con el porcentaje y si todo va bien.
+**Al 5-dic a la noche: ~43 %** (diagnóstico y etapa 1 hechos y guardados en `3204582`; la etapa 2 programada y con sus
+tests en verde, falta cerrarla: ver el punto 1). El usuario pidió que se le avise al empezar y al terminar cada etapa, con
+el porcentaje y si todo va bien.
 
 ### Lo que falta, en orden
-1. **Etapa 2: el cierre de la cajera deja de ser a ciegas.** "Deberías tener en efectivo $X" (el esperado, con
-   `porQueDaNegativo`) y "Deberías tener en transferencia $Y" (con el recargo); para cada uno SÍ, ESTÁ o NO, TENGO OTRA
-   CANTIDAD; con los dos, pide el OK; la encargada ve "Tino dice que tiene todo" o, en rojo, "Tino tiene $20.000 menos
-   en efectivo". `widgets/cerrar_caja_barra_screen.dart`, `widgets/ok_del_cierre.dart`, `cuentas/pedido_de_cierre.dart`.
-   Cambiar la regla de "a ciegas" en `test/modo_barra_cerrado_test.dart`, la memoria `barra-quien-puede-que` y
-   CLAUDE.md. VENTAS de la cajera sigue sin plata.
+1. **Cerrar la etapa 2 (el cierre con "Deberías tener…", programada el 5-dic a la noche):**
+   - ~~Mirar que no haya quedado una rotura puesta~~ y ~~volver a correr las roturas~~: **hecho el 5-dic a la noche**.
+     Ningún archivo quedó roto, y las 8 de `tool/roturas_cierre_deberias_tener.txt` hacen fallar su test (resultado en
+     `build/roturas_cierre_deberias_tener.txt`). Ojo: para esperar a que termine una corrida de roturas no sirve buscar
+     `romper_una_regla` en los procesos con un bucle de bash, porque el bucle se encuentra a sí mismo.
+   - La suite entera (`bash tool/suite_por_tandas.sh build/suite_etapa2`), sin escribir en lib/ ni test/ mientras corre.
+   - Actualizar la memoria `barra-quien-puede-que` (la cajera **ya no cuenta a ciegas**; VENTAS sigue sin plata).
+   - Mandarle la captura (`build/capturas_barra_tecnica/Cierre_0_deberias_tener_tablet.png` y `Cierre_1_contar_tablet.png`,
+     de `tool/barra_cierre_muestra_test.dart`) y avisarle "Terminé la etapa 2" con el %.
 2. **Etapa 3: la central en un celular Android (jefe en modo jefe o encargada)**, además de la notebook: abrir
    `centralSePrendeAcaProvider` solo a esos roles (regla nueva en `ReglasDeLaBarra`), servicio en primer plano con
    notificación fija y bloqueos de CPU/wifi/multicast (`MainActivity.kt`), "¿De qué barra? Barra 1 · Barra 2 · Las dos",
@@ -35,6 +39,36 @@ cada etapa, con el porcentaje y si todo va bien.
 4. Capturas para él, la suite, una revisión independiente, la foto de la mora y publicar con él.
 5. **Aparte, sin aprobar:** el consumo personal (una venta en $0 con `consumo_de` en sus renglones, la cajera sola,
    vale marcado). Con la etapa 1 ya baja del total como una venta.
+
+## Etapa 2, programada (5-dic a la noche): el cierre de la cajera dice cuánto debería tener
+**Decisión del usuario (5-dic): la cajera deja de contar a ciegas.** En las 4 cajas de la Técnica se cerró con $0
+contado y la encargada dio el OK igual.
+- **`widgets/cerrar_caja_barra_screen.dart`, `_contar()`:** "Contá lo que tenés y fijate si está.", luego dos cuadros:
+  - **"Deberías tener en efectivo" $X** (`_cuentas.efectivoEsperado`, "Con el cambio.", y `porQueDaNegativo` si da
+    negativo);
+  - **"Deberías tener en transferencia" $Y** (`_cuentas.transferencia`, "Lo que entró a Mercado Pago, con el recargo.").
+    Sin ventas por transferencia no se pregunta ("No hubo ventas por transferencia.").
+  - En cada uno, **SÍ, ESTÁ** (`cierre_efectivo_esta` / `cierre_transferencia_esta`) o **NO, TENGO OTRA CANTIDAD**
+    (`…_otra`), que abre el casillero (`cierre_contado` / `cierre_transferencia`).
+  - El botón (`cierre_cerrar`) se prende con los dos contestados: **PEDIR EL OK A LA ENCARGADA**, o CERRAR LA CAJA para
+    la encargada en su propia caja. La confirmación muestra efectivo y transferencia en grande.
+  - Lo que tiene que haber sale de la caja como está guardada (`_cargarLoQueTieneQueHaber`, al entrar). SÍ con lo
+    esperado negativo cierra con 0.
+  - Al recontar (la encargada pide que cuente de nuevo) se borra todo lo contestado.
+- **La transferencia no tiene columna (sin SQL):** si dice otra cantidad, va al final de la nota con la marca
+  "[Transferencia: tiene $ 1.300.000]" (`cuentas/lo_que_dijo_la_cajera.dart`: `notaConLaTransferencia`,
+  `transferenciaQueTiene`, `sinLaMarca`). Se lee también después de "Aceptó: Romi". Una versión anterior ve la marca como
+  texto de la nota.
+- **El cartel del OK (`widgets/ok_del_cierre.dart`):** arriba, en una línea, `LoQueDijoLaCajera.resumen`: "Tino dice que
+  tiene todo" (verde) o "Tino tiene $ 20.000 menos en efectivo y $ 1.000 de más en transferencia" (rojo); el renglón
+  "Dice que tiene" en la transferencia, y la nota sin la marca.
+- La espera del OK sigue sin mostrar plata. VENTAS de la cajera sigue sin plata.
+- **Tests:** `test/lo_que_dijo_la_cajera_test.dart` (nuevo), `test/barra_cerrar_test.dart` (el flujo nuevo con
+  `contestar`; SÍ en las dos; otra transferencia queda en el pedido), `test/modo_barra_cerrado_test.dart` (la regla
+  nueva: `_contar` muestra el esperado y la transferencia, sin lo vendido ni el papel) y `test/cierre_con_retiros_test.dart`
+  (exime `lo_que_dijo_la_cajera.dart`, que compara y no muestra). Todos en verde el 5-dic. Roturas en
+  `tool/roturas_cierre_deberias_tener.txt` (8 de 8 atrapadas, 5-dic). La muestra `tool/barra_cierre_muestra_test.dart`
+  ya va con el flujo nuevo.
 
 ## Qué pasó en la Técnica (4-dic) — de la nube, solo lectura
 - **Lo vendido está bien:** 807 ventas en 4 cajas de 2 barras (AGOS y Tino en la 1; Pamela y Marianela en la 2), cada

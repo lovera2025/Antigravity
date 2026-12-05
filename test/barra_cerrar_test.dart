@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:arguello_events/features/barra/cuentas/lo_que_dijo_la_cajera.dart';
 import 'package:arguello_events/features/barra/cuentas/pedido_de_cierre.dart';
 import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
 import 'package:arguello_events/features/barra/impresion/ticket_esc_pos.dart';
@@ -163,10 +164,21 @@ void main() {
     await unaVuelta(tester);
   }
 
-  /// Cuenta y pide el cierre: queda esperando a la encargada.
-  Future<void> contarYPedir(WidgetTester tester, String contado) async {
+  /// Contesta "Deberías tener…" (5-dic-2026: ya no se cuenta a ciegas): el efectivo con
+  /// NO, TENGO OTRA CANTIDAD y [contado] escrito (aunque sea lo mismo), y la transferencia
+  /// con SÍ, ESTÁ.
+  Future<void> contestar(WidgetTester tester, String contado) async {
+    await tocar(tester, porClave('cierre_efectivo_otra'));
     await tester.enterText(porClave('cierre_contado'), contado);
     await tester.pumpAndSettle();
+    if (porClave('cierre_transferencia_esta').evaluate().isNotEmpty) {
+      await tocar(tester, porClave('cierre_transferencia_esta'));
+    }
+  }
+
+  /// Cuenta y pide el cierre: queda esperando a la encargada.
+  Future<void> contarYPedir(WidgetTester tester, String contado) async {
+    await contestar(tester, contado);
     await tocar(tester, porClave('cierre_cerrar'));
     await tocar(tester, porClave('cierre_confirmar'));
   }
@@ -178,23 +190,25 @@ void main() {
     await contestaLaEncargada(tester, TipoPasoDelCierre.ok);
   }
 
-  testWidgets('de punta a punta: contar a ciegas, cerrar, ver el cierre, nota, papel, PDF y volver',
+  testWidgets('de punta a punta: lo que debería tener, cerrar, ver el cierre, nota, papel, PDF y volver',
       (tester) async {
     await abrir(tester);
     await irACerrar(tester);
 
-    // 1. A ciegas: ninguna plata de la caja a la vista.
-    for (final plata in ['27.000', '20.000', '7.000', '6.000', '13.000']) {
-      expect(find.textContaining(plata), findsNothing, reason: 'antes de contar se ve $plata');
-    }
-    expect(prendido(tester, 'cierre_cerrar'), isFalse, reason: 'sin un número no se cierra');
+    // 1. Le dice lo que debería tener (5-dic-2026): 20.000 de cambio + 7.000 en efectivo,
+    // y 6.000 por transferencia. Lo vendido y el papel, recién al cerrar.
+    expect(texto(tester, 'cierre_efectivo_esperado'), r'$ 27.000');
+    expect(texto(tester, 'cierre_transferencia_esperado'), r'$ 6.000');
+    expect(find.textContaining('13.000'), findsNothing, reason: 'lo vendido no se ve antes de cerrar');
+    expect(porClave('cierre_papel'), findsNothing);
+    expect(prendido(tester, 'cierre_cerrar'), isFalse, reason: 'sin contestar no se cierra');
 
-    await tester.enterText(porClave('cierre_contado'), '26500');
-    await tester.pumpAndSettle();
+    await contestar(tester, '26500');
     await tocar(tester, porClave('cierre_cerrar'));
     expect(texto(tester, 'cierre_contado_grande'), r'$ 26.500', reason: 'confirma viendo el número grande');
+    expect(texto(tester, 'cierre_transferencia_grande'), r'$ 6.000');
     expect(guardada().abierta, isTrue, reason: 'todavía no cerró');
-    expect(texto(tester, 'cierre_que_pasa'), contains('se le pide el cierre a la encargada'));
+    expect(texto(tester, 'cierre_que_pasa'), contains('se le pide el OK a la encargada'));
     await tocar(tester, porClave('cierre_confirmar'));
 
     // 2. Espera a la encargada: el pedido quedó anotado y sube, la caja sigue abierta y
@@ -288,11 +302,27 @@ void main() {
     expect(porClave('caja_abrir'), findsOneWidget, reason: 'pide abrir otra caja');
   });
 
+  // 5-dic-2026: lo de la transferencia va en la nota del pedido (sin SQL), y la encargada lo lee.
+  testWidgets('SÍ en el efectivo y otra cantidad de transferencia: queda en el pedido', (tester) async {
+    await abrir(tester);
+    await irACerrar(tester);
+    await tocar(tester, porClave('cierre_efectivo_esta'));
+    await tocar(tester, porClave('cierre_transferencia_otra'));
+    expect(prendido(tester, 'cierre_cerrar'), isFalse, reason: 'falta escribir cuánto tiene');
+    await tester.enterText(porClave('cierre_transferencia'), '5000');
+    await tester.pumpAndSettle();
+    await tocar(tester, porClave('cierre_cerrar'));
+    expect(texto(tester, 'cierre_contado_grande'), r'$ 27.000');
+    expect(texto(tester, 'cierre_transferencia_grande'), r'$ 5.000');
+    await tocar(tester, porClave('cierre_confirmar'));
+    expect(elPedido().efectivoContado, 27000);
+    expect(LoQueDijoLaCajera.transferenciaQueTiene(elPedido().nota), 5000);
+  });
+
   testWidgets('volver a contar no cierra nada', (tester) async {
     await abrir(tester);
     await irACerrar(tester);
-    await tester.enterText(porClave('cierre_contado'), '27000');
-    await tester.pumpAndSettle();
+    await contestar(tester, '27000');
     await tocar(tester, porClave('cierre_cerrar'));
     await tocar(tester, find.text('VOLVER A CONTAR'));
     expect(guardada().abierta, isTrue);
@@ -314,14 +344,11 @@ void main() {
     expect(await prueba.barra.guardarDeOtroEquipo('barra_caja_movimientos', retiro.toMap()), isTrue);
   }
 
-  testWidgets('un retiro de la encargada entra en lo que tenía que haber, y la cajera no lo ve hasta cerrar',
-      (tester) async {
+  testWidgets('un retiro de la encargada entra en lo que debería tener', (tester) async {
     await llegaUnRetiroDeRomi(10000);
     await abrir(tester);
     await irACerrar(tester);
-    for (final plata in ['27.000', '17.000', '10.000']) {
-      expect(find.textContaining(plata), findsNothing, reason: 'antes de contar se ve $plata');
-    }
+    expect(texto(tester, 'cierre_efectivo_esperado'), r'$ 17.000', reason: '20.000 + 7.000 − 10.000 que sacó Romi');
     await contarYCerrar(tester, '17000');
     expect(guardada().abierta, isFalse);
     expect(guardada().diferencia, 0, reason: '20.000 + 7.000 - 10.000 que sacó la encargada');
@@ -412,7 +439,7 @@ void main() {
   // ── El OK de la encargada (11-nov-2026) ─────────────────────────────────────
 
   group('la caja se cierra cuando la encargada acepta', () {
-    testWidgets('si pide que cuente de nuevo, vuelve a contar sin ver ninguna plata', (tester) async {
+    testWidgets('si pide que cuente de nuevo, vuelve a contestar desde cero', (tester) async {
       await abrir(tester);
       await irACerrar(tester);
       await contarYPedir(tester, '26500');
@@ -420,10 +447,11 @@ void main() {
       expect(porClave('cierre_esperando'), findsNothing);
       expect(texto(tester, 'cierre_aviso'), 'La encargada pide que cuentes de nuevo.');
       expect(guardada().abierta, isTrue);
-      expect(tester.widget<TextField>(porClave('cierre_contado')).controller!.text, isEmpty);
-      for (final plata in ['27.000', '26.500', '20.000']) {
-        expect(find.textContaining(plata), findsNothing, reason: 'al recontar se ve $plata');
-      }
+      // Lo que había contestado se borró: vuelve a ver lo que debería tener.
+      expect(porClave('cierre_contado'), findsNothing);
+      expect(texto(tester, 'cierre_efectivo_esperado'), r'$ 27.000');
+      expect(find.textContaining('26.500'), findsNothing);
+      expect(prendido(tester, 'cierre_cerrar'), isFalse);
       // Cuenta de nuevo: es otro pedido, y ese sí se acepta.
       ahora = ahora.add(const Duration(minutes: 4));
       await contarYCerrar(tester, '27000');
@@ -658,10 +686,12 @@ void main() {
       operadores.permisos.poner(_marta, const PermisosEfectivos(barra: true, encargadaBarra: true));
       await abrir(tester, encargada: true);
       await irACerrar(tester);
-      await tester.enterText(porClave('cierre_contado'), '27000');
-      await tester.pumpAndSettle();
+      // SÍ, ESTÁ en las dos: cierra con lo que tenía que haber.
+      await tocar(tester, porClave('cierre_efectivo_esta'));
+      await tocar(tester, porClave('cierre_transferencia_esta'));
+      expect(porClave('cierre_contado'), findsNothing, reason: 'con SÍ, ESTÁ no hace falta escribir');
       await tocar(tester, porClave('cierre_cerrar'));
-      expect(texto(tester, 'cierre_que_pasa'), contains('La caja se cierra con ese número'));
+      expect(texto(tester, 'cierre_que_pasa'), contains('La caja se cierra con eso'));
       expect(find.text('SÍ, CERRAR'), findsOneWidget);
       await tocar(tester, porClave('cierre_confirmar'));
       expect(guardada().abierta, isFalse, reason: 'cerró sin esperar a nadie');

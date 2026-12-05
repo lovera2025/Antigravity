@@ -8,6 +8,7 @@ import '../estilos/disenio_barra.dart';
 import '../datos/aviso_al_anotar.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../cuentas/cierre_de_barra.dart';
+import '../cuentas/lo_que_dijo_la_cajera.dart';
 import '../cuentas/pedido_de_cierre.dart';
 import '../cuentas/pesos.dart';
 import '../datos/barra_repositorio.dart';
@@ -122,6 +123,25 @@ class OkDelCierreDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Lo que dijo la cajera, en una línea (5-dic-2026: dejó de contar a ciegas):
+              // "Tino dice que tiene todo", o en rojo "Tino tiene $ 20.000 menos en efectivo".
+              Text(
+                LoQueDijoLaCajera.resumen(
+                  nombre: nombre,
+                  cuentas: cuentas,
+                  efectivoContado: contado,
+                  nota: pedido.nota,
+                ),
+                key: const Key('ok_cierre_dijo'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: LoQueDijoLaCajera.hayDiferencia(cuentas: cuentas, efectivoContado: contado, nota: pedido.nota)
+                      ? tema.colorScheme.error
+                      : TemaBarra.of(context).bien,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 cuentas.ventas == 1 ? '1 venta' : '${cuentas.ventas} ventas',
                 key: const Key('ok_cierre_ventas'),
@@ -152,12 +172,15 @@ class OkDelCierreDialog extends StatelessWidget {
                 clave: 'ok_cierre_transferencia',
                 al: cuentas.conTransferencia == 1 ? '1 venta' : '${cuentas.conTransferencia} ventas',
               ),
+              if (LoQueDijoLaCajera.transferenciaQueTiene(pedido.nota) case final tiene?)
+                renglon('Dice que tiene', pesos(tiene), clave: 'ok_cierre_transferencia_tiene'),
               renglon('TOTAL VENDIDO', pesos(cuentas.total), clave: 'ok_cierre_total', fuerte: true),
               if (cuentas.anuladas > 0)
                 renglon('Anuladas (no cuentan)', '${cuentas.anuladas}'),
-              if ((pedido.nota ?? '').trim().isNotEmpty) ...[
+              if (LoQueDijoLaCajera.sinLaMarca(pedido.nota).isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text('Nota de la cajera: ${pedido.nota!.trim()}', key: const Key('ok_cierre_nota')),
+                Text('Nota de la cajera: ${LoQueDijoLaCajera.sinLaMarca(pedido.nota)}',
+                    key: const Key('ok_cierre_nota')),
               ],
               const SizedBox(height: 10),
               Text(
