@@ -9,20 +9,18 @@ corta (`docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`). Sin SQL ni migración 
 
 **Cómo se cuenta el avance:** diagnóstico 5 % · etapa 1, el stock, 25 % · etapa 2, el cierre, 15 % · etapa 3, la central
 en el celular con la subida de lo de todos, 35 % · etapa 4, con internet, 5 % · capturas y publicar, 15 %.
-**Al 5-dic a la noche: ~43 %** (diagnóstico y etapa 1 hechos y guardados en `3204582`; la etapa 2 programada y con sus
-tests en verde, falta cerrarla: ver el punto 1). El usuario pidió que se le avise al empezar y al terminar cada etapa, con
-el porcentaje y si todo va bien.
+**Al 5-dic a la noche: ~58 %** (diagnóstico y etapas 1 y 2 hechos y guardados: `3204582` y `78b09c7`). La etapa 2 se
+cerró el 5-dic a las 18 hs: las 8 roturas de `tool/roturas_cierre_deberias_tener.txt` atrapadas, **la suite entera en
+verde (7.735, `build/suite_etapa2`)**, la base de la PC igual antes y después (`tool/huella_de_la_base.py`), la memoria
+`barra-quien-puede-que` al día y **las capturas mandadas** (`Cierre_0_deberias_tener_tablet.png` y
+`Cierre_1_contar_tablet.png`). El usuario pidió que se le avise al empezar y al terminar cada etapa, con el porcentaje y
+si todo va bien. **Dijo "Seguí nomás" con el plan de la etapa 3 a la vista** (abajo, "Etapa 3, el plan detallado").
 
 ### Lo que falta, en orden
-1. **Cerrar la etapa 2 (el cierre con "Deberías tener…", programada el 5-dic a la noche):**
-   - ~~Mirar que no haya quedado una rotura puesta~~ y ~~volver a correr las roturas~~: **hecho el 5-dic a la noche**.
-     Ningún archivo quedó roto, y las 8 de `tool/roturas_cierre_deberias_tener.txt` hacen fallar su test (resultado en
-     `build/roturas_cierre_deberias_tener.txt`). Ojo: para esperar a que termine una corrida de roturas no sirve buscar
-     `romper_una_regla` en los procesos con un bucle de bash, porque el bucle se encuentra a sí mismo.
-   - La suite entera (`bash tool/suite_por_tandas.sh build/suite_etapa2`), sin escribir en lib/ ni test/ mientras corre.
-   - Actualizar la memoria `barra-quien-puede-que` (la cajera **ya no cuenta a ciegas**; VENTAS sigue sin plata).
-   - Mandarle la captura (`build/capturas_barra_tecnica/Cierre_0_deberias_tener_tablet.png` y `Cierre_1_contar_tablet.png`,
-     de `tool/barra_cierre_muestra_test.dart`) y avisarle "Terminé la etapa 2" con el %.
+1. ~~Cerrar la etapa 2~~: **hecho el 5-dic** (ver arriba). Ojo: para esperar a que termine una corrida de roturas no
+   sirve buscar `romper_una_regla` en los procesos con un bucle de bash, porque el bucle se encuentra a sí mismo; y la
+   prueba "las cinco apariencias se dibujan en la tele" tarda unos 5 minutos y medio (la tanda 3 de la suite no está
+   trabada).
 2. **Etapa 3: la central en un celular Android (jefe en modo jefe o encargada)**, además de la notebook: abrir
    `centralSePrendeAcaProvider` solo a esos roles (regla nueva en `ReglasDeLaBarra`), servicio en primer plano con
    notificación fija y bloqueos de CPU/wifi/multicast (`MainActivity.kt`), "¿De qué barra? Barra 1 · Barra 2 · Las dos",
@@ -39,6 +37,55 @@ el porcentaje y si todo va bien.
 4. Capturas para él, la suite, una revisión independiente, la foto de la mora y publicar con él.
 5. **Aparte, sin aprobar:** el consumo personal (una venta en $0 con `consumo_de` en sus renglones, la cajera sola,
    vale marcado). Con la etapa 1 ya baja del total como una venta.
+
+## Etapa 3, el plan detallado (5-dic a la noche, para su OK)
+Lo leído del código: la central guarda lo de las tablets con `BarraLocal.guardarDeOtroEquipo`, **sin cola** y sin
+pisar lo que está en la cola propia; el motor sube con `upsert(payload)` (`sync_engine.dart:2448`); la nube le pone su
+hora a `updated_at` (el trigger), así que la hora de la nube no sirve para comparar con la de una tablet; una caja
+vive en un solo equipo (solo su tablet la cambia); y la tele ya saca su página del APK (`assets/puesto`, copiada por
+`MainActivity.kt` a la carpeta de la app). En cuatro partes, en este orden (cada una cierra sola, con sus tests y
+roturas):
+- **3a · La central sube lo de todos (sirve también para la notebook).** En vez de una cola "de paso", **la central
+  compara con la nube**: no hace falta tabla nueva ni migración, y aguanta que la central se reinicie o tenga internet
+  días después.
+  - Al recibir algo de otro equipo, la central anota "hay algo de otros por subir" para esa fiesta (en las
+    preferencias del equipo, sobrevive a un reinicio). Con internet, sube las filas de la fiesta de `tablasDeLaRed`
+    que no están en su propia cola, en tandas.
+  - Lo que solo agrega (ventas, anulaciones, vales, cierres, retiros y cambio, movimientos del stock) va con
+    `upsert(ignoreDuplicates: true)`: si ya estaba, no lo toca ni dispara nada.
+  - **Una caja** se lee primero de la nube: se sube si no está, o si en la nube está abierta y acá cerrada. Si en la
+    nube ya está cerrada, no se toca (la cerró su tablet con internet). **El reparto del jefe** (`barra_stock_barras`),
+    solo si no está.
+  - Lo confirmado se les avisa a las tablets conectadas (`tabla`, `id`, `updated_at`): cada una saca de su cola esa
+    entrada solo si dice lo mismo (`markCompleted(leidaCon:)`; una caja, solo con el mismo `updated_at`). VENDER dice
+    "Todo subido · por la notebook". Lo que no llegó a avisar, la tablet lo sube igual cuando tenga internet: repetido
+    no rompe nada.
+  - La central dice "Subiendo lo de las cajas: N" o "Todo en la nube".
+- **3b · El catálogo viaja de la central a las tablets.** `tablasDelCatalogoDeLaPagina` (productos, precios con el
+  stock, recetas, recargo; **nunca el precio de lista**) ya se le manda a la página del iPhone; se les manda también a
+  las cajas al conectarse y cuando cambia, **solo si la central es de un jefe o una encargada**. La tablet lo guarda
+  sin cola con un camino nuevo y angosto (solo esas tablas, solo si es más nuevo y no está en su cola).
+- **3c · La central en un celular Android del jefe (modo jefe) o de la encargada.**
+  - `centralSePrendeAcaProvider` se abre en Android solo para esos dos (regla nueva en `ReglasDeLaBarra`, y la
+    segunda llave al prender). Una cajera sigue sin poder. Prendida, sigue aunque venza el modo jefe (como la notebook).
+  - Al prender: "¿De qué barra? Barra 1 · Barra 2 · Las dos". "Las dos" la anuncia sin barra, y las tablets de las dos
+    se enganchan enseguida (ya lo hace `EleccionDeCentral` con una central que no dice su barra).
+  - Que Android no la duerma: un servicio en primer plano con la notificación fija "Central de la barra prendida" y
+    los bloqueos de CPU, wifi y multicast (`MainActivity.kt`; permisos en el manifiesto y el de notificaciones), y el
+    pedido de sacarle el ahorro de batería.
+  - La página del iPhone adentro del APK, como la de la puerta (`build/barra_pagina` → `assets/barra_pagina`, con el
+    mismo freno de Gradle si está a medio armar).
+  - La dirección en grande, para escribirla a mano en VENDER si el wifi compartido no deja que la encuentren solas.
+- **3d · Antes de irse y antes de salir.**
+  - Cada caja le dice a la central cuántas filas tiene de cada cosa, y la central muestra por caja "Todo está en este
+    celular" o "Faltan 3 ventas por pasar a este celular".
+  - "Lista para trabajar sin internet" en BARRA: la fiesta, los precios, el stock y los operadores, con la hora en que
+    bajaron, y en rojo lo que falta.
+- **Pruebas:** la central con `NubeDePrueba` (tablet sin internet → central con internet → todo en la nube, la tablet
+  "Todo subido", una caja cerrada no se pisa con la abierta, repetidos sin error, el enganche entre centrales); las
+  roturas; la central en el emulador de Android (`Recepcion_Tablet`, pantalla apagada y la app atrás) con las tablets
+  en esta PC; y después su celular en su casa (eso queda para él).
+- **Si 3c no queda firme para el 10-dic, el 12 va la notebook** con 3a, 3b y 3d.
 
 ## Etapa 2, programada (5-dic a la noche): el cierre de la cajera dice cuánto debería tener
 **Decisión del usuario (5-dic): la cajera deja de contar a ciegas.** En las 4 cajas de la Técnica se cerró con $0
