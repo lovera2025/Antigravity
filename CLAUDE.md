@@ -1210,7 +1210,10 @@ vertical**, y viene elegida Horizontal (el cartel no nombra a nadie).
 - **En vertical, los salones anchos salen chicos y sin apellidos:** para esos, horizontal.
 
 **5-dic: la central de la puerta que no se corta — programada y probada en el sandbox, SIN PUBLICAR** (va junto con
-lo que se sume: "lanzamos todo junto", dijo el usuario; entrada `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
+lo que se sume: "lanzamos todo junto", dijo el usuario). **Es lo único que la 6.9.14 lleva hasta ahora**, en el commit
+`374419d`. **Entrada para retomar: "Para retomar en otro chat" de `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`**,
+con lo pendiente en orden: publicar con él, la prueba en la tele de verdad, instalar la 6.9.13 y su foto de la mora, y
+la barra de la Técnica.
 
 En la Técnica, el jefe usó "Sumar un celular" en Recepción de la Tele 1 y después pasó al TÓTEM. La tele abrió otra
 central con otro código, y los celulares quedaron en "El código no es el de la PC".

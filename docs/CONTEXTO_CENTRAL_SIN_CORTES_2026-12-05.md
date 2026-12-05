@@ -2,9 +2,58 @@
 
 ## Para retomar en otro chat
 
-**Estado:** programado y probado en el sandbox. **Sin publicar.** El usuario pidió no publicar
-hasta que él diga, porque quizás se sumen más cosas y "lanzamos todo junto". Sería la 6.9.14
-(sin SQL ni migración), o lo que venga después.
+**Estado al 5-dic a la mañana:** programado, probado y guardado (commit `374419d`, subido a
+`feature/v4.6-cierre-por-sesiones`).
+- Probado con la suite entera (7.716 en verde), las 25 roturas atrapadas y la noche simulada en el sandbox.
+- Las capturas se le mandaron al usuario.
+- **Sin publicar.** El usuario pidió no publicar hasta que él diga, porque quizás se sumen más cosas y "lanzamos todo
+  junto".
+
+**La próxima versión (6.9.14)** lleva, por ahora, **solo esto**. Desde la 6.9.13 no entró nada más a `lib/`; lo otro
+de la rama son documentos y `tool/guia_repositor_muestra_test.dart`. Sin SQL ni migración: la base sigue en la v89.
+
+### Lo pendiente, en orden
+
+**De esto, la central que no se corta:**
+1. Lo que el usuario quiera sumar antes de publicar. Lo va a traer él.
+2. **Publicar con él**, con el paso a paso de siempre:
+   - la foto de la mora "antes de 6.9.14";
+   - la versión en `pubspec.yaml` y en el `.iss`;
+   - las novedades: proponerle algo como "Los celulares de la puerta no se cortan al pasar la tele al tótem; desde
+     la tele se ve quién está conectado";
+   - el instalador por pasos, y comprobar que `build\puesto` vaya entero (`FontManifest.json`, la letra de los
+     íconos y `Roboto-Regular.ttf`);
+   - los dos APK, el de 64 y el de 32 bits (la Quint);
+   - el tag, el release y la web.
+3. **Avisarle al publicar:** la tele y los celulares tienen que tener la misma versión. Una página vieja no manda
+   `escaneo=1`, así que una chica sacada con un celular de antes no vuelve. Como la página la sirve la tele, alcanza
+   con que la tele tenga la versión.
+4. **Con la versión instalada,** la prueba en la tele de verdad con dos celulares en el router del salón:
+   - Recepción → "Sumar un celular" → escanean;
+   - pasar a TÓTEM → nadie se corta;
+   - una toma la tele con TU TELE → la tele saluda solo lo suyo;
+   - salir con el PIN → volver;
+   - SACAR a una → que vuelva escaneando.
+   Esto le queda a él (es un aparato físico); lo demás ya se probó en el sandbox.
+
+**De antes, que sigue abierto (no depende de esto):**
+5. Que instale la 6.9.13 en todos los equipos (PCs, notebooks, tablets y teles) y avise, y la foto de la mora
+   "después de 6.9.13". Hasta entonces: no usar SACAR, las devoluciones ni LIBERAR SUS MESAS.
+6. **La barra de la Técnica:**
+   - Las 22 bebidas están cargadas en la nube desde el 4-dic (memoria `stock-tecnica-cargado-4dic`).
+   - El jefe pone el precio de venta y las tildes **desde la PC**: en la tablet PRECIOS no muestra el precio de lista,
+     y tocar esa casilla vacía lo borra. Así pasó con el SKYY COSMIC, devuelto a $7.761,68 el 5-dic.
+   - **Falta confirmar el precio de lista de la Budweiser:** $1.458,33 la botella, la mitad que la Heineken.
+   - Lo que le recomendé y él carga desde la PC:
+     - VODKA TRAGO: stock 462, aviso 46;
+     - TRAGO FERNET, con receta de 200 cc de FERNET BRANCA 750 y 500 cc de COCA-COLA 1,5 L VIDRIO: stock 225, aviso 23;
+     - los combos (CHANDON + 2 SPEED, MUMM + 2 SPEED, SKY + 4 SPEED): stock y aviso vacíos;
+     - el hielo, después: un producto aparte con 300 cc en la receta (cambiarla rehace GANANCIA también para lo ya
+       vendido).
+   - **Idea que el usuario no tomó** (no volver a preguntarla salvo que la traiga): esconder en la tablet las casillas
+     del precio de lista, para que no se borren.
+7. **De la Técnica:** en la nube quedó 1 solo ingreso. Lo demás puede estar todavía en la base de la Tele 1, sin
+   subir. Mirarlo solo si él lo pide: la Tele 1 sube sola cuando tenga internet.
 
 **Qué pasó en la Técnica (4-dic).** El jefe abrió Recepción en la Tele 1 y usó "Sumar un
 celular". Las chicas escanearon ese QR y después él pasó la tele al TÓTEM:
@@ -119,7 +168,5 @@ apaga.** Recepción, el TÓTEM y el programa son vistas de la misma central.
 
 ## Lo que falta
 
-1. Que el usuario mire las capturas y la simulación.
-2. Publicar cuando él diga, junto con lo que se sume.
-3. Con la versión instalada: probarlo en la tele de verdad con dos celulares (Recepción → TÓTEM
-   → salir → volver).
+Está en "Lo pendiente, en orden", arriba de todo: las capturas ya se mandaron, y falta publicar con él y la prueba
+en la tele de verdad.
