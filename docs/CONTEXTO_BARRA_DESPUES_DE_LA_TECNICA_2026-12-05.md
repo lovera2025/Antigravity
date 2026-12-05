@@ -41,16 +41,14 @@ verdad y el wifi compartido (eso queda para él). Sigue la 3d.
    sirve buscar `romper_una_regla` en los procesos con un bucle de bash, porque el bucle se encuentra a sí mismo; y la
    prueba "las cinco apariencias se dibujan en la tele" tarda unos 5 minutos y medio (la tanda 3 de la suite no está
    trabada).
-2. **Etapa 3: la central en un celular Android (jefe en modo jefe o encargada)**, además de la notebook: abrir
-   `centralSePrendeAcaProvider` solo a esos roles (regla nueva en `ReglasDeLaBarra`), servicio en primer plano con
-   notificación fija y bloqueos de CPU/wifi/multicast (`MainActivity.kt`), "¿De qué barra? Barra 1 · Barra 2 · Las dos",
-   la página del iPhone adentro del APK, la dirección en grande. **La central sube lo de todos**:
-   `BarraLocal.guardarDeOtroEquipo` deja también la fila en una cola "de paso"; lo que solo agrega sube con upsert que
-   ignora duplicados; una caja sube solo si es más nueva; al confirmar la nube, la tablet saca esas filas de su cola
-   (`markCompleted(leidaCon:)`) y dice "Todo subido · por la notebook". Por caja: "Todo está en este celular" / "Faltan
-   3 ventas por pasar a este celular". **Los precios, el recargo, el stock y las recetas viajan de la central a las
-   tablets** (hoy no). Línea "Lista para trabajar sin internet" en BARRA. Si no queda firme a tiempo, el 12 va la
-   notebook.
+2. **Etapa 3:** ~~3a, 3b y 3c~~ **hechas el 5-dic a la noche** (ver sus secciones, abajo). **Lo que sigue es la 3d:**
+   - cada caja le dice a la central cuántas filas tiene de cada cosa (en su latido), y la central muestra por caja
+     "Todo está en este celular" o "Faltan 3 ventas por pasar a este celular" (`CajaConectada`, `_Caja` del panel);
+   - "Lista para trabajar sin internet" en BARRA: la fiesta, los precios, el stock y los operadores, con la hora en que
+     bajaron, y en rojo lo que falta (como la de Recepción, `EstadoSinInternet`).
+   - Y, con todo, la prueba de punta a punta en el emulador (`tool/celular_central_prueba.dart` y
+     `tool/tablet_contra_el_celular_test.dart`; el emulador de celular tiene ~500 MB libres: el APK de prueba se arma
+     sin `build/puesto`).
 3. **Etapa 4: con internet** (él comparte datos): probar la nube cada 30 s cuando hay algo por subir y quedó "no
    disponible" (`connectivity_service.dart:31-59` no vuelve a probar solo); comprobar en el sandbox el OK del cierre,
    LAS CAJAS y el stock de las dos barras por la nube; la guía de cuántos equipos acepta su celular.
