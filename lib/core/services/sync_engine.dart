@@ -3260,6 +3260,11 @@ class SyncEngine {
   /// subía `mora_tracked_ajuste` —la única de las cinco que sí existía— y la
   /// exención, que es la que apaga el calendario, se perdía en silencio.
   /// Ya están en la nube, así que viajan como cualquier otra columna.
+  /// **Una fila de la base del equipo, lista para la nube**, con la misma limpieza que el
+  /// motor usa al subir lo propio. La usa la central de la barra para subir lo de las
+  /// otras cajas (5-dic-2026, `subida_de_lo_de_otros.dart`).
+  Map<String, dynamic> filaParaLaNube(String tabla, Map<String, dynamic> fila) => _cleanForRemote(tabla, fila);
+
   Map<String, dynamic> _cleanForRemote(String table, Map<String, dynamic> row) {
     final copy = Map<String, dynamic>.from(row);
     copy.remove('line_kind');

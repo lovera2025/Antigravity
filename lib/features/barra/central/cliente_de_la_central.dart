@@ -39,6 +39,11 @@ enum EstadoDeLaCentral {
 ///   lo de la central**: así un corte (el wifi, la notebook que se reinició) se arregla
 ///   solo, sin cola que cuidar. Lo repetido no cambia nada ([BarraDeLaRed.guardarDeOtroEquipo]).
 /// - Lo que llega se guarda sin la cola de subida: lo sube el equipo que lo hizo.
+/// - **Lo de esta caja lo puede subir la central** (5-dic-2026, `SubidorDeLoDeOtros`): la
+///   tablet le pregunta qué de su cola ya está en la nube (cuando la central avisa que
+///   subió, y cada [preguntaCada] mientras tenga algo) y lo saca de su cola si dice lo
+///   mismo ([BarraDeLaRed.sacarDeLaCola]). Así una tablet sin internet en toda la noche
+///   termina "Todo subido · por la central".
 /// - **Se engancha a la central de su barra** ([barraDeLaCaja], [EleccionDeCentral],
 ///   25-nov-2026). La misma clase hace de **enganche entre dos centrales** de la misma
 ///   fiesta (`CentralBarra`): entonces [alRecibir] le pasa a su central lo nuevo que llegó
@@ -60,6 +65,8 @@ class ClienteDeLaCentral extends ChangeNotifier {
     this.latido = const Duration(seconds: 5),
     this.silencioMaximo = const Duration(seconds: 12),
     this.pausa = const Duration(seconds: 1),
+    this.preguntaCada = const Duration(seconds: 30),
+    this.alSacarDeLaCola,
     Stream<void>? cambiosDeRed,
     required Future<CredencialDeLaBarra?> Function() credencial,
   })  : _barra = barra,
@@ -123,6 +130,20 @@ class ClienteDeLaCentral extends ChangeNotifier {
   final Duration latido;
   final Duration silencioMaximo;
   final Duration pausa;
+
+  /// **Cada cuánto pregunta a la central qué de su cola ya está en la nube**, mientras
+  /// tenga algo por subir (5-dic-2026). Además pregunta cuando la central avisa que subió.
+  final Duration preguntaCada;
+
+  /// Se sacó de la cola algo que subió la central: VENDER vuelve a contar lo que falta.
+  final void Function()? alSacarDeLaCola;
+
+  DateTime? _ultimaPregunta;
+  var _subioPorLaCentral = false;
+
+  /// **Algo de este equipo lo subió la central** (5-dic-2026): con la cola vacía y sin
+  /// internet, VENDER dice "Todo subido · por la central".
+  bool get subioPorLaCentral => _subioPorLaCentral;
 
   DondeEstaLaCentral? _aMano;
   DondeEstaLaCentral? _donde;
@@ -346,6 +367,34 @@ class ClienteDeLaCentral extends ChangeNotifier {
   Future<void> _latir() async {
     final p = await _barra.pendientesDeLaBarra();
     _enviar({'t': 'hola', 'ventas': p.ventas, 'otros': p.otros});
+    final ultima = _ultimaPregunta;
+    if (!p.vacio && (ultima == null || _ahora().difference(ultima) >= preguntaCada)) {
+      await _preguntarQueEstaEnLaNube();
+    }
+  }
+
+  /// **Le pregunta a la central qué de lo que esta caja tiene en su cola ya está en la
+  /// nube** (5-dic-2026): la central sube lo de todas las cajas cuando tiene internet, y
+  /// así esta tablet no queda con "12 ventas por subir" toda la noche.
+  Future<void> _preguntarQueEstaEnLaNube() async {
+    if (!conectada || !_verificada) return;
+    _ultimaPregunta = _ahora();
+    final lista = await _barra.loQueEsperaSubir(eventoId);
+    if (lista.isEmpty) return;
+    _enviar({
+      't': 'porSubir',
+      'filas': [for (final e in lista.take(2000)) e.toJson()],
+    });
+  }
+
+  Future<void> _sacarLoQueSubio(Object? filas) async {
+    final enLaNube = EnLaNube.listaDe(filas);
+    if (enLaNube.isEmpty) return;
+    final sacadas = await _barra.sacarDeLaCola(enLaNube);
+    if (sacadas == 0) return;
+    _subioPorLaCentral = true;
+    alSacarDeLaCola?.call();
+    _avisar();
   }
 
   void _seCorto(int? codigo) {
@@ -414,6 +463,10 @@ class ClienteDeLaCentral extends ChangeNotifier {
           if (rechazadas.length > 50) rechazadas.removeAt(0);
           _avisar();
         }
+      case 'subio' when _verificada:
+        await _preguntarQueEstaEnLaNube();
+      case 'enLaNube' when _verificada:
+        await _sacarLoQueSubio(json['filas']);
       case 'filas' when _verificada:
         final volvio = _estado != EstadoDeLaCentral.conectada;
         if (volvio) {

@@ -514,6 +514,35 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   Future<PendientesDeLaBarra> pendientesDeLaBarra() async =>
       PendientesDeLaBarra(ventas: sinSubir.length, otros: otrosSinSubir.length);
 
+  @override
+  Future<Set<String>> idsEnLaCola() async => {...sinSubir, ...otrosSinSubir};
+
+  @override
+  Future<List<EnLaNube>> loQueEsperaSubir(String eventoId) async {
+    final filas = await filasDeLaFiesta(eventoId);
+    return [
+      for (final tabla in tablasDeLaRed)
+        for (final f in filas[tabla] ?? const <Map<String, Object?>>[])
+          if (sinSubir.contains(f['id']) || otrosSinSubir.contains(f['id']))
+            EnLaNube(tabla: tabla, id: f['id'] as String, actualizada: f['updated_at']?.toString()),
+    ];
+  }
+
+  /// Cuántas entradas sacó de la cola lo que confirmó la central.
+  var sacadasPorLaCentral = 0;
+
+  @override
+  Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube) async {
+    var n = 0;
+    for (final e in enLaNube) {
+      final fila = _filaDe(e.tabla, e.id);
+      if (fila == null || fila['updated_at']?.toString() != e.actualizada) continue;
+      if (sinSubir.remove(e.id) | otrosSinSubir.remove(e.id)) n++;
+    }
+    sacadasPorLaCentral += n;
+    return n;
+  }
+
   /// Como si todo hubiera subido a la nube.
   void subioTodo() {
     sinSubir.clear();

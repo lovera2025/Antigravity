@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'core/services/instalacion_id.dart';
 import 'core/services/kiosk_launcher.dart';
 import 'core/services/sync_engine.dart' show syncEngineProvider;
+import 'features/barra/central/subida_de_lo_de_otros_de_la_app.dart';
 import 'features/totem/services/totem_sigue_los_nombres.dart';
 import 'features/recepcion/repositories/como_lo_nombran_repository.dart';
 import 'features/auth/login_screen.dart';
@@ -210,7 +211,14 @@ void main(List<String> args) async {
       }
     }
     debugPrint('V4 >>> LANZANDO SECTOR PRIVADO: Junior Eventos App');
-    runApp(const ProviderScope(child: JuniorEventsApp()));
+    runApp(ProviderScope(
+      overrides: [
+        // La central de la barra sube lo de todas las cajas (5-dic-2026). Solo en la app:
+        // sin esto (las pruebas, las ventanas de prueba) no le pide nada a la nube.
+        subidorDeLoDeOtrosProvider.overrideWith(subidorDeLaApp),
+      ],
+      child: const JuniorEventsApp(),
+    ));
   }
 }
 

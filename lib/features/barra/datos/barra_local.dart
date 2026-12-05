@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 
@@ -814,6 +816,89 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
     if (!tablasDeLaRed.contains(tabla)) return null;
     final filas = await _leer(tabla, where: 'id = ?', whereArgs: [id]);
     return filas.isEmpty ? null : Map<String, Object?>.from(filas.first);
+  }
+
+  // ── Lo que sube la central por las tablets (5-dic-2026) ───────────────────
+
+  @override
+  Future<Set<String>> idsEnLaCola() async {
+    try {
+      final db = await _abrir();
+      final filas = await db.rawQuery(
+        "SELECT DISTINCT registro_id FROM _sync_queue WHERE tabla LIKE 'barra_%'",
+      );
+      return {for (final f in filas) f['registro_id'] as String};
+    } catch (e) {
+      debugPrint('⚠️ Barra: no se pudo leer la cola: $e');
+      return const {};
+    }
+  }
+
+  @override
+  Future<List<EnLaNube>> loQueEsperaSubir(String eventoId) async {
+    try {
+      final db = await _abrir();
+      final filas = await db.query(
+        '_sync_queue',
+        columns: ['tabla', 'registro_id', 'payload'],
+        where: "tabla IN (${List.filled(tablasDeLaRed.length, '?').join(',')})",
+        whereArgs: tablasDeLaRed,
+        orderBy: 'id',
+      );
+      final lista = <EnLaNube>[];
+      for (final f in filas) {
+        final Object? payload;
+        try {
+          payload = jsonDecode(f['payload'] as String);
+        } catch (_) {
+          continue;
+        }
+        if (payload is! Map || payload['evento_id'] != eventoId) continue;
+        lista.add(EnLaNube(
+          tabla: f['tabla'] as String,
+          id: f['registro_id'] as String,
+          actualizada: payload['updated_at']?.toString(),
+        ));
+      }
+      return lista;
+    } catch (e) {
+      debugPrint('⚠️ Barra: no se pudo leer lo que espera subir: $e');
+      return const [];
+    }
+  }
+
+  @override
+  Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube) async {
+    var sacadas = 0;
+    try {
+      final db = await _abrir();
+      for (final e in enLaNube) {
+        if (!tablasDeLaRed.contains(e.tabla)) continue;
+        final filas = await db.query(
+          '_sync_queue',
+          columns: ['id', 'payload', 'created_at'],
+          where: 'tabla = ? AND registro_id = ?',
+          whereArgs: [e.tabla, e.id],
+        );
+        for (final f in filas) {
+          final Object? payload;
+          try {
+            payload = jsonDecode(f['payload'] as String);
+          } catch (_) {
+            continue;
+          }
+          // Solo si la entrada dice lo mismo que lo que la central confirmó: si la tablet
+          // la cambió después (cerró la caja), queda para subir.
+          if (payload is! Map || payload['updated_at']?.toString() != e.actualizada) continue;
+          final leida = DateTime.tryParse(f['created_at'] as String? ?? '');
+          if (leida == null) continue;
+          if (await SyncQueue.markCompleted(f['id'] as int, leidaCon: leida, executor: db)) sacadas++;
+        }
+      }
+    } catch (e) {
+      debugPrint('⚠️ Barra: no se pudo sacar de la cola lo que subió la central: $e');
+    }
+    return sacadas;
   }
 
   @override

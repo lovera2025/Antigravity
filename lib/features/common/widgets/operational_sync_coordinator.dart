@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../core/services/sync_engine.dart';
+import '../../barra/central/subida_de_lo_de_otros_de_la_app.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
 import '../../delegado/delegado_providers.dart';
@@ -108,6 +109,9 @@ class _OperationalSyncCoordinatorState
     // Con lo del día ya bajado: si a alguien le toca una mesa sola (pagó
     // después del sorteo, sin internet o en otra PC), se le da (6.5.1).
     if (mounted && _desktop) ref.read(vigiaDeLaMesaNuevaProvider).alArrancar();
+    // La central de la barra de anoche (la notebook o el celular) que recién ahora tiene
+    // internet sube lo de todas las cajas (5-dic-2026).
+    if (mounted) unawaited(ref.read(subidorDeLoDeOtrosProvider)?.alArrancar());
   }
 
   Future<void> _alMirar() async {

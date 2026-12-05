@@ -38,11 +38,14 @@ class TextosDeLaCaja {
     int porMandar = 0,
     String? problema,
     int rechazadas = 0,
+    bool porLaCentral = false,
   }) {
     final p = d.porSubir;
     final (subida, tono) = switch ((d.hayInternet, p.vacio)) {
       (true, true) => (EstadoSinInternetBarra.todoSubido, TonoDeLaLinea.bien),
       (true, false) => ('${p.enPalabras} subiendo', TonoDeLaLinea.atencion),
+      // Sin internet en este equipo, pero la central lo subió (5-dic-2026).
+      (false, true) when porLaCentral => ('${EstadoSinInternetBarra.todoSubido} · por la central', TonoDeLaLinea.bien),
       (false, true) => ('Sin internet · nada por subir', TonoDeLaLinea.quieto),
       (false, false) => ('Sin internet · ${p.enPalabras} por subir', TonoDeLaLinea.atencion),
     };
@@ -92,6 +95,7 @@ class LineaDeLaCaja extends ConsumerWidget {
           porMandar: cliente?.porMandar ?? 0,
           problema: cliente?.problema,
           rechazadas: cliente?.rechazadas.length ?? 0,
+          porLaCentral: cliente?.subioPorLaCentral ?? false,
         );
         return LineaDeLaCajaVista(
           textos: t,

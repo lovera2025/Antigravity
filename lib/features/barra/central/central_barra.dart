@@ -153,6 +153,10 @@ class EngancheConOtra {
 ///   latido, con lo que tiene sin subir a la nube);
 /// - de la central: `{t:'filas', …}` y `{t:'hola', cajas, hora}` (cuántas cajas están
 ///   conectadas, y la hora de la notebook para que la tablet vea si su reloj está corrido).
+/// - **lo que ya está en la nube** (5-dic-2026): la central que sube lo de todas las cajas
+///   avisa `{t:'subio'}`; la caja con algo en su cola pregunta `{t:'porSubir', filas:[{tabla,
+///   id, u}]}` y la central contesta `{t:'enLaNube', filas:[…]}` con lo que subió igual. Una
+///   versión anterior ignora los tres.
 ///
 /// Solo atiende a su fiesta: una caja de otra fiesta se cierra con 4001.
 ///
@@ -176,6 +180,8 @@ class CentralBarra {
     this.fiestaParaLaPagina,
     this.catalogoParaLaPagina,
     this.alGuardarDeLaPagina,
+    this.confirmadasEnLaNube,
+    this.alPreguntarPorLaNube,
   })  : _barra = barra,
         _quienEsQuien = quienEsQuien,
         _ahora = ahora ?? DateTime.now;
@@ -201,6 +207,15 @@ class CentralBarra {
 
   /// Se guardó algo que hizo la página (con la cola): la notebook lo sube enseguida.
   final void Function(String tabla, String id)? alGuardarDeLaPagina;
+
+  /// **Lo que esta central ya subió a la nube** (5-dic-2026, `SubidorDeLoDeOtros`), de lo
+  /// que una tablet tiene en su cola y le pregunta (`porSubir`). Null: esta central no
+  /// sube lo de los otros, y no contesta.
+  final List<EnLaNube> Function(List<EnLaNube> pedidas)? confirmadasEnLaNube;
+
+  /// Una tablet preguntó por algo que esta central todavía no confirmó: que se dé otra
+  /// vuelta de la subida, si hay internet.
+  final void Function()? alPreguntarPorLaNube;
 
   final _fichas = <String, _FichaDeLaNoche>{};
   final _intentos = <String, List<DateTime>>{};
@@ -923,6 +938,34 @@ class CentralBarra {
       case 'filas':
         final filas = json['filas'];
         if (filas is Map) unawaited(_recibir(conexion, filas));
+      case 'porSubir':
+        _contestarLoQueEstaEnLaNube(conexion, json['filas']);
+    }
+  }
+
+  /// **La tablet pregunta qué de su cola ya está en la nube** (5-dic-2026): se le contesta
+  /// con lo que esta central subió tal como lo tiene ella, y la tablet lo saca de su cola.
+  void _contestarLoQueEstaEnLaNube(_Conexion conexion, Object? filas) {
+    final confirmadas = confirmadasEnLaNube;
+    if (confirmadas == null || conexion.rol == null) return;
+    final pedidas = EnLaNube.listaDe(filas);
+    if (pedidas.isEmpty) return;
+    final ok = confirmadas(pedidas);
+    if (ok.isNotEmpty) {
+      conexion.mandar(jsonEncode({
+        't': 'enLaNube',
+        'filas': [for (final e in ok) e.toJson()],
+      }));
+    }
+    if (ok.length < pedidas.length) alPreguntarPorLaNube?.call();
+  }
+
+  /// **Esta central terminó de subir algo a la nube** (5-dic-2026): les avisa a las cajas
+  /// conectadas, y las que tienen algo en su cola preguntan qué ya está ([_contestarLoQueEstaEnLaNube]).
+  void avisarQueSubio() {
+    final texto = jsonEncode({'t': 'subio'});
+    for (final c in _conexiones) {
+      if (!c.esPagina && !c.esCentral) c.mandar(texto);
     }
   }
 

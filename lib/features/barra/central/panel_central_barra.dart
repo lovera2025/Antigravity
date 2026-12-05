@@ -177,6 +177,19 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                 ),
               const SizedBox(height: 6),
               _OtraBarra(estado),
+              // Lo de todas las cajas, a la nube (5-dic-2026).
+              if (estado.subida case final subida?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    subida.enPalabras,
+                    key: const Key('central_barra_subida'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: subida.todoEnLaNube ? TemaBarra.of(context).bien : TemaBarra.of(context).atencion,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 10),
               if (estado.soloCajas.isEmpty)
                 Text(

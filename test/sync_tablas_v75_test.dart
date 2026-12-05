@@ -88,7 +88,9 @@ void main() {
     test('el arranque carga lo congelado antes de la primera pantalla', () {
       final main = File('lib/main.dart').readAsStringSync();
       final i = main.indexOf('await LocalDatabase.instance');
-      final f = main.indexOf('runApp(const ProviderScope(child: JuniorEventsApp()))');
+      // El runApp de la app (desde el 5-dic-2026 lleva el reemplazo de la subida de la barra).
+      final f = main.indexOf('child: const JuniorEventsApp()');
+      expect(f, greaterThan(i));
       expect(main.substring(i, f), contains('MoraCongeladaRepository.cargarRegistroEn(db)'));
     });
   });

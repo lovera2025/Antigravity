@@ -396,6 +396,15 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   Future<bool> guardarDeLaPagina(String tabla, Map<String, Object?> fila) => _red.guardarDeLaPagina(tabla, fila);
 
   @override
+  Future<Set<String>> idsEnLaCola() => _red.idsEnLaCola();
+
+  @override
+  Future<List<EnLaNube>> loQueEsperaSubir(String eventoId) => _red.loQueEsperaSubir(eventoId);
+
+  @override
+  Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube) => _red.sacarDeLaCola(enLaNube);
+
+  @override
   Future<Map<String, Object?>?> filaDeLaRed(String tabla, String id) => _red.filaDeLaRed(tabla, id);
 
   @override

@@ -15,6 +15,10 @@ verde (7.735, `build/suite_etapa2`)**, la base de la PC igual antes y después (
 `barra-quien-puede-que` al día y **las capturas mandadas** (`Cierre_0_deberias_tener_tablet.png` y
 `Cierre_1_contar_tablet.png`). El usuario pidió que se le avise al empezar y al terminar cada etapa, con el porcentaje y
 si todo va bien. **Dijo "Seguí nomás" con el plan de la etapa 3 a la vista** (abajo, "Etapa 3, el plan detallado").
+**Etapa 3a hecha el 5-dic a la noche (~70 %)**: la central sube lo de todas las cajas y cada tablet saca de su cola lo
+que ya subió (detalle en "Etapa 3a, programada"); la suite entera en verde (7.765, `build/suite_etapa3a`, con
+`test/sync_tablas_v75_test.dart` apuntado al `runApp` nuevo de `main.dart`) y 16 de 16 roturas atrapadas. Sigue la 3b
+(los precios de la central a las tablets).
 
 ### Lo que falta, en orden
 1. ~~Cerrar la etapa 2~~: **hecho el 5-dic** (ver arriba). Ojo: para esperar a que termine una corrida de roturas no
@@ -37,6 +41,39 @@ si todo va bien. **Dijo "Seguí nomás" con el plan de la etapa 3 a la vista** (
 4. Capturas para él, la suite, una revisión independiente, la foto de la mora y publicar con él.
 5. **Aparte, sin aprobar:** el consumo personal (una venta en $0 con `consumo_de` en sus renglones, la cajera sola,
    vale marcado). Con la etapa 1 ya baja del total como una venta.
+
+## Etapa 3a, programada (5-dic a la noche): la central sube lo de todas las cajas
+Sin SQL ni migración. Lo que hay:
+- **`central/subida_de_lo_de_otros.dart`** (`SubidaDeLoDeOtros`, la cuenta): sube en tandas de 200 las filas de la
+  fiesta de `tablasDeLaRed` que **no** están en la cola propia (`idsEnLaCola`). Lo que solo agrega
+  (`tablasQueSoloAgregan`) va con `agregarSinPisar` (`upsert(ignoreDuplicates: true)`). Una caja: `cajaParaSubir`
+  (sube si la nube no la tiene o la tiene abierta y acá cerrada; "ya está" si cierre, contado, diferencia, nota y
+  cambio coinciden; si no, no se toca). Un reparto: `repartoParaSubir` (solo si falta; igual = confirmado; distinto,
+  no se toca). Recuerda en memoria lo confirmado (con su `updated_at`) y lo que no se toca: la vuelta siguiente no
+  manda lo que sigue igual. `confirmadasDe` contesta lo que pregunta una tablet.
+- **`central/subidor_de_lo_de_otros.dart`** (`SubidorDeLoDeOtros`): sin reloj en reposo. Da una vuelta cuando la
+  central recibe algo (`pedir`, con 3 s de demora), al prenderla, al abrir la app con algo anotado (`alArrancar`, desde
+  `OperationalSyncCoordinator`) y cuando vuelve internet (`alVolverInternet`). La fiesta queda **anotada** en las
+  preferencias (`MarcaDeLoDeOtrosGuardada`, clave `barra_lo_de_otros_por_subir`) hasta que todo está en la nube: la
+  central de anoche sube aunque se haya reiniciado. Si la nube no contesta, reintenta (30 s, 1, 2, 5 min).
+  `EstadoDeLaSubida.enPalabras`: "Lo de las cajas: todo en la nube", "Subiendo lo de las cajas: N", "Sin internet: lo
+  de las cajas queda guardado acá (N)" (en el panel de la central, `central_barra_subida`).
+- **`central/subida_de_lo_de_otros_de_la_app.dart`**: la nube de verdad (`NubeDeLaSubidaSupabase`, con
+  `SyncEngine.filaParaLaNube`, la misma limpieza que lo propio) y **`subidorDeLoDeOtrosProvider`, que es null salvo en
+  la app**: `main.dart` lo reemplaza con `subidorDeLaApp`. Así ninguna prueba ni ventana de prueba le pide nada a la
+  nube (`test/central_sube_lo_de_todos_test.dart` lee `main.dart`).
+- **El protocolo** (en `CentralBarra` y `ClienteDeLaCentral`; una versión anterior los ignora): la central avisa
+  `{t:'subio'}`; la tablet con algo en su cola pregunta `{t:'porSubir', filas:[{tabla,id,u}]}` (al aviso y cada 30 s);
+  la central contesta `{t:'enLaNube', …}` y la tablet lo saca de su cola con `BarraDeLaRed.sacarDeLaCola` (en
+  `BarraLocal`: solo la entrada con el mismo `updated_at`, por `SyncQueue.markCompleted(leidaCon:)`). VENDER dice
+  **"Todo subido · por la central"** (`TextosDeLaCaja.de(porLaCentral:)`, `subioPorLaCentral`).
+- **`EnLaNube`** vive en `filas_de_la_red.dart` (es lo que viaja).
+- Pruebas: `test/subida_de_lo_de_otros_test.dart` (19: la cuenta y el subidor), `test/cola_de_la_tablet_test.dart`
+  (4, SQLite de verdad), `test/central_sube_lo_de_todos_test.dart` (7, la central y una tablet por loopback), y las
+  roturas de `tool/roturas_central_sube_lo_de_todos.txt` (**16 de 16 atrapadas**; resultado en `build/`).
+- **Lo que no hace:** una caja que la nube tiene cerrada y distinta, o un reparto que el jefe cambió, no se toca (lo
+  sube el equipo que lo hizo). La tablet que nunca más se conecta a la central y nunca tiene internet: lo suyo está en
+  la nube igual (lo subió la central), pero su cola no se entera.
 
 ## Etapa 3, el plan detallado (5-dic a la noche, para su OK)
 Lo leído del código: la central guarda lo de las tablets con `BarraLocal.guardarDeOtroEquipo`, **sin cola** y sin

@@ -1,0 +1,96 @@
+la central sube también lo que está en su propia cola
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+                !propias.contains(f['id']) &&
+                true &&
+---
+la caja cerrada no se sube sobre la abierta de la nube
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+  if (cerradaAca && !cerradaNube) return QueHacerConLaFila.subir;
+  if (false) return QueHacerConLaFila.subir;
+---
+una caja abierta pisa la cerrada de la nube
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+  if (cerradaAca && !cerradaNube) return QueHacerConLaFila.subir;
+  if (cerradaAca || !cerradaNube) return QueHacerConLaFila.subir;
+---
+la nota del cierre no se compara
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+      (aca['nota_cierre'] ?? '') == (enLaNube['nota_cierre'] ?? '')) {
+      true) {
+---
+un reparto distinto del de la nube se da por confirmado
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+  return _mismoNumero(aca['arranque'], enLaNube['arranque']) &&
+  return true &&
+---
+lo que solo agrega pisa lo de la nube
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+        await _nube.agregarSinPisar(tabla, t);
+        await _nube.poner(tabla, t);
+---
+la tablet saca de la cola aunque la entrada sea otra
+lib/features/barra/datos/barra_local.dart
+test/cola_de_la_tablet_test.dart
+          if (payload is! Map || payload['updated_at']?.toString() != e.actualizada) continue;
+          if (payload is! Map) continue;
+---
+la marca no se pone antes de subir
+lib/features/barra/central/subidor_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+    unawaited(_marca.poner(eventoId));
+
+---
+la marca no se saca con todo en la nube
+lib/features/barra/central/subidor_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+      if (faltan == 0) await _marca.sacar(eventoId);
+
+---
+si la nube no contesta, no reintenta
+lib/features/barra/central/subidor_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+      _programar(eventoId, esperas[(n - 1).clamp(0, esperas.length - 1)]);
+
+---
+la central no le contesta a la tablet qué ya está en la nube
+lib/features/barra/central/central_barra.dart
+test/central_sube_lo_de_todos_test.dart
+    if (ok.isNotEmpty) {
+    if (false) {
+---
+la central no avisa que subió
+lib/features/barra/central/central_barra.dart
+test/central_sube_lo_de_todos_test.dart
+      if (!c.esPagina && !c.esCentral) c.mandar(texto);
+
+---
+la tablet no pregunta cuando la central avisa
+lib/features/barra/central/cliente_de_la_central.dart
+test/central_sube_lo_de_todos_test.dart
+      case 'subio' when _verificada:
+      case 'subioNo' when _verificada:
+---
+la tablet no pregunta sola cada tanto
+lib/features/barra/central/cliente_de_la_central.dart
+test/central_sube_lo_de_todos_test.dart
+    if (!p.vacio && (ultima == null || _ahora().difference(ultima) >= preguntaCada)) {
+    if (!p.vacio && ultima == null) {
+---
+VENDER no dice "por la central"
+lib/features/barra/central/linea_de_la_caja.dart
+test/central_sube_lo_de_todos_test.dart
+      (false, true) when porLaCentral =>
+      (false, true) when false =>
+---
+la app no prende la subida
+lib/main.dart
+test/central_sube_lo_de_todos_test.dart
+        subidorDeLoDeOtrosProvider.overrideWith(subidorDeLaApp),
+
+---

@@ -3,6 +3,12 @@
 // (`toMap()`). La central es la bajada de la nube, pero por el wifi del salón: lo que
 // llega de otro equipo se guarda **sin encolarlo para subir** (ya lo sube el equipo que
 // lo hizo), así no hay duplicados y la nube sigue siendo la de siempre.
+//
+// **Desde el 5-dic-2026 la central además sube lo de todas las cajas** cuando tiene
+// internet (`subida_de_lo_de_otros.dart`), sin pisar, y les avisa a las tablets qué ya
+// está en la nube ([EnLaNube]) para que lo saquen de su cola.
+
+import 'package:flutter/foundation.dart' show immutable;
 
 /// Las tablas que se reparten por la red del salón: lo que escribe cada caja. El catálogo,
 /// los precios y el recargo no: los pone el jefe con internet, antes de la fiesta.
@@ -72,6 +78,62 @@ abstract interface class BarraDeLaRed {
 
   /// Lo de la barra que espera subir a la nube desde este equipo.
   Future<PendientesDeLaBarra> pendientesDeLaBarra();
+
+  /// **Los ids de lo de la barra que este equipo tiene en su cola** (5-dic-2026): la
+  /// central no los sube por los otros, los sube su motor.
+  Future<Set<String>> idsEnLaCola();
+
+  /// **Lo de [eventoId] que este equipo tiene en su cola, de las tablas de la red**, con
+  /// el `updated_at` de cada entrada: lo que la tablet le pregunta a la central si ya está
+  /// en la nube.
+  Future<List<EnLaNube>> loQueEsperaSubir(String eventoId);
+
+  /// **Saca de la cola lo que la central ya subió** (5-dic-2026): cada entrada, solo si
+  /// dice lo mismo que lo confirmado (el mismo `updated_at`) y nadie la reescribió en el
+  /// medio. Cuántas sacó.
+  Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube);
+}
+
+/// **Una fila que la nube ya tiene tal como la tiene la central** (5-dic-2026): la central
+/// sube lo de todas las cajas ([SubidaDeLoDeOtros]) y le avisa a cada tablet qué ya está,
+/// para que lo saque de su cola. [actualizada] es el `updated_at` de esa fila: una tablet
+/// saca solo la entrada que dice lo mismo.
+@immutable
+class EnLaNube {
+  final String tabla;
+  final String id;
+  final String? actualizada;
+
+  const EnLaNube({required this.tabla, required this.id, this.actualizada});
+
+  String get clave => '$tabla/$id';
+
+  Map<String, Object?> toJson() => {'tabla': tabla, 'id': id, 'u': actualizada};
+
+  /// Null si no es una de las tablas de la red o el id no es un id.
+  static EnLaNube? deJson(Object? j) {
+    if (j is! Map) return null;
+    final tabla = j['tabla'], id = j['id'], u = j['u'];
+    if (tabla is! String || !tablasDeLaRed.contains(tabla)) return null;
+    if (id is! String || id.length != 36) return null;
+    return EnLaNube(tabla: tabla, id: id, actualizada: u is String ? u : null);
+  }
+
+  /// La lista de un mensaje: lo que no se entiende, se deja afuera.
+  static List<EnLaNube> listaDe(Object? j) => [
+        if (j is List)
+          for (final e in j) ?EnLaNube.deJson(e),
+      ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is EnLaNube && other.tabla == tabla && other.id == id && other.actualizada == actualizada;
+
+  @override
+  int get hashCode => Object.hash(tabla, id, actualizada);
+
+  @override
+  String toString() => '$clave@$actualizada';
 }
 
 /// Lo de la barra que espera subir a la nube: las ventas, y el resto (cajas que se

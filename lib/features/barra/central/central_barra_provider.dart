@@ -26,6 +26,8 @@ import 'central_barra.dart';
 import 'cliente_de_la_central.dart';
 import 'filas_de_la_red.dart';
 import 'llave_de_la_barra.dart';
+import 'subida_de_lo_de_otros_de_la_app.dart';
+import 'subidor_de_lo_de_otros.dart';
 import 'vigia_de_la_red.dart';
 
 /// Si este equipo usa la red del salón (la central de la barra). En la web no; las
@@ -276,7 +278,12 @@ class EstadoCentralBarra {
     this.rechazos = const [],
     this.paginas = const [],
     this.hayPagina = false,
+    this.subida,
   });
+
+  /// **Cómo va la subida de lo de las cajas a la nube** (5-dic-2026: la central sube lo de
+  /// todas). Null: esta central no sube (sin el subidor) o todavía no dio ninguna vuelta.
+  final EstadoDeLaSubida? subida;
 
   /// Los teléfonos con la página de la barra abierta (la encargada, el repositor).
   final List<PaginaConectada> paginas;
@@ -309,6 +316,7 @@ class EstadoCentralBarra {
     List<EngancheConOtra>? otras,
     List<RechazoDeLaCentral>? rechazos,
     List<PaginaConectada>? paginas,
+    EstadoDeLaSubida? subida,
   }) =>
       EstadoCentralBarra(
         eventoId: eventoId,
@@ -322,6 +330,7 @@ class EstadoCentralBarra {
         rechazos: rechazos ?? this.rechazos,
         paginas: paginas ?? this.paginas,
         hayPagina: hayPagina,
+        subida: subida ?? this.subida,
       );
 }
 
@@ -338,6 +347,10 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
   StreamSubscription<void>? _puente;
   StreamSubscription<void>? _rechazos;
   StreamSubscription<List<PaginaConectada>>? _paginas;
+
+  /// La subida de lo de las cajas a la nube (5-dic-2026): cuándo terminó una vuelta y cómo va.
+  StreamSubscription<String>? _subio;
+  StreamSubscription<String>? _cambiosDeLaSubida;
 
   /// Si la notebook cambia de red, vuelve a abrir lo que contesta la búsqueda y relee
   /// sus direcciones, sin apagar la central (26-nov-2026).
@@ -389,12 +402,21 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     await _soltar();
     if (deLaBarra != null) unawaited(ref.read(barraDelEquipoProvider).guardar(deLaBarra));
     final pagina = ref.read(paginaDeLaBarraProvider);
+    // **La central sube lo de todas las cajas** (5-dic-2026): lo que llega de otro equipo
+    // se anota y, con internet, va a la nube sin pisar. Sin el subidor (las pruebas, las
+    // ventanas de prueba), la central anda como antes.
+    final subidor = ref.read(subidorDeLoDeOtrosProvider);
     final central = CentralBarra(
       eventoId: eventoId,
       barra: ref.read(barraDeLaRedProvider),
       quienEsQuien: ref.read(quienEsQuienEnLaBarraProvider),
       barraDelSalon: deLaBarra,
-      alGuardar: () => ref.read(operationalSyncRevisionProvider.notifier).bump(),
+      alGuardar: () {
+        ref.read(operationalSyncRevisionProvider.notifier).bump();
+        subidor?.pedir(eventoId);
+      },
+      confirmadasEnLaNube: subidor?.confirmadasDe,
+      alPreguntarPorLaNube: subidor == null ? null : () => subidor.pedirSiHayInternet(eventoId),
       // La página del iPhone (28-nov-2026): la sirve esta central, con lo que necesita.
       paginaDeLaBarra: pagina,
       fiestaParaLaPagina: () async {
@@ -468,6 +490,19 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
       if (identical(_central, central) && state.prendida) state = state.con(direcciones: direcciones);
     });
     vigia.arrancar();
+    if (subidor != null) {
+      _subio = subidor.subio.listen((e) {
+        if (e == eventoId && identical(_central, central)) central.avisarQueSubio();
+      });
+      _cambiosDeLaSubida = subidor.cambios.listen((e) {
+        if (e == eventoId && identical(_central, central) && state.prendida) {
+          state = state.con(subida: subidor.estadoDe(e));
+        }
+      });
+      // Al prender, una vuelta: lo que quedó de antes y, con internet, la lista de lo que
+      // ya está en la nube para contestarles a las tablets.
+      subidor.pedir(eventoId);
+    }
     central.engancharConOtras(
       equipo: equipo,
       buscador: BuscaCentral(
@@ -498,6 +533,7 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
       rechazos: List.unmodifiable(central.rechazos),
       paginas: central.paginas,
       hayPagina: pagina != null,
+      subida: subidor?.estadoDe(eventoId),
     );
   }
 
@@ -565,6 +601,10 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     _rechazos = null;
     await _paginas?.cancel();
     _paginas = null;
+    await _subio?.cancel();
+    _subio = null;
+    await _cambiosDeLaSubida?.cancel();
+    _cambiosDeLaSubida = null;
     await central?.cerrar();
   }
 }
@@ -647,6 +687,8 @@ class ClienteDeLaBarra extends Notifier<ClienteDeLaCentral?> {
       barra: ref.read(barraDeLaRedProvider),
       barraDeLaCaja: barraDe(barra),
       alGuardar: () => ref.read(operationalSyncRevisionProvider.notifier).bump(),
+      // Lo que subió la central salió de la cola: VENDER vuelve a contar (5-dic-2026).
+      alSacarDeLaCola: () => ref.read(avisoALaRedProvider).escribio(),
       buscador: BuscaCentral(
         eventoId: eventoId,
         puertos: ref.read(puertosQuePreguntaBarraProvider),
