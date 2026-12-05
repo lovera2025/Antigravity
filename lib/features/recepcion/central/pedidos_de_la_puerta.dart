@@ -141,6 +141,11 @@ class PedidoPuerta {
   /// de antes, o la PC: la de la central.
   final String? evento;
 
+  /// **Si el ingreso se puede saludar en una tele** (5-dic-2026): false cuando quien lo marcó
+  /// no ocupa ninguna tele (la central lo decide, [sinSaludo]). Entra igual y todos lo ven; en
+  /// la tele saluda solo la que la tomó. No viaja: lo pone la central.
+  final bool saluda;
+
   const PedidoPuerta({
     required this.id,
     required this.que,
@@ -151,7 +156,22 @@ class PedidoPuerta {
     this.tele,
     this.evento,
     this.nombres,
+    this.saluda = true,
   });
+
+  /// El mismo, sin saludo en ninguna tele: quien lo marcó no ocupa ninguna.
+  PedidoPuerta sinSaludo() => PedidoPuerta(
+        id: id,
+        que: que,
+        personaId: personaId,
+        hace: hace,
+        silla: silla,
+        tiempos: tiempos,
+        tele: tele,
+        evento: evento,
+        nombres: nombres,
+        saluda: false,
+      );
 
   /// El mismo, diciendo cuánto hace que se tocó.
   PedidoPuerta conHace(Duration hace) => PedidoPuerta(
@@ -164,6 +184,7 @@ class PedidoPuerta {
         tele: tele,
         evento: evento,
         nombres: nombres,
+        saluda: saluda,
       );
 
   /// El mismo, para la tele que eligió el celular al mandarlo.
@@ -177,6 +198,7 @@ class PedidoPuerta {
         tele: tele,
         evento: evento,
         nombres: nombres,
+        saluda: saluda,
       );
 
   /// El mismo, de la escuela [evento].
@@ -190,6 +212,7 @@ class PedidoPuerta {
         tele: tele,
         evento: evento,
         nombres: nombres,
+        saluda: saluda,
       );
 
   Map<String, Object?> toJson() => {
@@ -373,7 +396,7 @@ DecisionPedido decidirPedido({
       }
       return DecisionPedido._(
         QueHaceLaCentral.ingresar,
-        saludar: pedido.hace <= kSaludarHasta,
+        saludar: pedido.saluda && pedido.hace <= kSaludarHasta,
       );
     case QuePide.deshacer:
       if (!adentro) {

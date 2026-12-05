@@ -308,6 +308,19 @@ void main() {
     await caro.espera('desvinculado');
   });
 
+  test('Celulares de la puerta en la Tele 2: los ve al instante y saca uno desde ahí (5-dic-2026)',
+      () async {
+    final t = laTele2();
+    await hasta(() => t.cliente.estado == EstadoDeLaSegunda.conectada);
+    final caro = await CelularDePrueba.conectar(puerto, codigo: _codigo, id: 'cel-caro', nombre: 'Caro', tele: 2, tomar: true);
+    abiertos.add(caro);
+    await hasta(() => t.cliente.celulares.any((p) => p.nombre == 'Caro' && p.conectado));
+    expect(t.cliente.sacar('cel-caro'), isTrue);
+    expect(await caro.cerro(), 4004);
+    await hasta(() => t.cliente.celulares.isEmpty);
+    expect(central.ocupadas[2], isNull, reason: 'su tele queda libre');
+  });
+
   test('se corta la Tele 1: sigue con lo que tenía, y al volver se reengancha', () async {
     final t = laTele2();
     await hasta(() => t.copiadas.isNotEmpty);

@@ -13,6 +13,7 @@ import '../../models/evento.dart';
 import '../barra/services/pantalla_despierta.dart';
 import '../common/providers/admin_provider.dart';
 import '../recepcion/central/central_provider.dart';
+import '../recepcion/central/central_puerta.dart' show PuestoConectado;
 import '../recepcion/central/codigo_central.dart';
 import '../recepcion/central/ocupacion_de_las_teles.dart';
 import '../recepcion/central/pedidos_de_la_puerta.dart';
@@ -24,6 +25,7 @@ import '../totem/providers/totem_config_provider.dart';
 import '../totem/widgets/totem_local.dart';
 import 'aparato_de_la_tele.dart';
 import 'calidad_de_la_tele.dart';
+import 'celulares_de_la_tele.dart';
 import 'cliente_de_la_tele.dart';
 import 'fluidez.dart';
 import 'giro_de_la_tele.dart';
@@ -87,7 +89,20 @@ class PantallaTele extends ConsumerStatefulWidget {
   ConsumerState<PantallaTele> createState() => _PantallaTeleState();
 }
 
-enum _Vista { menu, celulares, fiestas, confirmarEscuela, girar, pin, direccion, dosRedes, liberar }
+enum _Vista {
+  menu,
+  celulares,
+  fiestas,
+  confirmarEscuela,
+  girar,
+  pin,
+  direccion,
+  dosRedes,
+  liberar,
+  // "Celulares de la puerta" y SACAR (5-dic-2026).
+  celularesDeLaPuerta,
+  sacar,
+}
 
 class _PantallaTeleState extends ConsumerState<PantallaTele> {
   final _foco = FocusNode(debugLabel: 'tele');
@@ -475,12 +490,15 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
         _abrir(_Vista.menu);
       case _Vista.confirmarEscuela:
         _abrir(_Vista.fiestas);
+      case _Vista.sacar:
+        _abrir(_Vista.celularesDeLaPuerta);
       case _Vista.celulares:
       case _Vista.fiestas:
       case _Vista.girar:
       case _Vista.direccion:
       case _Vista.dosRedes:
       case _Vista.liberar:
+      case _Vista.celularesDeLaPuerta:
         _abrir(_Vista.menu);
     }
   }
@@ -727,6 +745,8 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
       _Vista.pin => _pin(),
       _Vista.direccion => _direccion(modo),
       _Vista.dosRedes => _dosRedes(),
+      _Vista.celularesDeLaPuerta => _celularesDeLaPuerta(modo, central, segunda),
+      _Vista.sacar => _sacar(modo),
     };
     // Con la tele parada (540 de ancho) el panel entra entero.
     final ancho = MediaQuery.sizeOf(context).width;
@@ -790,6 +810,13 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
           style: _letra(16, color: ocupada == null ? Colors.white54 : (ocupada.conectado ? _verde : _ambar)),
         ),
         Text(otra, style: _letra(16, color: Colors.white54)),
+        // Que se sepa que esta tele es la central de los celulares, y quiénes están (5-dic-2026).
+        if (principal && central.prendida)
+          Text(
+            textoDeLaCentralEnLaTele(central.puestos),
+            key: const ValueKey('tele_es_la_central'),
+            style: _letra(16, color: central.conectados > 0 ? _verde : Colors.white54),
+          ),
         const SizedBox(height: 18),
         _Opcion(
           key: const ValueKey('tele_sumar_celular'),
@@ -860,6 +887,15 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
           texto: 'Dos teles en routers separados',
           alElegir: () => _abrir(_Vista.dosRedes),
         ),
+        // "Celulares de la puerta" (5-dic-2026): quiénes están, en la tele que esté, y SACAR.
+        // Después de lo de siempre: el recorrido con las flechas del control no cambia.
+        if (principal ? central.prendida : segunda?.estado == EstadoDeLaSegunda.conectada)
+          _Opcion(
+            key: const ValueKey('tele_celulares_de_la_puerta'),
+            icono: Icons.smartphone_rounded,
+            texto: 'Celulares de la puerta',
+            alElegir: () => _abrir(_Vista.celularesDeLaPuerta),
+          ),
         // Los números, solo en la app de prueba.
         if (widget.conDiagnostico) ...[
           const SizedBox(height: 8),
@@ -894,6 +930,8 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
           key: const ValueKey('tele_salir'),
           icono: Icons.logout_rounded,
           texto: 'Salir del modo tele (PIN del jefe)',
+          // La central sigue (5-dic-2026): los celulares no se cortan.
+          detalle: principal && central.conectados > 0 ? 'Los celulares siguen conectados a esta tele.' : null,
           alElegir: _salirDelModoTele,
         ),
         _Opcion(
@@ -901,6 +939,113 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
           icono: Icons.close_rounded,
           texto: 'Volver al tótem',
           alElegir: () => _abrir(null),
+        ),
+      ],
+    );
+  }
+
+  /// El celular que se está por sacar (5-dic-2026).
+  PuestoConectado? _porSacar;
+
+  /// **Celulares de la puerta** (5-dic-2026): quiénes están conectados a la central, en la
+  /// tele que esté (la Tele 2 lo sabe por la Tele 1). Tocar uno pregunta si sacarlo.
+  Widget _celularesDeLaPuerta(ModoTele modo, EstadoCentral central, ClienteDeLaTele? segunda) {
+    final principal = modo.papel == PapelDeLaTele.principal;
+    final lista = principal ? central.puestos : (segunda?.celulares ?? const <PuestoConectado>[]);
+    final ocupadas = principal
+        ? central.ocupadas
+        : {if (segunda?.ocupada != null) modo.papel.numero: segunda!.ocupada!};
+    final idos = sinSenal(lista);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('CELULARES DE LA PUERTA', style: _letra(26, color: _oro, negrita: true)),
+        const SizedBox(height: 6),
+        Text(
+          lista.isEmpty
+              ? 'Ningún celular escaneó el QR esta noche.'
+              : 'Todos ven la misma lista al instante. En la tele saluda solo la que la tomó; '
+                  'las demás muestran la llegada con VER EN EL PLANO.',
+          style: _letra(16, color: Colors.white70),
+        ),
+        const SizedBox(height: 12),
+        for (final p in lista)
+          _Opcion(
+            key: ValueKey('tele_celular_${p.celular}'),
+            icono: p.conectado ? Icons.smartphone_rounded : Icons.phonelink_off_rounded,
+            texto: textoDelCelularEnLaTele(p, ocupadas: ocupadas),
+            detalle: 'Tocá para sacarlo',
+            alElegir: () {
+              setState(() => _porSacar = p);
+              _abrir(_Vista.sacar);
+            },
+          ),
+        if (idos > 0)
+          _Opcion(
+            key: const ValueKey('tele_sacar_los_que_no_estan'),
+            icono: Icons.cleaning_services_outlined,
+            texto: idos == 1 ? 'Sacar el que no está (1)' : 'Sacar los que no están ($idos)',
+            alElegir: () {
+              final hecho = principal
+                  ? ref.read(centralDeLaPuertaProvider.notifier).sacarLosQueNoEstan() > 0
+                  : (segunda?.sacarLosQueNoEstan() ?? false);
+              _mostrarAviso(hecho
+                  ? 'Se sacaron los celulares sin señal: vuelven solo si escanean el QR.'
+                  : 'No se pudo: probá de nuevo con la Tele 1 conectada.');
+            },
+          ),
+        _Opcion(
+          key: const ValueKey('tele_celulares_volver'),
+          icono: Icons.arrow_back_rounded,
+          texto: 'Volver',
+          autofocus: lista.isEmpty,
+          alElegir: () => _abrir(_Vista.menu),
+        ),
+      ],
+    );
+  }
+
+  /// "¿Sacar a Juli?" (5-dic-2026): SÍ · NO, como LIBERAR.
+  Widget _sacar(ModoTele modo) {
+    final p = _porSacar;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('SACAR UN CELULAR', style: _letra(26, color: _oro, negrita: true)),
+        const SizedBox(height: 10),
+        Text(p == null ? 'Ese celular ya no está.' : '¿Sacar a ${p.nombre}?', style: _letra(20, negrita: true)),
+        const SizedBox(height: 8),
+        if (p != null)
+          Text(
+            'Su celular se desconecta y deja de ver la lista. No vuelve solo: para volver '
+            'tiene que escanear el QR. Lo que tenía sin mandar se manda cuando vuelva.',
+            style: _letra(16, color: Colors.white70),
+          ),
+        const SizedBox(height: 16),
+        if (p != null)
+          _Opcion(
+            key: const ValueKey('tele_sacar_si'),
+            icono: Icons.person_remove_alt_1_outlined,
+            texto: 'Sí, sacarlo',
+            alElegir: () {
+              final hecho = modo.papel == PapelDeLaTele.principal
+                  ? ref.read(centralDeLaPuertaProvider.notifier).sacarCelular(p.celular)
+                  : (ref.read(teleSegundaProvider)?.sacar(p.celular) ?? false);
+              setState(() => _porSacar = null);
+              _abrir(_Vista.celularesDeLaPuerta);
+              _mostrarAviso(hecho
+                  ? '${p.nombre} quedó afuera: vuelve si escanea el QR.'
+                  : 'No se pudo: probá de nuevo con la Tele 1 conectada.');
+            },
+          ),
+        _Opcion(
+          key: const ValueKey('tele_sacar_no'),
+          icono: Icons.arrow_back_rounded,
+          texto: p == null ? 'Volver' : 'No',
+          autofocus: true,
+          alElegir: () => _abrir(_Vista.celularesDeLaPuerta),
         ),
       ],
     );
@@ -1422,10 +1567,13 @@ class _PantallaTeleState extends ConsumerState<PantallaTele> {
     });
   }
 
+  /// **Salir del modo tele no apaga la central** (5-dic-2026, pedido del usuario): el jefe va
+  /// al programa (a Recepción, a sumar más celulares) y las chicas siguen conectadas, con el
+  /// chat y el locutor. Volver a TÓTEM no reinicia nada. Se van solo si se desvinculan, o si
+  /// se las saca desde "Celulares de la puerta".
   Future<void> _salirDelModoTele() async {
     if (!await _pinDelJefe('Salir del modo tele')) return;
     ref.read(teleSegundaProvider.notifier).soltar();
-    await ref.read(centralDeLaPuertaProvider.notifier).apagar();
     await ref.read(modoTeleProvider.notifier).poner(null);
   }
 

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/features/recepcion/central/central_provider.dart';
 import 'package:arguello_events/features/recepcion/central/codigo_central.dart';
+import 'package:arguello_events/features/recepcion/central/central_puerta.dart' show PuestoConectado;
 import 'package:arguello_events/features/recepcion/central/ocupacion_de_las_teles.dart';
 import 'package:arguello_events/core/services/app_update_checker.dart';
 import 'package:arguello_events/features/tele/actualizar_la_tele.dart';
@@ -280,6 +281,53 @@ void main() {
     expect(modo.puestos, isEmpty);
   });
 
+  testWidgets('salir del modo tele no apaga la central: los celulares siguen (5-dic-2026)', (tester) async {
+    final central = _CentralConCelulares();
+    await abrir(tester, central: () => central);
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(find.text('Los celulares siguen conectados a esta tele.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('tele_salir')));
+    await tester.tap(find.byKey(const ValueKey('tele_salir')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await escribir(tester, '2026');
+    await listo(tester);
+    expect(modo.puestos, [null]);
+    expect(central.apagadas, 0, reason: 'la central sigue prendida');
+  });
+
+  testWidgets('Celulares de la puerta: quiénes están, y SACAR con SÍ · NO (5-dic-2026)', (tester) async {
+    final central = _CentralConCelulares();
+    await abrir(tester, central: () => central);
+    await tecla(tester, LogicalKeyboardKey.select);
+    expect(
+      find.text('Es la central de los celulares · 1 conectado: Juli'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('tele_celulares_de_la_puerta')));
+    await tester.tap(find.byKey(const ValueKey('tele_celulares_de_la_puerta')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('CELULARES DE LA PUERTA'), findsOneWidget);
+    expect(find.text('Juli · en línea · tiene la Tele 1 · marcó 12'), findsOneWidget);
+    expect(find.text('Caro · sin señal desde las 21:10 · marcó 3'), findsOneWidget);
+    // Sacar a Caro: pregunta antes, y NO no saca.
+    await tester.tap(find.byKey(const ValueKey('tele_celular_cel-caro')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('¿Sacar a Caro?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('tele_sacar_no')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(central.sacados, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('tele_celular_cel-caro')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('tele_sacar_si')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(central.sacados, ['cel-caro']);
+    expect(find.text('CELULARES DE LA PUERTA'), findsOneWidget, reason: 'vuelve a la lista');
+    expect(find.textContaining('Caro ·'), findsNothing, reason: 'la lista se actualiza al instante');
+    // Atrás: al menú.
+    await tecla(tester, LogicalKeyboardKey.goBack);
+    expect(find.text('TELE 1'), findsOneWidget);
+  });
+
   testWidgets('con el PIN del jefe sale del modo tele', (tester) async {
     await abrir(tester);
     await tecla(tester, LogicalKeyboardKey.select);
@@ -469,6 +517,19 @@ void main() {
         await tecla(tester, LogicalKeyboardKey.goBack);
         expect(find.text('TELE 2'), findsOneWidget, reason: k);
       }
+    });
+
+    testWidgets('parada, "Celulares de la puerta" y SACAR entran sin desbordar (5-dic-2026)', (tester) async {
+      await abrir(tester, cuartos: 1, central: _CentralConCelulares.new);
+      await tecla(tester, LogicalKeyboardKey.select);
+      await tester.ensureVisible(find.byKey(const ValueKey('tele_celulares_de_la_puerta')));
+      await tester.tap(find.byKey(const ValueKey('tele_celulares_de_la_puerta')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const ValueKey('tele_celular_cel-juli')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+      expect(find.text('¿Sacar a Juli?'), findsOneWidget);
     });
   });
 
@@ -986,6 +1047,60 @@ class _CentralOcupada extends _CentralQuieta {
       esTele: state.esTele,
     );
     return true;
+  }
+}
+
+/// Una central con dos celulares (5-dic-2026): Juli en línea con la Tele 1, Caro sin señal.
+/// Anota a quién se saca y si se apagó.
+class _CentralConCelulares extends _CentralQuieta {
+  final sacados = <String>[];
+  var apagadas = 0;
+
+  List<PuestoConectado> get _celulares => [
+        PuestoConectado(
+          celular: 'cel-juli',
+          nombre: 'Juli',
+          conectado: true,
+          ultimaVez: DateTime(2026, 12, 12, 22),
+          marcados: 12,
+          tele: 1,
+        ),
+        PuestoConectado(
+          celular: 'cel-caro',
+          nombre: 'Caro',
+          conectado: false,
+          ultimaVez: DateTime(2026, 12, 12, 21, 10),
+          marcados: 3,
+        ),
+      ].where((p) => !sacados.contains(p.celular)).toList();
+
+  EstadoCentral _estado(String eventoId, bool comoTele) => EstadoCentral(
+        eventoId: eventoId,
+        codigo: '4821',
+        puerto: 8787,
+        direcciones: const ['192.168.0.10'],
+        esTele: comoTele,
+        puestos: _celulares,
+        ocupadas: {
+          1: TeleOcupada(nombre: 'Juli', celular: 'cel-juli', desde: DateTime(2026, 12, 12, 21, 40), conectado: true),
+        },
+      );
+
+  @override
+  Future<void> prender(String eventoId, {bool comoTele = false}) async =>
+      state = _estado(eventoId, comoTele);
+
+  @override
+  bool sacarCelular(String celular) {
+    sacados.add(celular);
+    state = _estado(state.eventoId!, state.esTele);
+    return true;
+  }
+
+  @override
+  Future<void> apagar() async {
+    apagadas++;
+    await super.apagar();
   }
 }
 

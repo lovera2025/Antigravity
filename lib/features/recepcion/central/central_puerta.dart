@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -58,6 +59,37 @@ class PuestoConectado {
     required this.marcados,
     this.tele,
   });
+
+  /// Para la Tele 2 (5-dic-2026): "Celulares de la puerta" en la tele que esté.
+  Map<String, Object?> toJson() => {
+        'celular': celular,
+        'nombre': nombre,
+        'conectado': conectado,
+        'ultimaVez': ultimaVez.toUtc().toIso8601String(),
+        'marcados': marcados,
+        'tele': ?tele,
+      };
+
+  /// Null si no se entiende.
+  static PuestoConectado? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final celular = j['celular'];
+    final nombre = j['nombre'];
+    final conectado = j['conectado'];
+    // De los conectados no viaja la hora: cambia con cada latido y no se muestra.
+    final ultimaVez = DateTime.tryParse('${j['ultimaVez']}')?.toLocal() ?? DateTime.now();
+    final marcados = j['marcados'];
+    final tele = j['tele'];
+    if (celular is! String || nombre is! String || conectado is! bool) return null;
+    return PuestoConectado(
+      celular: celular,
+      nombre: nombre,
+      conectado: conectado,
+      ultimaVez: ultimaVez,
+      marcados: marcados is int ? marcados : 0,
+      tele: tele is int && esTeleValida(tele) ? tele : null,
+    );
+  }
 }
 
 /// La Tele 2, conectada a la central de la Tele 1 (24-nov-2026).
@@ -115,9 +147,11 @@ class CentralPuerta {
     ResolvedorDePedidos Function(String eventoId)? resolvedorDe,
     this.paginaDelCelular,
     DateTime Function()? ahora,
-    this.esTele = false,
+    bool esTele = false,
     OcupacionDeLasTeles? ocupacion,
+    Set<String>? sacados,
   })  : _codigo = codigo,
+        _esTele = esTele,
         _ocupacion = ocupacion ?? OcupacionDeLasTeles(),
         _codigoLocutor = codigoLocutor,
         _pc = pc,
@@ -132,6 +166,7 @@ class CentralPuerta {
     for (final o in _ocupacion.todas.values) {
       if (o.pestana != null) _pestanaVigente[o.celular] = o.pestana!;
     }
+    if (sacados != null) _sacados.addAll(sacados);
   }
 
   /// La escuela de la central: la de la notebook o la que muestra la Tele 1.
@@ -139,8 +174,20 @@ class CentralPuerta {
 
   /// La central es la Tele 1 (la tele es el tótem, 24-nov-2026): los celulares
   /// eligen "Tu tele" y se le puede conectar la Tele 2. En la notebook, false:
-  /// como siempre.
-  final bool esTele;
+  /// como siempre. **Pasa a true en el lugar** ([pasarATele], 5-dic-2026): la central de
+  /// Recepción del mismo equipo se vuelve la de la tele sin cortar a nadie.
+  bool get esTele => _esTele;
+  bool _esTele;
+
+  /// **De qué arranque es esta central** (5-dic-2026): va en cada lista. El celular que ve
+  /// otra vuelve a contar las versiones desde cero (una central nueva cuenta desde 1, y el
+  /// celular tiraba sus listas hasta pasar el número de antes).
+  final String sesion = _nuevaSesion();
+
+  static String _nuevaSesion() {
+    final azar = Random();
+    return List.generate(8, (_) => azar.nextInt(16).toRadixString(16)).join();
+  }
 
   final PuertaDeEstaPc _pc;
   final ResolvedorDePedidos Function(String eventoId)? _resolvedorDe;
@@ -157,8 +204,8 @@ class CentralPuerta {
   _Escuela get _principal => _escuelas[eventoId]!;
 
   /// La carpeta con la página que abre el celular, o null si no hay (en las
-  /// pruebas).
-  final Directory? paginaDelCelular;
+  /// pruebas). La tele la pone al convertir la central de Recepción ([pasarATele]).
+  Directory? paginaDelCelular;
   final DateTime Function() _ahora;
 
   String _codigo;
@@ -172,7 +219,7 @@ class CentralPuerta {
   // ── Quién ocupa cada tele (2-dic-2026) ────────────────────────────────────
 
   /// La tele la ocupa el celular que escaneó su QR ([OcupacionDeLasTeles]).
-  final OcupacionDeLasTeles _ocupacion;
+  OcupacionDeLasTeles _ocupacion;
 
   /// La pestaña del navegador que vale para cada celular: la última que escaneó o tocó USAR
   /// ESTA. Una pestaña vieja que se despierta no saca a la que se está usando.
@@ -208,6 +255,116 @@ class CentralPuerta {
     _sacarA(antes.celular, n, por: null);
     _cambioLaOcupacion();
     return true;
+  }
+
+  // ── La central de Recepción que pasa a ser la de la tele (5-dic-2026) ─────
+
+  /// **La central de Recepción pasa a ser la de la tele, en el lugar** (5-dic-2026, lo que
+  /// pasó en la Técnica): el mismo servidor, las mismas conexiones y el mismo código, así
+  /// nadie se desconecta. A cada celular conectado se le vuelve a mandar lo suyo, ahora con
+  /// la Tele 1: queda sin tele ("ELEGÍ TU TELE") y sigue marcando y viendo todo; la tele la
+  /// toma la que la elige en TU TELE o escanea su QR. [ocupacion]: la guardada esa noche.
+  void pasarATele({OcupacionDeLasTeles? ocupacion, Directory? pagina}) {
+    if (_esTele) return;
+    _esTele = true;
+    if (pagina != null) paginaDelCelular = pagina;
+    if (ocupacion != null) {
+      _ocupacion = ocupacion;
+      for (final o in _ocupacion.todas.values) {
+        if (o.pestana != null) _pestanaVigente[o.celular] = o.pestana!;
+      }
+    }
+    // La pestaña de cada celular conectado es la que vale: una vieja no la saca.
+    for (final c in _conexiones) {
+      final p = c.pestana;
+      if (p != null) _pestanaVigente.putIfAbsent(c.celular, () => p);
+    }
+    for (final e in _escuelas.values) {
+      // La lista, ahora con "Conectado a la Tele 1".
+      if (e.puerta != null) _mandarLista(e);
+      // El salón, ahora con su escuela adentro (el celular no lo confunde con otra).
+      final salon = e.salon;
+      if (salon != null) {
+        final j = jsonDecode(salon) as Map<String, dynamic>;
+        e.salon = null;
+        ponerSalon(
+          j['armado'] as Map<String, dynamic>?,
+          j['cfg'] as Map<String, dynamic>?,
+          de: e.eventoId,
+        );
+      }
+    }
+    // Las teles y quién ocupa cada una ("teles" a cada celular).
+    _mandarManejan();
+    for (final c in _conexiones) {
+      _anotarPuesto(c, conectado: true, avisar: false);
+    }
+    _avisarPuestos();
+  }
+
+  // ── Sacar un celular desde la tele (5-dic-2026) ───────────────────────────
+
+  /// Los celulares que se sacaron desde la tele esta noche: **no vuelven solos**, solo con
+  /// un escaneo nuevo del QR (`escaneo=1`, o `tomar=1` el de una tele).
+  final _sacados = <String>{};
+
+  /// Los sacados de esta noche.
+  Set<String> get sacados => Set.unmodifiable(_sacados);
+
+  /// Cambió quiénes están sacados: quien prendió la central lo guarda por noche
+  /// (`SacadosGuardados`), así reiniciar la tele no los deja volver solos.
+  void Function(Set<String> sacados)? alCambiarSacados;
+
+  /// **SACAR** desde la tele (5-dic-2026, pedido del usuario: "si son datos viejos"): el
+  /// celular se desconecta, sale de la lista, deja libre su tele y no vuelve solo. A su
+  /// celular le sale "Te sacaron desde la tele"; lo que tenía sin mandar lo guarda y lo manda
+  /// si vuelve a escanear (los pedidos van con su id: no se duplica). Devuelve si estaba.
+  bool sacarCelular(String celular) {
+    final suyas = _conexiones.where((c) => c.celular == celular).toList();
+    if (suyas.isEmpty && !_puestos.containsKey(celular)) return false;
+    _sacados.add(celular);
+    alCambiarSacados?.call(Set.of(_sacados));
+    _conexiones.removeAll(suyas);
+    _puestos.remove(celular);
+    _pestanaVigente.remove(celular);
+    if (esTele) _ocupacion.soltar(celular);
+    for (final c in suyas) {
+      c.mandar(jsonEncode({'t': 'sacado'}));
+      unawaited(c.cerrar(4004, 'sacado'));
+    }
+    if (esTele) _cambioLaOcupacion();
+    _avisarPuestos();
+    return true;
+  }
+
+  /// **SACAR LOS QUE NO ESTÁN**: los celulares de la lista sin señal (los de una prueba, o
+  /// los que quedaron de antes). Devuelve cuántos.
+  int sacarLosQueNoEstan() {
+    final idos = [
+      for (final p in _puestos.values)
+        if (!p.conectado && !_conexiones.any((c) => c.celular == p.celular)) p.celular,
+    ];
+    for (final c in idos) {
+      sacarCelular(c);
+    }
+    return idos.length;
+  }
+
+  /// La tele en la que se saluda lo que marca [c] (5-dic-2026, regla del usuario: **en la
+  /// tele saluda solo la que la tomó**): la del pedido ([pedida], donde estaba al tocarlo,
+  /// aunque fuera sin wifi) o la suya, **si la sigue teniendo**; con "Las dos", las que tiene.
+  /// Null: no tiene ninguna (entró por el QR de Recepción, no eligió, o se la tomaron). Lo
+  /// suyo entra igual y lo ven todos al instante, pero no se saluda en ninguna tele: para
+  /// mostrárselo a la familia está VER EN EL PLANO en su celular.
+  int? _teleQueSaluda(_Conexion c, int? pedida) {
+    final t = pedida ?? c.tele;
+    if (t == null) return null;
+    final suyas = [
+      for (final n in OcupacionDeLasTeles.telesDe(t))
+        if (_ocupacion.de(n)?.celular == c.celular) n,
+    ];
+    if (suyas.isEmpty) return null;
+    return suyas.length == 1 ? suyas.single : t;
   }
 
   /// [c] quiere su tele: la toma ([tomar], el último que escanea manda) o, si se volvió a
@@ -884,6 +1041,7 @@ class CentralPuerta {
     e.lista = jsonEncode({
       't': 'puerta',
       'v': _version,
+      's': sesion,
       'evento': e.eventoId,
       'titulo': e.titulo,
       'puerta': e.puerta!.toJson(),
@@ -908,7 +1066,7 @@ class CentralPuerta {
   void _mandarEscuelaA(_Conexion c) {
     final id = _escuelaDe(c);
     final e = _escuelas[id];
-    c.mandar(e?.lista ?? jsonEncode({'t': 'esperando', if (esTele) 'evento': id}));
+    c.mandar(e?.lista ?? jsonEncode({'t': 'esperando', 's': sesion, if (esTele) 'evento': id}));
     // Sin salón también: que no quede el de la escuela de antes.
     c.mandar(e?.salon ??
         jsonEncode({'t': 'salon', 'armado': null, 'cfg': null, if (esTele) 'evento': id}));
@@ -1225,6 +1383,19 @@ class CentralPuerta {
       return;
     }
 
+    // Sacado desde la tele (5-dic-2026): vuelve solo escaneando el QR de nuevo. Un celular
+    // viejo que se reconecta solo no vuelve a aparecer.
+    final escaneo = datos['escaneo'] == '1' || datos['tomar'] == '1';
+    if (_sacados.contains(celular)) {
+      if (!escaneo) {
+        ws.add(jsonEncode({'t': 'sacado'}));
+        await ws.close(4004, 'sacado');
+        return;
+      }
+      _sacados.remove(celular);
+      alCambiarSacados?.call(Set.of(_sacados));
+    }
+
     // La pestaña (2-dic-2026), en la tele: cada pestaña del navegador tiene su id (una recarga
     // sigue siendo la misma). Una pestaña vieja de este celular que se despierta no saca a la
     // que se está usando; la saca un escaneo (`tomar`) o USAR ESTA. Sin pestaña (una página
@@ -1278,7 +1449,7 @@ class CentralPuerta {
     _anotarPuesto(conexion, conectado: true, salvo: conexion);
     final escuela = _escuelas[_escuelaDe(conexion)];
     conexion.mandar(escuela?.lista ??
-        jsonEncode({'t': 'esperando', if (esTele) 'evento': _escuelaDe(conexion)}));
+        jsonEncode({'t': 'esperando', 's': sesion, if (esTele) 'evento': _escuelaDe(conexion)}));
     if (escuela?.salon != null) conexion.mandar(escuela!.salon!);
     // El chat: lo que ya hubo esta noche para ese celular, y con quién hablar.
     conexion.mandar(
@@ -1348,6 +1519,29 @@ class CentralPuerta {
     }
     if (!_cambiosDePuestos.isClosed) _cambiosDePuestos.add(puestos);
     _mandarPuestos(salvo: salvo);
+    _mandarCelularesALasTeles();
+  }
+
+  /// "Celulares de la puerta" para la Tele 2 (5-dic-2026: en la tele que esté). De los
+  /// conectados no va la hora: cambia con cada latido y no se ve.
+  String _textoCelulares() => jsonEncode({
+        't': 'celulares',
+        'lista': [
+          for (final p in puestos)
+            {...p.toJson(), if (p.conectado) 'ultimaVez': null},
+        ],
+      });
+
+  String? _ultimosCelulares;
+
+  void _mandarCelularesALasTeles() {
+    if (_teles.isEmpty) return;
+    final texto = _textoCelulares();
+    if (texto == _ultimosCelulares) return;
+    _ultimosCelulares = texto;
+    for (final t in _teles.values) {
+      t.mandar(texto);
+    }
   }
 
   void _mensaje(_Conexion conexion, dynamic mensaje) {
@@ -1405,16 +1599,20 @@ class CentralPuerta {
         if (!esTele || conexion.tele == null) return;
         _ocupar(conexion, tomar: true);
       case 'soltar':
-        // DESVINCULARME (2-dic-2026): sus teles quedan libres y el celular se va.
-        if (!esTele) return;
-        _ocupacion.soltar(conexion.celular);
+        // DESVINCULARME (2-dic-2026): sus teles quedan libres y el celular se va. Desde el
+        // 5-dic también sale de la lista de la tele, y anda con la central de Recepción.
+        if (esTele) _ocupacion.soltar(conexion.celular);
         _pestanaVigente.remove(conexion.celular);
         conexion
           ..perdio = null
           ..perdioPor = null
           ..mandar(jsonEncode({'t': 'soltado'}));
+        // Ya no está: sin esto, al cerrarse volvía a la lista como "sin señal".
+        _conexiones.remove(conexion);
+        _puestos.remove(conexion.celular);
         // Siempre, aunque no tuviera ninguna: se olvida también la que se le había sacado.
-        _cambioLaOcupacion();
+        if (esTele) _cambioLaOcupacion();
+        _avisarPuestos();
       case 'escuela':
         // CAMBIAR LA ESCUELA de una tele, desde el celular (sin PIN).
         final n = json['tele'];
@@ -1455,9 +1653,15 @@ class CentralPuerta {
         if (leido == null) return;
         // Sin tele en el pedido, la que eligió el celular. Con la central en
         // la notebook no hay teles: como siempre.
-        final pedido = esTele
+        var pedido = esTele
             ? leido.conTele(leido.tele ?? conexion.tele)
             : leido.conTele(null);
+        // En la tele saluda solo la que la ocupa (5-dic-2026): lo de las demás entra igual y
+        // todos lo ven al instante, pero ninguna tele lo saluda.
+        if (esTele && pedido.que == QuePide.ingresar) {
+          final suya = _teleQueSaluda(conexion, pedido.tele);
+          pedido = suya == null ? pedido.conTele(null).sinSaludo() : pedido.conTele(suya);
+        }
         // La escuela del pedido: la que miraba el celular al tocarlo (en la
         // tele), o la de su tele.
         final evento = esTele ? leido.evento : null;
@@ -1552,6 +1756,8 @@ class CentralPuerta {
     }
     _mandarNombres(t); // Antes que las filas: un ingreso ya saluda con lo nombrado.
     _mandarFilas(t);
+    // Los celulares de la puerta (5-dic-2026), siempre al que llega.
+    t.mandar(_textoCelulares());
     // Sus celulares, con lo de su escuela si volvió con otra; y los de "Las
     // dos", a la Tele 1 si ya no tienen la misma escuela.
     if (antes != evento) {
@@ -1621,6 +1827,12 @@ class CentralPuerta {
       case 'liberar':
         // LIBERAR ESTA TELE desde el menú de la Tele 2 (2-dic-2026).
         liberarTele(t.numero);
+      case 'sacar':
+        // SACAR un celular desde el menú de la Tele 2 (5-dic-2026).
+        final celular = json['celular'];
+        if (celular is String && celular.isNotEmpty && celular.length <= 64) sacarCelular(celular);
+      case 'sacar_los_que_no_estan':
+        sacarLosQueNoEstan();
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../barra/central/buscar_central.dart';
+import '../recepcion/central/central_puerta.dart' show PuestoConectado;
 import '../recepcion/central/ocupacion_de_las_teles.dart';
 import '../recepcion/central/pedidos_de_la_puerta.dart';
 import '../totem/services/tiempos_a_mano.dart';
@@ -152,6 +153,26 @@ class ClienteDeLaTele extends ChangeNotifier {
   /// Quién ocupa esta tele (2-dic-2026), como lo dice la Tele 1. Null: libre.
   TeleOcupada? _ocupada;
   TeleOcupada? get ocupada => _ocupada;
+
+  /// Los celulares de la puerta, como los manda la Tele 1 (5-dic-2026): "Celulares de la
+  /// puerta" se ve en la tele que esté.
+  List<PuestoConectado> _celulares = const [];
+  List<PuestoConectado> get celulares => _celulares;
+
+  /// **SACAR** un celular desde la Tele 2 (5-dic-2026): se lo pide a la Tele 1, que es la
+  /// central. Sin la Tele 1 no se puede: devuelve si se mandó.
+  bool sacar(String celular) {
+    if (_estado != EstadoDeLaSegunda.conectada || _canal == null) return false;
+    _mandar({'t': 'sacar', 'celular': celular});
+    return true;
+  }
+
+  /// SACAR LOS QUE NO ESTÁN, desde la Tele 2.
+  bool sacarLosQueNoEstan() {
+    if (_estado != EstadoDeLaSegunda.conectada || _canal == null) return false;
+    _mandar({'t': 'sacar_los_que_no_estan'});
+    return true;
+  }
 
   /// **LIBERAR ESTA TELE** desde el menú de la Tele 2 (2-dic-2026): se lo pide a la Tele 1,
   /// que tiene la lista de quién ocupa cada una. Sin la Tele 1 no se puede: devuelve si se
@@ -345,6 +366,13 @@ class ClienteDeLaTele extends ChangeNotifier {
         final n = json['nombres'];
         _manejan = n is List ? [for (final x in n) if (x is String) x] : const [];
         _ocupada = TeleOcupada.fromJson(json['ocupa']);
+        if (!_cerrado) notifyListeners();
+      case 'celulares':
+        final lista = json['lista'];
+        _celulares = [
+          if (lista is List)
+            for (final x in lista) ?PuestoConectado.fromJson(x),
+        ];
         if (!_cerrado) notifyListeners();
       case 'escuelas':
         _leerEscuelas(json['escuelas']);

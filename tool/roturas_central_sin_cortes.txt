@@ -1,0 +1,144 @@
+de Recepción al TÓTEM vuelve a reiniciar la central
+lib/features/recepcion/central/central_provider.dart
+test/central_sin_cortes_test.dart
+    if (prendida != null && !prendida.esTele && comoTele && noche != null) {
+    if (prendida != null && !prendida.esTele && comoTele && noche != null && 1 > 2) {
+---
+al convertirla no se les vuelve a mandar la lista con la Tele 1
+lib/features/recepcion/central/central_puerta.dart
+test/central_sin_cortes_test.dart test/teles_ocupadas_test.dart
+      if (e.puerta != null) _mandarLista(e);
+
+---
+al convertirla no se conecta lo de la tele
+lib/features/recepcion/central/central_provider.dart
+test/central_sin_cortes_test.dart
+    await _conectarComoTele(central, noche);
+
+---
+"Sumar un celular" baja la central de la tele a la de Recepción
+lib/features/recepcion/central/central_provider.dart
+test/central_sin_cortes_test.dart
+    if (prendida != null && prendida.esTele && !comoTele) {
+    if (prendida != null && prendida.esTele && !comoTele && 1 > 2) {
+---
+salir del modo tele apaga la central
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+    await ref.read(modoTeleProvider.notifier).poner(null);
+    await ref.read(centralDeLaPuertaProvider.notifier).apagar(); await ref.read(modoTeleProvider.notifier).poner(null);
+---
+en la tele saluda también la que no la tomó
+lib/features/recepcion/central/central_puerta.dart
+test/central_sin_cortes_test.dart test/teles_ocupadas_test.dart
+        if (esTele && pedido.que == QuePide.ingresar) {
+        if (false) {
+---
+la tele del pedido saluda aunque ya no la tenga
+lib/features/recepcion/central/central_puerta.dart
+test/tele_central_test.dart
+        if (_ocupacion.de(n)?.celular == c.celular) n,
+        n,
+---
+la decisión ignora que no se saluda
+lib/features/recepcion/central/pedidos_de_la_puerta.dart
+test/central_sin_cortes_test.dart
+        saludar: pedido.saluda && pedido.hace <= kSaludarHasta,
+        saludar: pedido.hace <= kSaludarHasta,
+---
+el sacado vuelve solo
+lib/features/recepcion/central/central_puerta.dart
+test/central_sin_cortes_test.dart
+    if (_sacados.contains(celular)) {
+    if (false) {
+---
+el sacado sigue en la lista
+lib/features/recepcion/central/central_puerta.dart
+test/central_sin_cortes_test.dart
+    _puestos.remove(celular);
+
+---
+los sacados no quedan guardados por noche
+lib/features/recepcion/central/central_provider.dart
+test/central_sin_cortes_test.dart
+      if (identical(_central, central)) unawaited(SacadosGuardados.guardar(_noche ?? central.eventoId, s));
+
+---
+el celular no dice que escaneó
+lib/features/recepcion/central/cliente_central.dart
+test/central_sin_cortes_test.dart
+        if (_escaneoAlConectar) 'escaneo': '1',
+
+---
+con el código cambiado deja de probar
+lib/features/recepcion/central/cliente_central.dart
+test/central_sin_cortes_test.dart
+        if (_lista != null) _reintento = Timer(pausa * 15, _conectar);
+
+---
+la lista de otra central se tira
+lib/features/recepcion/central/cliente_central.dart
+test/central_sin_cortes_test.dart
+    final otraSesion = sesion is String && sesion != _sesion;
+    final otraSesion = false;
+---
+la Tele 2 no lee los celulares
+lib/features/tele/cliente_de_la_tele.dart
+test/cliente_de_la_tele_test.dart
+      case 'celulares':
+      case 'celulares_x':
+---
+a la Tele 2 no le llegan los cambios de los celulares
+lib/features/recepcion/central/central_puerta.dart
+test/cliente_de_la_tele_test.dart test/central_sin_cortes_test.dart
+    _mandarCelularesALasTeles();
+
+---
+la Tele 2 no puede sacar
+lib/features/recepcion/central/central_puerta.dart
+test/cliente_de_la_tele_test.dart test/central_sin_cortes_test.dart
+        if (celular is String && celular.isNotEmpty && celular.length <= 64) sacarCelular(celular);
+
+---
+DESVINCULARME deja al celular en la lista
+lib/features/recepcion/central/central_puerta.dart
+test/central_sin_cortes_test.dart
+        _puestos.remove(conexion.celular);
+
+---
+la tele tomada por otra tapa la lista
+lib/features/recepcion/central/pantalla_puesto.dart
+test/teles_ocupadas_test.dart
+        if (puerta == null || eventoId == null) {
+        if (puerta == null || eventoId == null || _c.teleQuePerdio != null) {
+---
+con el código cambiado se tapa la lista
+lib/features/recepcion/central/pantalla_puesto.dart
+test/teles_ocupadas_test.dart
+      case EstadoDelPuesto.codigoMal when puerta == null || eventoId == null || _escribirCodigo:
+      case EstadoDelPuesto.codigoMal:
+---
+TELE 1 no sigue con la escuela de Recepción
+lib/features/tele/elegir_modo_tele.dart
+test/elegir_modo_tele_test.dart
+    await ref.read(fiestaDeLaTeleProvider.notifier).elegir(escuela);
+
+---
+"Celulares de la puerta" no aparece en el menú
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+        if (principal ? central.prendida : segunda?.estado == EstadoDeLaSegunda.conectada)
+        if (false)
+---
+SACAR no saca
+lib/features/tele/pantalla_tele.dart
+test/pantalla_tele_test.dart
+                  ? ref.read(centralDeLaPuertaProvider.notifier).sacarCelular(p.celular)
+                  ? true
+---
+el cartel de TÓTEM no se desplaza en la tele
+lib/features/tele/elegir_modo_tele.dart
+test/elegir_modo_tele_test.dart
+      scrollable: true,
+      scrollable: false,
+---

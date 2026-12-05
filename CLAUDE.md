@@ -1209,6 +1209,31 @@ vertical**, y viene elegida Horizontal (el cartel no nombra a nadie).
   y se acomoda a la pantalla (apilado si es angosta o parada; la hoja a la izquierda si es acostada y ancha).
 - **En vertical, los salones anchos salen chicos y sin apellidos:** para esos, horizontal.
 
+**5-dic: la central de la puerta que no se corta — programada y probada en el sandbox, SIN PUBLICAR** (va junto con
+lo que se sume: "lanzamos todo junto", dijo el usuario; entrada `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
+
+En la Técnica, el jefe usó "Sumar un celular" en Recepción de la Tele 1 y después pasó al TÓTEM. La tele abrió otra
+central con otro código, y los celulares quedaron en "El código no es el de la PC".
+- **Un equipo tiene una sola central por noche, y ninguna pantalla la prende de nuevo ni la apaga.**
+  - De Recepción al TÓTEM se convierte en el lugar (`CentralPuerta.pasarATele`, `_pasarATele`): el mismo servidor y
+    el mismo código.
+  - De la de la tele a la de Recepción no se baja.
+  - Salir del modo tele no la apaga.
+  - **Una pantalla nueva que necesite la central llama a `prender`, nunca a `apagar`.**
+- **En la tele saluda solo la que la tomó** (`_teleQueSaluda`, `PedidoPuerta.sinSaludo`).
+  - Lo de las demás entra y lo ven todas al instante, con `saludar: false`, y ellas lo muestran con VER EN EL PLANO.
+  - A la que le tomaron la tele ya no se le tapa la lista: le queda un cartel chico con RETOMAR.
+- **"Celulares de la puerta"** está en el menú de la tele, en la Tele 1 y en la Tele 2, al final para no cambiar el
+  recorrido con las flechas.
+  - SACAR cierra el celular con `4004` y lo anota en `_sacados`, guardado por noche (`SacadosGuardados`).
+  - El sacado no vuelve solo: vuelve solo con `escaneo=1`, que la página manda al abrir un QR. Después saca `t` y `c` de
+    la dirección.
+- **El celular nunca queda a ciegas.**
+  - Con el código cambiado sigue la lista y reintenta.
+  - La lista de otra central vale aunque cuente desde 1 (`sesion`).
+- Pruebas: `test/central_sin_cortes_test.dart` y las roturas de `tool/roturas_central_sin_cortes.txt` (25).
+- Noche simulada: `tool/central_sin_cortes_sandbox_test.dart`, con órdenes por archivo en `build/sandbox_central/`.
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo

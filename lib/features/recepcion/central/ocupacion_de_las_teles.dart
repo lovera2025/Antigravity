@@ -378,3 +378,32 @@ abstract final class OcupacionGuardada {
     }
   }
 }
+
+/// **Los celulares sacados desde la tele, guardados por noche** (5-dic-2026, como lo ocupado):
+/// reiniciar la tele no los deja volver solos. Otra noche, nada. En la notebook, la clave es
+/// el evento.
+abstract final class SacadosGuardados {
+  static const clave = 'central_sacados_v1';
+
+  static Future<Set<String>> leer(String noche) async {
+    try {
+      final texto = (await SharedPreferences.getInstance()).getString(clave);
+      if (texto == null) return {};
+      final j = jsonDecode(texto);
+      if (j is! Map || j['noche'] != noche || j['sacados'] is! List) return {};
+      return {for (final c in j['sacados'] as List) if (c is String && c.isNotEmpty) c};
+    } catch (e) {
+      debugPrint('SacadosGuardados.leer: $e');
+      return {};
+    }
+  }
+
+  static Future<void> guardar(String noche, Set<String> sacados) async {
+    try {
+      await (await SharedPreferences.getInstance())
+          .setString(clave, jsonEncode({'noche': noche, 'sacados': sacados.toList()}));
+    } catch (e) {
+      debugPrint('SacadosGuardados.guardar: $e');
+    }
+  }
+}

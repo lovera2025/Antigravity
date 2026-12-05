@@ -41,6 +41,9 @@ void main() {
   // celular con "Tu tele: Tele 2". **Escanear el QR de una tele la toma** (2-dic-2026), aunque
   // la tenga otro celular; el salto a la Tele 2 no (cada uno vuelve a la suya si está libre).
   final escaneo = q['t'] != null && !deLaTele1;
+  // **Se escaneó un QR** (el de la tele o el de Recepción, 5-dic-2026): el código viene en la
+  // dirección. Un celular sacado desde la tele vuelve solo así.
+  final escaneoDeUnQr = q['c'] != null && !deLaTele1;
   cliente.iniciar(
     codigoDelEnlace: q['c'],
     teleDelEnlace: q['t'],
@@ -48,11 +51,15 @@ void main() {
     nombreDelEnlace: q['p'],
     deLaTele1: deLaTele1,
     tomar: escaneo,
+    escaneo: escaneoDeUnQr,
   );
-  // Se saca la tele de la dirección: recargar la página no la vuelve a tomar (una pestaña
+  // Se sacan la tele y el código de la dirección (el código queda guardado en el navegador):
+  // recargar la página no la vuelve a tomar ni deja volver a un celular sacado (una pestaña
   // vieja que se recarga no le saca la tele a la que se está usando).
-  if (escaneo) {
-    final resto = Map.of(q)..remove('t');
+  if (escaneo || escaneoDeUnQr) {
+    final resto = Map.of(q)
+      ..remove('t')
+      ..remove('c');
     cambiarLaDireccionSinRecargar(Uri(
       scheme: Uri.base.scheme,
       host: Uri.base.host,

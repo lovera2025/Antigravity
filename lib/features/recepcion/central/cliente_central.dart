@@ -124,6 +124,14 @@ class ClienteCentral extends ChangeNotifier {
   /// USAR ESTA (la pestaña): la próxima conexión saca a la otra pestaña.
   var _usarAlConectar = false;
 
+  /// **Se escaneó un QR** (el de la tele o el de Recepción, 5-dic-2026): la próxima conexión
+  /// lo dice, y un celular sacado desde la tele vuelve a entrar. Se apaga al llegar.
+  var _escaneoAlConectar = false;
+
+  /// De qué arranque de la central es la lista que se tiene (5-dic-2026): con otro, las
+  /// versiones se vuelven a contar desde cero.
+  String? _sesion;
+
   /// DESVINCULARME: este celular se fue y no se vuelve a conectar solo.
   var _soltado = false;
 
@@ -432,6 +440,7 @@ class ClienteCentral extends ChangeNotifier {
     String? nombreDelEnlace,
     bool deLaTele1 = false,
     bool tomar = false,
+    bool escaneo = false,
   }) async {
     final celularDelLink = celularDelEnlace?.trim() ?? '';
     if (celularDelLink.isNotEmpty && celularDelLink.length <= 64) {
@@ -449,6 +458,7 @@ class ClienteCentral extends ChangeNotifier {
       await _guardado.guardar(_kNombre, nombreDelLink);
     }
     llegoDeLaTele1 = deLaTele1;
+    _escaneoAlConectar = escaneo || tomar;
     // El salto a la Tele 2 recarga la misma pestaña: sigue siendo la que se usa.
     if (deLaTele1) _usarAlConectar = true;
     _nombre = await _guardado.leer(_kNombre);
@@ -693,9 +703,10 @@ class ClienteCentral extends ChangeNotifier {
     if (nuevo == EstadoDelPuesto.conectado) {
       _salto.cortadaDesde = null;
       _tele2ConOtroCodigo = false;
-      // Ya llegó a la central: tomar y USAR ESTA eran para esta conexión.
+      // Ya llegó a la central: tomar, USAR ESTA y el escaneo eran para esta conexión.
       _tomarAlConectar = false;
       _usarAlConectar = false;
+      _escaneoAlConectar = false;
     }
     _chat?.puedeMandar = nuevo == EstadoDelPuesto.conectado;
     _sucia = true;
@@ -742,8 +753,11 @@ class ClienteCentral extends ChangeNotifier {
     unawaited(_canal?.sink.close());
     _enCamino.clear();
 
+    // Con el código cambiado y la lista a la vista, el cartel rojo queda mientras se vuelve a
+    // probar (5-dic-2026): no parpadea cada vez.
     if (_estado != EstadoDelPuesto.conectado &&
-        _estado != EstadoDelPuesto.sinConexion) {
+        _estado != EstadoDelPuesto.sinConexion &&
+        !(_estado == EstadoDelPuesto.codigoMal && _lista != null)) {
       _poner(EstadoDelPuesto.conectando);
     }
     final base = _destino ?? servidor;
@@ -761,6 +775,7 @@ class ClienteCentral extends ChangeNotifier {
         'k': _pestana,
         if (_tomarAlConectar) 'tomar': '1',
         if (_usarAlConectar) 'usar': '1',
+        if (_escaneoAlConectar) 'escaneo': '1',
       },
     );
     final WebSocketChannel canal;
@@ -819,6 +834,15 @@ class ClienteCentral extends ChangeNotifier {
     switch (codigoDeCierre) {
       case 4001:
         _poner(EstadoDelPuesto.codigoMal);
+        // **Nunca a ciegas** (5-dic-2026): con la lista ya bajada se sigue viendo y marcando,
+        // y se vuelve a probar cada tanto por si la central vuelve con el código de antes.
+        // Cada 15 pausas: menos de cinco errores por minuto, así la central no la frena.
+        if (_lista != null) _reintento = Timer(pausa * 15, _conectar);
+        return;
+      case 4004:
+        // Sacado desde la tele (5-dic-2026): no vuelve solo; vuelve escaneando el QR. Lo que
+        // tenía sin mandar queda guardado y se manda entonces.
+        _poner(EstadoDelPuesto.sacado);
         return;
       case 4002:
         _poner(EstadoDelPuesto.faltanDatos);
@@ -922,6 +946,7 @@ class ClienteCentral extends ChangeNotifier {
       case 'nombre':
       case 'otra_pestana':
       case 'soltado':
+      case 'sacado':
         // Llega antes del cierre, que es el que dice qué hacer.
         break;
     }
@@ -935,8 +960,12 @@ class ClienteCentral extends ChangeNotifier {
       return;
     }
     final volvio = _estado != EstadoDelPuesto.conectado;
-    // Una central que se reinició vuelve a contar desde 1.
-    if (v <= _version && !volvio && evento == _eventoId) return;
+    // Una central que se reinició vuelve a contar desde 1: con otra sesión (5-dic-2026), la
+    // lista vale aunque el celular ya estuviera "conectado".
+    final sesion = m['s'];
+    final otraSesion = sesion is String && sesion != _sesion;
+    if (v <= _version && !volvio && !otraSesion && evento == _eventoId) return;
+    if (sesion is String) _sesion = sesion;
     _version = v;
     _lista = lista;
     _eventoId = evento;
@@ -1068,6 +1097,10 @@ enum EstadoDelPuesto {
 
   /// DESVINCULARME (2-dic-2026): se fue de la tele y no se vuelve a conectar solo.
   desvinculado,
+
+  /// Lo sacaron desde la tele (5-dic-2026): no se vuelve a conectar solo, vuelve escaneando
+  /// el QR. Lo que tenía sin mandar queda guardado.
+  sacado,
 }
 
 /// Algo que se tocó en el celular y la central todavía no contestó.

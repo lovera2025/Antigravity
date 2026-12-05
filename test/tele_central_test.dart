@@ -136,12 +136,20 @@ void main() {
       expect(central.marcas.bienvenida('p1')!.tele, 2);
     });
 
-    test('un pedido que trae su tele (tocado sin wifi) se saluda en esa, aunque el '
-        'celular haya cambiado después', () async {
+    test('un pedido que trae su tele (tocado sin wifi) se saluda en esa si la sigue teniendo; '
+        'si ya no la tiene, entra sin saludo (5-dic-2026: en la tele saluda solo la que la '
+        'tomó)', () async {
       final juli = await celular('Juli', tele: 2);
       await juli.espera('puerta');
-      await juli.pedirYEsperar('a', QuePide.ingresar, 'p1', tele: 1);
-      expect(central.marcas.bienvenida('p1')!.tele, 1);
+      await juli.pedirYEsperar('a', QuePide.ingresar, 'p1', tele: 2);
+      expect(central.marcas.bienvenida('p1')!.tele, 2);
+      expect(central.marcas.bienvenida('p1')!.saludar, isTrue);
+      // Tocado en la Tele 1 sin wifi, y ahora tiene la 2: entra, pero ninguna tele lo saluda.
+      await juli.pedirYEsperar('b', QuePide.ingresar, 'p2', tele: 1);
+      final b = central.marcas.bienvenida('p2')!;
+      expect(b.saludar, isFalse);
+      expect(seSaludaEnLaTele(b, miTele: 1, ahora: ahora), isFalse);
+      expect(seSaludaEnLaTele(b, miTele: 2, ahora: ahora), isFalse);
     });
 
     test('lo que llega tarde (sin wifi más de un minuto) se marca y no se saluda en '

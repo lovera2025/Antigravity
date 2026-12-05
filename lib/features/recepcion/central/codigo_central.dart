@@ -132,6 +132,20 @@ class CodigoCentral {
     }
   }
 
+  /// Deja [codigo] como el de [clave], desde ahora (5-dic-2026): **el equipo que pasa de la
+  /// central de Recepción a la de la tele** (o al revés) sigue con el código que ya tenían los
+  /// celulares, y queda guardado por si se reinicia esa noche.
+  static Future<void> poner(String clave, String codigo, {DateTime? ahora}) async {
+    if (!RegExp(r'^\d{4}$').hasMatch(codigo)) return;
+    final cuando = (ahora ?? DateTime.now()).toUtc().toIso8601String();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_clave(clave), '$codigo|$cuando');
+    } catch (e) {
+      debugPrint('CodigoCentral.poner: $e');
+    }
+  }
+
   /// Saca uno nuevo para [eventoId], distinto de [anterior]: los celulares que
   /// estaban conectados tienen que volver a escanear.
   static Future<String> cambiar(

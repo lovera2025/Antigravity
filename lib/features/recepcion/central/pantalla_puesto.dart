@@ -69,9 +69,15 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
   /// Cuánto queda a la vista el cartel de llegada a la Tele 2.
   static const duraLaLlegada = Duration(seconds: 20);
 
+  /// Conectado de nuevo: ESCRIBIR EL CÓDIGO ya no hace falta (5-dic-2026).
+  void _alCambiarElCliente() {
+    if (_escribirCodigo && _c.estado == EstadoDelPuesto.conectado) _escribirCodigo = false;
+  }
+
   @override
   void initState() {
     super.initState();
+    _c.addListener(_alCambiarElCliente);
     if (_c.llegoDeLaTele1) {
       _llegada = true;
       _sacarLlegada = Timer(duraLaLlegada, () {
@@ -82,6 +88,7 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
 
   @override
   void dispose() {
+    _c.removeListener(_alCambiarElCliente);
     _borrarAviso?.cancel();
     _sacarLlegada?.cancel();
     super.dispose();
@@ -133,6 +140,9 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
   String? _aviso;
   Timer? _borrarAviso;
 
+  /// ESCRIBIR EL CÓDIGO, con el código cambiado y la lista a la vista (5-dic-2026).
+  var _escribirCodigo = false;
+
   void _decir(String texto) {
     if (!mounted) return;
     setState(() => _aviso = texto);
@@ -170,7 +180,10 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
   Widget _cabeza() {
     final nombre = _c.nombre?.trim() ?? '';
     // Desvinculado (2-dic-2026): ya no es de ninguna tele, no se muestra nada de ellas.
-    final conLista = _c.puerta != null && _c.estado != EstadoDelPuesto.desvinculado;
+    final conLista = _c.puerta != null &&
+        _c.estado != EstadoDelPuesto.desvinculado &&
+        _c.estado != EstadoDelPuesto.sacado &&
+        !(_c.estado == EstadoDelPuesto.codigoMal && _escribirCodigo);
     // Acostada en una tablet o un celular (2-dic-2026): el nombre, la fiesta y la conexión
     // en un renglón, y TU TELE en otro; la lista se queda con el resto.
     final compacta = CortesPantalla.acostadaBaja(MediaQuery.sizeOf(context));
@@ -253,6 +266,16 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           if (conLista && _llegada) ...[
             const SizedBox(height: 8),
             _cartelDeLlegada(),
+          ],
+          // El código de la central cambió (5-dic-2026): la lista sigue a la vista.
+          if (conLista && _c.estado == EstadoDelPuesto.codigoMal) ...[
+            const SizedBox(height: 8),
+            _cartelDelCodigo(),
+          ],
+          // Otra tomó la tele (5-dic-2026): esta sigue conectada y viendo todo.
+          if (conLista && _c.teleQuePerdio != null) ...[
+            const SizedBox(height: 8),
+            _cartelDeLaTelePerdida(_c.teleQuePerdio!),
           ],
           // La central es una tele (24-nov-2026): cada recepcionista elige su
           // tele, y lo que marca se saluda en esa.
@@ -655,7 +678,7 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
         return const Center(child: CircularProgressIndicator(color: _perla));
       case EstadoDelPuesto.faltanDatos:
         return _Datos(cliente: _c);
-      case EstadoDelPuesto.codigoMal:
+      case EstadoDelPuesto.codigoMal when puerta == null || eventoId == null || _escribirCodigo:
         return _Datos(cliente: _c, codigoMal: true);
       case EstadoDelPuesto.frenado:
         return _mensaje(
@@ -680,33 +703,23 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           'Te desvinculaste de la tele.',
           'La tele quedó libre. Para volver, escaneá el QR de una tele.',
         );
+      case EstadoDelPuesto.sacado:
+        // Sacado desde la tele (5-dic-2026): no vuelve solo.
+        final sinMandar = _c.pendientes.length;
+        return KeyedSubtree(
+          key: const ValueKey('celular_sacado'),
+          child: _mensaje(
+            'Te sacaron desde la tele.',
+            'Para volver, escaneá el QR de la tele o de Recepción. '
+                '${sinMandar == 0 ? '' : sinMandar == 1 ? 'Queda 1 cosa sin mandar: se manda cuando vuelvas.' : 'Quedan $sinMandar cosas sin mandar: se mandan cuando vuelvas.'}',
+          ),
+        );
       case EstadoDelPuesto.conectando:
       case EstadoDelPuesto.conectado:
       case EstadoDelPuesto.sinConexion:
-        // Otro celular escaneó el QR de su tele, o la tele la liberó (2-dic-2026): el cartel
-        // tapa la lista hasta VOLVER A TOMAR. Lo que tenía sin mandar se manda igual.
-        final perdio = _c.teleQuePerdio;
-        if (perdio != null && puerta != null) {
-          final por = _c.quienLaTomo;
-          final faltan = _c.pendientes.length;
-          return KeyedSubtree(
-            key: const ValueKey('celular_desvinculado'),
-            child: _mensaje(
-              por == null
-                  ? 'La ${nombreDeLaTele(perdio)} te desvinculó.'
-                  : '$por tomó la ${nombreDeLaTele(perdio)} desde otro celular.',
-              '${faltan == 0 ? 'Lo que marcaste ya está en la tele.' : faltan == 1 ? 'Se está mandando 1 cosa que marcaste.' : 'Se están mandando $faltan cosas que marcaste.'} '
-                  'Para seguir en esta tele, tocá abajo.',
-              // Con "Las dos", volver a tomar toma las dos (revisión del 2-dic): lo dice.
-              boton: (
-                _c.tele == kLasDosTeles
-                    ? 'VOLVER A TOMAR LAS DOS TELES'
-                    : 'VOLVER A TOMAR LA ${nombreDeLaTele(perdio).toUpperCase()}',
-                _c.volverATomar,
-              ),
-            ),
-          );
-        }
+      case EstadoDelPuesto.codigoMal:
+        // Otro celular tomó su tele, o la tele la liberó: **la lista sigue a la vista**
+        // (5-dic-2026, pedido del usuario: que no la excluyan); el cartel va arriba.
         if (puerta == null || eventoId == null) {
           // La central puede ser la notebook o la Tele 1 (24-nov-2026).
           return _mensaje(
@@ -743,6 +756,80 @@ class _PantallaPuestoState extends State<PantallaPuesto> {
           ),
         );
     }
+  }
+
+  /// Un cartel chico arriba de la lista (5-dic-2026): título, una línea y el botón al costado,
+  /// así en un celular la lista sigue teniendo lugar.
+  Widget _cartelChico({
+    required Key key,
+    required Color color,
+    required String titulo,
+    required String texto,
+    required Key claveBoton,
+    required String boton,
+    required VoidCallback alTocar,
+  }) =>
+      Container(
+        key: key,
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(titulo, style: _letra(size: 14, negrita: true)),
+                  Text(texto, style: _letra(size: 12, color: Colors.white70)),
+                ],
+              ),
+            ),
+            TextButton(
+              key: claveBoton,
+              onPressed: alTocar,
+              child: Text(boton, style: _letra(size: 13, negrita: true, color: color)),
+            ),
+          ],
+        ),
+      );
+
+  /// Cambió el código de la central (5-dic-2026): se sigue marcando acá, y se manda al
+  /// volver a escanear o al escribir el código.
+  Widget _cartelDelCodigo() {
+    final faltan = _c.pendientes.length;
+    return _cartelChico(
+      key: const ValueKey('celular_codigo_cambio'),
+      color: Colors.redAccent,
+      titulo: 'Cambió el código de la central.',
+      texto: 'Escaneá el QR de la tele. Seguís marcando acá'
+          '${faltan == 0 ? '.' : faltan == 1 ? ' (1 espera).' : ' ($faltan esperan).'}',
+      claveBoton: const ValueKey('celular_escribir_codigo'),
+      boton: 'ESCRIBIR',
+      alTocar: () => setState(() => _escribirCodigo = true),
+    );
+  }
+
+  /// Otro celular tomó la tele de este, o la tele la liberó (2-dic-2026). **Desde el 5-dic no
+  /// tapa la lista**: sigue conectada y viendo todo; lo que marca no sale en la tele, y para
+  /// mostrárselo a una familia está VER EN EL PLANO.
+  Widget _cartelDeLaTelePerdida(int perdio) {
+    final por = _c.quienLaTomo;
+    return _cartelChico(
+      key: const ValueKey('celular_desvinculado'),
+      color: _ambar,
+      titulo: por == null
+          ? 'La ${nombreDeLaTele(perdio)} te desvinculó.'
+          : '$por tomó la ${nombreDeLaTele(perdio)} desde otro celular.',
+      texto: 'Seguís conectada y viendo todo. Lo tuyo no sale en la tele: VER EN EL PLANO.',
+      claveBoton: const ValueKey('celular_volver_a_tomar'),
+      // Con "Las dos", volver a tomar toma las dos (revisión del 2-dic): lo dice.
+      boton: _c.tele == kLasDosTeles ? 'RETOMAR LAS DOS' : 'RETOMAR',
+      alTocar: _c.volverATomar,
+    );
   }
 
   Widget _mensaje(

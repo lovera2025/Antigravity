@@ -132,14 +132,24 @@ class _VentanaSumarCelularState extends ConsumerState<VentanaSumarCelular> {
       builder: (ctx) => AlertDialog(
         key: const Key('celulares_de_otra_fiesta'),
         title: const Text('Los celulares están con otra fiesta'),
+        // La central es esta tele (5-dic-2026): pasarla no desconecta a nadie, la Tele 1
+        // cambia de escuela y sus celulares pasan con ella.
         content: Text(
-          'La central de los celulares está prendida para:\n'
-          '${_nombreDe(estado.eventoId!)}\n'
-          '$conectados\n\n'
-          'Si la pasás a:\n'
-          '${_nombreDe(widget.eventoId)}\n'
-          'los celulares de la otra se desconectan y tienen que escanear el '
-          'QR de nuevo.',
+          estado.esTele
+              ? 'La central es esta tele, y muestra:\n'
+                  '${_nombreDe(estado.eventoId!)}\n'
+                  '$conectados\n\n'
+                  'Si la pasás a:\n'
+                  '${_nombreDe(widget.eventoId)}\n'
+                  'la Tele 1 cambia de escuela y sus celulares pasan con ella, sin '
+                  'desconectarse.'
+              : 'La central de los celulares está prendida para:\n'
+                  '${_nombreDe(estado.eventoId!)}\n'
+                  '$conectados\n\n'
+                  'Si la pasás a:\n'
+                  '${_nombreDe(widget.eventoId)}\n'
+                  'los celulares de la otra se desconectan y tienen que escanear el '
+                  'QR de nuevo.',
         ),
         actions: [
           TextButton(

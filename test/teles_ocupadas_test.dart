@@ -429,8 +429,14 @@ void main() {
       await juli.ingresar(juli.puerta!.personas.firstWhere((p) => p.id == 'p1'));
       await caro.ingresar(caro.puerta!.personas.firstWhere((p) => p.id == 'p2'));
       await _hasta(() => pc.ingresos.any((i) => i.$1 == 'p1') && pc.ingresos.any((i) => i.$1 == 'p2'));
-      expect(central.marcasDe(_a)!.bienvenida('p1')!.tele, 1);
-      expect(central.marcasDe(_a)!.bienvenida('p2')!.tele, 1);
+      // En la tele saluda solo la que la tiene (5-dic-2026): lo de Caro, sí; lo de Juli entra
+      // igual y todos lo ven, pero ninguna tele lo saluda.
+      final deCaro = central.marcasDe(_a)!.bienvenida('p2')!;
+      expect(deCaro.tele, 1);
+      expect(deCaro.saludar, isTrue);
+      final deJuli = central.marcasDe(_a)!.bienvenida('p1')!;
+      expect(deJuli.saludar, isFalse);
+      expect(seSaludaEnLaTele(deJuli, miTele: 1), isFalse);
     });
 
     test('LIBERAR: el celular liberado que se corta y vuelve sigue con el cartel; no la retoma '
@@ -586,18 +592,40 @@ void main() {
       expect(find.text('Tele 2 (la tiene Caro)'), findsOneWidget);
     });
 
-    testWidgets('si le tomaron la tele, el cartel tapa la lista; VOLVER A TOMAR', (tester) async {
+    testWidgets('si le tomaron la tele, la lista sigue a la vista con el cartel arriba; VOLVER A '
+        'TOMAR (5-dic-2026: que no la excluyan)', (tester) async {
       cliente
         ..perdio = 1
         ..perdioPor = 'Caro';
       await abrir(tester);
       expect(find.byKey(const ValueKey('celular_desvinculado')), findsOneWidget);
       expect(find.text('Caro tomó la Tele 1 desde otro celular.'), findsOneWidget);
-      expect(find.textContaining('Lo que marcaste ya está en la tele.'), findsOneWidget);
-      expect(find.text('INGRESAR'), findsNothing, reason: 'la lista queda tapada');
-      await tester.tap(find.text('VOLVER A TOMAR LA TELE 1'));
+      expect(find.textContaining('Seguís conectada y viendo todo.'), findsOneWidget);
+      expect(find.text('INGRESAR'), findsWidgets, reason: 'la lista sigue a la vista');
+      await tester.tap(find.byKey(const ValueKey('celular_volver_a_tomar')));
       await tester.pump();
       expect(cliente.vueltasATomar, 1);
+    });
+
+    testWidgets('con el código cambiado, la lista sigue a la vista con el cartel rojo; ESCRIBIR EL '
+        'CÓDIGO abre el formulario (5-dic-2026: nunca a ciegas)', (tester) async {
+      cliente.e = EstadoDelPuesto.codigoMal;
+      await abrir(tester);
+      expect(find.byKey(const ValueKey('celular_codigo_cambio')), findsOneWidget);
+      expect(find.text('Cambió el código de la central.'), findsOneWidget);
+      expect(find.text('INGRESAR'), findsWidgets, reason: 'la lista sigue a la vista');
+      await tester.tap(find.byKey(const ValueKey('celular_escribir_codigo')));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('El código no es el de la PC.'), findsOneWidget);
+      expect(find.text('INGRESAR'), findsNothing);
+    });
+
+    testWidgets('sacado desde la tele: lo dice, con lo que queda sin mandar (5-dic-2026)', (tester) async {
+      cliente.e = EstadoDelPuesto.sacado;
+      await abrir(tester);
+      expect(find.byKey(const ValueKey('celular_sacado')), findsOneWidget);
+      expect(find.text('Te sacaron desde la tele.'), findsOneWidget);
+      expect(find.text('INGRESAR'), findsNothing);
     });
 
     testWidgets('liberada desde la tele lo dice así', (tester) async {
@@ -670,7 +698,7 @@ void main() {
         ..perdio = 1
         ..perdioPor = 'Caro';
       await abrir(tester);
-      expect(find.text('VOLVER A TOMAR LAS DOS TELES'), findsOneWidget);
+      expect(find.text('RETOMAR LAS DOS'), findsOneWidget);
     });
   });
 }

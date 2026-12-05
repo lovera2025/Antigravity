@@ -181,6 +181,19 @@ final codigoLocutorProvider = Provider<Future<String?> Function(String clave, St
   },
 );
 
+/// **Los códigos que ya tenían los celulares, para la central nueva del mismo equipo**
+/// (5-dic-2026, la Técnica): al pasar de "Sumar un celular" de Recepción al TÓTEM (o al revés),
+/// la central nueva los guarda bajo su clave y sigue con ellos. El del locutor, solo si hay.
+final guardarCodigosCentralProvider =
+    Provider<Future<void> Function(String clave, String codigo, String? codigoLocutor)>(
+  (ref) => (clave, codigo, codigoLocutor) async {
+    await CodigoCentral.poner(clave, codigo);
+    if (codigoLocutor != null && codigoLocutor != codigo) {
+      await CodigoCentral.poner('locutor_$clave', codigoLocutor);
+    }
+  },
+);
+
 /// Otro código del locutor (el conectado queda afuera).
 final cambiarCodigoLocutorProvider = Provider<Future<String?> Function(String clave, String anterior, String noIgualA)>(
   (ref) => (clave, anterior, noIgualA) async {
@@ -511,6 +524,25 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     // En la tele, la noche que empieza a las 12 sale con otro código: la
     // central se vuelve a prender (revisión del 26-nov).
     final noche = comoTele ? CodigoCentral.claveDeLaNoche(ref.read(relojDeLaCentralProvider)()) : null;
+    // **La de la tele no se baja a la de Recepción** (5-dic-2026): "Sumar un celular" en el
+    // mismo equipo muestra su QR y no reinicia nada; la Tele 2 y los celulares siguen. Otra
+    // escuela que la tele tiene: la Tele 1 pasa a esa, con sus celulares (como LA FIESTA).
+    if (prendida != null && prendida.esTele && !comoTele) {
+      if (prendida.eventoId != eventoId && prendida.conoce(eventoId)) {
+        prendida.cambiarEscuelaDeTele(1, eventoId);
+      }
+      final direcciones = await ref.read(direccionesDeEstaPcProvider)();
+      if (identical(_central, prendida)) state = state._con(direcciones: direcciones);
+      return;
+    }
+    // **La de Recepción pasa a ser la de la tele, en el lugar** (5-dic-2026, lo que pasó en
+    // la Técnica): el mismo servidor, las mismas conexiones y el mismo código. Antes se
+    // cerraba y se abría otra con otro código, y a las chicas les quedaba "El código no es
+    // el de la PC". Solo el cambio de noche (al mediodía) vuelve a prender, con otro código.
+    if (prendida != null && !prendida.esTele && comoTele && noche != null) {
+      await _pasarATele(prendida, eventoId, noche);
+      return;
+    }
     if (prendida != null && prendida.esTele == comoTele && _noche == noche) {
       if (comoTele && prendida.eventoId != eventoId) {
         // Con el control: la Tele 1 ya la muestra.
@@ -546,6 +578,8 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     final codigoLocutor = await ref.read(codigoLocutorProvider)(noche ?? eventoId, codigo);
     // Quién ocupaba cada tele esta noche (2-dic-2026): reiniciada, no queda libre.
     final ocupacion = noche == null ? null : await OcupacionGuardada.leer(noche);
+    // Los sacados desde la tele esa noche (5-dic-2026): reiniciada, no vuelven solos.
+    final sacados = await SacadosGuardados.leer(noche ?? eventoId);
     if (vuelta != _vuelta) return;
     final central = CentralPuerta(
       eventoId: eventoId,
@@ -557,7 +591,11 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
       paginaDelCelular: ref.read(paginaDelCelularProvider),
       esTele: comoTele,
       ocupacion: ocupacion,
+      sacados: sacados,
     );
+    central.alCambiarSacados = (s) {
+      if (identical(_central, central)) unawaited(SacadosGuardados.guardar(_noche ?? central.eventoId, s));
+    };
     try {
       await central.arrancar(
         desde: ref.read(puertoCentralProvider),
@@ -605,107 +643,163 @@ class CentralDeLaPuerta extends Notifier<EstadoCentral> {
     _locutores = central.cambiosDeLocutores.listen((n) {
       if (identical(_central, central)) state = state._con(locutores: n);
     });
-    if (comoTele) {
-      // Las dos escuelas de la noche: la de la otra tele también.
-      central.alAtender = (id) {
-        _escucharEscuela(central, id);
-      };
-      // Ninguna tele la muestra: se deja de escuchar (revisión del 26-nov).
-      central.alSoltar = (id) {
-        if (!identical(_central, central)) return;
-        for (final s in _deCadaEscuela.remove(id) ?? const <ProviderSubscription<Object?>>[]) {
-          s.close();
-        }
-      };
-      // Un celular pidió otra escuela para la Tele 1 (o contestó CAMBIAR).
-      String? rechazada;
-      central.alCambiarTele1 = (id, por) {
-        if (!identical(_central, central)) return;
-        if (!_laTeleLaMuestra(id)) {
-          // La tele no la tiene entre las que vienen (pasó el mediodía, por
-          // ejemplo): la central vuelve a la que la tele muestra.
-          final antes = state.eventoId;
-          rechazada = id;
-          if (antes != null && antes != id) {
-            scheduleMicrotask(() {
-              if (identical(_central, central)) central.cambiarEscuelaDeTele(1, antes, yaCambio: true);
-            });
-          }
-          ref.read(avisoEnLaTeleProvider.notifier).decir('Esta tele no tiene esa escuela: sigue con la suya.');
-          return;
-        }
-        unawaited(ref.read(fiestaDeLaTeleProvider.notifier).elegir(id));
-      };
-      // Quién ocupa cada tele, guardado por noche (2-dic-2026).
-      central.alCambiarOcupacion = (o) {
-        if (!identical(_central, central) || noche == null) return;
-        unawaited(OcupacionGuardada.guardar(noche, o));
-      };
-      central.alGirarTele1 = (como) {
-        if (!identical(_central, central)) return;
-        final giro = ref.read(giroDeLaTeleProvider);
-        final nuevo = Giro.segun(como, giro);
-        if (nuevo != null) unawaited(ref.read(giroDeLaTeleProvider.notifier).poner(nuevo));
-      };
-      central.alCambiarLasEscuelas = (aviso) {
-        if (!identical(_central, central)) return;
-        // El cartel de la tele: "Caro pasó la Tele 1 a ESCUELA B". No el de
-        // una escuela que la tele no tiene: ya dijo que sigue con la suya.
-        final noVa = rechazada != null && central.eventoId == rechazada;
-        rechazada = null;
-        if (aviso != null && !noVa) ref.read(avisoEnLaTeleProvider.notifier).decir(aviso);
-        state = state._con(
-          eventoId: central.eventoId,
-          atiende: central.atiende,
-          teles: central.teles,
-          aviso: aviso,
-        );
-      };
-      _teles = central.cambiosDeTeles.listen((teles) {
-        if (identical(_central, central)) {
-          state = state._con(teles: teles, atiende: central.atiende, ocupadas: central.ocupadas);
-        }
-      });
-      final responde = RespondeLaTele1(
-        puertoCentral: central.puerto!,
-        conoce: central.conoce,
-        tomoLaListaDe: central.tomoLaListaDe,
-      );
-      _responde = responde;
-      // Android oye la pregunta de la Tele 2 solo con el permiso del
-      // multicast prendido (`RedDeLaTele`).
-      await RedDeLaTele.oirLaRed(true);
-      await responde.escuchar(
-        puerto: kPuertoBusquedaTele,
-        en: ref.read(escuchaCentralProvider),
-      );
-      // Se apagó mientras empezaba a escuchar: `_soltar` ya no la ve.
-      if (!identical(_responde, responde)) {
-        responde.cerrar();
-      } else {
-        final vigia = ref.read(vigiaDeLaRedProvider)();
-        _vigia = vigia;
-        _cambiosDeRed = vigia.cambios.listen((_) async {
-          if (identical(_responde, responde)) await responde.reabrir();
-        });
-        vigia.arrancar();
-      }
-    }
+    if (comoTele) await _conectarComoTele(central, noche!);
     final direcciones = await ref.read(direccionesDeEstaPcProvider)();
     if (!identical(_central, central)) return;
-    state = EstadoCentral(
-      eventoId: central.eventoId,
-      codigo: codigo,
-      codigoLocutor: codigoLocutor,
-      locutores: central.locutoresConectados,
-      puerto: central.puerto,
-      direcciones: direcciones,
-      puestos: central.puestos,
-      esTele: comoTele,
-      teles: central.teles,
-      atiende: comoTele ? central.atiende : const [],
-      ocupadas: central.ocupadas,
+    state = _estadoDe(central, direcciones);
+  }
+
+  /// Lo de la tele, sobre una central que ya escucha (la recién prendida como tele, o la de
+  /// Recepción que pasa a serlo, [_pasarATele]): las dos escuelas, quién ocupa cada tele, el
+  /// giro, la Tele 2 que la busca por el wifi.
+  Future<void> _conectarComoTele(CentralPuerta central, String noche) async {
+    // Las dos escuelas de la noche: la de la otra tele también.
+    central.alAtender = (id) {
+      _escucharEscuela(central, id);
+    };
+    // Ninguna tele la muestra: se deja de escuchar (revisión del 26-nov).
+    central.alSoltar = (id) {
+      if (!identical(_central, central)) return;
+      for (final s in _deCadaEscuela.remove(id) ?? const <ProviderSubscription<Object?>>[]) {
+        s.close();
+      }
+    };
+    // Un celular pidió otra escuela para la Tele 1 (o contestó CAMBIAR).
+    String? rechazada;
+    central.alCambiarTele1 = (id, por) {
+      if (!identical(_central, central)) return;
+      if (!_laTeleLaMuestra(id)) {
+        // La tele no la tiene entre las que vienen (pasó el mediodía, por
+        // ejemplo): la central vuelve a la que la tele muestra.
+        final antes = state.eventoId;
+        rechazada = id;
+        if (antes != null && antes != id) {
+          scheduleMicrotask(() {
+            if (identical(_central, central)) central.cambiarEscuelaDeTele(1, antes, yaCambio: true);
+          });
+        }
+        ref.read(avisoEnLaTeleProvider.notifier).decir('Esta tele no tiene esa escuela: sigue con la suya.');
+        return;
+      }
+      unawaited(ref.read(fiestaDeLaTeleProvider.notifier).elegir(id));
+    };
+    // Quién ocupa cada tele, guardado por noche (2-dic-2026).
+    central.alCambiarOcupacion = (o) {
+      if (!identical(_central, central)) return;
+      unawaited(OcupacionGuardada.guardar(noche, o));
+    };
+    central.alGirarTele1 = (como) {
+      if (!identical(_central, central)) return;
+      final giro = ref.read(giroDeLaTeleProvider);
+      final nuevo = Giro.segun(como, giro);
+      if (nuevo != null) unawaited(ref.read(giroDeLaTeleProvider.notifier).poner(nuevo));
+    };
+    central.alCambiarLasEscuelas = (aviso) {
+      if (!identical(_central, central)) return;
+      // El cartel de la tele: "Caro pasó la Tele 1 a ESCUELA B". No el de
+      // una escuela que la tele no tiene: ya dijo que sigue con la suya.
+      final noVa = rechazada != null && central.eventoId == rechazada;
+      rechazada = null;
+      if (aviso != null && !noVa) ref.read(avisoEnLaTeleProvider.notifier).decir(aviso);
+      state = state._con(
+        eventoId: central.eventoId,
+        atiende: central.atiende,
+        teles: central.teles,
+        aviso: aviso,
+      );
+    };
+    _teles = central.cambiosDeTeles.listen((teles) {
+      if (identical(_central, central)) {
+        state = state._con(teles: teles, atiende: central.atiende, ocupadas: central.ocupadas);
+      }
+    });
+    final responde = RespondeLaTele1(
+      puertoCentral: central.puerto!,
+      conoce: central.conoce,
+      tomoLaListaDe: central.tomoLaListaDe,
     );
+    _responde = responde;
+    // Android oye la pregunta de la Tele 2 solo con el permiso del
+    // multicast prendido (`RedDeLaTele`).
+    await RedDeLaTele.oirLaRed(true);
+    await responde.escuchar(
+      puerto: kPuertoBusquedaTele,
+      en: ref.read(escuchaCentralProvider),
+    );
+    // Se apagó mientras empezaba a escuchar: `_soltar` ya no la ve.
+    if (!identical(_responde, responde)) {
+      responde.cerrar();
+    } else {
+      final vigia = ref.read(vigiaDeLaRedProvider)();
+      _vigia = vigia;
+      _cambiosDeRed = vigia.cambios.listen((_) async {
+        if (identical(_responde, responde)) await responde.reabrir();
+      });
+      vigia.arrancar();
+    }
+  }
+
+  /// **La central de Recepción pasa a ser la de la tele, en el lugar** (5-dic-2026, lo que
+  /// pasó en la Técnica). Los celulares conectados no se cortan: les llega todo de nuevo con
+  /// la Tele 1, sin tele elegida, y siguen marcando. Los códigos quedan guardados como los de
+  /// la noche, así si la tele se reinicia vuelve con los mismos.
+  Future<void> _pasarATele(CentralPuerta central, String eventoId, String noche) async {
+    final vuelta = _vuelta;
+    await ref.read(guardarCodigosCentralProvider)(noche, central.codigo, central.codigoLocutor);
+    await SacadosGuardados.guardar(noche, central.sacados);
+    final ocupacion = await OcupacionGuardada.leer(noche);
+    if (vuelta != _vuelta || !identical(_central, central) || central.esTele) return;
+    central.pasarATele(ocupacion: ocupacion, pagina: ref.read(paginaDelCelularProvider));
+    _noche = noche;
+    // Lo de cada escuela, ahora con lo de la tele (las filas y los nombres para la Tele 2).
+    // Lo nuevo se escucha antes de soltar lo viejo: la lista no se vuelve a leer de cero.
+    for (final id in _deCadaEscuela.keys.toList()) {
+      final viejas = _deCadaEscuela.remove(id)!;
+      _escucharEscuela(central, id);
+      for (final s in viejas) {
+        s.close();
+      }
+    }
+    await _conectarComoTele(central, noche);
+    if (!identical(_central, central)) return;
+    // La tele muestra otra escuela: la Tele 1 pasa a esa, con sus celulares.
+    if (central.eventoId != eventoId) central.cambiarEscuelaDeTele(1, eventoId, yaCambio: true);
+    final direcciones = await ref.read(direccionesDeEstaPcProvider)();
+    if (!identical(_central, central)) return;
+    state = _estadoDe(central, direcciones);
+  }
+
+  EstadoCentral _estadoDe(CentralPuerta central, List<String> direcciones) => EstadoCentral(
+        eventoId: central.eventoId,
+        codigo: central.codigo,
+        codigoLocutor: central.codigoLocutor,
+        locutores: central.locutoresConectados,
+        puerto: central.puerto,
+        direcciones: direcciones,
+        puestos: central.puestos,
+        esTele: central.esTele,
+        teles: central.teles,
+        atiende: central.esTele ? central.atiende : const [],
+        ocupadas: central.ocupadas,
+      );
+
+  /// **SACAR** un celular desde el menú de la tele (5-dic-2026): se desconecta, sale de la
+  /// lista y no vuelve solo (vuelve escaneando el QR). Devuelve si estaba.
+  bool sacarCelular(String celular) {
+    final central = _central;
+    if (central == null) return false;
+    final hecho = central.sacarCelular(celular);
+    if (identical(_central, central)) state = state._con(puestos: central.puestos, ocupadas: central.ocupadas);
+    return hecho;
+  }
+
+  /// SACAR LOS QUE NO ESTÁN: los celulares de la lista sin señal. Devuelve cuántos.
+  int sacarLosQueNoEstan() {
+    final central = _central;
+    if (central == null) return 0;
+    final n = central.sacarLosQueNoEstan();
+    if (identical(_central, central)) state = state._con(puestos: central.puestos, ocupadas: central.ocupadas);
+    return n;
   }
 
   /// **LIBERAR ESTA TELE**, con el control de la Tele 1 (2-dic-2026): el celular que la
