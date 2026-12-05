@@ -45,13 +45,14 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "prender" -> {
                         try {
-                            pedirPermisoDeAvisos()
-                            val intento = Intent(this, ServicioDeLaCentral::class.java)
-                                .putExtra(ServicioDeLaCentral.EXTRA_TEXTO, call.arguments as? String)
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                startForegroundService(intento)
-                            } else {
-                                startService(intento)
+                            val texto = call.arguments as? String
+                            // Se prende igual; si falta el permiso de los avisos, se pide y,
+                            // con la respuesta, se vuelve a prender para que el aviso se vea
+                            // (5-dic-2026: en el emulador el aviso no aparecía).
+                            prenderLaCentral(texto)
+                            if (faltaElPermisoDeAvisos()) {
+                                textoDeLaCentral = texto
+                                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), PEDIDO_DE_AVISOS)
                             }
                             result.success(true)
                         } catch (e: Exception) {
@@ -268,14 +269,41 @@ class MainActivity : FlutterActivity() {
         return File(destino, "index.html").exists()
     }
 
+    /// El texto del aviso de la central mientras se espera el permiso de los avisos.
+    private var textoDeLaCentral: String? = null
+
+    private fun prenderLaCentral(texto: String?) {
+        val intento = Intent(this, ServicioDeLaCentral::class.java)
+            .putExtra(ServicioDeLaCentral.EXTRA_TEXTO, texto)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(intento)
+        } else {
+            startService(intento)
+        }
+    }
+
     /// El aviso fijo de la central necesita el permiso de avisos desde Android 13. Si lo
     /// niegan, la central anda igual (el aviso no se ve).
-    private fun pedirPermisoDeAvisos() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    private fun faltaElPermisoDeAvisos(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8797)
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PEDIDO_DE_AVISOS) return
+        // Con el permiso, el servicio vuelve a publicar su aviso. Sin él, sigue igual.
+        if (!faltaElPermisoDeAvisos()) {
+            try {
+                prenderLaCentral(textoDeLaCentral)
+            } catch (e: Exception) {
+                // La central sigue andando: solo no se ve el aviso.
+            }
         }
+        textoDeLaCentral = null
+    }
+
+    companion object {
+        const val PEDIDO_DE_AVISOS = 8797
     }
 
     private fun copiarCarpeta(desde: String, hacia: File) {

@@ -26,6 +26,7 @@ import 'package:arguello_events/features/barra/central/panel_central_barra.dart'
 import 'package:arguello_events/features/barra/central/subida_de_lo_de_otros_de_la_app.dart';
 import 'package:arguello_events/features/barra/central/subidor_de_lo_de_otros.dart';
 import 'package:arguello_events/features/barra/cuentas/reglas_de_la_barra.dart';
+import 'package:arguello_events/features/barra/estilos/disenio_barra.dart';
 import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart';
 import 'package:arguello_events/features/barra/services/barras_del_salon.dart';
 
@@ -160,7 +161,19 @@ class _CelularCentralState extends State<_CelularCentral> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                PanelCentralDeLaBarra(eventoId: idPuertoViejo, fechaDeLaFiesta: DateTime.now()),
+                // Con el tema de la barra, como en LAS CAJAS de la app.
+                Builder(
+                  builder: (context) => Theme(
+                    data: temaDeVender(DisenioBarra.nocheDorada, base: Theme.of(context)),
+                    // Como el Scaffold de LAS CAJAS: las letras del tema de la barra.
+                    child: Builder(
+                      builder: (context) => DefaultTextStyle(
+                        style: Theme.of(context).textTheme.bodyMedium!,
+                        child: PanelCentralDeLaBarra(eventoId: idPuertoViejo, fechaDeLaFiesta: DateTime.now()),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

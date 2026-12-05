@@ -9,21 +9,32 @@ corta (`docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`). Sin SQL ni migración 
 
 **Cómo se cuenta el avance:** diagnóstico 5 % · etapa 1, el stock, 25 % · etapa 2, el cierre, 15 % · etapa 3, la central
 en el celular con la subida de lo de todos, 35 % · etapa 4, con internet, 5 % · capturas y publicar, 15 %.
-**Al 5-dic a la noche: ~58 %** (diagnóstico y etapas 1 y 2 hechos y guardados: `3204582` y `78b09c7`). La etapa 2 se
+**Al 5-dic a la noche, cerrada la etapa 2: 45 %** (diagnóstico 5 + etapa 1 25 + etapa 2 15; en el chat se le dijo
+58 % por error de cuenta, corregido al terminar la 3c) (diagnóstico y etapas 1 y 2 hechos y guardados: `3204582` y `78b09c7`). La etapa 2 se
 cerró el 5-dic a las 18 hs: las 8 roturas de `tool/roturas_cierre_deberias_tener.txt` atrapadas, **la suite entera en
 verde (7.735, `build/suite_etapa2`)**, la base de la PC igual antes y después (`tool/huella_de_la_base.py`), la memoria
 `barra-quien-puede-que` al día y **las capturas mandadas** (`Cierre_0_deberias_tener_tablet.png` y
 `Cierre_1_contar_tablet.png`). El usuario pidió que se le avise al empezar y al terminar cada etapa, con el porcentaje y
 si todo va bien. **Dijo "Seguí nomás" con el plan de la etapa 3 a la vista** (abajo, "Etapa 3, el plan detallado").
-**Etapa 3a hecha el 5-dic a la noche (~70 %)**: la central sube lo de todas las cajas y cada tablet saca de su cola lo
+**Etapa 3a hecha el 5-dic a la noche (~57 %)**: la central sube lo de todas las cajas y cada tablet saca de su cola lo
 que ya subió (detalle en "Etapa 3a, programada"); la suite entera en verde (7.765, `build/suite_etapa3a`, con
 `test/sync_tablas_v75_test.dart` apuntado al `runApp` nuevo de `main.dart`) y 16 de 16 roturas atrapadas. Sigue la 3b
 (los precios de la central a las tablets).
-**Etapa 3b hecha el 5-dic a la noche (~76 %)**: el catálogo viaja de la central a las tablets (detalle en "Etapa 3b,
+**Etapa 3b hecha el 5-dic a la noche (~63 %)**: el catálogo viaja de la central a las tablets (detalle en "Etapa 3b,
 programada"); la suite entera en verde (7.775, `build/suite_etapa3b`) y 9 de 9 roturas atrapadas. Sigue la 3c (la
 central en el celular Android), ya empezada: `ServicioDeLaCentral.kt`, el canal `junior_eventos/central` en
 `MainActivity.kt`, los permisos y el servicio en el manifiesto, y `build/barra_pagina` en el APK
-(`copiarPaginaDeLaBarra` en `build.gradle.kts`). Falta el lado de Dart y probarlo en el emulador.
+(`copiarPaginaDeLaBarra` en `build.gradle.kts`).
+**Etapa 3c hecha el 5-dic a la noche (~75 %)**: la suite entera en verde (7.783, `build/suite_etapa3c`), 10 de 10
+roturas, y **probada en el emulador de celular** (`Medium_Phone_API_36.1`, Android 16): la central se prende sola de las
+dos barras con su aviso fijo y la página del iPhone; una tablet en esta PC (por `adb forward`) se conecta, recibe el
+catálogo, vende tres y queda "Todo subido · por la central"; **con la pantalla apagada y Android dormido a la fuerza
+(`dumpsys deviceidle force-idle`) siguió atendiendo**. Capturas en `build/capturas_central_celular/`. Lo que apareció
+probando: el aviso fijo no se veía si el permiso de los avisos se aceptaba después de prender (ahora, con el permiso,
+se vuelve a publicar) y en un celular el panel decía "Esta notebook" (ahora "Este celular"; con "las dos" no habla de
+la otra barra). **El emulador de tablet (`Recepcion_Tablet`) se quedó sin lugar** para un APK de 105 MB; en el de
+celular el APK de prueba se armó sin `build/puesto` (se movió y se volvió a poner). Falta probarlo con su celular de
+verdad y el wifi compartido (eso queda para él). Sigue la 3d.
 
 ### Lo que falta, en orden
 1. ~~Cerrar la etapa 2~~: **hecho el 5-dic** (ver arriba). Ojo: para esperar a que termine una corrida de roturas no

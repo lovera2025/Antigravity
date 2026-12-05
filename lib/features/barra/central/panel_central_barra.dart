@@ -188,7 +188,12 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                   child: SelectableText(
                     estado.direccion!,
                     key: const Key('central_barra_direccion_grande'),
-                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 1),
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1,
+                      color: TemaBarra.of(context).texto,
+                    ),
                   ),
                 ),
               if (enUnCelular) const _SinAhorroDeBateria(),
@@ -196,13 +201,14 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                 Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
-                    'Esta notebook no puede contestarles a las tablets que la buscan: van a tener que '
+                    '${enUnCelular ? 'Este celular' : 'Esta notebook'} no puede contestarles a las tablets que la buscan: van a tener que '
                     'escribir la dirección.',
                     style: TextStyle(fontSize: 13, color: TemaBarra.of(context).atencion),
                   ),
                 ),
               const SizedBox(height: 6),
-              _OtraBarra(estado),
+              // De las dos barras no hay otra con quién engancharse (5-dic-2026).
+              if (!estado.lasDos) _OtraBarra(estado),
               // Lo de todas las cajas, a la nube (5-dic-2026).
               if (estado.subida case final subida?)
                 Padding(
@@ -506,11 +512,13 @@ class _EstaNotebookState extends ConsumerState<_EstaNotebook> {
   Widget build(BuildContext context) {
     ref.listen(operationalSyncRevisionProvider, (_, _) => unawaited(_contar()));
     final p = _pendientes;
+    // En un celular (5-dic-2026), "Este celular".
+    final quien = ref.watch(esteEquipoEsAndroidProvider) ? 'Este celular' : 'Esta notebook';
     final texto = switch ((_hay, p.vacio)) {
-      (true, true) => 'Esta notebook: ${EstadoSinInternetBarra.todoSubido}',
-      (true, false) => 'Esta notebook: ${p.enPalabras} subiendo',
-      (false, true) => 'Esta notebook: sin internet · nada por subir',
-      (false, false) => 'Esta notebook: sin internet · ${p.enPalabras} por subir',
+      (true, true) => '$quien: ${EstadoSinInternetBarra.todoSubido}',
+      (true, false) => '$quien: ${p.enPalabras} subiendo',
+      (false, true) => '$quien: sin internet · nada por subir',
+      (false, false) => '$quien: sin internet · ${p.enPalabras} por subir',
     };
     return Text(
       texto,

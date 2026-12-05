@@ -31,20 +31,24 @@ Future<void> hasta(bool Function() listo, {required String que, Duration limite 
 
 void main() {
   const central = String.fromEnvironment('central');
+  // Otra tablet en cada corrida (otro equipo y otra caja), así se puede repetir contra el
+  // mismo celular: `--dart-define=caja=8`.
+  const numero = int.fromEnvironment('caja', defaultValue: 7);
+  final equipo = 'tablet-de-la-pc-$numero';
 
   test('la tablet vende contra la central del celular: le llega el catálogo, y lo vendido sube por el celular',
       () async {
     final partes = central.split(':');
     final donde = DondeEstaLaCentral(partes.first, int.parse(partes.last));
     final barra = BarraEnMemoria()
-      ..equipo = 'tablet-de-la-pc'
+      ..equipo = equipo
       ..reloj = () => DateTime.now().toUtc();
     final credencial = QuienEsQuienEnMemoria().persona(idDeLucia, 'Lucía', pin: pinDeLucia);
     final cliente = ClienteDeLaCentral(
       credencial: () async => credencial,
       eventoId: idPuertoViejo,
-      equipo: 'tablet-de-la-pc',
-      nombreCaja: 'Caja 1 · Lucía',
+      equipo: equipo,
+      nombreCaja: 'Caja $numero · Lucía',
       barra: barra,
       barraDeLaCaja: 'Barra 2',
       aMano: donde,
@@ -66,7 +70,7 @@ void main() {
       eventoId: idPuertoViejo,
       operadorId: idDeLucia,
       operadorNombre: 'Lucía',
-      numeroCaja: 7,
+      numeroCaja: numero,
       sede: 'Barra 2',
     );
     final p = barra.preciosGuardados.first;
