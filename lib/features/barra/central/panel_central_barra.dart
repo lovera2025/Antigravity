@@ -106,12 +106,15 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                       color: deEstaFiesta ? TemaBarra.of(context).bien : TemaBarra.of(context).textoSuave,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      deEstaFiesta
-                          ? 'CENTRAL PRENDIDA${estado.lasDos ? ' · LAS DOS BARRAS' : estado.barra == null ? '' : ' · ${estado.barra!.toUpperCase()}'}'
-                          : 'CENTRAL DE LA BARRA',
-                      key: const Key('central_barra_titulo'),
-                      style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1),
+                    // En un celular angosto, "CENTRAL PRENDIDA · LAS DOS BARRAS" baja de renglón.
+                    Flexible(
+                      child: Text(
+                        deEstaFiesta
+                            ? 'CENTRAL PRENDIDA${estado.lasDos ? ' · LAS DOS BARRAS' : estado.barra == null ? '' : ' · ${estado.barra!.toUpperCase()}'}'
+                            : 'CENTRAL DE LA BARRA',
+                        key: const Key('central_barra_titulo'),
+                        style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1),
+                      ),
                     ),
                   ],
                 ),
@@ -230,7 +233,7 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                   style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
                 )
               else
-                for (final c in estado.soloCajas) _Caja(c),
+                for (final c in estado.soloCajas) _Caja(c, esteEquipo: enUnCelular ? 'este celular' : 'esta notebook'),
               if (estado.rechazos.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 _Rechazos(estado.rechazos),
@@ -409,16 +412,27 @@ class _Rechazos extends StatelessWidget {
 class _Caja extends StatelessWidget {
   final CajaConectada caja;
 
-  const _Caja(this.caja);
+  /// "este celular" o "esta notebook".
+  final String esteEquipo;
+
+  const _Caja(this.caja, {this.esteEquipo = 'esta notebook'});
 
   @override
   Widget build(BuildContext context) {
     final p = caja.porSubir;
-    final (texto, color) = !caja.conectada
-        ? ('desconectada', TemaBarra.of(context).textoSuave)
-        : p.vacio
-            ? ('al día', TemaBarra.of(context).bien)
-            : ('${p.enPalabras} por subir', TemaBarra.of(context).atencion);
+    final tema = TemaBarra.of(context);
+    // **Si esta central ya tiene todo lo de esa caja** (5-dic-2026): lo que importa antes
+    // de irse. Se sigue viendo con la tablet desconectada. Una tablet de antes no lo dice:
+    // queda lo de siempre (lo que tiene sin subir a la nube).
+    final faltan = caja.faltan;
+    final (texto, color) = switch (faltan) {
+      final f? when f.vacio =>
+        ('${caja.conectada ? '' : 'desconectada · '}todo está en $esteEquipo', caja.conectada ? tema.bien : tema.textoMedio),
+      final f? => ('${caja.conectada ? '' : 'desconectada · '}faltan ${f.enPalabras} por pasar a $esteEquipo', tema.atencion),
+      null when !caja.conectada => ('desconectada', tema.textoSuave),
+      null when p.vacio => ('al día', tema.bien),
+      null => ('${p.enPalabras} por subir', tema.atencion),
+    };
     return Padding(
       key: Key('central_barra_caja_${caja.equipo}'),
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -433,7 +447,16 @@ class _Caja extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(texto, key: Key('central_barra_caja_estado_${caja.equipo}'), style: TextStyle(color: color, fontSize: 13)),
+          // Puede ser largo ("faltan 2 ventas y 1 cambio por pasar a este celular"): en un
+          // celular baja de renglón en vez de salirse.
+          Flexible(
+            child: Text(
+              texto,
+              key: Key('central_barra_caja_estado_${caja.equipo}'),
+              textAlign: TextAlign.end,
+              style: TextStyle(color: color, fontSize: 13),
+            ),
+          ),
         ],
       ),
     );

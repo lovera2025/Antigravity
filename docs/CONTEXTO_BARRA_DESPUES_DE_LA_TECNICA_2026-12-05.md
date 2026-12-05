@@ -107,6 +107,24 @@ Sin SQL ni migración. Una tablet que no bajó el último precio lo recibe por e
   de `test/cola_de_la_tablet_test.dart` (4, SQLite de verdad). Roturas: `tool/roturas_central_manda_el_catalogo.txt`
   (**9 de 9**).
 
+## Etapa 3d, programada (5-dic a la noche): antes de irse, y antes de salir
+Sin SQL ni migración.
+- **"Todo está en este celular" / "Faltan 2 ventas y 1 cambio por pasar a este celular", por caja**, en el panel de
+  la central (`_Caja`), también con la tablet desconectada (así se sabe antes de irse si se lleva todo). La cuenta es
+  `LoDeCadaCaja` (`central/lo_de_cada_caja.dart`): la tablet cuenta lo de **sus** cajas (`device_id`) —las ventas, y lo
+  demás: anulaciones, vales, pasos del cierre, retiros y cambio, la caja y si está cerrada— y lo manda cada 15 s
+  (`{t:'tengo', cajas:{id:{v,o}}}`, `ClienteDeLaCentral.cuentaCada`); la central cuenta lo mismo en su base y guarda lo
+  que le falta en `CajaConectada.faltan`. Lo que la central tiene de más (lo anuló la encargada desde su iPhone) no
+  resta. Una tablet de antes no lo manda: queda lo de siempre ("2 ventas por subir"). El título del panel y el estado de
+  cada caja bajan de renglón en un celular angosto (antes "CENTRAL PRENDIDA · LAS DOS BARRAS" se salía a 360 de ancho).
+- **"Lista para trabajar sin internet" con los PIN:** `DatosSinInternetBarra.operadores` (cuenta los operadores
+  activos del equipo, `AccesosBarra.contarOperadores`); sin internet y sin PIN, en rojo "no tiene los PIN de las
+  cajeras: conectalo un momento a internet"; con internet, "todavía no está lista… se cargan en OPERADORES". **Tocar la
+  línea** muestra "Para trabajar sin internet": los precios de N fiestas, los PIN de N personas, al día, lo que espera
+  subir, en rojo lo que falta (`RenglonesSinInternet`, `mostrarQueTieneEsteEquipo`).
+- Pruebas: `test/lo_de_cada_caja_test.dart` (6, con la central y una tablet por loopback y el panel a 360 de ancho) y
+  `test/sin_internet_de_la_barra_test.dart` (5). Roturas: `tool/roturas_lo_de_cada_caja.txt` (**9 de 9**).
+
 ## Etapa 3c, programada (5-dic a la noche): la central en un celular Android
 Sin SQL ni migración. En el campo la central puede ser el celular del jefe (en modo jefe) o de la encargada.
 - **Quién la prende:** `ReglasDeLaBarra.prendeLaCentral` (jefe o encargada) y `centralSePrendeEn`

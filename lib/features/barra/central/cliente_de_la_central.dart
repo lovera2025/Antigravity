@@ -8,6 +8,7 @@ import 'buscar_central.dart';
 import '../cuentas/reglas_de_la_barra.dart';
 import 'filas_de_la_red.dart';
 import 'llave_de_la_barra.dart';
+import 'lo_de_cada_caja.dart';
 
 /// Desde cuánta diferencia con la hora de la central VENDER avisa que el reloj de la tablet
 /// está corrido (26-nov-2026).
@@ -66,6 +67,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
     this.silencioMaximo = const Duration(seconds: 12),
     this.pausa = const Duration(seconds: 1),
     this.preguntaCada = const Duration(seconds: 30),
+    this.cuentaCada = const Duration(seconds: 15),
     this.alSacarDeLaCola,
     Stream<void>? cambiosDeRed,
     required Future<CredencialDeLaBarra?> Function() credencial,
@@ -140,6 +142,11 @@ class ClienteDeLaCentral extends ChangeNotifier {
 
   DateTime? _ultimaPregunta;
   var _subioPorLaCentral = false;
+
+  /// **Cada cuánto le dice a la central cuánto tiene de sus cajas** (5-dic-2026,
+  /// [LoDeCadaCaja]): así la central sabe si ya tiene todo ("Todo está en este celular").
+  final Duration cuentaCada;
+  DateTime? _ultimaCuenta;
 
   /// **Algo de este equipo lo subió la central** (5-dic-2026): con la cola vacía y sin
   /// internet, VENDER dice "Todo subido · por la central".
@@ -371,6 +378,18 @@ class ClienteDeLaCentral extends ChangeNotifier {
     if (!p.vacio && (ultima == null || _ahora().difference(ultima) >= preguntaCada)) {
       await _preguntarQueEstaEnLaNube();
     }
+    final cuenta = _ultimaCuenta;
+    if (cuenta == null || _ahora().difference(cuenta) >= cuentaCada) await _contarLoDeMisCajas();
+  }
+
+  /// Le dice a la central cuánto tiene esta tablet de sus cajas (las que se abrieron acá).
+  Future<void> _contarLoDeMisCajas() async {
+    if (!conectada || !_verificada) return;
+    _ultimaCuenta = _ahora();
+    final filas = await _barra.filasDeLaFiesta(eventoId);
+    final mias = LoDeCadaCaja.cajasDe(filas, equipo);
+    if (mias.isEmpty) return;
+    _enviar(LoDeCadaCaja.aMensaje(LoDeCadaCaja.contar(filas, mias)));
   }
 
   /// **Le pregunta a la central qué de lo que esta caja tiene en su cola ya está en la
@@ -503,6 +522,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
           final mio = await _barra.filasDeLaFiesta(eventoId);
           _enviar({'t': 'filas', 'filas': mio});
           _porMandar.clear();
+          _ultimaCuenta = null;
           unawaited(_latir());
           _avisar();
         }

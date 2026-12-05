@@ -38,6 +38,10 @@ class DatosSinInternetBarra {
   /// anulaciones, vales). Null: solo se contaron las ventas ([sinSubir]).
   final PendientesDeLaBarra? pendientes;
 
+  /// **Cuántas personas tienen su PIN en este equipo** (5-dic-2026, etapa 3d): sin ellos, sin
+  /// internet nadie entra. Null: no se contó.
+  final int? operadores;
+
   const DatosSinInternetBarra({
     required this.hayInternet,
     this.alDia,
@@ -46,6 +50,7 @@ class DatosSinInternetBarra {
     this.fiestas = 0,
     this.sinSubir = 0,
     this.pendientes,
+    this.operadores,
   });
 
   /// Lo que espera subir, con lo que se haya contado.
@@ -59,6 +64,7 @@ class DatosSinInternetBarra {
     int? fiestas,
     int? sinSubir,
     PendientesDeLaBarra? pendientes,
+    int? operadores,
   }) =>
       DatosSinInternetBarra(
         hayInternet: hayInternet ?? this.hayInternet,
@@ -68,6 +74,7 @@ class DatosSinInternetBarra {
         fiestas: fiestas ?? this.fiestas,
         sinSubir: sinSubir ?? this.sinSubir,
         pendientes: pendientes ?? this.pendientes,
+        operadores: operadores ?? this.operadores,
       );
 }
 
@@ -87,11 +94,20 @@ class EstadoSinInternetBarra {
     EstadoSinInternetBarra es(TipoSinInternet t, String texto) => EstadoSinInternetBarra(t, texto);
     final porSubir = d.porSubir;
 
+    // Sin los PIN, sin internet nadie entra (5-dic-2026).
+    final sinPin = d.operadores == 0;
     if (!d.hayInternet) {
       if (d.fiestas == 0) {
         return es(
           TipoSinInternet.sinLista,
           'Sin internet, y este equipo no tiene los precios de la barra: '
+          'conectalo un momento a internet.',
+        );
+      }
+      if (sinPin) {
+        return es(
+          TipoSinInternet.sinLista,
+          'Sin internet, y este equipo no tiene los PIN de las cajeras: '
           'conectalo un momento a internet.',
         );
       }
@@ -120,6 +136,12 @@ class EstadoSinInternetBarra {
         'Se vuelve a intentar sola.',
       );
     }
+    if (sinPin) {
+      return es(
+        TipoSinInternet.falta,
+        '$falta: este equipo no tiene los PIN de las cajeras. Se cargan en OPERADORES.',
+      );
+    }
     return es(
       TipoSinInternet.lista,
       [
@@ -127,6 +149,37 @@ class EstadoSinInternetBarra {
         porSubir.vacio ? todoSubido : '${porSubir.enPalabras} subiendo',
       ].join(' · '),
     );
+  }
+}
+
+/// **Los renglones de "Para trabajar sin internet"** (5-dic-2026, etapa 3d): lo que tiene
+/// este equipo, y [falta] en lo que no.
+@immutable
+class RenglonesSinInternet {
+  final String texto;
+  final bool falta;
+
+  const RenglonesSinInternet(this.texto, {this.falta = false});
+
+  static List<RenglonesSinInternet> de(DatosSinInternetBarra d, {required DateTime ahora}) {
+    final alDia = d.alDia;
+    final op = d.operadores;
+    final porSubir = d.porSubir;
+    return [
+      d.fiestas == 0
+          ? const RenglonesSinInternet('Sin los precios de la barra: conectalo un momento a internet', falta: true)
+          : RenglonesSinInternet(d.fiestas == 1 ? 'Los precios de 1 fiesta' : 'Los precios de ${d.fiestas} fiestas'),
+      if (op != null)
+        op == 0
+            ? const RenglonesSinInternet('Sin los PIN de las cajeras: se cargan en OPERADORES', falta: true)
+            : RenglonesSinInternet(op == 1 ? 'El PIN de 1 persona' : 'Los PIN de $op personas'),
+      alDia == null
+          ? const RenglonesSinInternet('Nunca se puso al día con internet', falta: true)
+          : RenglonesSinInternet('Al día ${EstadoSinInternet.cuandoFue(alDia, ahora, hoy: true)}'),
+      porSubir.vacio
+          ? const RenglonesSinInternet('Nada por subir')
+          : RenglonesSinInternet('${porSubir.enPalabras} por subir: se suben solas con internet'),
+    ];
   }
 }
 
@@ -140,6 +193,9 @@ class AccesosBarra {
 
   /// Todo lo de la barra que espera subir. Null: solo las ventas ([contarSinSubir]).
   final Future<PendientesDeLaBarra> Function()? contarPendientes;
+
+  /// Cuántas personas tienen su PIN en este equipo (5-dic-2026). Null: no se cuenta.
+  final Future<int> Function()? contarOperadores;
   final Future<DateTime?> Function() leerAlDia;
   final Future<void> Function(DateTime cuando) anotarAlDia;
   final DateTime Function() ahora;
@@ -149,6 +205,7 @@ class AccesosBarra {
     required this.contarFiestas,
     required this.contarSinSubir,
     this.contarPendientes,
+    this.contarOperadores,
     this.leerAlDia = AlDiaDeLaBarra.leer,
     this.anotarAlDia = AlDiaDeLaBarra.anotar,
     this.ahora = DateTime.now,
@@ -292,9 +349,13 @@ class PuestaAlDiaBarra extends ChangeNotifier {
       final fiestas = await accesos.contarFiestas();
       final sinSubir = await accesos.contarSinSubir();
       final pendientes = await accesos.contarPendientes?.call();
+      final operadores = await accesos.contarOperadores?.call();
       if (!_cerrada &&
-          (fiestas != _datos.fiestas || sinSubir != _datos.sinSubir || pendientes != _datos.pendientes)) {
-        _poner(_datos.copyWith(fiestas: fiestas, sinSubir: sinSubir, pendientes: pendientes));
+          (fiestas != _datos.fiestas ||
+              sinSubir != _datos.sinSubir ||
+              pendientes != _datos.pendientes ||
+              operadores != _datos.operadores)) {
+        _poner(_datos.copyWith(fiestas: fiestas, sinSubir: sinSubir, pendientes: pendientes, operadores: operadores));
       }
     } catch (e) {
       debugPrint('No se pudo contar lo de la barra: $e');

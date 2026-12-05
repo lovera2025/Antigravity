@@ -1,0 +1,54 @@
+la central no compara lo que dice la tablet
+lib/features/barra/central/central_barra.dart
+test/lo_de_cada_caja_test.dart
+        unawaited(_compararLoDeSusCajas(conexion, json['cajas']));
+
+---
+la tablet no cuenta lo de sus cajas
+lib/features/barra/central/cliente_de_la_central.dart
+test/lo_de_cada_caja_test.dart
+    if (cuenta == null || _ahora().difference(cuenta) >= cuentaCada) await _contarLoDeMisCajas();
+
+---
+lo que la central tiene de más resta
+lib/features/barra/central/lo_de_cada_caja.dart
+test/lo_de_cada_caja_test.dart
+      if (e.value.ventas > aca.ventas) ventas += e.value.ventas - aca.ventas;
+      ventas += e.value.ventas - aca.ventas;
+---
+la caja cerrada no cuenta
+lib/features/barra/central/lo_de_cada_caja.dart
+test/lo_de_cada_caja_test.dart
+      otros[id] = otros[id]! + 1 + (c['cerrada_at'] != null ? 1 : 0);
+      otros[id] = otros[id]! + 1;
+---
+el panel no dice si está todo
+lib/features/barra/central/panel_central_barra.dart
+test/lo_de_cada_caja_test.dart
+    final faltan = caja.faltan;
+    final PendientesDeLaBarra? faltan = null;
+---
+el título se sale en un celular
+lib/features/barra/central/panel_central_barra.dart
+test/lo_de_cada_caja_test.dart
+                    Flexible(
+                    SizedBox(
+---
+la línea no avisa que faltan los PIN
+lib/features/barra/services/barra_sin_internet.dart
+test/sin_internet_de_la_barra_test.dart
+    final sinPin = d.operadores == 0;
+    final sinPin = false;
+---
+no se cuentan los PIN
+lib/features/barra/services/barra_sin_internet.dart
+test/sin_internet_de_la_barra_test.dart
+      final operadores = await accesos.contarOperadores?.call();
+      final int? operadores = null;
+---
+tocar la línea no muestra qué tiene el equipo
+lib/features/barra/widgets/linea_sin_internet_barra.dart
+test/sin_internet_de_la_barra_test.dart
+          onTap: () => mostrarQueTieneEsteEquipo(context, puesta.datos, ahora: ahora()),
+          onTap: () {},
+---

@@ -12,6 +12,7 @@ import 'buscar_central.dart';
 import 'cliente_de_la_central.dart';
 import 'filas_de_la_red.dart';
 import 'llave_de_la_barra.dart';
+import 'lo_de_cada_caja.dart';
 
 /// El puerto de la central de la barra. Si está ocupado se prueban los siguientes nueve.
 /// La de la puerta usa 8787 a 8796: no se pisan, y las dos pueden ir en la misma PC.
@@ -40,6 +41,12 @@ class CajaConectada {
   /// **Es la central de otra barra**, enganchada con esta: se pasan todo.
   final bool esCentral;
 
+  /// **Lo que esa tablet tiene de sus cajas y esta central todavía no** (5-dic-2026,
+  /// [LoDeCadaCaja]), según su último latido. Vacío: "Todo está en este celular". Null: no
+  /// se sabe (una tablet de antes, o todavía no contó). Queda aunque se desconecte: así se
+  /// sabe, antes de irse, si se lleva todo.
+  final PendientesDeLaBarra? faltan;
+
   const CajaConectada({
     required this.equipo,
     required this.nombre,
@@ -48,6 +55,7 @@ class CajaConectada {
     this.porSubir = PendientesDeLaBarra.nada,
     this.barra,
     this.esCentral = false,
+    this.faltan,
   });
 
   CajaConectada con({
@@ -57,6 +65,7 @@ class CajaConectada {
     PendientesDeLaBarra? porSubir,
     String? barra,
     bool? esCentral,
+    PendientesDeLaBarra? faltan,
   }) =>
       CajaConectada(
         equipo: equipo,
@@ -66,6 +75,7 @@ class CajaConectada {
         porSubir: porSubir ?? this.porSubir,
         barra: barra ?? this.barra,
         esCentral: esCentral ?? this.esCentral,
+        faltan: faltan ?? this.faltan,
       );
 }
 
@@ -958,6 +968,29 @@ class CentralBarra {
         if (filas is Map) unawaited(_recibir(conexion, filas));
       case 'porSubir':
         _contestarLoQueEstaEnLaNube(conexion, json['filas']);
+      case 'tengo':
+        unawaited(_compararLoDeSusCajas(conexion, json['cajas']));
+    }
+  }
+
+  /// **La tablet dice cuánto tiene de sus cajas** (5-dic-2026): se compara con lo que hay
+  /// acá y queda en [CajaConectada.faltan] ("Todo está en este celular" o cuánto falta).
+  Future<void> _compararLoDeSusCajas(_Conexion conexion, Object? cajas) async {
+    if (conexion.rol == null || conexion.esCentral) return;
+    final enLaTablet = LoDeCadaCaja.deMensaje(cajas);
+    try {
+      final enLaCentral = await _encolar(() async {
+        final filas = await _barra.filasDeLaFiesta(eventoId);
+        return LoDeCadaCaja.contar(filas, enLaTablet.keys.toSet());
+      });
+      final faltan = LoDeCadaCaja.faltan(enLaTablet: enLaTablet, enLaCentral: enLaCentral);
+      final antes = _cajas[conexion.equipo];
+      if (antes != null) {
+        _cajas[conexion.equipo] = antes.con(faltan: faltan);
+        if (!_cambiosDeCajas.isClosed) _cambiosDeCajas.add(this.cajas);
+      }
+    } catch (e) {
+      debugPrint('Central de la barra: no se pudo comparar lo de una caja: $e');
     }
   }
 

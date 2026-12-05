@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../caja_sesiones/repositories/operadores_caja_repository.dart';
 import '../../../core/services/connectivity_service.dart';
 import '../../../core/utils/ar_time.dart';
 import '../../../core/services/sync_engine.dart';
@@ -201,6 +202,8 @@ final accesosBarraProvider = Provider<AccesosBarra>((ref) {
     contarSinSubir: barra.ventasSinSubir,
     // Todo lo de la barra en la cola, no solo las ventas: "Todo subido" tiene que ser cierto.
     contarPendientes: ref.watch(barraDeEsteEquipoProvider).pendientesDeLaBarra,
+    // Los PIN en este equipo (5-dic-2026): sin ellos, sin internet nadie entra.
+    contarOperadores: () async => (await ref.read(operadoresCajaRepositoryProvider).listar(soloActivos: true)).length,
   );
 });
 
