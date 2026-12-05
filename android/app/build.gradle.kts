@@ -58,6 +58,9 @@ android {
     sourceSets {
         getByName("main") {
             assets.srcDir(layout.buildDirectory.dir("generated/puesto"))
+            // La página del iPhone de la barra (5-dic-2026): la sirve la central cuando es un
+            // celular Android (`PaginaDeLaBarraEnAndroid`).
+            assets.srcDir(layout.buildDirectory.dir("generated/barra_pagina"))
             // Solo en la app de prueba: los salones de verdad, sin nombres (ver
             // `salonesDePrueba`, abajo).
             assets.srcDir(layout.buildDirectory.dir("generated/salones_prueba"))
@@ -127,6 +130,32 @@ val copiarPaginaDelCelular = tasks.register<Copy>("copiarPaginaDelCelular") {
     into(layout.buildDirectory.dir("generated/puesto/puesto"))
 }
 tasks.named("preBuild") { dependsOn(copiarPaginaDelCelular) }
+
+// La página del iPhone de la encargada y del repositor (5-dic-2026): `build/barra_pagina`
+// a `generated/barra_pagina/barra_pagina`, para la central de la barra en un celular. Con el
+// mismo freno que la de la puerta: a medio armar, el APK no sale.
+val copiarPaginaDeLaBarra = tasks.register<Copy>("copiarPaginaDeLaBarra") {
+    val pagina = rootProject.file("../build/barra_pagina")
+    doFirst {
+        if (!pagina.exists()) {
+            logger.warn("Sin build/barra_pagina: el APK sale sin la página del iPhone de la barra.")
+        } else {
+            val faltan = listOf("index.html", "main.dart.js", "assets/FontManifest.json")
+                .filter { !File(pagina, it).exists() }
+            if (faltan.isNotEmpty()) {
+                throw GradleException(
+                    "La página del iPhone de la barra (build/barra_pagina) está a medio armar: falta $faltan. " +
+                        "Borrá build/barra_pagina y .dart_tool/flutter_build y armala de nuevo.",
+                )
+            }
+        }
+    }
+    from(pagina) {
+        exclude("**/*.symbols")
+    }
+    into(layout.buildDirectory.dir("generated/barra_pagina/barra_pagina"))
+}
+tasks.named("preBuild") { dependsOn(copiarPaginaDeLaBarra) }
 
 // La app de prueba de la tele (`JUNIOR_APK_DE_PRUEBA=1`, 25-nov-2026) trae los salones de
 // los eventos masivos de verdad, sin nombres (`tool/salones_de_verdad.py` los deja en

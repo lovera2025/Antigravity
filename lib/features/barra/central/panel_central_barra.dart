@@ -12,6 +12,7 @@ import '../services/barra_sin_internet.dart';
 import '../services/barras_del_salon.dart';
 import 'central_barra.dart';
 import 'central_barra_provider.dart';
+import 'central_en_el_celular.dart';
 
 /// La central de la barra en la notebook, arriba de CAJAS: prenderla, a qué dirección se
 /// conectan las tablets, qué cajas están conectadas y **lo que cada una tiene sin subir**
@@ -74,6 +75,8 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
   Widget build(BuildContext context) {
     final estado = ref.watch(centralDeLaBarraProvider);
     final deEstaFiesta = estado.prendida && estado.eventoId == widget.eventoId;
+    // En un celular (5-dic-2026) se dice "este celular", y la dirección va en grande.
+    final enUnCelular = ref.watch(esteEquipoEsAndroidProvider);
     final borde = TemaBarra.of(context).linea;
     final elegida = _barra ?? kBarrasDelSalon.first;
     return DecoratedBox(
@@ -105,7 +108,7 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                     const SizedBox(width: 8),
                     Text(
                       deEstaFiesta
-                          ? 'CENTRAL PRENDIDA${estado.barra == null ? '' : ' · ${estado.barra!.toUpperCase()}'}'
+                          ? 'CENTRAL PRENDIDA${estado.lasDos ? ' · LAS DOS BARRAS' : estado.barra == null ? '' : ' · ${estado.barra!.toUpperCase()}'}'
                           : 'CENTRAL DE LA BARRA',
                       key: const Key('central_barra_titulo'),
                       style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1),
@@ -137,9 +140,13 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
               Text(estado.error!, style: TextStyle(color: TemaBarra.of(context).mal))
             else if (!deEstaFiesta) ...[
               Text(
-                'Prendela en la notebook de cada barra la noche de la fiesta: las tablets de esa barra '
-                'la encuentran solas por el wifi y se ven entre ellas, también sin internet. Si las dos '
-                'notebooks se ven, se pasan todo solas.',
+                enUnCelular
+                    ? 'Prendela la noche de la fiesta: las tablets la encuentran solas por el wifi y se ven '
+                        'entre ellas, también sin internet. Este celular guarda todo y lo sube cuando tenga '
+                        'internet. Dejalo enchufado y con la app abierta.'
+                    : 'Prendela en la notebook de cada barra la noche de la fiesta: las tablets de esa barra '
+                        'la encuentran solas por el wifi y se ven entre ellas, también sin internet. Si las dos '
+                        'notebooks se ven, se pasan todo solas.',
                 style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoSuave),
               ),
               const SizedBox(height: 8),
@@ -148,24 +155,43 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('Esta notebook es de la', style: TextStyle(fontSize: 13)),
+                  Text(enUnCelular ? 'Este celular es de' : 'Esta notebook es de', style: const TextStyle(fontSize: 13)),
                   for (final b in kBarrasDelSalon)
                     ChoiceChip(
                       key: Key('central_barra_de_${kBarrasDelSalon.indexOf(b) + 1}'),
-                      label: Text(b),
+                      label: Text('la $b'),
                       selected: elegida == b,
                       onSelected: _prendiendo ? null : (_) => setState(() => _barra = b),
                     ),
+                  // Una central para las dos barras (5-dic-2026): en el campo, un solo celular.
+                  ChoiceChip(
+                    key: const Key('central_barra_de_las_dos'),
+                    label: const Text('las dos'),
+                    selected: elegida == kLasDosBarras,
+                    onSelected: _prendiendo ? null : (_) => setState(() => _barra = kLasDosBarras),
+                  ),
                 ],
               ),
             ] else ...[
               Text(
                 estado.direccion == null
-                    ? 'Esta notebook no está conectada a ningún wifi: conectala al router del salón.'
+                    ? '${enUnCelular ? 'Este celular' : 'Esta notebook'} no está conectad${enUnCelular ? 'o' : 'a'} a ningún wifi: '
+                        '${enUnCelular ? 'conectalo al router del salón o compartí el wifi del celular' : 'conectala al router del salón'}.'
                     : 'Las tablets la encuentran solas. Si alguna no, que escriba ${estado.direccion}.',
                 key: const Key('central_barra_direccion'),
                 style: TextStyle(fontSize: 13, color: TemaBarra.of(context).textoMedio),
               ),
+              // En un celular la dirección va en grande, para dictarla o mostrarla (5-dic-2026).
+              if (enUnCelular && estado.direccion != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: SelectableText(
+                    estado.direccion!,
+                    key: const Key('central_barra_direccion_grande'),
+                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 1),
+                  ),
+                ),
+              if (enUnCelular) const _SinAhorroDeBateria(),
               if (!estado.contestaBusqueda)
                 Padding(
                   padding: EdgeInsets.only(top: 4),
@@ -492,6 +518,66 @@ class _EstaNotebookState extends ConsumerState<_EstaNotebook> {
       style: TextStyle(
         fontSize: 13,
         color: _hay && p.vacio ? TemaBarra.of(context).bien : TemaBarra.of(context).textoMedio,
+      ),
+    );
+  }
+}
+
+/// **Que Android no frene la central de noche** (5-dic-2026): si la app todavía tiene el
+/// ahorro de batería, un botón abre el cartel de Android para sacárselo.
+class _SinAhorroDeBateria extends StatefulWidget {
+  const _SinAhorroDeBateria();
+
+  @override
+  State<_SinAhorroDeBateria> createState() => _SinAhorroDeBateriaState();
+}
+
+class _SinAhorroDeBateriaState extends State<_SinAhorroDeBateria> with WidgetsBindingObserver {
+  bool? _sinAhorro;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_mirar());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Vuelve del cartel de Android: se mira de nuevo.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_mirar());
+  }
+
+  Future<void> _mirar() async {
+    final sin = await CentralEnElCelular.sinAhorroDeBateria();
+    if (mounted && sin != _sinAhorro) setState(() => _sinAhorro = sin);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_sinAhorro != false) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(
+            'Android puede frenarla de noche.',
+            style: TextStyle(fontSize: 13, color: TemaBarra.of(context).atencion),
+          ),
+          TextButton(
+            key: const Key('central_barra_sin_ahorro'),
+            onPressed: CentralEnElCelular.sacarAhorroDeBateria,
+            child: const Text('SACAR EL AHORRO DE BATERÍA'),
+          ),
+        ],
       ),
     );
   }

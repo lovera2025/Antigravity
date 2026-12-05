@@ -9,6 +9,11 @@ import '../cuentas/nombre_de_barra.dart';
 /// libre). La central dice de qué barra es, y la tablet se engancha a la de su barra.
 const kBarrasDelSalon = ['Barra 1', 'Barra 2'];
 
+/// **Una central para las dos barras** (5-dic-2026): en el campo, con un solo celular de
+/// central. Elegida al prenderla, la central no dice su barra y las tablets de las dos se
+/// enganchan enseguida (`EleccionDeCentral`: una central sin barra sirve a cualquiera).
+const kLasDosBarras = 'Las dos';
+
 /// La barra de una caja según su `sede`: "Barra 1" (también "barra 1", " BARRA  1 "), o
 /// null si la sede es otra cosa (una caja vieja con "Barra del fondo") o no hay. Se
 /// compara con [claveDeBarra], como todo lo que compara barras.

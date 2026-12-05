@@ -92,6 +92,11 @@ abstract final class ReglasDeLaBarra {
   /// ahí").
   static bool veCatalogoYPrecios(RolEnLaBarra? r) => r == RolEnLaBarra.encargada || r == RolEnLaBarra.jefe;
 
+  /// **Prender la central en un celular o tablet Android** (5-dic-2026): el jefe y la
+  /// encargada. En el campo la central puede ser su celular; una tablet de cajera no prende
+  /// otra (dos centrales en la misma red se pisarían). En la notebook no se pregunta.
+  static bool prendeLaCentral(RolEnLaBarra? r) => r == RolEnLaBarra.jefe || r == RolEnLaBarra.encargada;
+
   /// El precio de lista, las recetas, lo que se le debe al proveedor y la ganancia:
   /// **solo el jefe** (audio 77, 26-nov-2026). La encargada no.
   static bool veElCostoYLaGanancia(RolEnLaBarra? r) => r == RolEnLaBarra.jefe;

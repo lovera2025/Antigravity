@@ -1,0 +1,60 @@
+en un celular la cajera ve PRENDER LA CENTRAL
+lib/features/barra/central/central_en_el_celular.dart
+test/central_en_el_celular_test.dart
+  return prendida || ReglasDeLaBarra.prendeLaCentral(rol);
+  return true;
+---
+prendida en un celular, deja de verse si vence el modo jefe
+lib/features/barra/central/central_en_el_celular.dart
+test/central_en_el_celular_test.dart
+  return prendida || ReglasDeLaBarra.prendeLaCentral(rol);
+  return ReglasDeLaBarra.prendeLaCentral(rol);
+---
+la encargada no puede prender la central en su celular
+lib/features/barra/cuentas/reglas_de_la_barra.dart
+test/central_en_el_celular_test.dart
+  static bool prendeLaCentral(RolEnLaBarra? r) => r == RolEnLaBarra.jefe || r == RolEnLaBarra.encargada;
+  static bool prendeLaCentral(RolEnLaBarra? r) => r == RolEnLaBarra.jefe;
+---
+sin la segunda llave al prender en un celular
+lib/features/barra/central/central_barra_provider.dart
+test/central_en_el_celular_test.dart
+    if (enUnCelular && desdeElBoton && !ReglasDeLaBarra.prendeLaCentral(ref.read(rolEnLaBarraProvider))) {
+    if (false) {
+---
+en un celular no se prende el servicio que la mantiene despierta
+lib/features/barra/central/central_barra_provider.dart
+test/central_en_el_celular_test.dart
+    unawaited(ref.read(mantenerLaCentralVivaProvider)(
+    unawaited((bool viva, {String? texto}) async {}(
+---
+al apagarla no se suelta el servicio
+lib/features/barra/central/central_barra_provider.dart
+test/central_en_el_celular_test.dart
+    if (central != null) unawaited(_mantenerViva(false));
+
+---
+"las dos" se toma como la barra recordada
+lib/features/barra/central/central_barra_provider.dart
+test/central_en_el_celular_test.dart
+    final lasDos = barra == kLasDosBarras;
+    final lasDos = false;
+---
+"las dos" no queda recordado para cuando se reinicia
+lib/features/barra/central/central_barra_provider.dart
+test/central_en_el_celular_test.dart
+            barra: lasDos ? kLasDosBarras : deLaBarra,
+            barra: deLaBarra,
+---
+el servicio no es de "dispositivo conectado"
+android/app/src/main/AndroidManifest.xml
+test/central_en_el_celular_test.dart
+            android:foregroundServiceType="connectedDevice" />
+            android:foregroundServiceType="dataSync" />
+---
+la página del iPhone no entra al APK
+android/app/build.gradle.kts
+test/central_en_el_celular_test.dart
+tasks.named("preBuild") { dependsOn(copiarPaginaDeLaBarra) }
+
+---

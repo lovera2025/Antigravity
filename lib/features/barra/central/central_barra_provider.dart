@@ -22,6 +22,7 @@ import '../providers/barra_providers.dart' show eventosDeLaBarraProvider, subirD
 import '../services/barras_del_salon.dart';
 import 'barra_con_la_red.dart';
 import 'buscar_central.dart';
+import 'central_en_el_celular.dart';
 import 'central_barra.dart';
 import 'cliente_de_la_central.dart';
 import 'filas_de_la_red.dart';
@@ -34,19 +35,50 @@ import 'vigia_de_la_red.dart';
 /// pruebas de pantalla lo apagan (`BarraEnPrueba`), así no abren conexiones de verdad.
 final redDeLaBarraHabilitadaProvider = Provider<bool>((ref) => !kIsWeb);
 
-/// Si en este equipo se muestra PRENDER LA CENTRAL (6.4.0): en la notebook sí, en la
-/// web y en una tablet Android no. La central es la notebook del salón; la encargada
-/// mira LAS CAJAS desde su tablet, y dos centrales en la misma red se pisarían.
-/// En la tablet se pregunta por `Platform`, no por `defaultTargetPlatform`
-/// (en `flutter test` ese dice siempre Android).
-final centralSePrendeAcaProvider = Provider<bool>((ref) => !kIsWeb && !Platform.isAndroid);
+/// Si este equipo es un celular o una tablet Android. Se pregunta por `Platform`, no por
+/// `defaultTargetPlatform` (en `flutter test` ese dice siempre Android). Las pruebas lo
+/// reemplazan para ver la central en un celular.
+final esteEquipoEsAndroidProvider = Provider<bool>((ref) => !kIsWeb && Platform.isAndroid);
+
+/// Si en este equipo se muestra PRENDER LA CENTRAL (6.4.0): en la notebook sí, en la web
+/// no. **Desde el 5-dic-2026 también en un celular o tablet Android del jefe (en modo
+/// jefe) o de la encargada** ([centralSePrendeEn]): en el campo la central puede ser su
+/// celular. Una tablet de cajera no: dos centrales en la misma red se pisarían.
+final centralSePrendeAcaProvider = Provider<bool>((ref) {
+  if (kIsWeb) return false;
+  // En la notebook no se pregunta por el rol (como siempre): no se lo mira.
+  if (!ref.watch(esteEquipoEsAndroidProvider)) return true;
+  return centralSePrendeEn(
+    web: false,
+    android: true,
+    rol: ref.watch(rolEnLaBarraProvider),
+    prendida: ref.watch(centralDeLaBarraProvider.select((e) => e.prendida)),
+  );
+});
+
+/// **Que Android no duerma la central** (5-dic-2026): en un celular, el servicio en primer
+/// plano con su aviso fijo ([CentralEnElCelular.mantenerViva]); en la notebook, nada (ahí
+/// está `PcDespierta`). Las pruebas lo reemplazan.
+final mantenerLaCentralVivaProvider = Provider<Future<void> Function(bool viva, {String? texto})>((ref) {
+  if (!ref.watch(esteEquipoEsAndroidProvider)) return (viva, {texto}) async {};
+  return CentralEnElCelular.mantenerViva;
+});
+
+/// Deja lista la página del iPhone antes de prender la central: en un celular la copia del
+/// APK ([PaginaDeLaBarraEnAndroid.preparar]); en la notebook ya está al lado del programa.
+final prepararLaPaginaDeLaBarraProvider = Provider<Future<void> Function()>((ref) {
+  if (!ref.watch(esteEquipoEsAndroidProvider)) return () async {};
+  return PaginaDeLaBarraEnAndroid.preparar;
+});
 
 /// **La página del iPhone de la encargada y del repositor** (28-nov-2026): la carpeta
 /// `barra_pagina` al lado del programa, que deja el instalador. Null si no está (la
 /// central sigue andando para las tablets, sin la página). Los tests la reemplazan.
 final paginaDeLaBarraProvider = Provider<Directory?>((ref) {
   try {
-    if (kIsWeb || Platform.isAndroid) return null;
+    if (kIsWeb) return null;
+    // En un celular viene adentro del APK y se copia antes de prender (5-dic-2026).
+    if (Platform.isAndroid) return PaginaDeLaBarraEnAndroid.carpeta;
     final carpeta = Directory('${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}barra_pagina');
     return carpeta.existsSync() ? carpeta : null;
   } catch (_) {
@@ -246,6 +278,9 @@ class EstadoCentralBarra {
   /// "Barra 1": la barra de esta notebook (25-nov-2026). Null: de toda la fiesta.
   final String? barra;
 
+  /// Si se prendió para **las dos barras** (5-dic-2026, [kLasDosBarras]): [barra] es null.
+  final bool lasDos;
+
   /// De la más probable a la menos ([direccionesParaCelulares]).
   final List<String> direcciones;
 
@@ -270,6 +305,7 @@ class EstadoCentralBarra {
     this.eventoId,
     this.puerto,
     this.barra,
+    this.lasDos = false,
     this.direcciones = const [],
     this.cajas = const [],
     this.otras = const [],
@@ -322,6 +358,7 @@ class EstadoCentralBarra {
         eventoId: eventoId,
         puerto: puerto,
         barra: barra,
+        lasDos: lasDos,
         direcciones: direcciones ?? this.direcciones,
         cajas: cajas ?? this.cajas,
         otras: otras ?? this.otras,
@@ -360,6 +397,9 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
   /// Se lee al armar: al cerrarse, Riverpod no deja leer otros providers.
   late AvisoALaRed _aviso;
 
+  /// El servicio que la mantiene despierta en un celular: se lee al armar por lo mismo.
+  late Future<void> Function(bool viva, {String? texto}) _mantenerViva;
+
   /// Con la central prendida, la notebook de la barra no se duerme: las tablets
   /// dependen de ella aunque nadie la toque ([PcDespierta]).
   PcDespierta? _despierta;
@@ -367,6 +407,7 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
   @override
   EstadoCentralBarra build() {
     _aviso = ref.read(avisoALaRedProvider);
+    _mantenerViva = ref.read(mantenerLaCentralVivaProvider);
     _despierta = PcDespierta(avisar: ref.read(avisarUsoAlSistemaProvider));
     // Bajó algo de la nube o llegó algo de una caja (5-dic-2026): si el catálogo de esta
     // central cambió (precios nuevos del jefe), se les manda a las cajas. De a una vez
@@ -406,14 +447,28 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
 
   Future<void> _prender(String eventoId, {String? barra, required bool desdeElBoton}) async {
     if (!ref.read(redDeLaBarraHabilitadaProvider)) return;
-    final deLaBarra = barraDe(barra) ?? await ref.read(barraDelEquipoProvider).leer();
-    if (_central != null && state.eventoId == eventoId && state.barra == deLaBarra) {
+    final enUnCelular = ref.read(esteEquipoEsAndroidProvider);
+    // La segunda llave (5-dic-2026): en un celular, solo el jefe o la encargada.
+    if (enUnCelular && desdeElBoton && !ReglasDeLaBarra.prendeLaCentral(ref.read(rolEnLaBarraProvider))) {
+      state = EstadoCentralBarra(
+        eventoId: eventoId,
+        error: 'En un celular la central la prende el jefe (en modo jefe) o la encargada.',
+      );
+      return;
+    }
+    // "Las dos": una central para las dos barras, sin decir de cuál es (5-dic-2026).
+    final lasDos = barra == kLasDosBarras;
+    final deLaBarra = lasDos ? null : barraDe(barra) ?? await ref.read(barraDelEquipoProvider).leer();
+    if (_central != null && state.eventoId == eventoId && state.barra == deLaBarra && state.lasDos == lasDos) {
       final direcciones = await ref.read(direccionesCentralBarraProvider)();
       state = state.con(direcciones: direcciones);
       return;
     }
     await _soltar();
     if (deLaBarra != null) unawaited(ref.read(barraDelEquipoProvider).guardar(deLaBarra));
+    // En un celular la página del iPhone viene en el APK: se copia antes (una vez por versión).
+    await ref.read(prepararLaPaginaDeLaBarraProvider)();
+    ref.invalidate(paginaDeLaBarraProvider);
     final pagina = ref.read(paginaDeLaBarraProvider);
     // **La central sube lo de todas las cajas** (5-dic-2026): lo que llega de otro equipo
     // se anota y, con internet, va a la nube sin pisar. Sin el subidor (las pruebas, las
@@ -459,6 +514,13 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     }
     _central = central;
     _despierta?.mantener(true);
+    // En un celular, que Android no la duerma con la pantalla apagada (5-dic-2026).
+    unawaited(ref.read(mantenerLaCentralVivaProvider)(
+      true,
+      texto: lasDos || deLaBarra == null
+          ? 'Las tablets de la barra están conectadas a este celular.'
+          : 'Las tablets de la $deLaBarra están conectadas a este celular.',
+    ));
     // Esta notebook ya es la central de esa fiesta: si antes se había conectado como caja
     // (VENDER o LAS CAJAS de la encargada) a la central de otra notebook, se suelta. Con el
     // mismo id que su enganche, la otra central los echaba por turno sin fin (26-nov-2026,
@@ -534,7 +596,7 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     if (desdeElBoton) {
       unawaited(ref.read(guardadoDeLaCentralProvider).anotarPrendida(
             eventoId,
-            barra: deLaBarra,
+            barra: lasDos ? kLasDosBarras : deLaBarra,
             ahora: ref.read(relojDeLaBarraProvider)(),
           ));
     }
@@ -544,6 +606,7 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
       eventoId: eventoId,
       puerto: puerto,
       barra: deLaBarra,
+      lasDos: lasDos,
       direcciones: direcciones,
       cajas: central.cajas,
       otras: central.otras,
@@ -604,6 +667,7 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     final central = _central;
     _central = null;
     _despierta?.mantener(false);
+    if (central != null) unawaited(_mantenerViva(false));
     if (central != null && _aviso.salida == central.difundirDeEstaPc) {
       _aviso.salida = null;
       _aviso.alCambiarElCatalogo = null;

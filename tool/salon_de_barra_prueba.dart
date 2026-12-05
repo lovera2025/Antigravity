@@ -198,6 +198,7 @@ EquipoDePrueba armarEquipo({
   BarraEnMemoria? deAntes,
   GuardadoDePrueba? guardado,
   Directory? paginaDelIphone,
+  List<Override> mas = const [],
 }) {
   // [deAntes]: la misma barra de un equipo que se "reinicia" (la base queda).
   final barra = deAntes ??
@@ -265,6 +266,7 @@ EquipoDePrueba armarEquipo({
     if (jefe) relojDelJefeProvider.overrideWithValue(reloj ?? DateTime.now),
     // Nada de salir a GitHub a buscar versiones desde una prueba.
     versionNuevaEnLaTabletProvider.overrideWith((ref) async => null),
+    ...mas,
   ];
   return EquipoDePrueba(
     nombre,

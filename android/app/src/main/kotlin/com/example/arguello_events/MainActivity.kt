@@ -8,6 +8,7 @@ import androidx.core.content.FileProvider
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.PowerManager
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -37,6 +38,56 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // La central de la barra en un celular Android (5-dic-2026):
+        // `lib/features/barra/central/central_en_el_celular.dart` y `ServicioDeLaCentral.kt`.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "junior_eventos/central")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "prender" -> {
+                        try {
+                            pedirPermisoDeAvisos()
+                            val intento = Intent(this, ServicioDeLaCentral::class.java)
+                                .putExtra(ServicioDeLaCentral.EXTRA_TEXTO, call.arguments as? String)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                startForegroundService(intento)
+                            } else {
+                                startService(intento)
+                            }
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("central", e.message, null)
+                        }
+                    }
+                    "apagar" -> {
+                        stopService(Intent(this, ServicioDeLaCentral::class.java))
+                        result.success(null)
+                    }
+                    // Si Android deja la app sin ahorro de batería (así no la frena de noche).
+                    "sinAhorroDeBateria" -> {
+                        val energia = getSystemService(Context.POWER_SERVICE) as PowerManager
+                        result.success(energia.isIgnoringBatteryOptimizations(packageName))
+                    }
+                    // Le pide a Android sacarle el ahorro de batería (un cartel de Android).
+                    "sacarAhorroDeBateria" -> {
+                        try {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    Uri.parse("package:$packageName")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            startActivity(
+                                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            result.success(false)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         // La tele es el tótem (24-nov-2026): `lib/features/tele/red_de_la_tele.dart`.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "junior_eventos/red")
             .setMethodCallHandler { call, result ->
@@ -47,6 +98,24 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         } catch (e: Exception) {
                             result.error("multicast", e.message, null)
+                        }
+                    }
+                    // La página del iPhone de la barra (5-dic-2026), para la central en
+                    // un celular: como la de la puerta, desde `barra_pagina/` del APK.
+                    "copiarPagina" -> {
+                        val carpeta = call.argument<String>("carpeta")
+                        val destino = call.argument<String>("destino")
+                        if (carpeta == null || destino == null || carpeta !in setOf("puesto", "barra_pagina")) {
+                            result.success(false)
+                        } else {
+                            Thread {
+                                val ok = try {
+                                    copiarPagina(carpeta, File(destino))
+                                } catch (e: Exception) {
+                                    false
+                                }
+                                runOnUiThread { result.success(ok) }
+                            }.start()
                         }
                     }
                     "copiarPuesto" -> {
@@ -181,18 +250,32 @@ class MainActivity : FlutterActivity() {
 
     /// Copia la página del celular (los archivos `puesto/` del APK) a [destino], una vez
     /// por versión instalada: la marca es la fecha en que se instaló el APK.
-    private fun copiarPuesto(destino: File): Boolean {
+    private fun copiarPuesto(destino: File): Boolean = copiarPagina("puesto", destino)
+
+    /// Copia una página que viene en el APK ([carpeta]: `puesto` o `barra_pagina`) a
+    /// [destino], una vez por versión instalada.
+    private fun copiarPagina(carpeta: String, destino: File): Boolean {
         val instalada = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
         val marca = File(destino, ".version")
         if (marca.exists() && marca.readText() == instalada && File(destino, "index.html").exists()) {
             return true
         }
-        val archivos = assets.list("puesto") ?: return false
+        val archivos = assets.list(carpeta) ?: return false
         if (archivos.isEmpty()) return false
         if (destino.exists()) destino.deleteRecursively()
-        copiarCarpeta("puesto", destino)
+        copiarCarpeta(carpeta, destino)
         marca.writeText(instalada)
         return File(destino, "index.html").exists()
+    }
+
+    /// El aviso fijo de la central necesita el permiso de avisos desde Android 13. Si lo
+    /// niegan, la central anda igual (el aviso no se ve).
+    private fun pedirPermisoDeAvisos() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 8797)
+        }
     }
 
     private fun copiarCarpeta(desde: String, hacia: File) {

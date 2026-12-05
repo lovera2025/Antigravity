@@ -98,6 +98,31 @@ Sin SQL ni migración. Una tablet que no bajó el último precio lo recibe por e
   de `test/cola_de_la_tablet_test.dart` (4, SQLite de verdad). Roturas: `tool/roturas_central_manda_el_catalogo.txt`
   (**9 de 9**).
 
+## Etapa 3c, programada (5-dic a la noche): la central en un celular Android
+Sin SQL ni migración. En el campo la central puede ser el celular del jefe (en modo jefe) o de la encargada.
+- **Quién la prende:** `ReglasDeLaBarra.prendeLaCentral` (jefe o encargada) y `centralSePrendeEn`
+  (`central/central_en_el_celular.dart`): en la notebook, como siempre (no mira el rol); en Android, solo ellos, y
+  prendida se sigue viendo aunque venza el modo jefe. `centralSePrendeAcaProvider` lo usa, con
+  **`esteEquipoEsAndroidProvider`** (las pruebas lo reemplazan para hacer de celular). **Segunda llave** en
+  `CentralDeLaBarra._prender` (solo desde el botón; reanudar no pregunta).
+- **Que Android no la duerma:** `ServicioDeLaCentral.kt` (servicio en primer plano **"connectedDevice"**, sin el tope de
+  6 horas de "dataSync"; aviso fijo "Central de la barra prendida"; bloqueos de CPU, wifi y multicast). Lo prende y lo
+  apaga `mantenerLaCentralVivaProvider` (canal `junior_eventos/central` en `MainActivity.kt`), al prender y en
+  `_soltar`. Permisos nuevos: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `POST_NOTIFICATIONS` (se
+  pide al prender; si lo niegan, anda igual), `WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. El panel ofrece
+  **SACAR EL AHORRO DE BATERÍA** si la app lo tiene.
+- **"Las dos"** (`kLasDosBarras`): una central para las dos barras; no dice de cuál es (`barra` null, `lasDos` true) y
+  las tablets de las dos se enganchan enseguida. Queda recordado para cuando se reinicia (`CentralGuardada.barra`
+  guarda "Las dos"). El chip "las dos" está también en la notebook.
+- **La página del iPhone en el APK:** `copiarPaginaDeLaBarra` en `build.gradle.kts` (`build/barra_pagina` →
+  `assets/barra_pagina`, con el freno si está a medio armar) y `PaginaDeLaBarraEnAndroid.preparar` (canal
+  `copiarPagina`) antes de prender. **El APK crece** (la página son ~59 MB sin comprimir).
+- **El panel en un celular:** dice "este celular", la dirección va en grande (`central_barra_direccion_grande`) y el
+  texto pide dejarlo enchufado y con la app abierta.
+- Pruebas: `test/central_en_el_celular_test.dart` (8) y `tool/roturas_central_en_el_celular.txt` (**10 de 10**). Ventana
+  de prueba en Android: `tool/celular_central_prueba.dart` (con `--dart-define=auto=true` se prende sola, de las dos) y
+  del otro lado `tool/tablet_contra_el_celular_test.dart` (con `adb forward tcp:8797 tcp:8797`).
+
 ## Etapa 3, el plan detallado (5-dic a la noche, para su OK)
 Lo leído del código: la central guarda lo de las tablets con `BarraLocal.guardarDeOtroEquipo`, **sin cola** y sin
 pisar lo que está en la cola propia; el motor sube con `upsert(payload)` (`sync_engine.dart:2448`); la nube le pone su
