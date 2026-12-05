@@ -1,9 +1,74 @@
 import '../cuentas/nombre_de_barra.dart';
+import '../cuentas/stock_de_la_barra.dart';
 import '../cuentas/stock_por_barra.dart';
 import '../datos/barra_repositorio.dart';
 
 /// Cómo se dice el stock en palabras: un solo lugar para STOCK del repositor, VENDER, LAS
 /// CAJAS y el reparto del jefe. Todo puro; los números salen de [StockPorBarra].
+///
+/// **Palabras claras, con los números de verdad** (pedido del usuario el 5-dic-2026: "sin
+/// tanto tecnicismo"): "Cargaste 120 · Se vendieron 124", "Quedan 508", "Se vendieron 4
+/// más de las que cargaste". Nada de letras ni palabras de programa.
+
+String _vendieron(int n) => n == 0 ? 'Todavía no se vendió' : (n == 1 ? 'Se vendió 1' : 'Se vendieron $n');
+
+/// Lo que queda del total de un producto, en palabras: "Quedan 508", "Queda 1", "No queda
+/// ninguna", "Se vendieron 4 más de las que cargaste" (en rojo en la pantalla), o "No
+/// cargaste stock" si el jefe no lo cargó.
+String cuantoQuedaDelTotal(StockDeProducto t) {
+  final q = t.queda;
+  if (q == null) return 'No cargaste stock';
+  if (q < 0) {
+    final deMas = -q;
+    final de = t.entro == 0 ? 'las que cargaste' : 'las que había';
+    return '${_vendieron(deMas)} más de $de';
+  }
+  if (q == 0) return 'No queda ninguna';
+  return q == 1 ? 'Queda 1' : 'Quedan $q';
+}
+
+/// El renglón de un producto: "Cargaste 120 · Se vendieron 124", con lo de adentro de los
+/// combos ("Se vendieron 72 solos y 271 en combos y tragos") y lo que entró, faltó o
+/// corrigió un conteo, solo si no es cero.
+String detalleDelTotal(StockDeProducto t) {
+  final vendido = t.vendidoAdentro == 0
+      ? _vendieron(t.vendido)
+      : (t.vendidoSolo == 0
+          ? '${_vendieron(t.vendidoAdentro)} en combos y tragos'
+          : '${_vendieron(t.vendido)}: ${t.vendidoSolo} ${t.vendidoSolo == 1 ? 'solo' : 'solos'} y '
+              '${t.vendidoAdentro} en combos y tragos');
+  final c = t.porConteos;
+  return [
+    if (t.inicial != null) 'Cargaste ${t.inicial}' else 'No cargaste stock',
+    if (t.entro != 0) t.entro == 1 ? 'Entró 1' : 'Entraron ${t.entro}',
+    vendido,
+    if (t.falto != 0) t.falto == 1 ? 'Faltó 1' : 'Faltaron ${t.falto}',
+    if (c != 0) 'Al contar había ${c.abs()} ${c < 0 ? 'menos' : 'más'}',
+  ].join(' · ');
+}
+
+/// "Barra 1 vendió 92 · Barra 2 vendió 32": lo vendido por cada barra, solo si hubo más
+/// de una (o algo de una caja sin barra). Null si no hace falta decirlo.
+String? vendidoPorBarra(StockDeProducto t) {
+  final porBarra = t.vendidoPorBarra;
+  if (porBarra.length < 2 && !porBarra.containsKey(kSinBarra)) return null;
+  final barras = porBarra.keys.toList()
+    ..sort((a, b) {
+      if (a == kSinBarra) return 1;
+      if (b == kSinBarra) return -1;
+      return a.compareTo(b);
+    });
+  return [
+    for (final b in barras) b == kSinBarra ? 'Una caja sin barra vendió ${porBarra[b]}' : '$b vendió ${porBarra[b]}',
+  ].join(' · ');
+}
+
+/// "Se vendieron 92 · Quedan 508": lo que va al lado del stock cargado en PRECIOS. Null si
+/// todavía no se vendió nada.
+String? loQueSeMovio(StockDeProducto t) {
+  if (t.vendido == 0 && t.entro == 0 && t.falto == 0 && t.porConteos == 0) return null;
+  return '${_vendieron(t.vendido)} · ${cuantoQuedaDelTotal(t)}';
+}
 
 /// "Depósito" o el nombre de la barra.
 String nombreDelLugar(String lugar) => esElDeposito(lugar) ? 'Depósito' : lugar.trim();

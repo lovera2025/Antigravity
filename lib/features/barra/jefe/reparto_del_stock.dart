@@ -195,7 +195,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
           guardadas++;
         }
       }
-      ref.invalidate(stockDeLaFiestaProvider(_id));
+      ref.invalidate(stockDeLaFiestaProvider(fiestaDelStock(widget.fiesta)));
       if (mounted) {
         setState(() => _dicho = (
               texto: guardadas == 0 ? 'No había nada para guardar.' : 'Guardado: el reparto ya está en las barras.',
@@ -217,7 +217,7 @@ class _RepartoDelStockScreenState extends ConsumerState<RepartoDelStockScreen> {
 
   Widget _pantalla(BuildContext context) {
     final esJefe = ref.watch(esRolJefeProvider);
-    final stock = ref.watch(stockDeLaFiestaProvider(_id));
+    final stock = ref.watch(stockDeLaFiestaProvider(fiestaDelStock(widget.fiesta)));
     final ancho = MediaQuery.sizeOf(context).width;
     final margen = CortesPantalla.esCelular(ancho) ? 12.0 : 24.0;
     return Scaffold(

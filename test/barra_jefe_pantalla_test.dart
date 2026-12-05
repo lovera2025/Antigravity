@@ -648,6 +648,15 @@ void main() {
       lucas = await b.cerrarCaja(lucas, efectivoContado: 23500, diferencia: -500, quien: 'Lucas');
     }
 
+    // 5-dic-2026, después de la Técnica: "se vendió todo y no se movió nada del stock que
+    // cargué". En PRECIOS, al lado de lo cargado, lo que se vendió y lo que queda.
+    testWidgets('PRECIOS dice cuánto se vendió y cuánto queda de lo cargado', (tester) async {
+      await armarLaNoche();
+      await abrir(tester, pestana: PestanaBarraJefe.precios);
+      expect(texto(tester, 'jefe_stock_movido_${fernet.id}'), 'Se vendieron 7 · Quedan 3');
+      expect(texto(tester, 'jefe_stock_movido_${cerveza.id}'), 'Se vendieron 2 · Quedan 98');
+    });
+
     testWidgets('los totales, una tarjeta por caja y el stock con lo que está en aviso arriba', (tester) async {
       await armarLaNoche();
       await abrir(tester, pestana: PestanaBarraJefe.cajas);
@@ -658,7 +667,8 @@ void main() {
       expect(find.byKey(Key('jefe_caja_${lucas.id}')), findsOneWidget);
       expect(find.text(r'Contó $ 23.500 · Faltan $ 500'), findsOneWidget);
       // Fernet: 10 cargados, 7 vendidos entre las dos cajas → quedan 3, en aviso (desde 4).
-      expect(find.text('Quedan 3 de 10'), findsOneWidget);
+      expect(find.text('Quedan 3'), findsOneWidget);
+      expect(texto(tester, 'jefe_stock_detalle_${fernet.id}'), 'Cargaste 10 · Se vendieron 7');
       final fernetY = tester.getTopLeft(find.byKey(Key('jefe_stock_${fernet.id}'))).dy;
       final cervezaY = tester.getTopLeft(find.byKey(Key('jefe_stock_${cerveza.id}'))).dy;
       expect(fernetY, lessThan(cervezaY), reason: 'lo que está en aviso, arriba');

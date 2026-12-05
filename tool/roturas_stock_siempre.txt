@@ -1,0 +1,78 @@
+el depósito no resta lo vendido sin reparto
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+        if (vendida(v)) vendido += _unidades(v, p);
+
+---
+el depósito solo de lo repartido
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+        if (e.value != null) e.key: datos.stock(kDeposito, e.key, aviso: null, nombre: kDeposito),
+        if (e.value != null && reparto.values.any((m) => m.containsKey(e.key))) e.key: datos.stock(kDeposito, e.key, aviso: null, nombre: kDeposito),
+---
+el total no separa lo de adentro de los combos
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+        if (RecetasDeLaBarra.esDeAdentro(r)) adentro[p] = (adentro[p] ?? 0) + r.cantidad;
+
+---
+el total no suma lo que entró
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+            entro: e,
+            entro: 0,
+---
+el faltante vuelve a tener tope
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+    if (motivo == null || motivo.trim().isEmpty) return 'Elegí el motivo.';
+    if (cantidad > cuantoPuedeFaltar(lugar, productoId)) return 'Hay pocas.'; if (motivo == null || motivo.trim().isEmpty) return 'Elegí el motivo.';
+---
+repartir tarde no devuelve lo vendido en esa barra
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_por_barra_test.dart
+        _datos.vendidoEnBarras(nuevas, productoId);
+        0;
+---
+GANANCIA vuelve a lo cargado sin lo vendido
+lib/features/barra/cuentas/cuenta_del_proveedor.dart
+test/cuenta_del_proveedor_test.dart
+      final quedaron = total == null || !total.controla ? null : math.max(0, total.queda!);
+      final quedaron = total == null || !total.controla ? null : math.max(0, total.inicial!);
+---
+VENDER vuelve a no contar lo no repartido
+lib/features/barra/widgets/vender_screen.dart
+test/vender_con_el_stock_por_barra_test.dart
+        general: porBarra.totales,
+        general: const {},
+---
+STOCK no muestra el total
+lib/features/barra/repositor/stock_de_las_barras_screen.dart
+test/stock_de_las_barras_pantalla_test.dart
+          for (final t in totales) _filaDelTotal(t, datos),
+
+---
+STOCK mira la noche del reloj
+lib/features/barra/repositor/stock_de_la_fiesta.dart
+test/stock_de_las_barras_pantalla_test.dart
+  final dia = elegida ?? cajas.inicial(ahora: ahora, fechaDeLaFiesta: fiesta.fecha);
+  final dia = elegida ?? DiaDeOperacion.de(ahora);
+---
+PRECIOS no dice lo que se movió
+lib/features/barra/jefe/precios_de_la_fiesta.dart
+test/barra_jefe_pantalla_test.dart
+                delStock: totales?[f.producto.id],
+
+---
+CAJAS cuenta sin el repositor
+lib/features/barra/jefe/barra_jefe_providers.dart
+test/stock_por_barra_test.dart test/barra_jefe_pantalla_test.dart
+    ).totales;
+    ).totales.map((k, v) => MapEntry(k, StockDeProducto(productoId: k, inicial: v.inicial, aviso: v.aviso, vendido: 0)));
+---
+el texto de lo vendido de más deja de ser claro
+lib/features/barra/repositor/texto_del_stock.dart
+test/stock_de_las_barras_pantalla_test.dart
+    return '${_vendieron(deMas)} más de $de';
+    return 'SIN STOCK ($q)';
+---

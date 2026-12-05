@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
+import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart' show relojDeLaBarraProvider;
 import 'package:arguello_events/features/barra/widgets/barra_home_screen.dart';
 import 'package:arguello_events/features/caja_sesiones/models/operador_caja.dart';
 import 'package:arguello_events/features/caja_sesiones/models/permisos_operador.dart';
@@ -64,7 +65,13 @@ void main() {
       final abiertas = <CajaBarra>[];
       await tester.pumpWidget(ProviderScope(
         key: UniqueKey(),
-        overrides: [...operadores.reemplazos, ...prueba.reemplazos],
+        overrides: [
+          ...operadores.reemplazos,
+          ...prueba.reemplazos,
+          // La hora de la barra en memoria (la de sus cajas): con la hora real, pasado el
+          // mediodía del 5-dic la caja era "de otra noche" (falló el 5-dic).
+          relojDeLaBarraProvider.overrideWithValue(() => prueba.barra.reloj()),
+        ],
         child: MaterialApp(
           home: BarraHomeScreen(onCajaLista: (_, _, caja) => abiertas.add(caja)),
         ),

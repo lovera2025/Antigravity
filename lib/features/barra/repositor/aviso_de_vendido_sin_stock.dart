@@ -18,7 +18,7 @@ class AvisoDeVendidoSinStock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final datos = ref.watch(stockDeLaFiestaProvider(fiesta.id)).value;
+    final datos = ref.watch(stockDeLaFiestaProvider(fiestaDelStock(fiesta))).value;
     final texto = datos == null ? null : vendidoSinStock(datos.vendidoDeMas, datos.nombreDe);
     if (texto == null) return const SizedBox.shrink();
     final tema = Theme.of(context).colorScheme;

@@ -2,7 +2,16 @@ import '../datos/barra_repositorio.dart';
 import 'cierre_de_barra.dart';
 import 'dia_de_operacion.dart';
 
-/// Cuánto queda de un producto en una fiesta.
+/// Dónde va lo vendido en una caja que no es de ninguna barra (una caja vieja, o que todavía
+/// no llegó a este equipo), en [StockDeProducto.vendidoPorBarra].
+const kSinBarra = 'Sin barra';
+
+/// Cuánto queda de un producto en una fiesta: **el total**, lo que cargó el jefe más lo que
+/// entró menos todo lo vendido en todas las barras y lo que faltó.
+///
+/// Desde el 5-dic-2026 (después de la Técnica) el total sale de [StockPorBarra.totales] y
+/// no depende del reparto ni del repositor. [StockDeLaBarra.de] sigue armándolo solo con
+/// lo vendido (sin movimientos del repositor).
 class StockDeProducto {
   final String productoId;
 
@@ -10,20 +19,46 @@ class StockDeProducto {
   final int? inicial;
   final int? aviso;
 
-  /// Lo vendido que cuenta: sin las ventas anuladas.
+  /// Lo vendido que cuenta: sin las ventas anuladas con el vale de vuelta. Con lo que va
+  /// entero adentro de los combos y tragos ([vendidoAdentro]).
   final int vendido;
+
+  /// De [vendido], lo que fue adentro de un combo o un trago (el Speed del vodka).
+  final int vendidoAdentro;
+
+  /// Lo que entró de afuera (ENTRÓ MERCADERÍA).
+  final int entro;
+
+  /// Lo que se anotó que faltó (rotas, regaladas…).
+  final int falto;
+
+  /// Lo que corrigieron los conteos del repositor (negativo: faltaban).
+  final int porConteos;
+
+  /// Lo vendido por cada barra ("Barra 1" → 92). Lo de una caja sin barra va en
+  /// [kSinBarra].
+  final Map<String, int> vendidoPorBarra;
 
   const StockDeProducto({
     required this.productoId,
     required this.inicial,
     required this.aviso,
     required this.vendido,
+    this.vendidoAdentro = 0,
+    this.entro = 0,
+    this.falto = 0,
+    this.porConteos = 0,
+    this.vendidoPorBarra = const {},
   });
+
+  /// Lo que se vendió suelto (sin lo de adentro de los combos y tragos).
+  int get vendidoSolo => vendido - vendidoAdentro;
 
   bool get controla => inicial != null;
 
-  /// Puede dar negativo: **el stock avisa, no frena la venta.**
-  int? get queda => inicial == null ? null : inicial! - vendido;
+  /// Puede dar negativo (se vendió más de lo cargado): **el stock avisa; lo que frena la
+  /// venta es lo repartido por barra** ([StockParaVender]).
+  int? get queda => inicial == null ? null : inicial! + entro - vendido - falto + porConteos;
 
   bool get agotado => controla && queda! <= 0;
 

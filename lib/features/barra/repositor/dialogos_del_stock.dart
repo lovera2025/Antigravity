@@ -176,7 +176,8 @@ class _ReponerDialog extends StatefulWidget {
 }
 
 class _ReponerDialogState extends State<_ReponerDialog> {
-  late String? _producto = widget.productoId ?? widget.datos.productos.firstOrNull;
+  // Se repone solo lo repartido en alguna barra (5-dic-2026: lo demás también tiene stock).
+  late String? _producto = widget.productoId ?? widget.datos.productosRepartidos.firstOrNull;
   late String? _barra = widget.barra ?? widget.datos.barras.firstOrNull;
   bool _deOtraBarra = false;
   int _cantidad = 12;
@@ -273,7 +274,7 @@ class _ReponerDialogState extends State<_ReponerDialog> {
         _rotulo('QUÉ'),
         _Opciones<String>(
           clave: 'reponer_producto',
-          opciones: d.productos,
+          opciones: d.productosRepartidos,
           elegida: p,
           nombre: d.nombreDe,
           alElegir: (x) => setState(() {
@@ -420,8 +421,12 @@ class _FaltanteDialog extends StatefulWidget {
 }
 
 class _FaltanteDialogState extends State<_FaltanteDialog> {
-  late String? _producto = widget.datos.productos.firstOrNull;
   late String _lugar = widget.lugar ?? widget.datos.barras.firstOrNull ?? kDeposito;
+  late String? _producto = _delLugar(_lugar).firstOrNull;
+
+  /// Lo que se lleva en [lugar]: en una barra, lo repartido ahí; en el depósito, todo lo
+  /// que tiene stock cargado (5-dic-2026).
+  List<String> _delLugar(String lugar) => [for (final s in widget.datos.en(lugar)) s.productoId];
   int _cantidad = 1;
   String? _motivo;
   final _nota = TextEditingController();
@@ -439,7 +444,7 @@ class _FaltanteDialogState extends State<_FaltanteDialog> {
     final lugares = [...d.barras, kDeposito];
     final nota = _nota.text.trim();
     final error = p == null
-        ? 'El jefe todavía no repartió ningún producto.'
+        ? 'Todavía no se cargó el stock de esta fiesta.'
         : d.stock.errorAlDescontar(p, _lugar, _cantidad, _motivo) ??
             (_motivo == 'Otro' && nota.isEmpty ? 'Contá qué pasó.' : null);
     return _ventana(
@@ -465,7 +470,7 @@ class _FaltanteDialogState extends State<_FaltanteDialog> {
         _rotulo('QUÉ'),
         _Opciones<String>(
           clave: 'faltante_producto',
-          opciones: d.productos,
+          opciones: _delLugar(_lugar),
           elegida: p,
           nombre: d.nombreDe,
           alElegir: (x) => setState(() => _producto = x),
@@ -477,13 +482,20 @@ class _FaltanteDialogState extends State<_FaltanteDialog> {
           minimo: 1,
           alCambiar: (n) => setState(() => _cantidad = n),
         ),
-        _rotulo('DE DÓNDE'),
-        _Opciones<String>(
+        // Sin reparto hay un solo lugar (el total): no se pregunta.
+        if (d.stock.hayReparto) _rotulo('DE DÓNDE'),
+        if (d.stock.hayReparto)
+          _Opciones<String>(
           clave: 'faltante_lugar',
           opciones: lugares,
           elegida: _lugar,
           nombre: nombreDelLugar,
-          alElegir: (x) => setState(() => _lugar = x),
+          alElegir: (x) => setState(() {
+            _lugar = x;
+            // Si el producto elegido no se lleva ahí, el primero que sí.
+            final ahi = _delLugar(x);
+            if (!ahi.contains(_producto)) _producto = ahi.firstOrNull;
+          }),
         ),
         _rotulo('POR QUÉ'),
         _Opciones<String>(
@@ -555,7 +567,10 @@ class _ConteoDialogState extends State<_ConteoDialog> {
     final error = p == null ? 'Acá no se lleva el stock de ningún producto.' : StockPorBarra.errorDelAjuste(ajuste, _motivo);
     return _ventana(
       context: context,
-      titulo: 'ANOTAR LO QUE HAY · ${nombreDelLugar(widget.lugar).toUpperCase()}',
+      // Sin reparto el depósito es el total: no se nombra.
+      titulo: d.stock.hayReparto
+          ? 'ANOTAR LO QUE HAY · ${nombreDelLugar(widget.lugar).toUpperCase()}'
+          : 'ANOTAR LO QUE HAY',
       boton: 'GUARDAR',
       claveBoton: 'conteo_guardar',
       alGuardar: error != null || p == null
@@ -598,7 +613,9 @@ class _ConteoDialogState extends State<_ConteoDialog> {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            'La cuenta del programa da $hay.',
+            hay < 0
+                ? 'Según lo vendido, se vendieron ${-hay} más de las que había.'
+                : 'Según lo vendido, tendría que haber $hay.',
             key: const Key('conteo_cuenta'),
             style: TextStyle(fontSize: 13, color: _gris(context)),
           ),

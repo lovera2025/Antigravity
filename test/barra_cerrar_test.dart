@@ -105,6 +105,9 @@ void main() {
         // El aviso de la encargada lee la barra del equipo: la de la prueba, nunca la base.
         barraDelJefeProvider.overrideWithValue(prueba.barra),
         ahoraEnLaBarraProvider.overrideWithValue(() => ahora),
+        // La noche de la caja (la abre la barra en memoria a las 23 del 4-dic): con la hora
+        // real, pasado el mediodía del 5-dic la caja era "de otra noche" (falló el 5-dic).
+        relojDeLaBarraProvider.overrideWithValue(() => ahora),
         sonarPedidoDeCierreProvider.overrideWithValue(() {}),
       ],
       child: const MaterialApp(home: BarraHomeScreen()),

@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:arguello_events/features/barra/cuentas/cuenta_barra.dart';
 import 'package:arguello_events/features/barra/cuentas/dia_de_operacion.dart';
 import 'package:arguello_events/features/barra/cuentas/nombre_de_barra.dart';
+import 'package:arguello_events/features/barra/cuentas/recetas_de_la_barra.dart';
+import 'package:arguello_events/features/barra/cuentas/stock_de_la_barra.dart' show kSinBarra;
 import 'package:arguello_events/features/barra/cuentas/stock_por_barra.dart';
 import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
 import 'package:arguello_events/features/barra/datos/movimiento_de_stock.dart';
@@ -139,11 +141,15 @@ void main() {
       expect(s.en(kDeposito, _speed)!.queda, 48);
     });
 
-    test('sin reparto no hay stock por barra: sigue la cuenta de la fiesta de siempre', () {
-      final s = stock(repartos: []);
+    test('sin reparto no hay stock por barra y no frena, pero lo vendido igual baja del total', () {
+      // 5-dic-2026: en la Técnica nadie repartió y el STOCK no bajó con 807 ventas.
+      final c = caja(1, _b1);
+      final s = stock(repartos: [], cajas: [c], ventas: [vender(c, _cerveza, 7)]);
       expect(s.hayReparto, isFalse);
       expect(s.sePuedeVender(_b1, _cerveza, 1000), isTrue);
-      expect(s.en(kDeposito, _cerveza), isNull);
+      expect(s.en(kDeposito, _cerveza)!.queda, 233, reason: 'sin reparto, el depósito es el total');
+      expect(s.totales[_cerveza]!.queda, 233);
+      expect(s.totales[_cerveza]!.vendidoPorBarra, {_b1: 7});
     });
 
     test('un producto que el jefe no repartió en una barra no se frena ahí', () {
@@ -229,7 +235,7 @@ void main() {
       final s = stock(cajas: [c], ventas: [vender(c, _cerveza, 4)]);
       expect(s.en(_b1, _cerveza)!.vendido, 4);
       expect(s.en('BARRA 1', _cerveza)!.queda, 56);
-      expect(s.vendidoSinBarra, 0);
+      expect(s.en(kDeposito, _cerveza)!.queda, 120, reason: 'la descontó su barra, no el depósito');
     });
 
     test('el reparto escrito distinto es la misma fila', () {
@@ -267,19 +273,36 @@ void main() {
       expect(s.en(kDeposito, _cerveza)!.queda, 120, reason: 'vender no toca el depósito');
     });
 
-    test('una caja sin barra no descuenta de ninguna y queda contada aparte', () {
+    test('una caja sin barra no descuenta de ninguna barra: descuenta del depósito', () {
       final c = caja(3, null);
       final s = stock(cajas: [c], ventas: [vender(c, _cerveza, 7)]);
       expect(s.en(_b1, _cerveza)!.queda, 60);
       expect(s.en(_b2, _cerveza)!.queda, 60);
-      expect(s.vendidoSinBarra, 7);
+      expect(s.en(kDeposito, _cerveza)!.queda, 113);
+      expect(s.totales[_cerveza]!.queda, 233);
+      expect(s.totales[_cerveza]!.vendidoPorBarra, {kSinBarra: 7});
     });
 
-    test('una venta cuya caja todavía no llegó se cuenta aparte', () {
+    test('una venta cuya caja todavía no llegó se cuenta aparte, y descuenta del depósito', () {
       final c = caja(1, _b1);
       final s = stock(cajas: const [], ventas: [vender(c, _cerveza, 2)]);
       expect(s.ventasSinCaja, 1);
       expect(s.en(_b1, _cerveza)!.queda, 60);
+      expect(s.en(kDeposito, _cerveza)!.queda, 118);
+      expect(s.totales[_cerveza]!.queda, 238);
+    });
+
+    test('un producto repartido en una sola barra: lo de la otra baja del depósito', () {
+      final c1 = caja(1, _b1), c4 = caja(4, _b2);
+      final s = stock(
+        repartos: [reparto(_cerveza, _b1, 60)],
+        cajas: [c1, c4],
+        ventas: [vender(c1, _cerveza, 10), vender(c4, _cerveza, 32)],
+      );
+      expect(s.en(_b1, _cerveza)!.queda, 50);
+      expect(s.en(kDeposito, _cerveza)!.queda, 240 - 60 - 32);
+      expect(s.totales[_cerveza]!.queda, 240 - 42);
+      expect(s.totales[_cerveza]!.vendidoPorBarra, {_b1: 10, _b2: 32});
     });
 
     test('lo de otra fiesta no cuenta', () {
@@ -412,10 +435,11 @@ void main() {
       expect(s.en(kDeposito, _cerveza)!.queda, 119);
     });
 
-    test('no pueden faltar más de las que hay, y el motivo es obligatorio', () {
+    test('pueden faltar más de las que hay (5-dic-2026: lo roto pasó igual), y el motivo es obligatorio', () {
       final s = stock();
       expect(s.errorAlDescontar(_speed, _b1, 24, 'Rota'), isNull);
-      expect(s.errorAlDescontar(_speed, _b1, 25, 'Rota'), 'Hay 24: no pueden faltar más.');
+      expect(s.errorAlDescontar(_speed, _b1, 25, 'Rota'), isNull);
+      expect(s.errorAlDescontar(_speed, _b1, 0, 'Rota'), 'Poné cuántas faltan.');
       expect(s.errorAlDescontar(_speed, _b1, 1, null), 'Elegí el motivo.');
       expect(
           () => MovimientoDeStock.faltante(
@@ -887,7 +911,7 @@ void main() {
       String todo(StockPorBarra s) => [
             for (final l in [kDeposito, _b1, _b2])
               for (final p in [_cerveza, _speed]) '$l $p ${s.en(l, p)?.queda}',
-            'sin barra ${s.vendidoSinBarra}',
+            for (final p in [_cerveza, _speed]) 'total $p ${s.totales[p]?.queda}',
             'sin caja ${s.ventasSinCaja}',
           ].join('\n');
       final base = stock(cajas: [c1, c4, c5], ventas: ventas, anulaciones: anulaciones, movimientos: movs);
@@ -1054,7 +1078,169 @@ void main() {
       expect(s.en(_b1, _cerveza)!.queda, 57);
       expect(s.en(_b2, _cerveza)!.queda, 60);
       expect(s.en('Barra del fondo', _cerveza)!.queda, 10);
-      expect(s.vendidoSinBarra, 4, reason: 'la caja vieja no es de ninguna barra: se le avisa al jefe');
+      expect(s.en(kDeposito, _cerveza)!.queda, 240 - 130 - 4,
+          reason: 'la caja vieja no es de ninguna barra: lo suyo baja del depósito');
+      expect(s.totales[_cerveza]!.vendidoPorBarra, {_b1: 3, kSinBarra: 4});
+    });
+  });
+
+  // 5-dic-2026, después de la Técnica: 807 ventas, nadie repartió, y el STOCK no bajó. El
+  // usuario: "lo cargado se descuenta siempre, sin depender del repositor".
+  group('el total siempre baja de lo cargado', () {
+    test('la regla: la suma de los lugares es lo cargado + lo que entró − lo vendido − lo que faltó', () {
+      final azar = Random(5);
+      final cajasPosibles = [caja(1, _b1), caja(4, _b2), caja(5, null)];
+      // Una caja que todavía no llegó a este equipo: sus ventas igual descuentan.
+      final queNoLlego = caja(9, _b2);
+      for (var vuelta = 0; vuelta < 300; vuelta++) {
+        final repartos = <StockEnLaBarra>[
+          for (final p in [_cerveza, _speed])
+            for (final b in [_b1, _b2])
+              if (azar.nextInt(3) == 0) reparto(p, b, azar.nextInt(40)),
+        ];
+        final repartidas = {for (final r in repartos) '${r.productoId}|${r.barra}'};
+        final ventas = <VentaBarra>[
+          for (var i = 0; i < azar.nextInt(30); i++)
+            vender(
+              [...cajasPosibles, queNoLlego][azar.nextInt(4)],
+              [_cerveza, _speed, _agua][azar.nextInt(3)],
+              1 + azar.nextInt(5),
+            ),
+        ];
+        final anulaciones = <AnulacionBarra>[
+          for (final v in ventas)
+            if (azar.nextInt(6) == 0)
+              AnulacionBarra.de(v, motivo: 'Se equivocó', valeVolvio: azar.nextBool(), ahora: ahora),
+        ];
+        final movimientos = <MovimientoDeStock>[
+          for (var i = 0; i < azar.nextInt(8); i++)
+            () {
+              final p = [_cerveza, _speed][azar.nextInt(2)];
+              final barras = [for (final b in [_b1, _b2]) if (repartidas.contains('$p|$b')) b];
+              switch (azar.nextInt(4)) {
+                case 0:
+                  return MovimientoDeStock.entrada(
+                      eventoId: _evento, productoId: p, cantidad: 1 + azar.nextInt(24), deDonde: 'Compra', ahora: ahora);
+                case 1:
+                  final lugar = barras.isEmpty || azar.nextBool() ? kDeposito : barras[azar.nextInt(barras.length)];
+                  return MovimientoDeStock.faltante(
+                      eventoId: _evento, productoId: p, lugar: lugar, cantidad: 1 + azar.nextInt(3), motivo: 'Rota', ahora: ahora);
+                case 2 when barras.isNotEmpty:
+                  return reponer(p, barras[azar.nextInt(barras.length)], 1 + azar.nextInt(12));
+                case 3 when barras.length == 2:
+                  return MovimientoDeStock.traspaso(
+                      eventoId: _evento,
+                      productoId: p,
+                      desdeBarra: _b1,
+                      haciaBarra: _b2,
+                      cantidad: 1 + azar.nextInt(6),
+                      porque: 'Se quedó sin',
+                      ahora: ahora);
+                default:
+                  return MovimientoDeStock.entrada(
+                      eventoId: _evento, productoId: p, cantidad: 1, deDonde: 'Compra', ahora: ahora);
+              }
+            }(),
+        ];
+        final s = stock(
+          precios: [precio(_cerveza, 240), precio(_speed, 96), precio(_agua, null)],
+          repartos: repartos,
+          cajas: cajasPosibles,
+          ventas: ventas,
+          anulaciones: anulaciones,
+          movimientos: movimientos,
+        );
+        final vuelven = {for (final a in anulaciones) if (a.valeVolvio) a.ventaId};
+        for (final p in [_cerveza, _speed, _agua]) {
+          final vendido = ventas
+              .where((v) => !vuelven.contains(v.id))
+              .fold<int>(0, (n, v) => n + v.renglones.where((r) => r.productoId == p).fold(0, (m, r) => m + r.cantidad));
+          final entro = movimientos
+              .where((m) => m.productoId == p && m.tipo == TipoMovimientoDeStock.entrada)
+              .fold<int>(0, (n, m) => n + m.cantidad);
+          final falto = movimientos
+              .where((m) => m.productoId == p && m.tipo == TipoMovimientoDeStock.faltante)
+              .fold<int>(0, (n, m) => n + m.cantidad);
+          final t = s.totales[p];
+          if (p == _agua) {
+            // Sin stock cargado: no se controla, pero lo vendido se ve.
+            expect(t?.controla ?? false, isFalse);
+            expect(t?.vendido ?? 0, vendido, reason: 'vuelta $vuelta');
+            continue;
+          }
+          final cargado = p == _cerveza ? 240 : 96;
+          final lugares = [
+            ?s.en(kDeposito, p),
+            for (final b in s.nombresDeBarras) ?s.en(b, p),
+          ];
+          final suma = lugares.fold<int>(0, (n, l) => n + l.queda);
+          expect(t!.vendido, vendido, reason: 'vuelta $vuelta');
+          expect(t.entro, entro, reason: 'vuelta $vuelta');
+          expect(t.falto, falto, reason: 'vuelta $vuelta');
+          expect(t.queda, cargado + entro - vendido - falto, reason: 'vuelta $vuelta');
+          expect(suma, t.queda, reason: 'vuelta $vuelta: la suma de los lugares');
+          expect(t.porConteos, 0, reason: 'vuelta $vuelta: sin conteos');
+          expect(t.vendidoPorBarra.values.fold<int>(0, (n, x) => n + x), vendido, reason: 'vuelta $vuelta');
+        }
+      }
+    });
+
+    test('un conteo corrige el total: lo que se contó más lo vendido después', () {
+      final c1 = caja(1, _b1);
+      final visto = stock(repartos: [], cajas: [c1], ventas: [vender(c1, _cerveza, 10, cuando: antes)]);
+      expect(visto.totales[_cerveza]!.queda, 230);
+      final conteo = contar(visto, kDeposito, _cerveza, 220, motivo: 'Rotas');
+      final s = stock(
+        repartos: [],
+        cajas: [c1],
+        ventas: [vender(c1, _cerveza, 10, cuando: antes), vender(c1, _cerveza, 5, cuando: despues)],
+        movimientos: [conteo],
+      );
+      expect(s.totales[_cerveza]!.queda, 215, reason: 'contó 220; después se vendieron 5');
+      expect(s.totales[_cerveza]!.porConteos, -10);
+    });
+
+    test('lo que va entero adentro de un combo se cuenta aparte: "72 solos y 271 en combos"', () {
+      const combo = 'p0000000-0000-4000-8000-000000000009';
+      final recetas = RecetasDeLaBarra.de([
+        RecetaBarra.para(
+            eventoId: _evento, productoId: combo, ingredienteId: _speed, cantidad: 4, unidad: UnidadDeReceta.unidad, ahora: ahora),
+      ], eventoId: _evento);
+      final c1 = caja(1, _b1), c4 = caja(4, _b2);
+      final s = stock(
+        precios: [precio(_speed, 96), precio(combo, null)],
+        repartos: [],
+        cajas: [c1, c4],
+        ventas: recetas.paraElStock([vender(c1, _speed, 7), vender(c4, combo, 3)]),
+      );
+      final t = s.totales[_speed]!;
+      expect(t.vendido, 7 + 12);
+      expect(t.vendidoAdentro, 12);
+      expect(t.vendidoSolo, 7);
+      expect(t.queda, 96 - 19);
+      expect(t.vendidoPorBarra, {_b1: 7, _b2: 12});
+    });
+
+    test('un faltante se anota aunque el stock quede en negativo', () {
+      final c1 = caja(1, _b1);
+      final s = stock(repartos: [], cajas: [c1], ventas: [vender(c1, _speed, 96)]);
+      expect(s.totales[_speed]!.queda, 0);
+      expect(s.errorAlDescontar(_speed, kDeposito, 2, 'Rota'), isNull);
+    });
+
+    test('repartir tarde: lo vendido en esa barra deja de descontar del depósito y pasa a la barra', () {
+      final c4 = caja(4, _b2);
+      final sinReparto = stock(repartos: [], cajas: [c4], ventas: [vender(c4, _cerveza, 92)]);
+      expect(sinReparto.en(kDeposito, _cerveza)!.queda, 148);
+      // Darle 200 a la Barra 2 se puede aunque el depósito diga 148: las 92 vendidas pasan
+      // a ser de ella.
+      expect(sinReparto.errorDelReparto(_cerveza, 240, {_b2: 200}), isNull);
+      expect(sinReparto.errorDelReparto(_cerveza, 240, {_b2: 240}), isNull);
+      expect(sinReparto.errorDelReparto(_cerveza, 240, {_b2: 241}), isNotNull);
+      final repartido = stock(repartos: [reparto(_cerveza, _b2, 100)], cajas: [c4], ventas: [vender(c4, _cerveza, 92)]);
+      expect(repartido.en(_b2, _cerveza)!.queda, 8);
+      expect(repartido.en(kDeposito, _cerveza)!.queda, 140);
+      expect(repartido.totales[_cerveza]!.queda, sinReparto.totales[_cerveza]!.queda);
     });
   });
 }

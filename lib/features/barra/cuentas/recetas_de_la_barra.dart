@@ -20,6 +20,14 @@ class RecetasDeLaBarra {
 
   static const ninguna = RecetasDeLaBarra._({});
 
+  /// Cómo empieza el nombre de un renglón que agrega [paraElStock] ("en VODKA TRAGO"):
+  /// así el stock dice "Se vendieron 72 solos y 271 en combos y tragos".
+  static const prefijoDeAdentro = 'en ';
+
+  /// Si [r] es lo que va entero adentro de un trago, agregado por [paraElStock]: precio 0
+  /// y el nombre "en" y el del trago.
+  static bool esDeAdentro(RenglonVenta r) => r.precio == 0 && r.nombre.startsWith(prefijoDeAdentro);
+
   /// Las recetas activas de [eventoId].
   factory RecetasDeLaBarra.de(Iterable<RecetaBarra> recetas, {required String eventoId}) {
     final porTrago = <String, List<RecetaBarra>>{};
@@ -57,7 +65,7 @@ class RecetasDeLaBarra {
       for (final e in enteros(r.productoId).entries) {
         extra.add(RenglonVenta(
           productoId: e.key,
-          nombre: 'en ${r.nombre}',
+          nombre: '$prefijoDeAdentro${r.nombre}',
           precio: 0,
           cantidad: r.cantidad * e.value,
         ));

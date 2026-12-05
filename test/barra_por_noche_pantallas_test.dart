@@ -104,7 +104,8 @@ void main() {
       expect(find.byKey(Key('jefe_caja_${caja2.id}')), findsOneWidget);
       expect(find.byKey(Key('jefe_caja_${deLaPrueba.id}')), findsNothing);
       expect(find.byKey(const Key('jefe_kpi_diferencia')), findsNothing, reason: 'ninguna cerrada esta noche');
-      expect(find.text('Quedan 7 de 10'), findsOneWidget, reason: 'el stock de esta noche');
+      expect(find.text('Quedan 7'), findsOneWidget, reason: 'el stock de esta noche');
+      expect(texto(tester, 'jefe_stock_detalle_${fernet.id}'), 'Cargaste 10 · Se vendieron 3');
       expect(texto(tester, 'jefe_caja_horario_${caja1.id}'), 'Marta · Barra 1 · abierta desde las 18:00');
       // Arriba, las noches para tocar.
       expect(find.text('Esta noche · Vie 04/12 · 2 cajas'), findsOneWidget);
@@ -121,7 +122,8 @@ void main() {
       expect(find.byKey(Key('jefe_caja_${caja1.id}')), findsNothing);
       expect(texto(tester, 'jefe_caja_horario_${deLaPrueba.id}'), 'Lucas · Barra 1 · Vie 20/11 · de 19:00 a 23:00');
       expect(find.byKey(const Key('jefe_noche_otra')), findsOneWidget);
-      expect(find.text('Quedan 5 de 10'), findsOneWidget, reason: 'el stock de esa noche');
+      expect(find.text('Quedan 5'), findsOneWidget, reason: 'el stock de esa noche');
+      expect(texto(tester, 'jefe_stock_detalle_${fernet.id}'), 'Cargaste 10 · Se vendieron 5');
       // LO VENDIDO DE LA FIESTA dice de qué noche es.
       await tester.tap(find.byKey(const Key('jefe_vendido_fiesta')));
       await tester.pumpAndSettle();

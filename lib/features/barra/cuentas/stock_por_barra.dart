@@ -7,6 +7,8 @@ import '../services/barras_del_salon.dart' show barraDe;
 import 'cierre_de_barra.dart' show ventasAnuladasConElVale;
 import 'dia_de_operacion.dart';
 import 'nombre_de_barra.dart';
+import 'recetas_de_la_barra.dart';
+import 'stock_de_la_barra.dart';
 
 /// Cuánto hay de un producto en un lugar: el depósito ([kDeposito]) o una barra.
 class StockDeUnLugar {
@@ -25,7 +27,9 @@ class StockDeUnLugar {
   /// En el depósito, lo repartido y lo repuesto; en una barra, lo que pasó a otra.
   final int salio;
 
-  /// Lo vendido en las cajas de esa barra, sin las anuladas. En el depósito, 0.
+  /// Lo vendido en las cajas de esa barra, sin las anuladas. En el depósito, lo vendido
+  /// en las barras donde el jefe no repartió ese producto (o en una caja sin barra):
+  /// **toda venta descuenta de algún lado** (5-dic-2026).
   final int vendido;
 
   /// Los faltantes anotados (rotas, congeladas…).
@@ -88,8 +92,15 @@ class EnCamino {
 /// LAS CAJAS, la página del iPhone) y los límites (no reponer más de lo que hay en el
 /// depósito, no pasar más de lo que tiene una barra) salen de acá.
 ///
-/// - Depósito = stock general − lo repartido − lo repuesto + entradas − faltantes.
+/// - Depósito = stock general − lo repartido − lo repuesto + entradas − faltantes − lo
+///   vendido que no descuenta ninguna barra (el producto no se repartió en la barra de esa
+///   caja, o la caja no es de ninguna barra).
 /// - Barra = arranque + lo que entró − lo que salió − lo vendido en sus cajas − faltantes.
+/// - **El total de un producto ([totales]) = lo cargado + lo que entró − todo lo vendido −
+///   lo que faltó**, con lo que corrigieron los conteos: la suma de todos los lugares.
+///   **No depende del reparto ni del repositor** (5-dic-2026, después de la Técnica: se
+///   vendieron 807 ventas sin reparto y el STOCK no bajó). Sin reparto, el depósito es el
+///   total.
 /// - **Con un conteo** ("quedan 40"), lo de ese lugar sale de lo contado más lo que pasó
 ///   **después de contar**: lo que el equipo del repositor no conocía al contar (estaba
 ///   en el otro router, o llegó tarde) se suma o resta una sola vez ([FotoDeStock]). Si
@@ -101,7 +112,8 @@ class EnCamino {
 ///
 /// Un producto se controla **en una barra** solo si el jefe le cargó el stock general y
 /// le puso con cuánto arranca ahí (una fila de `barra_stock_barras` activa, aunque sea
-/// 0). Sin eso no frena: un producto que el jefe no repartió no queda trabado.
+/// 0). Sin eso no frena: un producto que el jefe no repartió no queda trabado. Lo que
+/// se vende ahí igual descuenta: del depósito.
 class StockPorBarra {
   final String eventoId;
   final Map<String, StockDeUnLugar> _deposito; // producto →
@@ -115,12 +127,15 @@ class StockPorBarra {
   /// cargue.
   final Set<String> faltaElStockGeneral;
 
-  /// Unidades vendidas de productos repartidos en cajas sin barra (o de una barra sin
-  /// reparto): no descuentan de ninguna. Para avisarle al jefe.
-  final int vendidoSinBarra;
-
-  /// Ventas cuya caja todavía no llegó a este equipo: no se sabe de qué barra son.
+  /// Ventas cuya caja todavía no llegó a este equipo: no se sabe de qué barra son (hasta
+  /// que llegue, descuentan del depósito).
   final int ventasSinCaja;
+
+  /// **El total de cada producto** (5-dic-2026): lo cargado + lo que entró − todo lo
+  /// vendido − lo que faltó, con los conteos. Uno por producto con precio en la fiesta y
+  /// por cada producto vendido (aunque no tenga stock cargado: el Hielo de la Técnica).
+  /// La suma de los lugares da [StockDeProducto.queda]: un test lo vigila.
+  final Map<String, StockDeProducto> totales;
 
   StockPorBarra._({
     required this.eventoId,
@@ -131,8 +146,8 @@ class StockPorBarra {
     required List<EnCamino> enCamino,
     required _Datos datos,
     required this.faltaElStockGeneral,
-    required this.vendidoSinBarra,
     required this.ventasSinCaja,
+    required this.totales,
   })  : _deposito = deposito,
         _barras = barras,
         _nombres = nombres,
@@ -148,7 +163,8 @@ class StockPorBarra {
   List<String> get nombresDeBarras => [for (final c in _barras.keys) _nombres[c]!]..sort();
 
   /// [ventas]: las de las cajas de esa noche (el día de operación); [cajas] dice la barra
-  /// de cada caja (`sede`). Lo que no es de [eventoId] se ignora.
+  /// de cada caja (`sede`). Lo que no es de [eventoId] se ignora. [precios] con las bajas:
+  /// un producto sin tildar (el Speed que va solo adentro del vodka) también lleva stock.
   ///
   /// [todosLosMovimientos]: los de la fiesta entera, solo para saber si un "voy en camino"
   /// ya se cumplió: `avisos_previos` se anota contando las reposiciones de toda la fiesta
@@ -182,15 +198,18 @@ class StockPorBarra {
       nombres.putIfAbsent(c, () => r.barra.trim());
       reparto.putIfAbsent(c, () => {})[r.productoId] = r;
     }
-    final repartidos = {for (final m in reparto.values) ...m.keys};
 
     final cajasDeLaFiesta = [for (final c in cajas) if (c.eventoId == eventoId) c];
     // La barra de cada caja sale de la lista fija del salón (`barraDe`, 26-nov-2026: la
     // caja la elige de "Barra 1 · Barra 2"); una caja vieja con otro texto no es de
-    // ninguna barra y su venta va a `vendidoSinBarra`.
+    // ninguna barra y su venta descuenta del depósito.
     final barraDeCaja = <String, String>{
       for (final c in cajasDeLaFiesta)
         if (barraDe(c.sede) case final b?) c.id: claveDeBarra(b),
+    };
+    // El nombre para "Barra 1 vendió 92": el de la lista fija.
+    final nombreDeCaja = <String, String>{
+      for (final c in cajasDeLaFiesta) c.id: ?barraDe(c.sede),
     };
     final idsDeCajas = {for (final c in cajasDeLaFiesta) c.id};
     final lasVentas = [for (final v in ventas) if (v.eventoId == eventoId) v];
@@ -211,20 +230,17 @@ class StockPorBarra {
       movimientos: losMovimientos,
     );
 
-    var sinBarra = 0, sinCaja = 0;
+    var sinCaja = 0;
     for (final v in lasVentas) {
       if (anuladas.contains(v.id)) continue;
       if (!idsDeCajas.contains(v.cajaBarraId)) sinCaja++;
-      final b = barraDeCaja[v.cajaBarraId];
-      for (final r in v.renglones) {
-        if (repartidos.contains(r.productoId) && reparto[b]?.containsKey(r.productoId) != true) {
-          sinBarra += r.cantidad;
-        }
-      }
     }
 
+    // El depósito de **todo producto con stock cargado**, aunque nadie lo haya repartido:
+    // ahí descuenta lo que ninguna barra descuenta (5-dic-2026).
     final deposito = <String, StockDeUnLugar>{
-      for (final p in repartidos) p: datos.stock(kDeposito, p, aviso: null, nombre: kDeposito),
+      for (final e in general.entries)
+        if (e.value != null) e.key: datos.stock(kDeposito, e.key, aviso: null, nombre: kDeposito),
     };
     final barras = <String, Map<String, StockDeUnLugar>>{
       for (final e in reparto.entries)
@@ -233,6 +249,21 @@ class StockPorBarra {
             r.productoId: datos.stock(e.key, r.productoId, aviso: r.aviso, nombre: nombres[e.key]!),
         },
     };
+
+    final avisoDe = <String, int?>{
+      for (final p in precios)
+        if (p.eventoId == eventoId) p.productoId: p.avisoStock,
+    };
+    final totales = _totales(
+      general: general,
+      avisoDe: avisoDe,
+      deposito: deposito,
+      barras: barras,
+      ventas: lasVentas,
+      anuladas: anuladas,
+      movimientos: losMovimientos,
+      nombreDeCaja: nombreDeCaja,
+    );
 
     return StockPorBarra._(
       eventoId: eventoId,
@@ -251,9 +282,72 @@ class StockPorBarra {
       ),
       datos: datos,
       faltaElStockGeneral: falta,
-      vendidoSinBarra: sinBarra,
       ventasSinCaja: sinCaja,
+      totales: totales,
     );
+  }
+
+  /// El total de cada producto: lo vendido sale de las ventas (todas, de cualquier caja);
+  /// lo que queda, de la suma de los lugares (así lleva los conteos); lo que entró y lo que
+  /// faltó, de los movimientos.
+  static Map<String, StockDeProducto> _totales({
+    required Map<String, int?> general,
+    required Map<String, int?> avisoDe,
+    required Map<String, StockDeUnLugar> deposito,
+    required Map<String, Map<String, StockDeUnLugar>> barras,
+    required List<VentaBarra> ventas,
+    required Set<String> anuladas,
+    required List<MovimientoDeStock> movimientos,
+    required Map<String, String> nombreDeCaja,
+  }) {
+    final vendido = <String, int>{};
+    final adentro = <String, int>{};
+    final porBarra = <String, Map<String, int>>{};
+    for (final v in ventas) {
+      if (anuladas.contains(v.id)) continue;
+      final barra = nombreDeCaja[v.cajaBarraId] ?? kSinBarra;
+      for (final r in v.renglones) {
+        final p = r.productoId;
+        vendido[p] = (vendido[p] ?? 0) + r.cantidad;
+        if (RecetasDeLaBarra.esDeAdentro(r)) adentro[p] = (adentro[p] ?? 0) + r.cantidad;
+        final m = porBarra.putIfAbsent(p, () => {});
+        m[barra] = (m[barra] ?? 0) + r.cantidad;
+      }
+    }
+    final entro = <String, int>{};
+    for (final m in movimientos) {
+      if (m.tipo == TipoMovimientoDeStock.entrada) {
+        entro[m.productoId] = (entro[m.productoId] ?? 0) + m.cantidad;
+      }
+    }
+    final ids = {...general.keys, ...vendido.keys};
+    return {
+      for (final p in ids)
+        p: () {
+          final inicial = general[p];
+          final lugares = [
+            ?deposito[p],
+            for (final b in barras.values) ?b[p],
+          ];
+          final falto = lugares.fold<int>(0, (s, l) => s + l.falto);
+          final queda = lugares.fold<int>(0, (s, l) => s + l.queda);
+          final v = vendido[p] ?? 0;
+          final e = entro[p] ?? 0;
+          return StockDeProducto(
+            productoId: p,
+            inicial: inicial,
+            aviso: avisoDe[p],
+            vendido: v,
+            vendidoAdentro: adentro[p] ?? 0,
+            entro: e,
+            falto: falto,
+            // Lo que no explica la cuenta lo explican los conteos (los movimientos entre
+            // lugares se cancelan en la suma).
+            porConteos: inicial == null ? 0 : queda - (inicial + e - v - falto),
+            vendidoPorBarra: Map.unmodifiable(porBarra[p] ?? const <String, int>{}),
+          );
+        }(),
+    };
   }
 
   /// **El stock de una noche** (26-nov-2026, junto con la barra por noche): las cajas y
@@ -375,12 +469,12 @@ class StockPorBarra {
     return null;
   }
 
-  /// Por qué no se puede anotar el faltante, o null si se puede.
+  /// Por qué no se puede anotar el faltante, o null si se puede. **Se anota aunque deje el
+  /// stock en negativo** (5-dic-2026): lo que se rompió o se regaló pasó igual, y la cuenta
+  /// tiene que decirlo.
   String? errorAlDescontar(String productoId, String lugar, int cantidad, String? motivo) {
     if (cantidad <= 0) return 'Poné cuántas faltan.';
     if (en(lugar, productoId) == null) return 'Ahí no se lleva el stock de este producto.';
-    final hay = cuantoPuedeFaltar(lugar, productoId);
-    if (cantidad > hay) return 'Hay $hay: no pueden faltar más.';
     if (motivo == null || motivo.trim().isEmpty) return 'Elegí el motivo.';
     return null;
   }
@@ -446,10 +540,14 @@ class StockPorBarra {
     final d = _deposito[productoId];
     final generalAntes = _datos.general[productoId] ?? 0;
     // Lo que habría en el depósito sin ningún reparto, con el stock general nuevo. Sin
-    // reparto todavía, con las entradas y faltantes del depósito que ya se anotaron.
+    // reparto todavía, con las entradas y faltantes del depósito que ya se anotaron. Lo
+    // vendido en una barra que se reparte recién ahora deja de descontar del depósito
+    // (pasa a descontar de esa barra): vuelve a lo que hay para repartir.
+    final nuevas = nuevos.keys.toSet().difference(viejos.keys.toSet());
     final sinReparto = (d?.queda ?? _datos.cuentaDelDeposito(productoId)) +
         viejos.values.fold<int>(0, (s, a) => s + a) +
-        (stockGeneral - generalAntes);
+        (stockGeneral - generalAntes) +
+        _datos.vendidoEnBarras(nuevas, productoId);
     final total = nuevos.values.fold<int>(0, (s, a) => s + a);
     if (total > sinReparto) return 'Hay $sinReparto: no se puede repartir $total.';
     return null;
@@ -637,6 +735,12 @@ class _Datos {
     if (lugar == kDeposito) {
       inicial = general[p] ?? 0;
       salio += arranques.values.fold<int>(0, (s, a) => s + a);
+      // Lo vendido que no descuenta ninguna barra (el producto no se repartió en la barra
+      // de esa caja, o la caja no es de ninguna barra o todavía no llegó): descuenta acá.
+      for (final v in ventas) {
+        if (arranques.containsKey(barraDeCaja[v.cajaBarraId])) continue;
+        if (vendida(v)) vendido += _unidades(v, p);
+      }
     } else {
       inicial = arranques[lugar] ?? 0;
       for (final v in ventas) {
@@ -655,6 +759,16 @@ class _Datos {
   /// La cuenta del depósito de [p] con todo lo que se sabe, sin conteos.
   int cuentaDelDeposito(String p) =>
       _cuenta(kDeposito, p, incluye: (_) => true, vendida: (v) => !anuladas.contains(v.id));
+
+  /// Lo vendido de [p] en las cajas de [barras] (claves), sin las anuladas con el vale.
+  int vendidoEnBarras(Set<String> barras, String p) => barras.isEmpty
+      ? 0
+      : ventas.fold<int>(
+          0,
+          (s, v) => barras.contains(barraDeCaja[v.cajaBarraId]) && !anuladas.contains(v.id)
+              ? s + _unidades(v, p)
+              : s,
+        );
 
   /// Si el conteo [b] sabía de verdad que [a] fue antes: conocía lo de su equipo hasta
   /// ahí o después.

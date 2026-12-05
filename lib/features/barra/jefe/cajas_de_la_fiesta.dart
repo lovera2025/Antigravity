@@ -31,6 +31,7 @@ import '../widgets/vales_de_la_venta_screen.dart';
 import '../central/central_barra_provider.dart';
 import '../central/panel_central_barra.dart';
 import '../widgets/ventas_de_la_caja_screen.dart' show pedirMotivo;
+import '../repositor/texto_del_stock.dart' show cuantoQuedaDelTotal, detalleDelTotal, vendidoPorBarra;
 import 'barra_jefe_providers.dart';
 
 /// CAJAS de una fiesta: arriba los totales, **una tarjeta por caja** (elegido el 7-nov:
@@ -1522,15 +1523,15 @@ class _Stock extends StatelessWidget {
 
   Widget _fila(BuildContext context, StockConNombre s) {
     final st = s.stock;
-    final inicial = st.inicial!;
     final queda = st.queda!;
     final color = st.agotado
         ? TemaBarra.of(context).mal
         : (st.enAviso ? TemaBarra.of(context).atencion : TemaBarra.of(context).bien);
-    final texto = st.agotado
-        ? 'Agotado · ${st.vendido} de $inicial'
-        : 'Quedan $queda de $inicial';
-    final fraccion = inicial <= 0 ? 0.0 : (queda / inicial).clamp(0.0, 1.0);
+    // Palabras claras (5-dic-2026): "Quedan 508", "Se vendieron 4 más de las que cargaste".
+    final texto = cuantoQuedaDelTotal(st);
+    final hubo = st.inicial! + st.entro;
+    final fraccion = hubo <= 0 ? 0.0 : (queda / hubo).clamp(0.0, 1.0);
+    final porBarra = vendidoPorBarra(st);
     return Padding(
       key: Key('jefe_stock_${st.productoId}'),
       padding: const EdgeInsets.only(bottom: 12),
@@ -1540,11 +1541,14 @@ class _Stock extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(s.nombre, style: const TextStyle(fontWeight: FontWeight.w600))),
-              Text(
-                texto,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: st.enAviso ? color : TemaBarra.of(context).textoMedio,
+              Flexible(
+                child: Text(
+                  texto,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: st.enAviso ? color : TemaBarra.of(context).textoMedio,
+                  ),
                 ),
               ),
             ],
@@ -1559,6 +1563,14 @@ class _Stock extends StatelessWidget {
               color: color,
             ),
           ),
+          const SizedBox(height: 3),
+          Text(
+            detalleDelTotal(st),
+            key: Key('jefe_stock_detalle_${st.productoId}'),
+            style: TextStyle(fontSize: 12, color: TemaBarra.of(context).textoSuave),
+          ),
+          if (porBarra != null)
+            Text(porBarra, style: TextStyle(fontSize: 12, color: TemaBarra.of(context).textoSuave)),
         ],
       ),
     );

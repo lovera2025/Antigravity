@@ -76,7 +76,9 @@ final gananciaDelJefeProvider = FutureProvider.family<CuentaDelProveedor, String
       cajas: await barra.cajas(id),
       ventas: await barra.ventas(id),
       anulaciones: await barra.anulaciones(id),
-      precios: await barra.precios(id),
+      // Con lo sin tildar (5-dic-2026): el Speed que va solo adentro de los combos también
+      // lleva stock, y "quedaron" lo tiene que descontar.
+      precios: await barra.precios(id, conBajas: true),
       // El stock por barra (28-nov-2026): el reparto del jefe y lo que anotó el repositor.
       // Con eso "lo perdido" son los faltantes (rotas, congeladas…), que se le pagan igual
       // al proveedor. Sin reparto, lo perdido es 0 y "quedaron" sale del stock del jefe.

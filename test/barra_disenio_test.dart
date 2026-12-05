@@ -9,6 +9,7 @@ import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
 import 'package:arguello_events/features/barra/estilos/disenio_barra.dart';
 import 'package:arguello_events/features/barra/widgets/vender_screen.dart';
 import 'package:arguello_events/features/caja_sesiones/models/permisos_operador.dart';
+import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart' show relojDeLaBarraProvider;
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
 import 'package:arguello_events/models/evento.dart';
 
@@ -58,7 +59,13 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
-      overrides: [...operadores.reemplazos, ...prueba.reemplazos],
+      overrides: [
+        ...operadores.reemplazos,
+        ...prueba.reemplazos,
+        // La hora de la barra en memoria (la de la caja): con la hora real, pasado el
+        // mediodía del 5-dic VENDER avisaba "la caja es de otra noche" (falló el 5-dic).
+        relojDeLaBarraProvider.overrideWithValue(() => prueba.barra.reloj()),
+      ],
       child: MaterialApp(home: VenderScreen(fiesta: fiesta, caja: caja)),
     ));
     final c = ProviderScope.containerOf(tester.element(find.byType(VenderScreen)));

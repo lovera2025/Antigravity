@@ -1237,6 +1237,23 @@ central con otro código, y los celulares quedaron en "El código no es el de la
 - Pruebas: `test/central_sin_cortes_test.dart` y las roturas de `tool/roturas_central_sin_cortes.txt` (25).
 - Noche simulada: `tool/central_sin_cortes_sandbox_test.dart`, con órdenes por archivo en `build/sandbox_central/`.
 
+**5-dic (tarde): la barra después de la Técnica — plan aprobado, en curso, SIN PUBLICAR; tiene que estar instalado
+antes del 12-dic** (Buena Vista, en el campo; Puerto Viejo el 19-dic). Va en la 6.9.14. **Entrada para retomar: "Para
+retomar en otro chat" de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`** (lo que falta, en orden, y el %).
+En la Técnica el STOCK no bajó (nadie repartió), las 4 cajas cerraron con $0 contado y lo de las tablets llegó a la nube
+a las 6. Lo vendido estaba completo.
+- **El stock baja siempre de lo cargado** (hecho, etapa 1): lo que queda = lo cargado + lo que entró − todo lo vendido
+  en todas las barras (con lo de adentro de los combos) − lo que faltó. **Repartir por barra es opcional.** El depósito
+  existe para todo producto con stock cargado y descuenta lo que ninguna barra descuenta. La única cuenta es
+  `StockPorBarra.totales`; **STOCK, PRECIOS, CAJAS, el "Quedan" de VENDER y GANANCIA leen ese número**, con los precios
+  con las bajas. Lo que frena VENDER no cambió (solo lo repartido). STOCK mira la noche de la fiesta, no la del reloj
+  (`stockDeLaFiestaProvider(fiestaDelStock(fiesta))`).
+- **Las palabras del stock son claras, con números de verdad** (pedido fuerte del usuario: "sin tanto tecnicismo"):
+  "Cargaste 120 · Se vendieron 125 · Se vendieron 5 más de las que cargaste", "Quedan 508". Salen de
+  `repositor/texto_del_stock.dart`; **una pantalla nueva del stock no arma otro texto al lado**.
+- Falta: el cierre de la cajera con "Deberías tener…" (deja de ser a ciegas), la central también en un celular Android
+  del jefe o la encargada que sube lo de todos, y lo de con internet.
+
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
 hasta que él lo diga. Cuatro partes: **la tele** (girar, cada tele con su escuela desde el celular sin PIN, todo

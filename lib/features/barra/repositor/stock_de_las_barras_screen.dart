@@ -13,6 +13,7 @@ import '../central/central_barra_provider.dart';
 import '../central/cliente_de_la_central.dart';
 import '../central/linea_de_la_caja.dart';
 import '../cuentas/reglas_de_la_barra.dart';
+import '../cuentas/stock_de_la_barra.dart';
 import '../cuentas/stock_por_barra.dart';
 import '../datos/barra_repositorio.dart';
 import '../estilos/disenio_barra.dart';
@@ -48,7 +49,7 @@ class StockDeLasBarrasScreen extends ConsumerStatefulWidget {
 }
 
 class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen> {
-  /// El lugar que se mira: una barra o el depósito. Null: la primera barra.
+  /// Lo que se mira: el total ([_kTotal]), una barra o el depósito. Null: el total.
   String? _lugar;
   bool _ocupado = false;
   ({String texto, bool error})? _dicho;
@@ -56,7 +57,12 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
   /// Lo que ya estaba en aviso: suena solo cuando aparece algo nuevo.
   Set<String>? _yaEnAviso;
 
+  /// "TOTAL": lo cargado menos todo lo vendido, de cada producto (5-dic-2026).
+  static const _kTotal = '__total__';
+
   String get _id => widget.fiesta.id;
+
+  FiestaDelStock get _clave => fiestaDelStock(widget.fiesta);
 
   @override
   void initState() {
@@ -95,7 +101,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
     String Function(MovimientoDeStock m, StockDeLaFiesta datos) hecho,
   ) async {
     if (_ocupado || _frenaSinPermiso()) return;
-    final datos = ref.read(stockDeLaFiestaProvider(_id)).value;
+    final datos = ref.read(stockDeLaFiestaProvider(_clave)).value;
     if (datos == null) return;
     final m = await pedir(datos);
     if (m == null || !mounted) return;
@@ -106,7 +112,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
     try {
       final guardado = await ref.read(barraDelJefeProvider).anotarMovimientoDeStock(m, quien: _quien);
       unawaited(subir('barra_stock_movimientos', guardado.id));
-      if (mounted) ref.invalidate(stockDeLaFiestaProvider(_id));
+      if (mounted) ref.invalidate(stockDeLaFiestaProvider(_clave));
       _decir(hecho(guardado, datos));
     } catch (e) {
       _decir(textoDelError(e, 'No se pudo guardar. Probá de nuevo.'), error: true);
@@ -122,15 +128,19 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
         (m, d) => 'Anotado: ${m.cantidad} ${d.nombreDe(m.productoId)} a ${elLugar(m.hacia ?? '')}.',
       );
 
-  Future<void> _faltante() => _anotar(
-        (d) => pedirFaltante(context, datos: d, ahora: _ahora, lugar: _lugar),
+  /// Sin reparto el depósito es el total: no se nombra.
+  static String _dondeDicho(StockDeLaFiesta d, String lugar) =>
+      d.stock.hayReparto ? ' en ${elLugar(lugar)}' : '';
+
+  Future<void> _faltante(String lugar) => _anotar(
+        (d) => pedirFaltante(context, datos: d, ahora: _ahora, lugar: lugar),
         (m, d) => 'Anotado: ${m.cantidad == 1 ? 'falta 1' : 'faltan ${m.cantidad}'} '
-            '${d.nombreDe(m.productoId)} en ${elLugar(m.desde ?? '')}.',
+            '${d.nombreDe(m.productoId)}${_dondeDicho(d, m.desde ?? '')}.',
       );
 
   Future<void> _contar(String lugar) => _anotar(
         (d) => pedirConteo(context, datos: d, ahora: _ahora, lugar: lugar),
-        (m, d) => 'Anotado: hay ${m.contadas} ${d.nombreDe(m.productoId)} en ${elLugar(lugar)}.',
+        (m, d) => 'Anotado: hay ${m.contadas} ${d.nombreDe(m.productoId)}${_dondeDicho(d, lugar)}.',
       );
 
   Future<void> _entrada() => _anotar(
@@ -152,7 +162,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
             quien: _quien,
           );
       unawaited(subir('barra_stock_movimientos', aviso.id));
-      if (mounted) ref.invalidate(stockDeLaFiestaProvider(_id));
+      if (mounted) ref.invalidate(stockDeLaFiestaProvider(_clave));
       _decir('Avisado a la ${s.lugar}: vas en camino con ${datos.nombreDe(s.productoId)}.');
     } catch (e) {
       _decir(textoDelError(e, 'No se pudo avisar. Probá de nuevo.'), error: true);
@@ -193,7 +203,7 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
   Widget _pantalla(BuildContext context) {
     final rol = ref.watch(rolEnLaBarraProvider);
     final anota = ReglasDeLaBarra.mueveElStock(rol);
-    final stock = ref.watch(stockDeLaFiestaProvider(_id));
+    final stock = ref.watch(stockDeLaFiestaProvider(_clave));
     final ancho = MediaQuery.sizeOf(context).width;
     final margen = CortesPantalla.esCelular(ancho) ? 12.0 : 24.0;
     final cliente = ref.watch(enLaWebProvider) ? null : ref.watch(clienteDeLaBarraProvider);
@@ -253,39 +263,21 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
     final alDia = '${hora.hour.toString().padLeft(2, '0')}:${hora.minute.toString().padLeft(2, '0')}';
     // Sin señal: este aparato buscó la central y no la tiene. Se sigue trabajando igual.
     final sinSenal = cliente != null && cliente.estado != EstadoDeLaCentral.conectada;
-    if (!datos.stock.hayReparto) {
-      return ListView(
-        padding: EdgeInsets.all(margen),
-        children: [
-          const Text(
-            'El jefe todavía no repartió el stock de esta fiesta entre las barras.',
-            key: Key('stock_sin_reparto'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Lo hace en BARRA → PRECIOS → STOCK POR BARRA: carga el stock general y con cuánto '
-            'arranca cada barra. Lo demás queda en el depósito.',
-            style: TextStyle(color: _gris(context)),
-          ),
-          if (datos.stock.faltaElStockGeneral.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                'Hay productos repartidos sin el stock general cargado: '
-                '${datos.stock.faltaElStockGeneral.map(datos.nombreDe).join(', ')}.',
-                style: TextStyle(color: _ambar(context)),
-              ),
-            ),
-        ],
-      );
-    }
+    // 5-dic-2026, después de la Técnica: **arriba va siempre el total** (lo cargado menos
+    // todo lo vendido), aunque nadie haya repartido. Repartir por barra es opcional: si el
+    // jefe repartió, además se ve cada barra y el depósito.
+    final hayReparto = datos.stock.hayReparto;
     final barras = datos.barras;
-    final lugar = _lugar != null && ([...barras, kDeposito].contains(_lugar)) ? _lugar! : barras.first;
+    final lugares = [_kTotal, if (hayReparto) ...[...barras, kDeposito]];
+    final lugar = _lugar != null && lugares.contains(_lugar) ? _lugar! : _kTotal;
+    final enTotal = lugar == _kTotal;
+    // Sin reparto, el depósito es el total: lo que se cuenta o falta, va ahí.
+    final dondeAnota = enTotal ? kDeposito : lugar;
     final enAviso = datos.stock.enAviso();
     final sin = [for (final s in enAviso) if (s.sinStock) s];
     final poco = [for (final s in enAviso) if (!s.sinStock) s];
-    final filas = datos.en(lugar);
+    final filas = enTotal ? const <StockDeUnLugar>[] : datos.en(lugar);
+    final totales = datos.totales;
     final dicho = _dicho;
     return ListView(
       key: const Key('stock_lista'),
@@ -299,6 +291,26 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
           key: const Key('stock_al_dia'),
           style: TextStyle(fontSize: 12.5, color: sinSenal ? _ambar(context) : _gris(context)),
         ),
+        // La noche que se mira: la de la fiesta; si hubo más de una, se elige.
+        if (datos.noches.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('La noche:', style: TextStyle(color: _gris(context))),
+                for (final d in datos.noches)
+                  ChoiceChip(
+                    key: Key('stock_noche_${d.conAnio}'),
+                    label: Text(d.corto),
+                    selected: d == datos.dia,
+                    onSelected: (_) => ref.read(nocheDelStockProvider(_id).notifier).elegir(d),
+                  ),
+              ],
+            ),
+          ),
         if (!anota)
           Padding(
             padding: EdgeInsets.only(top: 6),
@@ -336,52 +348,80 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
           for (final s in poco) _alerta(s, datos, anota: anota),
         ],
         const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final l in [...barras, kDeposito])
-              ChoiceChip(
-                key: Key('stock_lugar_${l == kDeposito ? 'deposito' : barras.indexOf(l) + 1}'),
-                label: Text(nombreDelLugar(l).toUpperCase(), style: const TextStyle(letterSpacing: 1)),
-                selected: l == lugar,
-                onSelected: (_) => setState(() => _lugar = l),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (filas.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('Acá el jefe no repartió ningún producto.', style: TextStyle(color: _gris(context))),
+        if (hayReparto)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final l in lugares)
+                ChoiceChip(
+                  key: Key('stock_lugar_${l == _kTotal ? 'total' : (l == kDeposito ? 'deposito' : barras.indexOf(l) + 1)}'),
+                  label: Text(l == _kTotal ? 'TOTAL' : nombreDelLugar(l).toUpperCase(),
+                      style: const TextStyle(letterSpacing: 1)),
+                  selected: l == lugar,
+                  onSelected: (_) => setState(() => _lugar = l),
+                ),
+            ],
           ),
-        for (final s in filas) _fila(s, datos),
+        if (enTotal) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 8, bottom: 4),
+            child: Text(
+              'Lo que queda de cada producto: lo que cargaste menos lo que se vendió en todas las barras.',
+              key: const Key('stock_total_explica'),
+              style: TextStyle(fontSize: 13, color: _gris(context)),
+            ),
+          ),
+          if (totales.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'Todavía no se cargó el stock de esta fiesta. Lo carga el jefe en BARRA → PRECIOS.',
+                key: const Key('stock_total_vacio'),
+                style: TextStyle(color: _gris(context)),
+              ),
+            ),
+          for (final t in totales) _filaDelTotal(t, datos),
+        ] else ...[
+          const SizedBox(height: 8),
+          if (filas.isEmpty)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Acá el jefe no repartió ningún producto.', style: TextStyle(color: _gris(context))),
+            ),
+          for (final s in filas) _fila(s, datos),
+        ],
         const SizedBox(height: 14),
         if (anota)
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.icon(
-                key: const Key('stock_reponer'),
-                onPressed: _ocupado ? null : () => _reponer(barra: lugar == kDeposito ? null : lugar),
-                icon: const Icon(Icons.add),
-                label: const Text('REPONER'),
-                style: FilledButton.styleFrom(backgroundColor: TemaBarra.of(context).acento, foregroundColor: TemaBarra.of(context).sobreAcento),
-              ),
+              // Reponer es pasar del depósito a una barra: solo con reparto.
+              if (hayReparto && !enTotal)
+                FilledButton.icon(
+                  key: const Key('stock_reponer'),
+                  onPressed: _ocupado ? null : () => _reponer(barra: lugar == kDeposito ? null : lugar),
+                  icon: const Icon(Icons.add),
+                  label: const Text('REPONER'),
+                  style: FilledButton.styleFrom(backgroundColor: TemaBarra.of(context).acento, foregroundColor: TemaBarra.of(context).sobreAcento),
+                ),
               OutlinedButton.icon(
                 key: const Key('stock_faltante'),
-                onPressed: _ocupado ? null : _faltante,
+                onPressed: _ocupado ? null : () => _faltante(dondeAnota),
                 icon: const Icon(Icons.remove),
                 label: const Text('FALTANTE'),
               ),
-              OutlinedButton.icon(
-                key: const Key('stock_contar'),
-                onPressed: _ocupado ? null : () => _contar(lugar),
-                icon: const Icon(Icons.fact_check_outlined),
-                label: const Text('ANOTAR LO QUE HAY'),
-              ),
-              if (lugar == kDeposito)
+              // Contar el total solo se puede sin reparto (es lo mismo que el depósito); con
+              // reparto se cuenta cada lugar.
+              if (!hayReparto || !enTotal)
+                OutlinedButton.icon(
+                  key: const Key('stock_contar'),
+                  onPressed: _ocupado ? null : () => _contar(dondeAnota),
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: const Text('ANOTAR LO QUE HAY'),
+                ),
+              if (enTotal || lugar == kDeposito)
                 OutlinedButton.icon(
                   key: const Key('stock_entrada'),
                   onPressed: _ocupado ? null : _entrada,
@@ -485,6 +525,56 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
             key: Key('stock_detalle_${s.productoId}'),
             style: TextStyle(fontSize: 12.5, color: _gris(context)),
           ),
+          const Divider(height: 14),
+        ],
+      ),
+    );
+  }
+
+  /// Un producto en TOTAL: "CORONA 710 · Se vendieron 4 más de las que cargaste" (rojo),
+  /// y debajo "Cargaste 120 · Se vendieron 124" y "Barra 1 vendió 92 · Barra 2 vendió 32".
+  Widget _filaDelTotal(StockDeProducto t, StockDeLaFiesta datos) {
+    final q = t.queda;
+    final color = q == null
+        ? _gris(context)
+        : (q <= 0 ? _rojo(context) : (t.enAviso ? _ambar(context) : _verde(context)));
+    final porBarra = vendidoPorBarra(t);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Column(
+        key: Key('stock_total_fila_${t.productoId}'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              children: [
+                Text(
+                  datos.nombreDe(t.productoId),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  cuantoQuedaDelTotal(t),
+                  key: Key('stock_total_queda_${t.productoId}'),
+                  style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            detalleDelTotal(t),
+            key: Key('stock_total_detalle_${t.productoId}'),
+            style: TextStyle(fontSize: 12.5, color: _gris(context)),
+          ),
+          if (porBarra != null)
+            Text(
+              porBarra,
+              key: Key('stock_total_barras_${t.productoId}'),
+              style: TextStyle(fontSize: 12.5, color: _gris(context)),
+            ),
           const Divider(height: 14),
         ],
       ),

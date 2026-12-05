@@ -100,10 +100,14 @@ void main() {
     prueba.subidasDeLaBarra.clear();
   });
 
+  /// [enLaBarra1]: después de abrir (que arranca en TOTAL, 5-dic-2026) toca BARRA 1, como
+  /// trabaja el repositor cuando el jefe repartió.
   Future<ProviderContainer> abrir(
     WidgetTester tester, {
     RolEnLaBarra? rol = RolEnLaBarra.repositor,
     Size tamano = const Size(900, 1300),
+    bool enLaBarra1 = true,
+    DateTime? reloj,
   }) async {
     tester.view.physicalSize = tamano;
     tester.view.devicePixelRatio = 1;
@@ -114,7 +118,7 @@ void main() {
         ...prueba.reemplazos,
         barraDelJefeProvider.overrideWithValue(prueba.barra),
         rolEnLaBarraProvider.overrideWith((ref) => ref.watch(_rol)),
-        relojDeLaBarraProvider.overrideWithValue(() => ahora),
+        relojDeLaBarraProvider.overrideWithValue(() => reloj ?? ahora),
         enLaWebProvider.overrideWithValue(false),
       ],
       child: MaterialApp(home: StockDeLasBarrasScreen(fiesta: fiesta)),
@@ -126,6 +130,11 @@ void main() {
         );
     c.read(_rol.notifier).poner(rol);
     await tester.pumpAndSettle();
+    if (enLaBarra1 && find.byKey(const Key('stock_lugar_1')).evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.byKey(const Key('stock_lugar_1')));
+      await tester.tap(find.byKey(const Key('stock_lugar_1')));
+      await tester.pumpAndSettle();
+    }
     return c;
   }
 
@@ -188,11 +197,49 @@ void main() {
       expect(texto(tester, 'stock_al_dia'), startsWith('Al día hasta las '));
     });
 
-    testWidgets('sin reparto del jefe, lo dice y no ofrece nada', (tester) async {
+    // 5-dic-2026, después de la Técnica: nadie repartió y el STOCK decía "El jefe todavía
+    // no repartió…" con 807 ventas. Ahora lo vendido baja siempre de lo cargado.
+    testWidgets('sin reparto del jefe, igual se ve el total: lo cargado menos lo vendido', (tester) async {
       b().repartosGuardados.clear();
+      await vender(cajaDeLaDos, cerveza, 124);
       await abrir(tester);
-      expect(find.byKey(const Key('stock_sin_reparto')), findsOneWidget);
-      expect(find.byKey(const Key('stock_reponer')), findsNothing);
+      expect(find.byKey(const Key('stock_sin_reparto')), findsNothing);
+      expect(find.byKey(const Key('stock_lugar_1')), findsNothing, reason: 'sin reparto no hay barras para elegir');
+      expect(texto(tester, 'stock_total_queda_${speed.id}'), 'Quedan 93');
+      expect(texto(tester, 'stock_total_detalle_${speed.id}'), 'Cargaste 96 · Se vendieron 3');
+      expect(texto(tester, 'stock_total_queda_${cerveza.id}'), 'Quedan 116');
+      expect(texto(tester, 'stock_total_queda_${agua.id}'), 'Quedan 20');
+      expect(find.byKey(const Key('stock_reponer')), findsNothing, reason: 'reponer es pasar a una barra');
+      expect(find.byKey(const Key('stock_faltante')), findsOneWidget);
+      expect(find.byKey(const Key('stock_contar')), findsOneWidget);
+      expect(find.byKey(const Key('stock_entrada')), findsOneWidget);
+    });
+
+    testWidgets('lo vendido de más se dice en rojo y claro, y por barra', (tester) async {
+      b().repartosGuardados.clear();
+      await vender(cajaDeLaUno, cerveza, 92);
+      await vender(cajaDeLaDos, cerveza, 152);
+      await abrir(tester);
+      expect(texto(tester, 'stock_total_queda_${cerveza.id}'), 'Se vendieron 4 más de las que cargaste');
+      expect(texto(tester, 'stock_total_detalle_${cerveza.id}'), 'Cargaste 240 · Se vendieron 244');
+      expect(texto(tester, 'stock_total_barras_${cerveza.id}'), 'Barra 1 vendió 92 · Barra 2 vendió 152');
+    });
+
+    // 5-dic-2026: al mediodía siguiente la Técnica aparecía vacía (STOCK miraba la noche del
+    // reloj del aparato). Ahora mira la noche de la fiesta.
+    testWidgets('al día siguiente a la tarde sigue mostrando la noche de la fiesta', (tester) async {
+      await abrir(tester, enLaBarra1: false, reloj: DateTime.utc(2026, 12, 5, 18)); // 15 hs del 5-dic
+      expect(texto(tester, 'stock_total_queda_${speed.id}'), 'Quedan 93');
+      expect(texto(tester, 'stock_total_detalle_${speed.id}'), 'Cargaste 96 · Se vendieron 3');
+    });
+
+    testWidgets('con reparto abre en TOTAL, y cada barra se elige arriba', (tester) async {
+      await abrir(tester, enLaBarra1: false);
+      expect(texto(tester, 'stock_total_queda_${speed.id}'), 'Quedan 93');
+      await tocar(tester, 'stock_lugar_1');
+      expect(texto(tester, 'stock_queda_${speed.id}'), 'Quedan 21');
+      await tocar(tester, 'stock_lugar_total');
+      expect(texto(tester, 'stock_total_queda_${speed.id}'), 'Quedan 93');
     });
 
     testWidgets('en un celular entra sin cortes', (tester) async {
@@ -362,14 +409,18 @@ void main() {
       expect(texto(tester, 'stock_detalle_${cerveza.id}'), 'Arrancó con 60 · faltó 2');
     });
 
-    testWidgets('no pueden faltar más de las que hay', (tester) async {
+    // 5-dic-2026: lo que se rompió pasó igual; la cuenta tiene que decirlo aunque quede en
+    // negativo.
+    testWidgets('pueden faltar más de las que hay, y queda en negativo', (tester) async {
       await abrir(tester);
       await tocar(tester, 'stock_faltante');
       await tocar(tester, 'faltante_producto_1'); // Speed: quedan 21
       await tocar(tester, 'faltante_motivo_0');
       await tocar(tester, 'faltante_cantidad_mas', veces: 21);
-      expect(texto(tester, 'faltante_error'), 'Hay 21: no pueden faltar más.');
-      expect(apagado(tester, 'faltante_guardar'), isTrue);
+      expect(apagado(tester, 'faltante_guardar'), isFalse);
+      await tocar(tester, 'faltante_guardar');
+      expect(anotados().single.cantidad, 22);
+      expect(texto(tester, 'stock_queda_${speed.id}'), 'SIN STOCK · se vendió 1 de más');
     });
   });
 
@@ -378,7 +429,7 @@ void main() {
       await abrir(tester);
       await tocar(tester, 'stock_contar');
       await tocar(tester, 'conteo_producto_1'); // Speed
-      expect(texto(tester, 'conteo_cuenta'), 'La cuenta del programa da 21.');
+      expect(texto(tester, 'conteo_cuenta'), 'Según lo vendido, tendría que haber 21.');
       expect(texto(tester, 'conteo_contadas_valor'), '21');
       await tocar(tester, 'conteo_contadas_menos');
       expect(texto(tester, 'conteo_no_da'), 'Falta 1. ¿Qué pasó?');
@@ -403,7 +454,8 @@ void main() {
       expect(apagado(tester, 'entrada_guardar'), isTrue);
       await tester.enterText(find.byKey(const Key('entrada_de_donde')), 'Lo trajo el proveedor');
       await tester.pumpAndSettle();
-      await tocar(tester, 'entrada_producto_1'); // Speed
+      // Agua, Cerveza lata, Speed: desde el 5-dic-2026 también lo no repartido tiene stock.
+      await tocar(tester, 'entrada_producto_2'); // Speed
       await tocar(tester, 'entrada_guardar');
       final m = anotados().single;
       expect((m.tipo, m.hacia, m.cantidad, m.nota), (TipoMovimientoDeStock.entrada, kDeposito, 12, 'Lo trajo el proveedor'));

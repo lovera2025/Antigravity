@@ -330,10 +330,6 @@ class CuentaDelProveedor {
       ...vendido.keys,
       for (final p in f.precios) if (p.eventoId == f.eventoId && p.activo) p.productoId,
     };
-    final generalDe = <String, int?>{
-      for (final p in f.precios)
-        if (p.eventoId == f.eventoId && p.activo) p.productoId: p.stockInicial,
-    };
     int? listaDe(String id) {
       final l = f.listas[id];
       return l == null ? null : centavos(l);
@@ -408,16 +404,11 @@ class CuentaDelProveedor {
       final entregado = entregadas[id] ?? 0;
       final perdidas = math.max(0, netas) + entregado;
       final vendidas = v?.unidades ?? 0;
-      // Lo vendido en una caja de una barra donde ese producto no se controla no lo
-      // descuenta ningún lugar: se descuenta acá, para que "quedaron" no diga de más.
-      final sinDescontar =
-          math.max(0, vendidas + entregado - lugares.fold<int>(0, (s, l) => s + l.vendido));
-      // Sin reparto a las barras, el stock por barra no lo controla: queda la cuenta de
-      // siempre, lo que cargó el jefe menos lo vendido (como el "Quedan" de CAJAS).
-      final general = generalDe[id];
-      final quedaron = lugares.isNotEmpty
-          ? math.max(0, lugares.fold<int>(0, (s, l) => s + math.max(0, l.queda)) - sinDescontar)
-          : (general == null ? null : math.max(0, general - vendidas - entregado));
+      // Lo que quedó: **el total** (5-dic-2026), lo cargado + lo que entró − todo lo
+      // vendido (también lo de adentro de los combos y tragos, y lo de una barra donde no
+      // se repartió) − lo que faltó, con los conteos. El mismo número que STOCK y PRECIOS.
+      final total = stock.totales[id];
+      final quedaron = total == null || !total.controla ? null : math.max(0, total.queda!);
       final lista = listaDe(id);
       final falta = lista == null && (vendidas > 0 || perdidas > 0);
       final u = uso(id)

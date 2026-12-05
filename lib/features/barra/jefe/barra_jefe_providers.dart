@@ -8,6 +8,7 @@ import '../cuentas/pedido_de_cierre.dart';
 import '../cuentas/recetas_de_la_barra.dart';
 import '../cuentas/reglas_de_la_barra.dart';
 import '../cuentas/stock_de_la_barra.dart';
+import '../cuentas/stock_por_barra.dart';
 import '../datos/barra_repositorio.dart';
 import '../impresion/impresora_bluetooth.dart';
 import '../providers/barra_del_jefe_provider.dart';
@@ -145,12 +146,19 @@ class CajasDeLaFiesta {
   /// Las cajas que cerraron sin esperar el OK de la encargada (`barra_cierres`, v79).
   final Set<String> sinOk;
 
+  /// El reparto del jefe y lo que anotó el repositor: para el total del stock (5-dic-2026,
+  /// el mismo número que STOCK y PRECIOS).
+  final List<StockEnLaBarra> repartos;
+  final List<MovimientoDeStock> movimientosDeStock;
+
   CajasDeLaFiesta({
     required this.eventoId,
     required this.porDia,
     required this.ventas,
     required this.anulaciones,
     required this.vales,
+    this.repartos = const [],
+    this.movimientosDeStock = const [],
     this.precios = const [],
     this.nombres = const {},
     this.categorias = const {},
@@ -174,15 +182,19 @@ class CajasDeLaFiesta {
   NocheDeLaBarra delDia(DiaDeOperacion dia) => _noches[dia] ??= _armar(dia);
 
   NocheDeLaBarra _armar(DiaDeOperacion dia) {
-    final stock = StockDeLaBarra.deLaNoche(
+    // **El total** de cada producto (5-dic-2026): lo cargado + lo que entró − todo lo
+    // vendido − lo que faltó, aunque nadie haya repartido. El mismo que STOCK y PRECIOS.
+    final stock = StockPorBarra.deLaNoche(
       eventoId: eventoId,
       precios: precios,
+      repartos: repartos,
+      movimientos: movimientosDeStock,
       // Con lo que va entero adentro de los tragos (el Speed del vodka).
       ventas: recetas.paraElStock(ventas),
       anulaciones: anulaciones,
       cajas: porDia,
       dia: dia,
-    );
+    ).totales;
     return NocheDeLaBarra(
       dia: dia,
       resumen: ResumenDeCajas.de(
@@ -221,8 +233,16 @@ final cajasDelJefeProvider =
   final ventas = await barra.ventas(eventoId);
   final anulaciones = await barra.anulaciones(eventoId);
   final vales = await barra.vales(eventoId);
-  final precios = await barra.precios(eventoId);
+  // Con lo sin tildar: el Speed que va solo adentro del vodka también lleva stock.
+  final precios = await barra.precios(eventoId, conBajas: true);
   final productos = await barra.productos(conBajas: true);
+  // Sin las tablas del stock por barra (una versión anterior), el total va sin el repositor.
+  var repartos = const <StockEnLaBarra>[];
+  var movimientosDeStock = const <MovimientoDeStock>[];
+  try {
+    repartos = await barra.repartos(eventoId);
+    movimientosDeStock = await barra.movimientosDeStock(eventoId);
+  } catch (_) {}
   // Sin la tabla en la nube o en la base (una versión anterior), CAJAS se ve igual.
   var sinOk = const <String>{};
   try {
@@ -240,6 +260,8 @@ final cajasDelJefeProvider =
     ventas: ventas,
     anulaciones: anulaciones,
     vales: vales,
+    repartos: repartos,
+    movimientosDeStock: movimientosDeStock,
     precios: precios,
     nombres: {for (final p in productos) p.id: p.nombre},
     categorias: {for (final p in productos) p.id: p.categoria},

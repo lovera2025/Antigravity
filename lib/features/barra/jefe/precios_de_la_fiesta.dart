@@ -12,6 +12,7 @@ import '../cuentas/cuenta_del_proveedor.dart' show costoDeUnTrago;
 import '../cuentas/pesos.dart';
 import '../cuentas/silla_de_la_puerta.dart' show esSillaDeLaPuerta;
 import '../cuentas/reglas_de_la_barra.dart';
+import '../cuentas/stock_de_la_barra.dart';
 import '../datos/barra_repositorio.dart';
 import '../estilos/disenio_barra.dart';
 import '../impresion/modelo_ticket.dart';
@@ -26,6 +27,8 @@ import '../services/productos_para_vender.dart' show paraBuscar;
 import '../widgets/pesos_enteros_formatter.dart';
 import 'barra_jefe_providers.dart';
 import 'catalogo_del_jefe.dart';
+import '../repositor/stock_de_la_fiesta.dart' show fiestaDelStock, stockDeLaFiestaProvider;
+import '../repositor/texto_del_stock.dart' show loQueSeMovio;
 import 'reparto_del_stock.dart';
 
 /// PRECIOS de una fiesta: qué productos del catálogo van, a cuánto, cuántos hay y desde
@@ -533,6 +536,9 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
         veCosto ? ref.watch(listaDelProveedorProvider(widget.fiesta.id)) : const AsyncData(ListaDelProveedor());
     final esJefe = ref.watch(esRolJefeProvider);
     final imagen = ref.watch(imagenDelProductoProvider);
+    // Lo que se movió del stock cargado (5-dic-2026: "se vendió todo y no se movió nada del
+    // stock que cargué"): al lado de cada stock, "Se vendieron 92 · Quedan 508".
+    final totales = ref.watch(stockDeLaFiestaProvider(fiestaDelStock(widget.fiesta))).value?.stock.totales;
     if (catalogo.hasError || precios.hasError || deLaLista.hasError) {
       return const Center(child: Text('No se pudieron leer los precios.'));
     }
@@ -605,6 +611,7 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
                 conCosto: veCosto,
                 trago: _ingredientesDe(f.producto.id).isNotEmpty ? _costoDe(f.producto.id) : null,
                 debajoDelNombre: veCosto && _esTrago(f) ? _lineaDeLaReceta(f, esJefe) : null,
+                delStock: totales?[f.producto.id],
                 onCambio: () => setState(() {}),
               ),
             ],
@@ -1086,6 +1093,9 @@ class _FilaDePrecio extends StatelessWidget {
   /// Debajo del nombre de un trago: cómo se prepara, en chico.
   final Widget? debajoDelNombre;
 
+  /// El total de su stock (lo cargado menos lo vendido): "Se vendieron 92 · Quedan 508".
+  final StockDeProducto? delStock;
+
   const _FilaDePrecio({
     required this.fila,
     required this.imagen,
@@ -1095,6 +1105,7 @@ class _FilaDePrecio extends StatelessWidget {
     this.trago,
     this.conCosto = true,
     this.debajoDelNombre,
+    this.delStock,
   });
 
   @override
@@ -1141,6 +1152,16 @@ class _FilaDePrecio extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               ?debajoDelNombre,
+              if (delStock case final t? when loQueSeMovio(t) != null)
+                Text(
+                  loQueSeMovio(t)!,
+                  key: Key('jefe_stock_movido_$id'),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: (t.queda ?? 1) < 0 ? TemaBarra.of(context).mal : TemaBarra.of(context).textoSuave,
+                  ),
+                ),
             ],
           ),
         ),
