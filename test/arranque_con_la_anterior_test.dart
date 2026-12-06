@@ -106,7 +106,7 @@ void main() {
     final m = _Mundo();
     final r = await m.arrancar(_rotonda);
     expect(r.que.motivo, MotivoDelArranque.arranca);
-    expect(r.que.desde!.id, _tecnica.id);
+    expect(r.que.anteriores.single.id, _tecnica.id);
 
     final agua = m.precioDe(_rotonda.id, m.agua)!;
     expect(agua.activo, isTrue);
@@ -180,7 +180,7 @@ void main() {
       totales: {_rotonda.id: {m.agua.id: _t(m.agua.id, 678, 100)}},
     );
     expect(mediodia.que.motivo, MotivoDelArranque.arranca);
-    expect(mediodia.que.desde!.id, _rotonda.id);
+    expect(mediodia.que.anteriores.single.id, _rotonda.id);
   });
 
   test('la anterior con cajas con ventas sin cerrar: no arranca, y lo dice', () async {
@@ -204,15 +204,94 @@ void main() {
     expect(m.precioDe(_rotonda.id, m.agua), isNull);
   });
 
-  test('otra fiesta del mismo día con la barra cargada: no arranca sola (no se cuenta dos veces la mercadería)',
-      () async {
-    final m = _Mundo();
-    final otra = fiestaDePrueba(BarraEnPrueba.id(66), 'OTRA DEL 6', DateTime(2026, 12, 6, 22));
-    m.barra.precio(otra.id, m.agua, 2000, stock: 678);
-    final r = await m.arrancar(_rotonda, todas: [_tecnica, _rotonda, otra, _siete]);
-    expect(r.que.motivo, MotivoDelArranque.mismoDia);
-    expect(r.que.porQueNo, contains('COPIAR DE OTRA FIESTA'));
-    expect(m.precioDe(_rotonda.id, m.agua), isNull);
+  // Dos fiestas el mismo día (el 12 y el 19; el usuario: "llevaré tanto en esta fiesta y tanto
+  // en la otra"). Hasta este cambio la segunda no arrancaba sola.
+  group('dos fiestas el mismo día', () {
+    final otra = fiestaDePrueba(BarraEnPrueba.id(66), 'OTRA DEL 6', DateTime(2026, 12, 6, 23));
+    final todas = [_tecnica, _rotonda, otra, _siete];
+    Map<String, String> nombres(_Mundo m) => {for (final p in m.barra.productosGuardados) p.id: p.nombre};
+
+    /// Lo que el jefe dejó en Rotonda: [agua] aguas (bajó el resto).
+    void dejarEnRotonda(_Mundo m, int agua) {
+      final i = m.barra.preciosGuardados.indexWhere((p) => p.eventoId == _rotonda.id && p.productoId == m.agua.id);
+      final a = m.barra.preciosGuardados[i];
+      m.barra.preciosGuardados[i] = PrecioBarra.para(
+          eventoId: a.eventoId, productoId: a.productoId, precio: a.precio, orden: a.orden, stockInicial: agua,
+          avisoStock: a.avisoStock, ahora: m.barra.reloj());
+    }
+
+    test('la primera que se abre arranca con todo y el aviso dice que la otra arranca con el resto', () async {
+      final m = _Mundo();
+      final r = await m.arrancar(_rotonda, todas: todas);
+      expect(r.que.motivo, MotivoDelArranque.arranca);
+      expect(r.que.otrasDelDia.single.id, otra.id);
+      expect(m.precioDe(_rotonda.id, m.agua)!.stockInicial, 678);
+      expect(textoDeLoQueTrajo(r.que, r.carga!, nombres(m)),
+          contains('Ese día también está OTRA DEL 6: acá dejá solo lo que llevás a esta fiesta; la otra arranca '
+              'con el resto.'));
+    });
+
+    test('la otra arranca con el resto: lo que quedó menos lo que se llevó la primera, nunca menos de 0', () async {
+      final m = _Mundo();
+      await m.arrancar(_rotonda, todas: todas);
+      dejarEnRotonda(m, 400);
+      final r = await m.arrancar(otra, todas: todas);
+      expect(r.que.motivo, MotivoDelArranque.arranca);
+      expect(r.que.hermanas.single.id, _rotonda.id);
+      expect(r.que.anteriores.single.id, _tecnica.id);
+      expect(m.precioDe(otra.id, m.agua)!.stockInicial, 278, reason: '678 − 400');
+      expect(m.precioDe(otra.id, m.fernet)!.stockInicial, 0, reason: 'Rotonda se llevó las 31');
+      expect(m.precioDe(otra.id, m.corona)!.stockInicial, 0);
+      // Lo tildado y los precios, de la anterior.
+      expect(m.precioDe(otra.id, m.agua)!.precio, 2000);
+      expect(m.precioDe(otra.id, m.trago)!.activo, isTrue);
+      final texto = textoDeLoQueTrajo(r.que, r.carga!, nombres(m));
+      expect(texto, contains('Esta fiesta arrancó con lo que quedó de TÉCNICA (4/12), menos lo que se llevó ROTONDA'));
+      expect(texto, isNot(contains('Ese día también está')), reason: 'las dos ya arrancaron');
+    });
+
+    test('la fiesta que sigue junta lo que quedó en las dos (vuelve al depósito), con lo que entró', () async {
+      final m = _Mundo();
+      await m.arrancar(_rotonda, todas: todas);
+      dejarEnRotonda(m, 400);
+      await m.arrancar(otra, todas: todas);
+      final r = await m.arrancar(
+        _siete,
+        todas: todas,
+        ahora: DateTime(2026, 12, 7, 13),
+        totales: {
+          // Rotonda vendió 100 aguas y le entraron 50 (ENTRÓ MERCADERÍA); la otra vendió 78.
+          _rotonda.id: {m.agua.id: StockDeProducto(productoId: m.agua.id, inicial: 400, aviso: null, vendido: 100, entro: 50)},
+          otra.id: {m.agua.id: _t(m.agua.id, 278, 78)},
+        },
+      );
+      expect(r.que.motivo, MotivoDelArranque.arranca);
+      expect([for (final e in r.que.anteriores) e.id], [_rotonda.id, otra.id]);
+      expect(m.precioDe(_siete.id, m.agua)!.stockInicial, (400 + 50 - 100) + (278 - 78));
+      expect(textoDeLoQueTrajo(r.que, r.carga!, nombres(m)),
+          contains('Esta fiesta arrancó con lo que quedó de ROTONDA y OTRA DEL 6 (6/12)'));
+    });
+
+    test('si una de las dos del día anterior tiene cajas con ventas sin cerrar, no arranca y dice cuál', () async {
+      final m = _Mundo();
+      await m.arrancar(_rotonda, todas: todas);
+      await m.arrancar(otra, todas: todas);
+      final caja = CajaBarra.abrir(eventoId: otra.id, numeroCaja: 1, sede: 'Barra 1', ahora: DateTime(2026, 12, 6, 23, 30));
+      m.barra.cajasGuardadas.add(caja);
+      m.barra.ventasGuardadas.add(VentaBarra.nueva(
+        cajaBarraId: caja.id,
+        eventoId: otra.id,
+        numero: 1,
+        renglones: [RenglonVenta(productoId: m.agua.id, nombre: 'AGUA 600', precio: 2000, cantidad: 1)],
+        medio: MedioBarra.efectivo,
+        efectivo: 2000,
+        ahora: DateTime(2026, 12, 6, 23, 40),
+      ));
+      final r = await m.arrancar(_siete, todas: todas, ahora: DateTime(2026, 12, 7, 13), totales: const {});
+      expect(r.que.motivo, MotivoDelArranque.anteriorConCajasAbiertas);
+      expect(r.que.porQueNo, startsWith('OTRA DEL 6 (6/12) tiene 1 caja con ventas sin cerrar'));
+      expect(m.precioDe(_siete.id, m.agua), isNull);
+    });
   });
 
   test('una fiesta cancelada no cuenta como la anterior', () async {
@@ -228,7 +307,7 @@ void main() {
     );
     m.barra.precio(cancelada.id, m.agua, 9999, stock: 1);
     final r = await m.arrancar(_rotonda, todas: [_tecnica, cancelada, _rotonda]);
-    expect(r.que.desde!.id, _tecnica.id);
+    expect(r.que.anteriores.single.id, _tecnica.id);
   });
 
   test('la cadena: lo que queda de Rotonda arranca la del 7 (con lo que se cambió en Rotonda)', () async {
@@ -249,7 +328,7 @@ void main() {
       ahora: DateTime(2026, 12, 7, 13),
       totales: {_rotonda.id: {m.agua.id: _t(m.agua.id, 678, 100), m.fernet.id: _t(m.fernet.id, 31, 0)}},
     );
-    expect(r.que.desde!.id, _rotonda.id);
+    expect(r.que.anteriores.single.id, _rotonda.id);
     final agua = m.precioDe(_siete.id, m.agua)!;
     expect(agua.precio, 2500);
     expect(agua.stockInicial, 578, reason: '678 − 100');

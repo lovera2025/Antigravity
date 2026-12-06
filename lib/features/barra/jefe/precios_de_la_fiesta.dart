@@ -445,12 +445,17 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
     final totales = (await ref.read(stockDeLaFiestaProvider(fiestaDelStock(origen)).future)).stock.totales;
     final carga = ArranqueConLaAnterior.armar(
       destino: widget.fiesta.id,
-      precios: await barra.precios(origen.id, conBajas: true),
-      costos: costos,
-      recetas: recetas,
-      recargo: recargo,
+      origenes: [
+        OrigenDeLaCarga(
+          fecha: origen.fechaEvento,
+          precios: await barra.precios(origen.id, conBajas: true),
+          costos: costos,
+          recetas: recetas,
+          recargo: recargo,
+          totales: totales,
+        ),
+      ],
       productosActivos: {for (final f in _filas) f.producto.id},
-      totales: totales,
       ahora: DateTime.now(),
     );
     if (!mounted) return;

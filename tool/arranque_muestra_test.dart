@@ -52,7 +52,7 @@ void main() {
 
   /// La noche de PINAROLI con dos botellas de los tragos cargadas como stock (sin tildar) y
   /// la receta del Fernet con coca; [cerrarLasCajas]: la noche terminó y todo subió.
-  Future<GlobalKey> montar(WidgetTester tester, Size tamano, {required bool cerrarLasCajas}) async {
+  Future<GlobalKey> montar(WidgetTester tester, Size tamano, {required bool cerrarLasCajas, bool dosElDoce = false}) async {
     SharedPreferences.setMockInitialValues({});
     await cargarFuentesPlano();
     final iconos = FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
@@ -60,6 +60,8 @@ void main() {
     final n = await nocheDeBarra(fotos: false);
     final b = n.prueba.barra;
     final pinaroli = n.pinaroliId;
+    // Dos fiestas el 12 (como GREGORIA MORALES y BUENA VISTA): ROTONDA y BUENA VISTA.
+    if (dosElDoce) n.prueba.eventos.add(fiestaDePrueba(BarraEnPrueba.id(12), 'BUENA VISTA', DateTime(2026, 12, 12, 23)));
     final ahora = DateTime(2026, 12, 4, 20);
     final fernetConCoca = b.productosGuardados.where((p) => p.nombre.toLowerCase().contains('fernet')).first;
     final botella = b.producto('Fernet Branca 750', categoria: 'Para los tragos');
@@ -127,6 +129,21 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Esta fiesta arrancó con lo que quedó de TÉCNICA PINAROLI'), findsOneWidget);
     await guardar(tester, clave, 'Arranque_2_rotonda_arranco_pc.png');
+  });
+
+  testWidgets('dos fiestas el mismo día: la primera avisa de la otra, y la otra arranca con el resto', (tester) async {
+    final clave = await montar(tester, const Size(1280, 900), cerrarLasCajas: true, dosElDoce: true);
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Ese día también está BUENA VISTA'), findsOneWidget);
+    await guardar(tester, clave, 'Arranque_4_dos_el_mismo_dia_la_primera.png');
+    await tester.tap(find.byKey(const Key('jefe_cambiar_fiesta')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('jefe_fiesta_${BarraEnPrueba.id(12)}')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('menos lo que se llevó ROTONDA'), findsOneWidget);
+    await guardar(tester, clave, 'Arranque_5_dos_el_mismo_dia_la_otra.png');
   });
 
   testWidgets('arrancó sola, en un celular', (tester) async {

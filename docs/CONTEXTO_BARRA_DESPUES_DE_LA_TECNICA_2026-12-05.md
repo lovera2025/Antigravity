@@ -2,6 +2,40 @@
 
 ## Para retomar en otro chat
 
+### LA 6.9.15 (6-dic, mediodía): cada fiesta arranca con lo que quedó de la anterior — programada y probada, SIN PUBLICAR
+
+Entró en BARRA a Rotonda (6-dic, la fiesta de ese día) y no había nada cargado. Su regla: **"vamos de fiesta en
+fiesta sabiendo lo que quedó de la anterior; si estaba tildado, tiene que quedar así para la próxima fiesta salvo
+que se haga lo contrario"**, hasta que haya que comprar todo de nuevo. Plan aprobado en modo plan
+(`C:\Users\lover\.claude\plans\sigamos-bro-que-sigue-delegated-bonbon-of-41c0a8c5-3721-462a-ac6d-c62c79eca1c8.md`).
+Eligió: **pasa solo, con un aviso**; las botellas por cc, **con el cálculo y marcadas "contalas"**; las dos fiestas
+del mismo día (12 y 19), **"todavía no sé"** (va la regla segura). Commit `f0da338`. Sin SQL ni migración.
+- **La cuenta: `LoQueQuedo`** (`barra/cuentas/lo_que_quedo.dart`): lo que quedó es `StockDeProducto.queda` (el mismo
+  número de STOCK, PRECIOS y GANANCIA); lo vendido de más pasa como 0; sin control sigue sin control; **un combo o un
+  trago no lleva stock propio**; una botella por cc arranca con lo que quedó menos lo que se fue en los tragos
+  (vendido del trago × cc ÷ lo que trae, hacia arriba), marcada `aproximado`; con un conteo, va lo contado.
+- **La regla: `ArranqueConLaAnterior`** (`barra/jefe/arranque_con_la_anterior.dart`): `candidatas` (las del mismo
+  día, después las anteriores de la más nueva a la más vieja, sin canceladas), `decidir` (arranca · ya tiene · sin
+  anterior · la anterior no pasó (corte del mediodía, `laFiestaYaPaso`) · la anterior con cajas con ventas sin cerrar
+  en su noche · otra del mismo día ya tiene barra), `armar` (precios también los de solo stock sin tildar, lista,
+  recetas, recargo; nada de un producto dado de baja) y `hacer` (lee, arma, mira otra vez que siga vacía y guarda por
+  `guardarPrecio`/`Costo`/`Receta`/`Recargo` + `subirDeLaBarraProvider`). El aviso: `textoDeLoQueTrajo`.
+- **Dónde corre:** `barra_jefe_screen.dart`, `_mirarElArranque`, al lado de `_buscarLaCentral`: en modo jefe y con
+  `veElCostoYLaGanancia`, también en la web; una vez por fiesta y por vez que se abre BARRA. El aviso arriba
+  (`_AvisoDelArranque`, `jefe_arranque_aviso`), con OK.
+- **COPIAR DE OTRA FIESTA** usa el mismo `armar`: trae también **el stock que quedó** y las botellas sin tildar
+  (antes leía sin `conBajas` y no las copiaba).
+- **GANANCIA no cambió:** "quedaron" ya era el de la última fiesta del período; lo que se le debe sale de lo vendido.
+- **Probado:** `test/lo_que_quedo_test.dart` (8), `test/arranque_con_la_anterior_test.dart` (10, con la cadena de tres
+  fiestas y "otro aparato se adelantó"), `test/barra_jefe_pantalla_test.dart` (4 nuevas; las 2 de COPIAR cambiaron a
+  propósito: ahora trae el stock), **el simulacro con las 807 ventas reales de la Técnica**
+  (`tool/simulacro_stock_tecnica_test.dart`: da la tabla que se le pasó, el Cosmic 119), roturas
+  `tool/roturas_arranque_con_la_anterior.txt` 12 de 12, capturas `tool/arranque_muestra_test.dart` (mandadas).
+- **En la nube, la Técnica tiene todas sus cajas cerradas:** con la 6.9.15, al entrar a Rotonda en BARRA arranca sola.
+- **Para publicar la 6.9.15** (lleva también el arreglo de la tele, `4a26953`): la suite entera, la foto de la mora
+  "antes de 6.9.15" contra `79599c23…`, versión `6.9.15+90`, novedades (propuesta: "Barra: cada fiesta arranca con lo
+  que quedó de la anterior; y en la tele, Sumar un celular se ve entero"), instalador, los dos APK, tag, release, web.
+
 ### DESPUÉS DE PUBLICAR (6-dic, mañana): lo que vio en la tele con la 6.9.14 — arreglado, SIN PUBLICAR
 
 Instaló la 6.9.14 en la tele: Recepción baja bien con el puntero ("baja bien, tiene algunos detalles"). Mandó una

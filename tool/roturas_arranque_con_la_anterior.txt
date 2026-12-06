@@ -19,26 +19,38 @@ test/lo_que_quedo_test.dart
 el stock pasa como se cargó, sin descontar lo vendido
 lib/features/barra/jefe/arranque_con_la_anterior.dart
 test/arranque_con_la_anterior_test.dart
-      final stock = p.stockInicial == null ? null : (q == null ? p.stockInicial : q.stock);
-      final stock = p.stockInicial;
+        final parte = q == null ? fila.stockInicial : q.stock;
+        final parte = fila.stockInicial;
 ---
-otra fiesta del mismo día no frena el arranque (la mercadería contada dos veces)
+la otra fiesta del mismo día no resta lo que se llevó la primera
 lib/features/barra/jefe/arranque_con_la_anterior.dart
 test/arranque_con_la_anterior_test.dart
-      if (_dia(e.fechaEvento) == hoy) return ArranqueDeLaFiesta(MotivoDelArranque.mismoDia, desde: e);
-      if (_dia(e.fechaEvento) == hoy) continue;
+      final stock = suma == null ? null : math.max(0, suma - (yaSeLlevaron[p.productoId] ?? 0));
+      final stock = suma;
+---
+la fiesta que sigue a un día de dos no junta lo que quedó en las dos
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+        if (parte != null) suma = (suma ?? 0) + parte;
+        if (parte != null) suma ??= parte;
+---
+el aviso de la primera del día no dice que la otra arranca con el resto
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+    if (otras.isNotEmpty)
+    if (false)
 ---
 arranca con la anterior aunque todavía no se haya hecho
 lib/features/barra/jefe/arranque_con_la_anterior.dart
 test/arranque_con_la_anterior_test.dart
-    if (!laFiestaYaPaso(anterior, ahora)) {
-    if (false) {
+      if (!laFiestaYaPaso(a, ahora)) {
+      if (false) {
 ---
 arranca con la anterior aunque tenga cajas con ventas sin cerrar
 lib/features/barra/jefe/arranque_con_la_anterior.dart
 test/arranque_con_la_anterior_test.dart
-    if (abiertas > 0) {
-    if (abiertas > 99) {
+      if (abiertas > 0) {
+      if (abiertas > 99) {
 ---
 pisa lo que otro aparato cargó mientras se armaba
 lib/features/barra/jefe/arranque_con_la_anterior.dart
