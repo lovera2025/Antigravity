@@ -107,6 +107,7 @@ class _VentasDeLaCajaScreenState extends ConsumerState<VentasDeLaCajaScreen> {
               caja: widget.caja,
               fiesta: widget.fiesta,
               copia: c.copia,
+              consumoDe: x.consumoDe,
             ));
           } catch (_) {
             salio = false;
@@ -145,6 +146,7 @@ class _VentasDeLaCajaScreenState extends ConsumerState<VentasDeLaCajaScreen> {
               fiesta: widget.fiesta,
               yaSalieron: x.originales,
               recienCobrada: false,
+              consumoDe: x.consumoDe,
             ),
           ),
         ));
@@ -285,7 +287,12 @@ class _VentasDeLaCajaScreenState extends ConsumerState<VentasDeLaCajaScreen> {
                   'N° ${_numero(v)}${hora == null ? '' : ' · $hora'}',
                   style: tema.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                Text(conPlata ? '${pesos(v.cobrado)} · $medio' : medio, key: Key('cobro_$id'), style: tachado),
+                // Un consumo personal (6-dic-2026) no se cobró: dice CONSUMO, no el medio.
+                Text(
+                  x.esConsumo ? 'CONSUMO · ${x.consumoDe}' : (conPlata ? '${pesos(v.cobrado)} · $medio' : medio),
+                  key: Key('cobro_$id'),
+                  style: x.esConsumo ? TextStyle(color: TemaBarra.of(context).acentoTexto, fontWeight: FontWeight.bold) : tachado,
+                ),
               ],
             ),
             const SizedBox(height: 4),

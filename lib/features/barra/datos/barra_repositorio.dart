@@ -233,6 +233,18 @@ abstract interface class BarraDeLaCaja {
     bool valeVolvio = true,
   });
 
+  /// **Anota un consumo personal** (6-dic-2026): lo que toma el equipo, sin cobrar. Es la
+  /// venta (en efectivo, sin recargo) y su anulación "sin el vale de vuelta" con el motivo
+  /// de consumo ([AnulacionBarra.consumo]), **en una sola transacción**: nunca queda la
+  /// venta sola, que contaría como cobrada.
+  Future<({VentaBarra venta, AnulacionBarra consumo})> anotarConsumo({
+    required CajaBarra caja,
+    required List<RenglonVenta> renglones,
+    required String deQuien,
+    String? nota,
+    required String quien,
+  });
+
   /// Anota un papel de vale que **salió**, con quién y desde qué equipo. Solo se
   /// agregan filas.
   Future<ValeBarra> anotarVale(ValeBarra vale);

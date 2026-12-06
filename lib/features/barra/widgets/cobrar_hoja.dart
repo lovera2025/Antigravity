@@ -7,6 +7,28 @@ import '../cuentas/pesos.dart';
 import '../datos/venta_barra.dart';
 import 'pesos_enteros_formatter.dart';
 
+/// **El consumo personal** que se anotó en el cobro (6-dic-2026): quién y una nota.
+class ConsumoPedido {
+  final String deQuien;
+  final String? nota;
+  const ConsumoPedido({required this.deQuien, this.nota});
+}
+
+/// Lo que ofrece el cobro de la barra para el consumo personal (6-dic-2026). Sin esto (la
+/// venta de entradas) el tilde no aparece.
+class OpcionDeConsumo {
+  /// Los nombres que ya se anotaron como consumo en esta caja: botones para no escribir.
+  final List<String> nombres;
+
+  /// Por qué no se puede (las sillas de la noche se cobran siempre); null: se puede.
+  final String? porQueNo;
+
+  /// Lo que se lleva, para la pregunta: "1 Coca-Cola 600".
+  final String resumen;
+
+  const OpcionDeConsumo({this.nombres = const [], this.porQueNo, required this.resumen});
+}
+
 /// El cobro que abre EFECTIVO, TRANSFERENCIA o MIXTO: en el celular, una hoja desde
 /// abajo; en la tablet y la PC, un diálogo al centro. Devuelve el cobro confirmado, o
 /// null si volvió a la cuenta. Las cuentas las hace [CobroBarra].
@@ -16,15 +38,36 @@ Future<CobroBarra?> pedirCobro(
   required MedioBarra medio,
   required bool recargoPrendido,
   required double recargoPct,
+}) async {
+  final r = await pedirCobroOConsumo(
+    context,
+    total: total,
+    medio: medio,
+    recargoPrendido: recargoPrendido,
+    recargoPct: recargoPct,
+  );
+  return r is CobroBarra ? r : null;
+}
+
+/// El cobro de la barra, con el tilde del **consumo personal** ([consumo]): devuelve un
+/// [CobroBarra], un [ConsumoPedido] (después del "¿Seguro?"), o null si volvió.
+Future<Object?> pedirCobroOConsumo(
+  BuildContext context, {
+  required double total,
+  required MedioBarra medio,
+  required bool recargoPrendido,
+  required double recargoPct,
+  OpcionDeConsumo? consumo,
 }) {
   final hoja = CobrarHoja(
     total: total,
     medio: medio,
     recargoPrendido: recargoPrendido,
     recargoPct: recargoPct,
+    consumo: consumo,
   );
   if (CortesPantalla.esCelular(MediaQuery.sizeOf(context).width)) {
-    return showModalBottomSheet<CobroBarra>(
+    return showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -32,7 +75,7 @@ Future<CobroBarra?> pedirCobro(
       builder: (_) => hoja,
     );
   }
-  return showDialog<CobroBarra>(
+  return showDialog<Object>(
     context: context,
     builder: (_) => Dialog(
       child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: hoja),
@@ -46,12 +89,16 @@ class CobrarHoja extends StatefulWidget {
   final bool recargoPrendido;
   final double recargoPct;
 
+  /// El tilde del consumo personal (6-dic-2026); null: no se ofrece.
+  final OpcionDeConsumo? consumo;
+
   const CobrarHoja({
     super.key,
     required this.total,
     required this.medio,
     required this.recargoPrendido,
     required this.recargoPct,
+    this.consumo,
   });
 
   @override
@@ -74,12 +121,161 @@ class _CobrarHojaState extends State<CobrarHoja> {
   /// En el mixto, si ya se escribió alguna de las dos partes.
   bool _mixtoEscrito = false;
 
+  /// **El consumo personal** (6-dic-2026): tildado, no se cobra. Viene siempre destildado.
+  bool _esConsumo = false;
+
+  /// Quién consume: uno de los botones, o lo escrito en [_otro].
+  String? _quien;
+  bool _escribeOtro = false;
+  final _otro = TextEditingController();
+  final _nota = TextEditingController();
+
+  String get _quienConsume => (_escribeOtro ? _otro.text : (_quien ?? '')).trim();
+
   @override
   void dispose() {
-    for (final c in [_recibe, _efectivo, _transfiere, _pct, _recargoPesos]) {
+    for (final c in [_recibe, _efectivo, _transfiere, _pct, _recargoPesos, _otro, _nota]) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  /// "¿Seguro que es consumo personal?" (pedido del jefe, 4-dic): sin el SÍ no se anota
+  /// nada; con VOLVER el cobro sigue abierto para cobrarlo normal.
+  Future<void> _anotarConsumo() async {
+    final quien = _quienConsume;
+    if (quien.isEmpty) return;
+    final si = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('consumo_seguro'),
+        title: const Text('¿Seguro que es consumo personal?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${quien.toUpperCase()} · ${widget.consumo?.resumen ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 6),
+            const Text('No se cobra', style: TextStyle(fontWeight: FontWeight.w700)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const Key('consumo_volver'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('VOLVER'),
+          ),
+          FilledButton(
+            key: const Key('consumo_si'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('SÍ, ANOTAR'),
+          ),
+        ],
+      ),
+    );
+    if (si != true || !mounted) return;
+    final nota = _nota.text.trim();
+    Navigator.pop(context, ConsumoPedido(deQuien: quien, nota: nota.isEmpty ? null : nota));
+  }
+
+  Widget _elConsumo(ThemeData tema) {
+    final op = widget.consumo!;
+    final grande = tema.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('¿Quién consume?', style: tema.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final n in op.nombres)
+              ChoiceChip(
+                key: Key('consumo_quien_$n'),
+                label: Text(n.toUpperCase()),
+                selected: !_escribeOtro && _quien == n,
+                onSelected: (_) => setState(() {
+                  _quien = n;
+                  _escribeOtro = false;
+                }),
+              ),
+            ChoiceChip(
+              key: const Key('consumo_otro'),
+              label: const Text('+ OTRO'),
+              selected: _escribeOtro || op.nombres.isEmpty,
+              onSelected: (_) => setState(() => _escribeOtro = true),
+            ),
+          ],
+        ),
+        if (_escribeOtro || op.nombres.isEmpty) ...[
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('consumo_nombre'),
+            controller: _otro,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Nombre', border: OutlineInputBorder(), isDense: true),
+            onChanged: (_) => setState(() => _escribeOtro = true),
+          ),
+        ],
+        const SizedBox(height: 10),
+        TextField(
+          key: const Key('consumo_nota'),
+          controller: _nota,
+          maxLength: 60,
+          decoration: const InputDecoration(
+            labelText: 'Nota (si querés)',
+            border: OutlineInputBorder(),
+            isDense: true,
+            counterText: '',
+          ),
+        ),
+        const Divider(height: 28),
+        Row(
+          children: [
+            const Expanded(child: Text('Total', style: TextStyle(fontWeight: FontWeight.bold))),
+            Text('No se cobra', key: const Key('consumo_no_se_cobra'), style: grande),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            TextButton(
+              key: const Key('cobro_volver'),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('VOLVER'),
+            ),
+            const Spacer(),
+            FilledButton(
+              key: const Key('cobro_anotar_consumo'),
+              onPressed: _quienConsume.isEmpty ? null : _anotarConsumo,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Text('ANOTAR CONSUMO', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// El tilde: siempre destildado; con algo que no puede ser consumo (las sillas),
+  /// apagado y con el porqué.
+  Widget _tilde(ThemeData tema) {
+    final op = widget.consumo!;
+    final apagado = op.porQueNo != null;
+    return CheckboxListTile(
+      key: const Key('cobro_consumo_tilde'),
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      value: _esConsumo,
+      onChanged: apagado ? null : (v) => setState(() => _esConsumo = v ?? false),
+      title: const Text('Es consumo personal', style: TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: apagado ? Text(op.porQueNo!) : null,
+    );
   }
 
   static String _numero(double v) =>
@@ -114,6 +310,20 @@ class _CobrarHojaState extends State<CobrarHoja> {
     final hayEfectivo = c.medio != MedioBarra.transferencia;
     final grande = tema.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold);
 
+    if (widget.consumo != null && _esConsumo) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Consumo personal', style: tema.textTheme.titleLarge),
+            _tilde(tema),
+            _elConsumo(tema),
+          ],
+        ),
+      );
+    }
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -126,6 +336,7 @@ class _CobrarHojaState extends State<CobrarHoja> {
               Text('Total ${pesos(c.total)}', key: const Key('cobro_total')),
             ],
           ),
+          if (widget.consumo != null) _tilde(tema),
           const SizedBox(height: 12),
           if (c.medio == MedioBarra.mixto) ...[
             _Plata(

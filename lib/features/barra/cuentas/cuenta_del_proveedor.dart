@@ -84,6 +84,9 @@ class UsoDelProveedor {
   /// Las perdidas (faltantes y conteos de menos, netos).
   final int perdidas;
 
+  /// Las que tomó el equipo (el consumo personal, 6-dic-2026): se le pagan igual.
+  final int consumidas;
+
   /// Las que se fueron enteras adentro de un trago (el Speed del vodka).
   final int enTragos;
 
@@ -101,6 +104,7 @@ class UsoDelProveedor {
     required this.nombre,
     this.sueltas = 0,
     this.perdidas = 0,
+    this.consumidas = 0,
     this.enTragos = 0,
     this.cc = 0,
     this.contenidoCc,
@@ -110,7 +114,7 @@ class UsoDelProveedor {
   });
 
   /// Unidades enteras: sueltas + perdidas + adentro de los tragos.
-  int get unidades => sueltas + perdidas + enTragos;
+  int get unidades => sueltas + perdidas + consumidas + enTragos;
 
   /// Lo que se usó, en latas o botellas (con las de los tragos por cc, calculadas).
   double get usadas => unidades + (cc > 0 && (contenidoCc ?? 0) > 0 ? cc / contenidoCc! : 0);
@@ -131,6 +135,10 @@ class GananciaDeUnProducto {
   /// vuelta** ("¿Volvió el vale?", 28-nov). **Se le pagan igual al proveedor** (decisión
   /// del usuario, 26-nov). En un trago con receta, los entregados así.
   final int perdidas;
+
+  /// **El consumo del equipo** (6-dic-2026): lo que se anotó como consumo personal. Va
+  /// aparte de [perdidas], y **se le paga igual al proveedor** (entra en [leDebo]).
+  final int consumidas;
 
   /// Lo que se vendió a precio de venta, sin el recargo por transferencia.
   final int seVendio;
@@ -159,6 +167,7 @@ class GananciaDeUnProducto {
     required this.nombre,
     this.vendidas = 0,
     this.perdidas = 0,
+    this.consumidas = 0,
     this.seVendio = 0,
     this.lista,
     this.listaVaria = false,
@@ -171,7 +180,7 @@ class GananciaDeUnProducto {
   /// [seVendio] − [leDebo]; null si falta el precio de lista.
   int? get ganancia => faltaLaLista ? null : seVendio - leDebo;
 
-  bool get seMovio => vendidas > 0 || perdidas > 0;
+  bool get seMovio => vendidas > 0 || perdidas > 0 || consumidas > 0;
 }
 
 /// Una fiesta del período.
@@ -227,6 +236,9 @@ class CuentaDelProveedor {
   int get ganancia => productos.fold(0, (s, p) => s + (p.ganancia ?? 0));
   int get vendidas => productos.fold(0, (s, p) => s + p.vendidas);
   int get perdidas => productos.fold(0, (s, p) => s + p.perdidas);
+
+  /// Lo que tomó el equipo (el consumo personal), en unidades.
+  int get consumidas => productos.fold(0, (s, p) => s + p.consumidas);
   int get recargo => fiestas.fold(0, (s, f) => s + f.recargo);
 
   /// Los productos que se movieron sin precio de lista en alguna fiesta.
@@ -251,6 +263,7 @@ class CuentaDelProveedor {
         nombre: partes.last.nombre,
         vendidas: partes.fold(0, (s, p) => s + p.vendidas),
         perdidas: partes.fold(0, (s, p) => s + p.perdidas),
+        consumidas: partes.fold(0, (s, p) => s + p.consumidas),
         seVendio: partes.fold(0, (s, p) => s + p.seVendio),
         leDebo: partes.fold(0, (s, p) => s + p.leDebo),
         faltaLaLista: movidas.any((p) => p.faltaLaLista),
@@ -278,6 +291,7 @@ class CuentaDelProveedor {
         nombre: partes.last.nombre,
         sueltas: partes.fold(0, (s, u) => s + u.sueltas),
         perdidas: partes.fold(0, (s, u) => s + u.perdidas),
+        consumidas: partes.fold(0, (s, u) => s + u.consumidas),
         enTragos: partes.fold(0, (s, u) => s + u.enTragos),
         cc: partes.fold(0, (s, u) => s + u.cc),
         contenidoCc: contenidos.length == 1 ? contenidos.single : null,
@@ -313,6 +327,8 @@ class CuentaDelProveedor {
     // Lo que salió con una venta anulada sin el vale: la plata no cuenta, pero la bebida
     // se entregó y al proveedor se le paga.
     final entregadas = entregadasSinCobrar(ventas, f.anulaciones);
+    // El consumo personal (6-dic-2026): aparte de lo perdido, y se le paga igual.
+    final consumidas = consumidasSinCobrar(ventas, f.anulaciones);
     final recetas = RecetasDeLaBarra.de(f.recetas, eventoId: f.eventoId);
     final stock = StockPorBarra.deLaNoche(
       eventoId: f.eventoId,
@@ -328,6 +344,7 @@ class CuentaDelProveedor {
     final vendido = {for (final p in cierre.porProducto) p.productoId: p};
     final ids = <String>{
       ...vendido.keys,
+      ...consumidas.keys,
       for (final p in f.precios) if (p.eventoId == f.eventoId && p.activo) p.productoId,
     };
     int? listaDe(String id) {
@@ -350,7 +367,8 @@ class CuentaDelProveedor {
         final vendidas = v?.unidades ?? 0;
         // Los entregados con la venta anulada sin el vale también llevaron lo suyo.
         final perdidos = entregadas[id] ?? 0;
-        final servidos = vendidas + perdidos;
+        final delEquipo = consumidas[id] ?? 0;
+        final servidos = vendidas + perdidos + delEquipo;
         var leDebo = 0;
         var porUno = 0.0;
         var falta = false;
@@ -382,6 +400,7 @@ class CuentaDelProveedor {
           nombre: nombreDe(id),
           vendidas: vendidas,
           perdidas: perdidos,
+          consumidas: delEquipo,
           seVendio: centavos(v?.plata ?? 0),
           // Sin la lista de algo que lleva, lo que se debe va con lo que sí se sabe (lo
           // mismo que suma "Para el proveedor"), y la ganancia no se sabe.
@@ -403,6 +422,7 @@ class CuentaDelProveedor {
       // vendido (no volvió), y se le paga al proveedor.
       final entregado = entregadas[id] ?? 0;
       final perdidas = math.max(0, netas) + entregado;
+      final delEquipo = consumidas[id] ?? 0;
       final vendidas = v?.unidades ?? 0;
       // Lo que quedó: **el total** (5-dic-2026), lo cargado + lo que entró − todo lo
       // vendido (también lo de adentro de los combos y tragos, y lo de una barra donde no
@@ -410,20 +430,22 @@ class CuentaDelProveedor {
       final total = stock.totales[id];
       final quedaron = total == null || !total.controla ? null : math.max(0, total.queda!);
       final lista = listaDe(id);
-      final falta = lista == null && (vendidas > 0 || perdidas > 0);
+      final falta = lista == null && (vendidas > 0 || perdidas > 0 || delEquipo > 0);
       final u = uso(id)
         ..sueltas += vendidas
         ..perdidas += perdidas
-        ..leDebo += lista == null ? 0 : (vendidas + perdidas) * lista;
+        ..consumidas += delEquipo
+        ..leDebo += lista == null ? 0 : (vendidas + perdidas + delEquipo) * lista;
       if (falta) u.falta = true;
       productos.add(GananciaDeUnProducto(
         productoId: id,
         nombre: nombreDe(id),
         vendidas: vendidas,
         perdidas: perdidas,
+        consumidas: delEquipo,
         seVendio: centavos(v?.plata ?? 0),
         lista: lista,
-        leDebo: lista == null ? 0 : (vendidas + perdidas) * lista,
+        leDebo: lista == null ? 0 : (vendidas + perdidas + delEquipo) * lista,
         faltaLaLista: falta,
         quedaron: quedaron,
       ));
@@ -440,6 +462,7 @@ class CuentaDelProveedor {
             nombre: nombreDe(e.key),
             sueltas: e.value.sueltas,
             perdidas: e.value.perdidas,
+            consumidas: e.value.consumidas,
             enTragos: e.value.enTragos,
             cc: e.value.cc,
             contenidoCc: f.contenidos[e.key],
@@ -464,10 +487,11 @@ class CuentaDelProveedor {
 class _Uso {
   int sueltas = 0;
   int perdidas = 0;
+  int consumidas = 0;
   int enTragos = 0;
   int cc = 0;
   int leDebo = 0;
   bool falta = false;
 
-  bool get seUso => sueltas > 0 || perdidas > 0 || enTragos > 0 || cc > 0;
+  bool get seUso => sueltas > 0 || perdidas > 0 || consumidas > 0 || enTragos > 0 || cc > 0;
 }

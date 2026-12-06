@@ -152,6 +152,7 @@ abstract final class ModeloTicket {
     required CajaBarra caja,
     required String fiesta,
     CopiaDeVale? copia,
+    String? consumoDe,
   }) {
     // "Caja 2 · Marta · N° 0017-3": la cajera en el medio, y el orden del vale en la
     // venta si no es el único.
@@ -165,6 +166,11 @@ abstract final class ModeloTicket {
       ..._centrado(fiesta.toUpperCase(), negrita: true),
       TextoTicket(diaFechaYHora(venta.createdAt)),
       ..._centrado(numero),
+      // El consumo personal (6-dic-2026): el barman ve que no es de un cliente.
+      if (consumoDe != null) ...[
+        const GrandeTicket('CONSUMO'),
+        GrandeTicket(consumoDe.toUpperCase()),
+      ],
       if (vale.porSeparado) ...[
         GrandeTicket('VALE POR ${vale.bebidas.single.cantidad}'),
         GrandeTicket(vale.bebidas.single.nombre.toUpperCase()),
@@ -302,6 +308,9 @@ abstract final class ModeloTicket {
         RenglonTicket('TOTAL VENDIDO', pesos(cuentas.total), negrita: true),
         if (cuentas.anuladas > 0)
           RenglonTicket('Anuladas (no cuentan)', '${cuentas.anuladas}'),
+        // El consumo personal (6-dic-2026): cuántas tomó el equipo. El detalle, en la app.
+        if (cuentas.consumos.isNotEmpty)
+          RenglonTicket('Consumo personal', '${cuentas.unidadesDeConsumo}'),
       ];
 
   /// El papel del cierre de una caja: lo vendido por producto, las sillas de la noche,
@@ -326,6 +335,7 @@ abstract final class ModeloTicket {
   }) {
     final cerrada = !caja.abierta;
     final anuladas = ventasAnuladas(anulaciones);
+    final consumos = {for (final a in anulaciones) if (a.esConsumo) a.ventaId};
     final delHistorial = [
       for (final v in historial ?? const <VentaBarra>[])
         if (v.cajaBarraId == caja.id) v,
@@ -371,6 +381,9 @@ abstract final class ModeloTicket {
           pesos(cuentas.efectivoAnulado + cuentas.transferenciaAnulada),
         ),
       ],
+      // El consumo personal (6-dic-2026): cuántas tomó el equipo. El detalle, en la app.
+      if (cuentas.consumos.isNotEmpty)
+        RenglonTicket('Consumo personal', '${cuentas.unidadesDeConsumo}'),
       const SeparadorTicket(),
       RenglonTicket('Cambio inicial', pesos(cuentas.cambioInicial)),
       // Lo que dio y lo que sacó la encargada (v84, maqueta del 27-nov): solo si hubo.
@@ -396,7 +409,7 @@ abstract final class ModeloTicket {
         for (final v in delHistorial)
           RenglonTicket(
             '${v.numero.toString().padLeft(4, '0')} ${_hora(v.createdAt)} '
-            '${anuladas.contains(v.id) ? 'ANULADA' : _medioCorto(v.medio)}',
+            '${consumos.contains(v.id) ? 'CONSUMO' : anuladas.contains(v.id) ? 'ANULADA' : _medioCorto(v.medio)}',
             pesos(v.cobrado),
           ),
       ],

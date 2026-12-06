@@ -140,6 +140,7 @@ String _miles(int n) {
 String porqueDe(UsoDelProveedor u) => [
       if (u.sueltas > 0) '${u.sueltas} ${u.sueltas == 1 ? 'vendida' : 'vendidas'}',
       if (u.perdidas > 0) '${u.perdidas} ${u.perdidas == 1 ? 'perdida' : 'perdidas'}',
+      if (u.consumidas > 0) '${u.consumidas} del equipo',
       if (u.enTragos > 0) '${u.enTragos} en los tragos',
       if (u.cc > 0) '${_miles(u.cc)} cc en los tragos',
     ].join(' + ');
@@ -302,7 +303,8 @@ class _GananciaDelJefeVistaState extends ConsumerState<GananciaDelJefeVista> {
             const SizedBox(height: 8),
             Text(
               'Las botellas de los tragos son una cuenta con la receta: "más o menos". Lo demás es lo que se vendió de '
-              'verdad, más lo que se anotó como perdido y lo que se entregó con una venta anulada sin el vale.',
+              'verdad, más lo que se anotó como perdido, lo que se entregó con una venta anulada sin el vale y el '
+              'consumo del equipo (${c.consumidas} ${c.consumidas == 1 ? 'bebida' : 'bebidas'}).',
               style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
             ),
             const SizedBox(height: 24),

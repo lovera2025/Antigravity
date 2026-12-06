@@ -225,6 +225,37 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   }
 
   @override
+  Future<({VentaBarra venta, AnulacionBarra consumo})> anotarConsumo({
+    required CajaBarra caja,
+    required List<RenglonVenta> renglones,
+    required String deQuien,
+    String? nota,
+    required String quien,
+  }) async {
+    if (venderFalla) throw StateError('la base no guardó');
+    final numero = ventasGuardadas.where((v) => v.cajaBarraId == caja.id).length + 1;
+    final ahora = reloj();
+    final venta = VentaBarra.nueva(
+      cajaBarraId: caja.id,
+      eventoId: caja.eventoId,
+      numero: numero,
+      renglones: renglones,
+      medio: MedioBarra.efectivo,
+      efectivo: renglones.fold<double>(0, (s, r) => s + r.subtotal),
+      hechoPor: quien,
+      deviceId: equipo,
+      ahora: ahora,
+    );
+    final consumo =
+        AnulacionBarra.consumo(venta, deQuien: deQuien, nota: nota, hechoPor: quien, deviceId: equipo, ahora: ahora);
+    ventasGuardadas.add(venta);
+    anulacionesGuardadas.add(consumo);
+    sinSubir.add(venta.id);
+    otrosSinSubir.add(consumo.id);
+    return (venta: venta, consumo: consumo);
+  }
+
+  @override
   Future<List<VentaBarra>> ventas(String eventoId) async =>
       [for (final v in ventasGuardadas) if (v.eventoId == eventoId) v];
 

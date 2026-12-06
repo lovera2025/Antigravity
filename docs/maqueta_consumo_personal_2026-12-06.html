@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maqueta · Consumo personal en la barra</title>
+<style>
+:root{--bg:#ecebf5;--panel:#fbfaff;--linea:#b9bbd0;--tinta:#1d1d2b;--tinta2:#5d6078;--oro:#d4af37;--noche:#141217;--noche2:#1f1c24;--verde:#2e9d5b;--rojo:#c0392b;--cuerpo:'Outfit',system-ui,'Segoe UI',sans-serif}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--tinta);font-family:var(--cuerpo);font-size:15px;line-height:1.45;margin:0;padding:18px 16px 56px}
+h1{font-size:26px;margin:0}h2{font-size:19px;margin:0 0 4px}p{margin:0}
+.sub{color:var(--tinta2);max-width:980px}
+.grilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px;margin-top:18px}
+.caja{background:var(--panel);border:1.5px solid var(--linea);border-radius:18px;padding:16px;display:grid;gap:10px;align-content:start}
+.nota{color:var(--tinta2);font-size:13.5px}
+.tablet{background:var(--noche);color:#f3eee0;border-radius:16px;padding:16px;display:grid;gap:12px;font-size:14px}
+.tablet .titulo{font-weight:800;letter-spacing:.06em;color:var(--oro);font-size:13px}
+.renglon{display:flex;justify-content:space-between;gap:10px}
+.tilde{display:flex;gap:10px;align-items:center;font-weight:700}
+.cuadro{width:22px;height:22px;border-radius:5px;border:2px solid var(--oro);display:grid;place-items:center;font-weight:900;color:var(--noche)}
+.cuadro.on{background:var(--oro)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid #6b6250;border-radius:999px;padding:4px 12px;font-weight:700}
+.chip.on{background:var(--oro);color:var(--noche);border-color:var(--oro)}
+.campo{border:1.5px solid #4b4556;border-radius:9px;padding:8px 10px;color:#bdb5a3;background:var(--noche2)}
+.campo.lleno{color:#f3eee0}
+.total{font-size:22px;font-weight:800}
+.boton{border-radius:11px;padding:11px 14px;font-weight:800;letter-spacing:.04em;text-align:center}
+.boton.oro{background:var(--oro);color:var(--noche)}
+.boton.borde{border:1.5px solid #6b6250;color:#f3eee0}
+.apagado{opacity:.38;text-decoration:line-through}
+.dialogo{background:#fff;color:#1b1b22;border-radius:16px;padding:16px;display:grid;gap:10px;box-shadow:0 6px 22px #0003}
+.dialogo .grande{font-size:20px;font-weight:800}
+.papel{background:#fffef8;color:#111;width:230px;margin:0 auto;padding:14px 12px;font-family:'Courier New',monospace;font-size:13px;border:1px dashed #bbb;display:grid;gap:4px;text-align:center}
+.papel .xl{font-size:26px;font-weight:900;letter-spacing:.04em}
+.papel .l{font-size:19px;font-weight:900}
+.papel hr{border:0;border-top:1px dashed #999;width:100%}
+.lista{display:grid;gap:6px}
+.fila{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #2e2a35;padding:6px 0}
+.tag{font-size:11px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:2px 8px}
+.tag.consumo{background:#3b3216;color:var(--oro);border:1px solid var(--oro)}
+.tag.anulada{background:#3a1d1d;color:#ff8b7d;border:1px solid #ff8b7d}
+.blanco{background:#fff;color:#1b1b22;border-radius:14px;padding:14px;display:grid;gap:8px;border:1.5px solid #dcdbe6}
+.blanco .fila{border-bottom:1px solid #ecebf3}
+.gris{color:#6b6e86}
+.verde{color:var(--verde);font-weight:800}
+</style>
+</head>
+<body>
+<h1>Consumo personal en la barra <span class="nota">· maqueta para mirar (6-dic)</span></h1>
+<p class="sub">Lo que toma el equipo se anota en la caja: <b>con quién, sin cobrar, y baja del stock</b>. Lo anota la
+cajera sola, sin tope, y queda a la vista de la encargada y del jefe. Así se vería cada parte.</p>
+
+<div class="grilla">
+
+  <div class="caja">
+    <h2>1 · El cobro de VENDER, con el tilde</h2>
+    <p class="nota">La cajera elige las bebidas como siempre y abre el cobro. El tilde viene <b>siempre
+    destildado</b>. Tildado, desaparecen recibe, vuelto y recargo.</p>
+    <div class="tablet">
+      <div class="titulo">COBRAR · CAJA 1 · MARTA</div>
+      <div class="renglon"><span>1 × Coca-Cola 600</span><span class="apagado">$ 2.500</span></div>
+      <div class="tilde"><span class="cuadro on">✓</span> Es consumo personal</div>
+      <div>
+        <div class="titulo" style="margin-bottom:6px">¿QUIÉN CONSUME?</div>
+        <div class="chips"><span class="chip on">MAXI</span><span class="chip">ROMI</span><span class="chip">TINO</span><span class="chip">+ OTRO</span></div>
+      </div>
+      <div class="campo">Nota (si querés): <span class="gris">“para el DJ”</span></div>
+      <div class="renglon"><span class="total">No se cobra</span></div>
+      <div class="boton oro">ANOTAR CONSUMO</div>
+      <div class="boton borde">VOLVER</div>
+    </div>
+    <p class="nota">Los nombres de los botones son los que ya se usaron esa noche en esa tablet. Si es otro, se toca
+    <b>+ OTRO</b> y se escribe. Sin nombre no deja anotar.</p>
+  </div>
+
+  <div class="caja">
+    <h2>2 · Antes de guardar, la pregunta</h2>
+    <p class="nota">Lo pediste el 4-dic: sin el SÍ no se guarda nada. Con VOLVER, el cobro sigue abierto para
+    cobrarlo normal.</p>
+    <div class="dialogo">
+      <div class="grande">¿Seguro que es consumo personal?</div>
+      <div><b>MAXI</b> · 1 Coca-Cola 600</div>
+      <div class="verde">No se cobra</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <span class="boton" style="border:1.5px solid #2b2d42">VOLVER</span>
+        <span class="boton" style="background:#2b2d42;color:#fff">SÍ, ANOTAR</span>
+      </div>
+    </div>
+    <p class="nota"><b>Las sillas de la noche no pueden ser consumo:</b> si hay una silla en el pedido, el tilde está
+    apagado y dice “Las sillas se cobran siempre”.</p>
+  </div>
+
+  <div class="caja">
+    <h2>3 · El vale</h2>
+    <p class="nota">Sale como siempre (sin precio), con <b>CONSUMO</b> y el nombre en grande: el barman ve que no es
+    de un cliente.</p>
+    <div class="papel">
+      <div>ROTONDA · Dom 06/12</div>
+      <div>Caja 1 · N° 47</div>
+      <hr>
+      <div class="xl">CONSUMO</div>
+      <div class="l">MAXI</div>
+      <hr>
+      <div class="l">1 COCA-COLA 600</div>
+      <hr>
+      <div>01:30 · anotó Marta</div>
+    </div>
+  </div>
+
+  <div class="caja">
+    <h2>4 · VENTAS de la caja (la cajera)</h2>
+    <p class="nota">El renglón dice CONSUMO y quién; nunca “anulada”. La cajera no ve plata, como hoy.</p>
+    <div class="tablet">
+      <div class="titulo">VENTAS · CAJA 1</div>
+      <div class="lista">
+        <div class="fila"><span>N° 48 · 2 Heineken 330</span><span>Efectivo</span></div>
+        <div class="fila"><span>N° 47 · 1 Coca-Cola 600</span><span class="tag consumo">CONSUMO · MAXI</span></div>
+        <div class="fila"><span>N° 46 · 1 Fernet con coca</span><span>Transferencia</span></div>
+        <div class="fila"><span>N° 45 · 1 Speed</span><span class="tag anulada">ANULADA</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="caja">
+    <h2>5 · LAS CAJAS (la encargada y el jefe)</h2>
+    <p class="nota">Por caja y por noche, la lista por persona: qué tomó y cuánto vale a precio de venta. Sirve para
+    controlar o para descontárselo después. Las anuladas de verdad van aparte.</p>
+    <div class="blanco">
+      <b>Caja 1 · Marta · Barra 1</b>
+      <div class="fila"><span>Vendido</span><b>$ 412.500</b></div>
+      <div class="fila"><span>Anuladas</span><span>1</span></div>
+      <div class="fila"><span><b>Consumo personal</b></span><span><b>3 · vale $ 9.000</b></span></div>
+      <div class="fila gris"><span>&nbsp;&nbsp;Maxi · 2 Coca-Cola 600</span><span>$ 5.000</span></div>
+      <div class="fila gris"><span>&nbsp;&nbsp;Romi · 1 Fernet con coca</span><span>$ 4.000</span></div>
+      <div class="fila"><span>Deberías tener en efectivo</span><b>$ 230.000</b></div>
+      <p class="gris" style="font-size:13px">El consumo no entra en “Deberías tener”: nadie lo pagó.</p>
+    </div>
+  </div>
+
+  <div class="caja">
+    <h2>6 · GANANCIA y el papel del cierre</h2>
+    <p class="nota"><b>GANANCIA</b> (solo vos): “Consumo del equipo” aparte de lo perdido. “Le debo al proveedor” da
+    lo mismo que hoy: el consumo se le paga. El <b>stock</b> baja como una venta, y pasa así a la fiesta que sigue.</p>
+    <div class="blanco">
+      <div class="fila"><span>Se vendió</span><b>$ 1.840.000</b></div>
+      <div class="fila"><span>Le debo al proveedor</span><b>$ 912.300</b></div>
+      <div class="fila"><span>Perdido (rotas, faltantes)</span><span>4</span></div>
+      <div class="fila"><span><b>Consumo del equipo</b></span><span><b>11 · vale $ 31.500</b></span></div>
+    </div>
+    <div class="papel" style="margin-top:6px">
+      <div>CIERRE · CAJA 1</div>
+      <hr>
+      <div style="text-align:left">Cervezas ........ 64</div>
+      <div style="text-align:left">Tragos .......... 41</div>
+      <div style="text-align:left">Sin alcohol ..... 37</div>
+      <div style="text-align:left"><b>Consumo personal: 3</b></div>
+    </div>
+  </div>
+
+</div>
+
+<p class="sub" style="margin-top:18px"><b>Para usarlo:</b> recién cuando las tablets, tu celular (la central) y las
+notebooks tengan la versión nueva. Si se tilda por error con un cliente que pagó, la plata queda como sobrante en el
+cierre de esa caja (el stock queda bien: la bebida salió); por eso el tilde viene destildado y está la pregunta.</p>
+</body>
+</html>

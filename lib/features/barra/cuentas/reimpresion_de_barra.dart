@@ -51,7 +51,13 @@ class VentaDeLaCaja {
     ];
   }
 
-  bool get anulada => anulacion != null;
+  /// Anulada de verdad: **un consumo personal no** (6-dic-2026). El consumo es una venta
+  /// entregada que no se cobró: sus vales salen y se reimprimen como los de cualquiera.
+  bool get anulada => anulacion != null && !anulacion!.esConsumo;
+
+  /// Si es un consumo personal (6-dic-2026), y de quién.
+  bool get esConsumo => anulacion?.esConsumo ?? false;
+  String? get consumoDe => anulacion?.quienConsumio;
 
   /// Los vales que salieron la primera vez, por su número (el único, sin número, primero).
   List<ValeBarra> get originales =>
@@ -147,8 +153,10 @@ class VentaDeLaCaja {
   }
 
   /// Null si la cajera puede anularla; si no, por qué no.
-  String? get porQueNoSeAnula => anulada ? 'Ya está anulada' : null;
+  String? get porQueNoSeAnula =>
+      anulada ? 'Ya está anulada' : (esConsumo ? 'Es un consumo personal: no se anula' : null);
 
   /// Null si se puede sacar el ticket con precios; si no, por qué no.
-  String? get porQueNoHayTicket => anulada ? 'Anulada: no hay ticket' : null;
+  String? get porQueNoHayTicket =>
+      anulada ? 'Anulada: no hay ticket' : (esConsumo ? 'Consumo personal: no se cobró' : null);
 }

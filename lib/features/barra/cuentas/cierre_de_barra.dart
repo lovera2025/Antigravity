@@ -18,9 +18,17 @@ Set<String> ventasAnuladasConElVale(Iterable<AnulacionBarra> anulaciones) =>
     {for (final a in anulaciones) if (a.valeVolvio) a.ventaId};
 
 /// Las unidades de cada producto que se entregaron con una venta anulada **sin el vale
-/// de vuelta**: para GANANCIA son perdidas (al proveedor se le pagan igual).
-Map<String, int> entregadasSinCobrar(Iterable<VentaBarra> ventas, Iterable<AnulacionBarra> anulaciones) {
-  final sinVale = {for (final a in anulaciones) if (!a.valeVolvio) a.ventaId};
+/// de vuelta**: para GANANCIA son perdidas (al proveedor se le pagan igual). **Sin el
+/// consumo personal** (6-dic-2026), que va aparte: [consumidasSinCobrar].
+Map<String, int> entregadasSinCobrar(Iterable<VentaBarra> ventas, Iterable<AnulacionBarra> anulaciones) =>
+    _unidadesDe(ventas, {for (final a in anulaciones) if (!a.valeVolvio && !a.esConsumo) a.ventaId});
+
+/// Las unidades de cada producto que tomó el equipo (**el consumo personal**, 6-dic-2026):
+/// no se cobraron, se entregaron y al proveedor se le pagan.
+Map<String, int> consumidasSinCobrar(Iterable<VentaBarra> ventas, Iterable<AnulacionBarra> anulaciones) =>
+    _unidadesDe(ventas, {for (final a in anulaciones) if (a.esConsumo) a.ventaId});
+
+Map<String, int> _unidadesDe(Iterable<VentaBarra> ventas, Set<String> sinVale) {
   final unidades = <String, int>{};
   if (sinVale.isEmpty) return unidades;
   for (final v in ventas) {
@@ -32,6 +40,27 @@ Map<String, int> entregadasSinCobrar(Iterable<VentaBarra> ventas, Iterable<Anula
     }
   }
   return unidades;
+}
+
+/// **El consumo personal de una persona** (6-dic-2026): lo que tomó (cada bebida y cuántas)
+/// y cuánto vale a precio de venta. No se cobró: no entra en la plata de la caja.
+class ConsumoDeUnaPersona {
+  final String quien;
+  final int unidades;
+  final double vale;
+
+  /// "2 Coca-Cola 600", en el orden en que se anotaron.
+  final List<({String nombre, int cantidad})> bebidas;
+
+  const ConsumoDeUnaPersona({
+    required this.quien,
+    required this.unidades,
+    required this.vale,
+    this.bebidas = const [],
+  });
+
+  /// "2 Coca-Cola 600 · 1 Fernet con coca".
+  String get detalle => [for (final b in bebidas) '${b.cantidad} ${b.nombre}'].join(' · ');
 }
 
 /// Lo vendido de un producto en una caja: cuántas unidades y cuánta plata, con el nombre
@@ -105,7 +134,18 @@ class CierreDeBarra {
 
   /// Las que cuentan: sin las anuladas.
   final int ventas;
+
+  /// Las anuladas de verdad: **sin los consumos personales**, que van en [consumos].
   final int anuladas;
+
+  /// **El consumo personal** (6-dic-2026), por persona: lo que tomó el equipo, sin cobrar.
+  /// La plata no cuenta en la caja (es una venta anulada sin el vale de vuelta), y no se
+  /// suma a [anuladas] ni a [efectivoAnulado].
+  final List<ConsumoDeUnaPersona> consumos;
+
+  /// Cuántas bebidas se anotaron como consumo, y cuánto valen.
+  int get unidadesDeConsumo => consumos.fold(0, (s, c) => s + c.unidades);
+  double get valeElConsumo => deCentavos(consumos.fold(0, (s, c) => s + centavos(c.vale)));
   final int mixtos;
   final double efectivo;
   final double transferencia;
@@ -142,6 +182,7 @@ class CierreDeBarra {
     this.retiraron = const [],
     required this.ventas,
     required this.anuladas,
+    this.consumos = const [],
     required this.mixtos,
     required this.efectivo,
     required this.transferencia,
@@ -223,6 +264,10 @@ class CierreDeBarra {
       }
     }
     final anuladasIds = ventasAnuladas(anulaciones);
+    // El consumo personal: quién, por venta.
+    final consumoDe = {for (final a in anulaciones) if (a.esConsumo) a.ventaId: a.quienConsumio ?? ''};
+    final consumoUnidades = <String, int>{}, consumoVale = <String, int>{};
+    final consumoBebidas = <String, Map<String, ({String nombre, int cantidad})>>{};
     var cuentan = 0, anuladas = 0, mixtos = 0, conTransferencia = 0;
     var efectivo = 0, transferencia = 0, efectivoAnulado = 0, transferenciaAnulada = 0;
     var recargos = 0;
@@ -241,6 +286,17 @@ class CierreDeBarra {
       });
     for (final v in orden) {
       if (cajaId != null && v.cajaBarraId != cajaId) continue;
+      final quien = consumoDe[v.id];
+      if (quien != null) {
+        final bebidas = consumoBebidas.putIfAbsent(quien, () => {});
+        for (final r in v.renglones) {
+          consumoUnidades[quien] = (consumoUnidades[quien] ?? 0) + r.cantidad;
+          consumoVale[quien] = (consumoVale[quien] ?? 0) + centavos(r.subtotal);
+          final b = bebidas[r.productoId];
+          bebidas[r.productoId] = (nombre: r.nombre, cantidad: (b?.cantidad ?? 0) + r.cantidad);
+        }
+        continue;
+      }
       if (anuladasIds.contains(v.id)) {
         anuladas++;
         efectivoAnulado += centavos(v.efectivo);
@@ -313,6 +369,18 @@ class CierreDeBarra {
       retiraron: List.unmodifiable(retiraron),
       ventas: cuentan,
       anuladas: anuladas,
+      consumos: List.unmodifiable([
+        for (final q in consumoUnidades.keys)
+          ConsumoDeUnaPersona(
+            quien: q,
+            unidades: consumoUnidades[q]!,
+            vale: deCentavos(consumoVale[q]!),
+            bebidas: List.unmodifiable(consumoBebidas[q]!.values),
+          ),
+      ]..sort((a, b) {
+          final n = b.unidades.compareTo(a.unidades);
+          return n != 0 ? n : a.quien.toLowerCase().compareTo(b.quien.toLowerCase());
+        })),
       mixtos: mixtos,
       efectivo: deCentavos(efectivo),
       transferencia: deCentavos(transferencia),

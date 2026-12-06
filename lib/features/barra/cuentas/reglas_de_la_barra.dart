@@ -48,6 +48,11 @@ abstract final class ReglasDeLaBarra {
   /// Abrir una caja y vender en ella: la cajera, y la encargada con su propia caja.
   static bool abreCajaYVende(RolEnLaBarra? r) => r == RolEnLaBarra.cajera || r == RolEnLaBarra.encargada;
 
+  /// **Anotar un consumo personal** (6-dic-2026): lo que toma el equipo, sin cobrar. Lo
+  /// anota **la cajera sola** (decidido por el usuario), y la encargada en su caja: quien
+  /// vende. No es anular: la cajera sigue sin poder anular una venta.
+  static bool anotaConsumo(RolEnLaBarra? r) => abreCajaYVende(r);
+
   /// Anular una venta (siempre con motivo). **La cajera no** (26-nov-2026).
   static bool anula(RolEnLaBarra? r) =>
       r == RolEnLaBarra.encargada || r == RolEnLaBarra.jefe || r == RolEnLaBarra.central;
@@ -188,7 +193,16 @@ abstract final class ReglasDeLaBarra {
         return cajaPropia || veLaPlataDeTodas(rol) ? null : 'El vale es de una caja de otro aparato';
       case 'barra_anulaciones':
         // La encargada desde su aparato, o con su PIN en la tablet de esa caja.
-        return anula(rol) || (cajaPropia && hechoPorUnaEncargada) ? null : 'Anula solo la encargada';
+        if (anula(rol) || (cajaPropia && hechoPorUnaEncargada)) return null;
+        // El consumo personal (6-dic-2026): quien vende lo anota en su caja, una vez. Una
+        // anulación común de la cajera sigue sin guardarse.
+        if (anotaConsumo(rol) &&
+            cajaPropia &&
+            yaEsta == null &&
+            AnulacionBarra.esMotivoDeConsumo('${fila['motivo'] ?? ''}')) {
+          return null;
+        }
+        return 'Anula solo la encargada';
       case 'barra_cierres':
         final tipo = TipoPasoDelCierre.deClave(fila['tipo'] as String?);
         if (tipo == TipoPasoDelCierre.ok || tipo == TipoPasoDelCierre.recontar) {

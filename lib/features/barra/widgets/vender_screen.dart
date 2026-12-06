@@ -16,6 +16,7 @@ import '../cuentas/dia_de_operacion.dart';
 import '../cuentas/pesos.dart';
 import '../cuentas/recetas_de_la_barra.dart';
 import '../cuentas/reglas_de_la_barra.dart';
+import '../cuentas/silla_de_la_puerta.dart' show esSillaDeLaPuerta;
 import '../cuentas/stock_para_vender.dart';
 import '../cuentas/stock_por_barra.dart';
 import '../datos/barra_repositorio.dart';
@@ -303,14 +304,26 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
       final deLaFiesta = await ref.read(barraDeLaCajaProvider).recargo(_caja.eventoId);
       if (!mounted) return;
       final arranque = recargoDeArranque(deLaFiesta, recordado);
-      final cobro = await pedirCobro(
+      // El consumo personal (6-dic-2026): lo ofrece a quien vende, con los nombres que ya
+      // se anotaron en esta caja.
+      final consumo = ReglasDeLaBarra.anotaConsumo(ref.read(rolEnLaBarraProvider))
+          ? await _opcionDeConsumo()
+          : null;
+      if (!mounted) return;
+      final r = await pedirCobroOConsumo(
         context,
         total: _cuenta.total,
         medio: medio,
         recargoPrendido: arranque.prendido,
         recargoPct: arranque.pct,
+        consumo: consumo,
       );
-      if (cobro == null || !mounted) return;
+      if (r == null || !mounted) return;
+      if (r is ConsumoPedido) {
+        await _anotarConsumo(r);
+        return;
+      }
+      final cobro = r as CobroBarra;
       if (medio != MedioBarra.efectivo) {
         await ref
             .read(recargoRecordadoProvider)
@@ -320,6 +333,69 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
     } finally {
       if (mounted) setState(() => _cobrando = false);
     }
+  }
+
+  /// Lo que ofrece el cobro para el consumo personal: los nombres ya anotados en esta caja
+  /// (el último primero) y, con una silla de la noche, por qué no.
+  Future<OpcionDeConsumo> _opcionDeConsumo() async {
+    final nombres = <String>[];
+    try {
+      final anulaciones = await ref.read(barraDeLaCajaProvider).anulacionesDeLaCaja(_caja.id);
+      final consumos = [for (final a in anulaciones) if (a.esConsumo) a]
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      for (final a in consumos) {
+        final q = a.quienConsumio;
+        if (q != null && q.isNotEmpty && !nombres.any((n) => n.toLowerCase() == q.toLowerCase())) nombres.add(q);
+      }
+    } catch (_) {
+      // Sin los nombres, se escribe.
+    }
+    final hayUnaSilla = _cuenta.renglones.any((r) => esSillaDeLaPuerta(r.nombre));
+    return OpcionDeConsumo(
+      nombres: nombres,
+      porQueNo: hayUnaSilla ? 'Las sillas de la noche se cobran siempre' : null,
+      resumen: [for (final r in _cuenta.renglones) '${r.cantidad} ${r.nombre}'].join(' · '),
+    );
+  }
+
+  /// **Anota el consumo personal** (6-dic-2026): la venta y su marca, juntas; los vales
+  /// salen con CONSUMO y el nombre.
+  Future<void> _anotarConsumo(ConsumoPedido c) async {
+    final ({VentaBarra venta, AnulacionBarra consumo}) hecho;
+    try {
+      hecho = await ref.read(barraDeLaCajaProvider).anotarConsumo(
+            caja: _caja,
+            renglones: _cuenta.renglones,
+            deQuien: c.deQuien,
+            nota: c.nota,
+            quien: ref.read(appRoleProvider).operador?.nombre ?? _caja.operadorNombre ?? 'Barra',
+          );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se anotó el consumo. Probá de nuevo.')),
+        );
+      }
+      return;
+    }
+    unawaited(ref.read(subirVentaProvider)(hecho.venta));
+    unawaited(ref.read(subirDeLaBarraProvider)('barra_anulaciones', hecho.consumo.id));
+    if (!mounted) return;
+    _vendioAlgo = true;
+    _vaciar();
+    final tema = Theme.of(context);
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Theme(
+        data: tema,
+        child: ValesDeLaVentaScreen(
+          venta: hecho.venta,
+          caja: _caja,
+          fiesta: _fiesta,
+          consumoDe: hecho.consumo.quienConsumio,
+        ),
+      ),
+    ));
+    if (mounted) unawaited(_cargar());
   }
 
   Future<void> _guardar(CobroBarra cobro) async {

@@ -56,6 +56,65 @@ class AnulacionBarra {
     return m;
   }
 
+  /// **El consumo personal** (6-dic-2026, el audio del jefe del 4-dic): lo que toma el
+  /// equipo se anota como una venta que **no se cobró y se entregó**: su anulación sin el
+  /// vale de vuelta, con este principio y quién ("Consumo personal · Maxi", y la nota
+  /// detrás si hay). Así la plata no cuenta (tampoco en "Deberías tener"), el stock baja y
+  /// al proveedor se le paga, con las cuentas de siempre. Las pantallas nunca la muestran
+  /// como "anulada".
+  static const prefijoConsumo = 'Consumo personal · ';
+
+  /// Lo que separa quién consumió de la nota.
+  static const _separadorDeLaNota = ' · ';
+
+  /// Si un motivo es de un consumo personal.
+  static bool esMotivoDeConsumo(String motivo) => sinLaMarca(motivo).startsWith(prefijoConsumo);
+
+  /// Si es un consumo personal, no una anulación.
+  bool get esConsumo => esMotivoDeConsumo(motivo);
+
+  /// Quién consumió ("Maxi"); null si no es un consumo.
+  String? get quienConsumio {
+    if (!esConsumo) return null;
+    final resto = motivoParaMostrar.substring(prefijoConsumo.length);
+    final i = resto.indexOf(_separadorDeLaNota);
+    return (i < 0 ? resto : resto.substring(0, i)).trim();
+  }
+
+  /// La nota del consumo, si la escribieron.
+  String? get notaDelConsumo {
+    if (!esConsumo) return null;
+    final resto = motivoParaMostrar.substring(prefijoConsumo.length);
+    final i = resto.indexOf(_separadorDeLaNota);
+    if (i < 0) return null;
+    final n = resto.substring(i + _separadorDeLaNota.length).trim();
+    return n.isEmpty ? null : n;
+  }
+
+  /// El consumo personal de [deQuien] con [venta]: su anulación "sin el vale de vuelta".
+  /// Sin quién no se anota.
+  factory AnulacionBarra.consumo(
+    VentaBarra venta, {
+    required String deQuien,
+    String? nota,
+    String? hechoPor,
+    String? deviceId,
+    required DateTime ahora,
+  }) {
+    // Quién no lleva el separador: si no, la nota se confundiría con el nombre.
+    final quien = deQuien.replaceAll('·', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (quien.isEmpty) throw ArgumentError.value(deQuien, 'deQuien', 'el consumo lleva quién');
+    final n = nota?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
+    return AnulacionBarra.de(
+      venta,
+      motivo: '$prefijoConsumo$quien${n.isEmpty ? '' : '$_separadorDeLaNota$n'}',
+      valeVolvio: false,
+      hechoPor: hechoPor,
+      deviceId: deviceId,
+      ahora: ahora,
+    );
+  }
+
   /// Si al anular [venta] hay que preguntar por el vale: solo si lleva algo que cuenta
   /// en el stock. **Una venta de solo sillas de la noche no pregunta**: el vale de la
   /// silla lo tiene la recepcionista, y la silla queda en rojo en la puerta igual.

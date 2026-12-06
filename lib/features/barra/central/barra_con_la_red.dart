@@ -167,6 +167,29 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
     return _avisar('barra_anulaciones', hecho.id, hecho);
   }
 
+  /// **El consumo personal** (6-dic-2026): lo anota quien vende (la cajera sola). Salen a
+  /// la red la venta y su marca de consumo.
+  @override
+  Future<({VentaBarra venta, AnulacionBarra consumo})> anotarConsumo({
+    required CajaBarra caja,
+    required List<RenglonVenta> renglones,
+    required String deQuien,
+    String? nota,
+    required String quien,
+  }) async {
+    _tieneQue(ReglasDeLaBarra.anotaConsumo, 'El consumo lo anotan la cajera y la encargada');
+    final hecho = await _caja.anotarConsumo(
+      caja: caja,
+      renglones: renglones,
+      deQuien: deQuien,
+      nota: nota,
+      quien: quien,
+    );
+    aviso.avisar('barra_ventas', hecho.venta.id);
+    aviso.avisar('barra_anulaciones', hecho.consumo.id);
+    return hecho;
+  }
+
   @override
   Future<ValeBarra> anotarVale(ValeBarra vale) async {
     final hecho = await _caja.anotarVale(vale);

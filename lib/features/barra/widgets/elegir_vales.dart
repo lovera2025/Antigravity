@@ -69,6 +69,9 @@ class _Silla {
 /// [yaSalieron] retoma una venta que quedó a la mitad (sin impresora, o se salió antes):
 /// lo que ya salió no vuelve a salir, y el próximo vale sigue la numeración.
 class ElegirVales extends StatefulWidget {
+  /// Un consumo personal (6-dic-2026): quién. Cada vale sale con CONSUMO y el nombre.
+  final String? consumoDe;
+
   final VentaBarra venta;
   final CajaBarra caja;
   final String fiesta;
@@ -96,6 +99,7 @@ class ElegirVales extends StatefulWidget {
     required this.caja,
     required this.fiesta,
     required this.imprimir,
+    this.consumoDe,
     this.alImprimir,
     this.anotar,
     this.yaSalieron = const [],
@@ -182,6 +186,7 @@ class _ElegirValesState extends State<ElegirVales> {
         venta: widget.venta,
         caja: widget.caja,
         fiesta: widget.fiesta,
+        consumoDe: widget.consumoDe,
       ));
     } catch (_) {
       salio = false;

@@ -2,6 +2,69 @@
 
 ## Para retomar en otro chat
 
+### EMPEZAR ACÁ (6-dic, tarde): el consumo personal — PROGRAMADO, SIN PROBAR NI PUBLICAR (la 6.9.16)
+
+**Lo pidió el jefe** (audio del 4-dic; el 6-dic: "Dale hay que hacerlo" y, con la maqueta, **"Mandale" y "Y publicalo"**):
+lo que toma el equipo se anota en la caja de la barra, con **quién**, **sin cobrar**, y **baja del stock**. Decidió:
+**lo anota la cajera sola**, **sin tope**, a la vista. Plan aprobado:
+`C:\Users\lover\.claude\plans\sigamos-bro-que-sigue-delegated-bonbon-of-41c0a8c5-3721-462a-ac6d-c62c79eca1c8.md`
+(sección "Consumo personal"); el plan viejo del 4-dic, `c-users-lover-desktop-audio-d-quiet-yao-…md`. Maqueta aprobada:
+`docs/maqueta_consumo_personal_2026-12-06.html`. Sin SQL ni migración.
+
+**Cómo se guarda:** la venta (en efectivo, sin recargo) y, en la misma transacción, su anulación "sin el vale de
+vuelta" con el motivo `Consumo personal · <quién>` (y ` · <nota>`). Las cuentas ya la tratan bien: la plata no cuenta
+(tampoco en "Deberías tener"), el stock baja, al proveedor se le paga. Un equipo con la 6.9.15 la ve como anulada.
+
+**Lo programado (sin commit de pruebas todavía; commit "WIP" al irse el chat):**
+1. `datos/anulacion_barra.dart`: `prefijoConsumo`, `esMotivoDeConsumo`, `esConsumo`, `quienConsumio`,
+   `notaDelConsumo`, `AnulacionBarra.consumo(venta, deQuien:, nota:)`.
+2. `cuentas/reglas_de_la_barra.dart`: `anotaConsumo(rol)` = `abreCajaYVende`; en `porQueNoSeGuarda`,
+   `barra_anulaciones` acepta de la cajera **solo** un consumo nuevo de su caja (una anulación común, no).
+3. `BarraDeLaCaja.anotarConsumo(...)` → `({venta, consumo})`, en `barra_repositorio.dart`, `barra_local.dart` (una
+   transacción), `central/barra_con_la_red.dart` (llave `anotaConsumo` y los dos avisos) y
+   `test/helpers/barra_en_memoria.dart`.
+4. `widgets/cobrar_hoja.dart`: `ConsumoPedido`, `OpcionDeConsumo`, `pedirCobroOConsumo` (`pedirCobro` sigue igual
+   para entradas); el tilde `cobro_consumo_tilde` (destildado; apagado con sillas), quién (`consumo_quien_<n>`,
+   `consumo_otro`, `consumo_nombre`), nota (`consumo_nota`), "No se cobra", ANOTAR CONSUMO
+   (`cobro_anotar_consumo`) y la pregunta "¿Seguro…?" (`consumo_si` / `consumo_volver`).
+5. `widgets/vender_screen.dart`: `_opcionDeConsumo` (nombres ya anotados en la caja; sillas → no) y
+   `_anotarConsumo` (sube venta y anulación; vales con `consumoDe`).
+6. El vale: `ModeloTicket.deVale(consumoDe:)` → "CONSUMO" y el nombre en grande; `ElegirVales` y
+   `ValesDeLaVentaScreen` lo pasan; reimprimir en VENTAS y en CAJAS del jefe también.
+7. `cuentas/reimpresion_de_barra.dart`: `anulada` es **sin** los consumos; `esConsumo`, `consumoDe`; no se anula ni
+   tiene ticket. VENTAS de la cajera: "CONSUMO · Maxi". CAJAS del jefe: filtro "Consumo", renglón "CONSUMO · Maxi ·
+   vale $X", y en la caja el resumen y la lista por persona ("No entra en lo que tiene que haber").
+8. `cuentas/cierre_de_barra.dart`: `ConsumoDeUnaPersona`, `CierreDeBarra.consumos` (`unidadesDeConsumo`,
+   `valeElConsumo`); **el consumo no suma a `anuladas` ni a `efectivoAnulado`**; `entregadasSinCobrar` sin
+   consumos y `consumidasSinCobrar` aparte.
+9. GANANCIA (`cuenta_del_proveedor.dart`): `consumidas` en `UsoDelProveedor`, `GananciaDeUnProducto`, `_Uso` y
+   `CuentaDelProveedor`; **"le debo" igual** (vendidas + perdidas + consumidas); "N del equipo" en `porqueDe`.
+10. El papel del cierre (`modelo_ticket.dart`): "Consumo personal: N" en el corto y el largo; en el historial,
+    "CONSUMO".
+
+`flutter analyze lib/features/barra` sin errores. **No se corrió ninguna prueba** (el chat se cortó al arrancarlas).
+
+**Lo que falta, en orden:**
+1. Correr las pruebas de la barra (`ls test | grep -iE "barra|cierre_con|ganancia|proveedor|central|stock|vale|
+   reimpresion|encargada|modo_jefe|reglas|noche|ticket"`) y arreglar lo que cambió a propósito: las que contaban
+   una anulada sin el vale como "anulada" o como "perdida" siguen igual salvo que sean consumo.
+2. `test/consumo_personal_test.dart` (lo del plan: modelo, regla, la central acepta el consumo de la cajera y le
+   rechaza una anulación común, "Deberías tener" no lo cuenta, el stock baja, GANANCIA da el mismo "le debo", sillas
+   no, sin el SÍ no se guarda), la hoja a 360 de ancho, y sumar un consumo a
+   `test/noche_completa_de_la_barra_test.dart`. Roturas en `tool/roturas_consumo_personal.txt`.
+3. La suite entera (`bash tool/suite_por_tandas.sh build/suite_6916`).
+4. Capturas (el cobro con el tilde, la pregunta, el vale, VENTAS, LAS CAJAS) y mandárselas.
+5. **Publicar la 6.9.16** (él ya dijo "Y publicalo"): foto de la mora "antes de 6.9.16" contra `eb8e33fe…`;
+   versión `6.9.16+91`; novedades (preguntarle; propuesta: "Barra: consumo personal del equipo"); el instalador desde
+   cero (borrar antes `build\windows`, `build\flutter_assets`, `build\puesto`, `build\barra_pagina`,
+   `.dart_tool\flutter_build`; `installer\build_installer.ps1` desde Bash en segundo plano; mirar 431 archivos, las
+   dos páginas con sus letras, sin `kernel_blob`), los dos APK, tag, release y web. Sin SQL.
+6. Avisarle: no usar el tilde hasta que las tablets, su celular central y las notebooks tengan la 6.9.16.
+7. CONTEXTO, CLAUDE.md, memoria.
+
+**Lo de antes, todavía pendiente de él:** instalar la 6.9.15 en todo (la 6.9.16 la trae) y la foto de la mora
+"después"; probar su celular como central antes del 12.
+
 ### LA 6.9.15 (6-dic, mediodía): cada fiesta arranca con lo que quedó de la anterior — PUBLICADA
 
 **Publicada el 6-dic al mediodía, con el usuario** ("Sale publicación?", después de pedir verificar y la guía de cada

@@ -541,6 +541,62 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
     });
   }
 
+  @override
+  Future<({VentaBarra venta, AnulacionBarra consumo})> anotarConsumo({
+    required CajaBarra caja,
+    required List<RenglonVenta> renglones,
+    required String deQuien,
+    String? nota,
+    required String quien,
+  }) async {
+    final db = await _abrir();
+    final equipo = await _equipo();
+    return db.transaction((txn) async {
+      final filas = await txn.query(
+        'barra_cajas',
+        columns: ['cerrada_at'],
+        where: 'id = ?',
+        whereArgs: [caja.id],
+        limit: 1,
+      );
+      if (filas.isEmpty) {
+        throw StateError('la caja ${caja.numeroCaja} no está en este equipo');
+      }
+      if (filas.first['cerrada_at'] != null) {
+        throw StateError('la caja ${caja.numeroCaja} está cerrada');
+      }
+      final ultimo = await txn.rawQuery(
+        'SELECT MAX(numero) AS n FROM barra_ventas WHERE caja_barra_id = ?',
+        [caja.id],
+      );
+      final numero = ((ultimo.first['n'] as num?)?.toInt() ?? 0) + 1;
+      final ahora = _reloj();
+      final total = renglones.fold<double>(0, (s, r) => s + r.subtotal);
+      final venta = VentaBarra.nueva(
+        cajaBarraId: caja.id,
+        eventoId: caja.eventoId,
+        numero: numero,
+        renglones: renglones,
+        medio: MedioBarra.efectivo,
+        efectivo: total,
+        hechoPor: quien,
+        deviceId: equipo,
+        ahora: ahora,
+      );
+      final consumo = AnulacionBarra.consumo(
+        venta,
+        deQuien: deQuien,
+        nota: nota,
+        hechoPor: quien,
+        deviceId: equipo,
+        ahora: ahora,
+      );
+      await _guardar(txn, 'barra_ventas', venta.id, venta.toMap());
+      await _guardar(txn, 'barra_anulaciones', consumo.id, consumo.toMap());
+      return (venta: venta, consumo: consumo);
+    });
+  }
+
   // ── Los vales que salieron ─────────────────────────────────────────────────
 
   @override

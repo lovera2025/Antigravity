@@ -71,6 +71,8 @@ enum _FiltroDeVentas {
   efectivo('Efectivo'),
   transferencia('Transferencia'),
   mixto('Mixto'),
+  // El consumo personal (6-dic-2026): no se cobró, no es efectivo ni anulada.
+  consumo('Consumo'),
   anuladas('Anuladas');
 
   final String rotulo;
@@ -81,7 +83,8 @@ enum _FiltroDeVentas {
     return switch (this) {
       _FiltroDeVentas.todas => true,
       _FiltroDeVentas.anuladas => x.anulada,
-      _FiltroDeVentas.efectivo => !x.anulada && v.medio == MedioBarra.efectivo,
+      _FiltroDeVentas.consumo => x.esConsumo,
+      _FiltroDeVentas.efectivo => !x.anulada && !x.esConsumo && v.medio == MedioBarra.efectivo,
       _FiltroDeVentas.transferencia => !x.anulada && centavos(v.transferencia) > 0,
       _FiltroDeVentas.mixto => !x.anulada && v.medio == MedioBarra.mixto,
     };
@@ -274,6 +277,27 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                 renglon(cuentas.rotuloDelCambio, masOMenos(cuentas.cambioAgregado), color: TemaBarra.of(context).bien),
               if (centavos(cuentas.retirado) != 0)
                 renglon(cuentas.rotuloDeLoSacado, masOMenos(-cuentas.retirado), color: TemaBarra.of(context).mal),
+              // **El consumo personal** (6-dic-2026), por persona: qué tomó y cuánto vale. No
+              // entra en lo que tiene que haber: nadie lo pagó.
+              if (cuentas.consumos.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('CONSUMO PERSONAL · ${cuentas.unidadesDeConsumo} · vale ${pesos(cuentas.valeElConsumo)}',
+                    key: Key('jefe_caja_consumos_${caja.id}'),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .8, color: TemaBarra.of(context).textoSuave)),
+                for (final c in cuentas.consumos)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: Text('${c.quien} · ${c.detalle}', style: const TextStyle(fontSize: 13))),
+                        Text(pesos(c.vale), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                Text('No entra en lo que tiene que haber: nadie lo pagó.',
+                    style: TextStyle(fontSize: 12, color: TemaBarra.of(context).textoSuave)),
+              ],
               if (orden.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 Text('LO QUE SE HIZO CON LA PLATA',
@@ -426,6 +450,7 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
               caja: caja,
               fiesta: _titulo,
               copia: c.copia,
+              consumoDe: x.consumoDe,
             ));
           } catch (_) {
             salio = false;
@@ -984,7 +1009,15 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                   'N° ${_numero(v)} · ${_hora(v.createdAt)}',
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
-                Text('${pesos(v.cobrado)} · $medio', style: tachado ?? const TextStyle(fontWeight: FontWeight.w700)),
+                // El consumo personal (6-dic-2026): quién, y cuánto vale (no se cobró).
+                if (x.esConsumo)
+                  Text(
+                    'CONSUMO · ${x.consumoDe} · vale ${pesos(v.total)}',
+                    key: Key('jefe_consumo_$id'),
+                    style: TextStyle(fontWeight: FontWeight.w800, color: TemaBarra.of(context).acentoTexto),
+                  )
+                else
+                  Text('${pesos(v.cobrado)} · $medio', style: tachado ?? const TextStyle(fontWeight: FontWeight.w700)),
               ],
             ),
             const SizedBox(height: 2),
@@ -1416,6 +1449,15 @@ class _TarjetaDeCaja extends StatelessWidget {
                   KeyedSubtree(
                     key: Key('jefe_caja_sueltas_${c.id}'),
                     child: renglon('Sillas sueltas', '${cuentas.sillasSueltas}'),
+                  ),
+                // El consumo personal (6-dic-2026): no se cobró; el detalle, al abrir la caja.
+                if (cuentas.consumos.isNotEmpty)
+                  KeyedSubtree(
+                    key: Key('jefe_caja_consumo_${c.id}'),
+                    child: renglon(
+                      'Consumo personal',
+                      '${cuentas.unidadesDeConsumo} · vale ${pesos(cuentas.valeElConsumo)}',
+                    ),
                   ),
                 const SizedBox(height: 10),
                 if (!c.abierta && c.efectivoContado != null)

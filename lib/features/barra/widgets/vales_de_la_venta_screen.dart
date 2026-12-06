@@ -72,6 +72,9 @@ class ValesDeLaVentaScreen extends ConsumerStatefulWidget {
   /// Recién cobrada: arriba, "Venta guardada" con el vuelto.
   final bool recienCobrada;
 
+  /// Un consumo personal (6-dic-2026): quién. Los vales salen con CONSUMO y el nombre.
+  final String? consumoDe;
+
   const ValesDeLaVentaScreen({
     super.key,
     required this.venta,
@@ -79,6 +82,7 @@ class ValesDeLaVentaScreen extends ConsumerStatefulWidget {
     required this.fiesta,
     this.yaSalieron = const [],
     this.recienCobrada = true,
+    this.consumoDe,
   });
 
   @override
@@ -189,6 +193,7 @@ class _ValesDeLaVentaScreenState extends ConsumerState<ValesDeLaVentaScreen> {
                     caja: widget.caja,
                     fiesta: widget.fiesta,
                     imprimir: papel.imprimir,
+                    consumoDe: widget.consumoDe,
                     yaSalieron: widget.yaSalieron,
                     sinPapel: () => papel.sinPapel,
                     sinImpresora: () => papel.sinImpresora,
