@@ -53,3 +53,21 @@ empieza de nuevo desde el paso 4. El router de la Barra 1 no se toca.
 ## Estado
 
 Pasado al usuario el 25-nov. Lo prueba en la oficina y avisa.
+
+## Con el wifi compartido de su celular (6-dic-2026)
+
+Si en el lugar hay señal de datos, su celular puede darles internet a todos: **cada equipo sube lo suyo** y la
+encargada ve todo desde el iPhone. Si no hay señal, el celular igual arma la red y es **la central** (la app en modo
+jefe → BARRA → CAJAS → PRENDER LA CENTRAL): todo queda en el celular y sube cuando tenga internet.
+
+- **Cuántos equipos acepta:** la mayoría de los celulares Android aceptan **10** a la vez (algunos, 8). Se mira en
+  Ajustes → Conexiones (o Redes) → Zona Wi-Fi portátil → "Dispositivos permitidos" o "Cantidad máxima de conexiones";
+  si se puede, ponerlo en el máximo.
+- **Qué hay que conectar el 12 (Buena Vista):** las tablets de las cajas de las dos barras, el celular o iPhone de la
+  encargada y el del repositor. Contarlos antes de salir: si son más que lo que acepta el celular, una barra va con su
+  router (Juniorbarra1 o Juniorbarra2) y su notebook como siempre.
+- **La línea de VENDER dice cómo va:** "Subiendo 12 de 40 · 30 %" mientras sube; "Sin internet · 40 por subir: se
+  suben cuando vuelva" si el celular no tiene datos (no es un problema: queda guardado); en rojo "No avanza desde las
+  23:10" si con internet no sube nada por 3 minutos (mirar que el celular tenga datos); y "Todo subido · comprobado con
+  la nube a las 23:41" cuando la nube confirmó todo.
+- **Esa noche:** el celular enchufado o con batería externa, sin ahorro de batería para la app y sin cerrarla.
