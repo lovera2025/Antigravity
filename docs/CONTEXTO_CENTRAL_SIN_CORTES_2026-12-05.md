@@ -2,6 +2,10 @@
 
 ## Para retomar en otro chat
 
+**6-dic, ~7:50: PUBLICADA en la 6.9.14**, junto con la barra después de la Técnica (tag `v6.9.14`, release con el
+Setup y los dos APK, y la web). Cómo se publicó y lo que falta: "LO ÚLTIMO" de
+`docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`. Lo de abajo es el estado de antes de publicar.
+
 **Estado al 5-dic a la mañana:** programado, probado y guardado (commit `374419d`, subido a
 `feature/v4.6-cierre-por-sesiones`).
 - Probado con la suite entera (7.716 en verde), las 25 roturas atrapadas y la noche simulada en el sandbox.

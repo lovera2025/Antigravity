@@ -2,29 +2,34 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO (6-dic, madrugada): ~98 %, todo probado; LISTA PARA PUBLICAR la 6.9.14 con él
+### LO ÚLTIMO (6-dic, ~7:50): LA 6.9.14 ESTÁ PUBLICADA (100 %)
 
-**Se puede publicar.** Las etapas 1 a 6 están hechas y probadas: la suite entera **7.865 en verde, 0 fallas**
-(`build/suite_6914_b`, después de los arreglos de la revisión), todas las roturas atrapadas, la noche simulada con el
-mouse y la huella de la base IGUAL. Sin SQL ni migración (la base sigue en la v89). Falta solo publicar, con él
-presente (el 100 %).
+**Publicada el 6-dic a la mañana, con el usuario** ("Dale dale"). Cómo se publicó:
+- Foto de la mora "antes de 6.9.14": `79599c23…` (656). Contra "antes de 6.9.13" (`4601aee5…`): **un solo cambio,
+  un perdón** del 3-dic a las 17:09 (mora $80.200 → 0, ajuste −80.200, sin mora hasta 31/12; `mora_cambios` lo
+  muestra escrito por la app). Nada revivió. 35 fichas tocadas, 18 saldos cambiados por cobros.
+- Ningún nombre real en lo agregado desde `v6.9.13` (14.437 renglones: 0 nombres completos; un apellido común con un
+  nombre inventado en `test/central_sin_cortes_test.dart`).
+- El armado de cero, con `installer\build_installer.ps1` desde Bash en segundo plano (borrados antes `build\windows`,
+  `build\flutter_assets`, `build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build`): `ISCC` con 431
+  archivos, sin `kernel_blob`, las dos páginas con 146 archivos cada una y sus tres letras, igual que la 6.9.13;
+  `Setup Junior Eventos v6.9.14.exe` (42.918.014) y los dos APK firmados "CN=Junior Eventos" (121.072.354 y
+  120.653.938). **Los APK pesan 32 MB más que los de la 6.9.13 porque llevan la página del iPhone de la barra**
+  (`assets/barra_pagina`, para la central en el celular): es lo esperado. Registro en `build/armado_6914/`.
+- Commit de la versión `304d5b6` (`6.9.14+89`), tag `v6.9.14`, release "Junior Eventos 6.9.14" (el último) con
+  `Setup.Junior.Eventos.v6.9.14.exe`, `Junior.Eventos.v6.9.14.apk` y `Junior.Eventos.v6.9.14.32.bits.apk`; novedades
+  **"Barra: el stock baja siempre, el cierre dice cuánto tiene que haber y la central puede ser un celular; la puerta
+  y la tele ya no se cortan"** (las eligió él).
+- La web: `build\web` (151) a `.vercel\output\static`, `npx vercel deploy --prebuilt --prod`; `version.json` dice
+  6.9.14 / 89. Sin SQL ni migración.
 
-**Lo hecho en este chat (6-dic):** la etapa 5 (la noche simulada: barra, puerta y las dos teles) y la etapa 6 (la
-suite, la revisión independiente y sus 4 arreglos). El detalle, abajo en este mismo bloque.
+Antes de publicar: las etapas 1 a 6 hechas y probadas (la suite entera **7.865 en verde, 0 fallas**,
+`build/suite_6914_b`; todas las roturas atrapadas; la noche simulada con el mouse y la huella de la base IGUAL). El
+detalle, abajo en este mismo bloque.
 
 **Lo pendiente, en orden:**
-1. **Publicar la 6.9.14 con él** (cada paso en el momento, con su OK):
-   - la foto de la mora "antes de 6.9.14", comparada con la "antes de 6.9.13" (`4601aee5…`);
-   - la versión `6.9.14+89` en `pubspec.yaml` y `installer/junior_eventos_setup.iss`;
-   - las novedades, que elige él. Propuesta: "Barra: el stock baja siempre, el cierre dice cuánto debería haber y la
-     central puede ser tu celular; los celulares de la puerta no se cortan";
-   - el instalador **por pasos** (tarda más de 10 minutos). Antes, borrar `build\windows`, `build\flutter_assets`,
-     `build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build`. Después, mirar en el registro de `ISCC` que no
-     aparezca `kernel_blob` y que `build\puesto` vaya entero (`FontManifest.json`, la letra de los íconos y
-     `Roboto-Regular.ttf`);
-   - **los dos APK**, 64 y 32 bits (el de 32 se suma a mano, firmado y comprobado con `apksigner`);
-   - el tag `v6.9.14`, el release y la web.
-2. **Avisarle al publicar:**
+1. ~~Publicar la 6.9.14 con él~~ **hecho** (arriba).
+2. **Lo que se le avisó al publicar:**
    - la tele y los celulares de la puerta tienen que tener la misma versión;
    - la 6.9.13 no hace falta instalarla aparte: se instala directo la 6.9.14 (lleva todo);
    - no usar SACAR, las devoluciones ni LIBERAR hasta que todas las PCs la tengan.

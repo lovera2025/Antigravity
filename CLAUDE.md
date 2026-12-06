@@ -1170,8 +1170,8 @@ navegador). Con el mouse en las dos teles (un arreglo más: la Tele 2 no se redi
 Versión `6.9.13+88`, tag `v6.9.13` en `885f700`, release "Junior Eventos 6.9.13" con el Setup y los dos APK, novedades
 "El plano impreso sale completo, en hoja horizontal o vertical, y nuevas capacidades en el modo jefe", y la web
 (6.9.13 / 88). **El SQL de `devoluciones` corrido el 3-dic** (conteos iguales, probado con una escritura que se deshace
-sola); las PCs van de la **v88 a la v89**. Foto de la mora "antes de 6.9.13": `4601aee5…`, nada sospechoso. **Falta
-que la instale y avise, y la foto "después de 6.9.13"**. No se hizo el recorrido con el mouse (pidió publicar ya).
+sola); las PCs van de la **v88 a la v89**. Foto de la mora "antes de 6.9.13": `4601aee5…`, nada sospechoso. **No se
+instala aparte: va directo la 6.9.14, y su foto "después" cubre las dos**. No se hizo el recorrido con el mouse (pidió publicar ya).
 Entrada: "Para retomar en otro chat" de `docs/CONTEXTO_PLANO_EN_PAPEL_2026-12-03.md`. Va junto con sacar mesas
 y sillas con la devolución (plan en `docs/PLAN_SACAR_MESAS_Y_DEVOLUCIONES_2026-12-03.md`; la maqueta la aprobó el
 3-dic: "Mandale"; revisión independiente, roturas 42 de 42 y la suite). Lo decidido por el usuario el 3-dic: LIBERAR SUS MESAS para una familia de baja, en el PLANO; en Editar
@@ -1209,11 +1209,21 @@ vertical**, y viene elegida Horizontal (el cartel no nombra a nadie).
   y se acomoda a la pantalla (apilado si es angosta o parada; la hoja a la izquierda si es acostada y ancha).
 - **En vertical, los salones anchos salen chicos y sin apellidos:** para esos, horizontal.
 
-**5-dic: la central de la puerta que no se corta — programada y probada en el sandbox, SIN PUBLICAR** (va junto con
-lo que se sume: "lanzamos todo junto", dijo el usuario). **Es lo único que la 6.9.14 lleva hasta ahora**, en el commit
-`374419d`. **Entrada para retomar: "Para retomar en otro chat" de `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`**,
-con lo pendiente en orden: publicar con él, la prueba en la tele de verdad, instalar la 6.9.13 y su foto de la mora, y
-la barra de la Técnica.
+**La 6.9.14: la barra después de la Técnica y la central de la puerta que no se corta — PUBLICADA el 6-dic a la
+mañana, con el usuario** ("Dale dale"; los dos bloques de abajo). Versión `6.9.14+89`, commit `304d5b6`, tag
+`v6.9.14`, release "Junior Eventos 6.9.14" con el Setup y los dos APK, novedades "Barra: el stock baja siempre, el
+cierre dice cuánto tiene que haber y la central puede ser un celular; la puerta y la tele ya no se cortan", y la web
+(6.9.14 / 89). Sin SQL ni migración (la base sigue en la v89). Foto de la mora "antes de 6.9.14": `79599c23…` (656),
+contra "antes de 6.9.13" solo un perdón del 3-dic: nada revivió. **Los APK pesan 32 MB más (~121 MB) porque llevan
+la página del iPhone de la barra:** es lo esperado. **La 6.9.13 no hace falta instalarla aparte.** **Falta:** que la
+instale (PCs, notebooks, tablets y teles; la tele y los celulares de la puerta con la misma versión) y avise; **antes
+del 12-dic, probar su celular como central** con el wifi compartido y una tablet, y la tele con dos celulares en el
+router del salón; la foto de la mora "después de 6.9.14" (cubre también la 6.9.13); y no usar SACAR, las devoluciones
+ni LIBERAR hasta que todas las PCs la tengan. Entrada: "LO ÚLTIMO" de
+`docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`.
+
+**5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
+`docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
 
 En la Técnica, el jefe usó "Sumar un celular" en Recepción de la Tele 1 y después pasó al TÓTEM. La tele abrió otra
 central con otro código, y los celulares quedaron en "El código no es el de la PC".
@@ -1237,8 +1247,8 @@ central con otro código, y los celulares quedaron en "El código no es el de la
 - Pruebas: `test/central_sin_cortes_test.dart` y las roturas de `tool/roturas_central_sin_cortes.txt` (25).
 - Noche simulada: `tool/central_sin_cortes_sandbox_test.dart`, con órdenes por archivo en `build/sandbox_central/`.
 
-**5-dic (tarde y noche): la barra después de la Técnica — etapas 1, 2 y 3 hechas (~80 %), SIN PUBLICAR; tiene que
-estar instalado antes del 12-dic** (Buena Vista, en el campo; Puerto Viejo el 19-dic). Va en la 6.9.14. **Entrada para retomar: "Para
+**5 y 6-dic: la barra después de la Técnica — salió en la 6.9.14; tiene que estar instalado antes del 12-dic**
+(Buena Vista, en el campo; Puerto Viejo el 19-dic). **Entrada para retomar: "Para
 retomar en otro chat" de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`** (lo que falta, en orden, y el %).
 En la Técnica el STOCK no bajó (nadie repartió), las 4 cajas cerraron con $0 contado y lo de las tablets llegó a la nube
 a las 6. Lo vendido estaba completo.
@@ -1295,7 +1305,7 @@ a las 6. Lo vendido estaba completo.
   - "Todo está en este celular" compara la caja por cómo está, no por su `updated_at` (`_claveDeLaCaja`).
 - **Una prueba que mire la noche de la barra no usa la hora fija de `BarraEnMemoria` con la hora de verdad de la
   pantalla**: pasado el mediodía, la caja queda "de otra noche" (así falló `barra_pantalla_test` el 6-dic).
-- **Lista para publicar** (6-dic: la suite entera 7.865 en verde). Falta: publicar con él.
+- **Publicada el 6-dic en la 6.9.14** (la suite entera 7.865 en verde antes de publicar).
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
