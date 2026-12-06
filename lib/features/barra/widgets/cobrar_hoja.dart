@@ -247,13 +247,20 @@ class _CobrarHojaState extends State<CobrarHoja> {
               onPressed: () => Navigator.pop(context),
               child: const Text('VOLVER'),
             ),
-            const Spacer(),
-            FilledButton(
-              key: const Key('cobro_anotar_consumo'),
-              onPressed: _quienConsume.isEmpty ? null : _anotarConsumo,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Text('ANOTAR CONSUMO', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(width: 8),
+            // Ocupa lo que queda: en un celular angosto el rótulo no empuja a VOLVER afuera.
+            Expanded(
+              child: FilledButton(
+                key: const Key('cobro_anotar_consumo'),
+                onPressed: _quienConsume.isEmpty ? null : _anotarConsumo,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Text(
+                    'ANOTAR CONSUMO',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
               ),
             ),
           ],

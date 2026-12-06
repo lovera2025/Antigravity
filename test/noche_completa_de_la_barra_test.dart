@@ -224,7 +224,17 @@ void main() {
       await vender(t, _cerveza);
     }
     await vender(tino, _fernet, cantidad: 2);
-    await hasta(() => celular.ventasGuardadas.length == 14, que: 'todo en el celular aunque no haya internet');
+    // Tino anota lo que tomó Maxi, sin cobrar (el consumo personal, 6-dic-2026).
+    final consumo = await tino.caja.anotarConsumo(
+      caja: tino.cajaAbierta,
+      renglones: const [RenglonVenta(productoId: _cerveza, nombre: 'Cerveza lata', precio: 3500, cantidad: 1)],
+      deQuien: 'Maxi',
+      quien: 'Tino',
+    );
+    await hasta(() => celular.ventasGuardadas.length == 15, que: 'todo en el celular aunque no haya internet');
+    await hasta(() => celular.anulacionesGuardadas.any((a) => a.id == consumo.consumo.id), que: 'el consumo, también');
+    await hasta(() => romi.barra.anulacionesGuardadas.any((a) => a.quienConsumio == 'Maxi'),
+        que: 'la encargada ve el consumo de Maxi');
     expect(nube.de('barra_ventas'), hasLength(8), reason: 'sin internet no sube nada');
     await hasta(() => subidor.estadoDe(_fiesta)?.sinNube == true, que: 'el celular dice que está sin internet');
 
@@ -256,7 +266,7 @@ void main() {
     expect(martaDebe, 3500 * 3 - 5000, reason: 'las cervezas, sin el fernet anulado y sin lo retirado');
     await cerrarConElOk(marta, romi, martaDebe);
     final tinoDebe = await deberiaTener(tino);
-    expect(tinoDebe, 3500 * 3 + 6000 * 2);
+    expect(tinoDebe, 3500 * 3 + 6000 * 2, reason: 'el consumo de Maxi no se cobró: no lo tiene que tener');
     await cerrarConElOk(tino, romi, tinoDebe - 2000);
     expect(marta.cajaAbierta.abierta, isFalse);
     expect(tino.cajaAbierta.diferencia, -2000);
@@ -292,8 +302,8 @@ void main() {
         }
       }
     }
-    expect(hecho['barra_ventas'], hasLength(14));
-    expect(hecho['barra_anulaciones'], hasLength(1));
+    expect(hecho['barra_ventas'], hasLength(15));
+    expect(hecho['barra_anulaciones'], hasLength(2), reason: 'la anulada y el consumo');
     expect(hecho['barra_caja_movimientos'], hasLength(1));
     expect(hecho['barra_cierres'], hasLength(8), reason: '4 pedidos y 4 OK');
     for (final tabla in tablasDeLaRed) {
@@ -351,10 +361,12 @@ void main() {
       expect(deLaNube.totales[p]!.queda, delCelular.totales[p]!.queda);
       expect(deLaNube.totales[p]!.vendidoPorBarra, delCelular.totales[p]!.vendidoPorBarra);
     }
-    // 8 cervezas de la primera tanda y 4 más; el fernet anulado con el vale entregado
-    // se cuenta como salido.
-    expect(deLaNube.totales[_cerveza]!.vendido, 12);
+    // 8 cervezas de la primera tanda, 4 más y la de Maxi; el fernet anulado con el vale
+    // entregado se cuenta como salido.
+    expect(deLaNube.totales[_cerveza]!.vendido, 13);
     expect(deLaNube.totales[_fernet]!.vendido, 4 + 1 + 2);
-    expect(deLaNube.totales[_cerveza]!.vendidoPorBarra, {'Barra 1': 6, 'Barra 2': 6});
+    expect(deLaNube.totales[_cerveza]!.vendidoPorBarra, {'Barra 1': 6, 'Barra 2': 7});
+    expect([for (final f in nube.de('barra_anulaciones').values) AnulacionBarra.fromMap(f).quienConsumio],
+        contains('Maxi'), reason: 'en la nube sigue siendo el consumo de Maxi');
   });
 }

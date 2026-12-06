@@ -278,7 +278,12 @@ class _ElegirValesState extends State<ElegirVales> {
           children: [
             // Con el recargo, como "Venta guardada" de arriba: decía el total sin el recargo
             // (recorrido con el mouse del 7-nov).
-            Text('Cobrado ${pesos(v.cobrado)}', key: const Key('vales_cobrado'), style: tema.textTheme.titleMedium),
+            // Un consumo personal (6-dic-2026) no se cobró: ni plata, quién.
+            if (widget.consumoDe != null)
+              Text('Consumo de ${widget.consumoDe!.toUpperCase()} · No se cobra',
+                  key: const Key('vales_consumo_de'), style: tema.textTheme.titleMedium)
+            else
+              Text('Cobrado ${pesos(v.cobrado)}', key: const Key('vales_cobrado'), style: tema.textTheme.titleMedium),
             Text(numero, style: tema.textTheme.bodySmall),
           ],
         ),

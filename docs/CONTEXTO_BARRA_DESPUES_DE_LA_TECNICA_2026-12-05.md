@@ -42,18 +42,36 @@ vuelta" con el motivo `Consumo personal · <quién>` (y ` · <nota>`). Las cuent
 10. El papel del cierre (`modelo_ticket.dart`): "Consumo personal: N" en el corto y el largo; en el historial,
     "CONSUMO".
 
-`flutter analyze lib/features/barra` sin errores. **No se corrió ninguna prueba** (el chat se cortó al arrancarlas).
+**Probado (6-dic, tarde, en otra sesión que retomó el WIP):**
+- Las 74 pruebas de la barra que ya existían (1.539 casos) pasan sin cambiar nada: una anulada sin el vale sigue igual.
+- **`test/consumo_personal_test.dart` (44)**: el modelo, quién lo anota (cajera y encargada; ni el repositor ni el
+  jefe; la segunda llave de `BarraConLaRed`), lo que acepta la central (`porQueNoSeGuarda`) y **la central de
+  verdad** por la red de esta PC (acepta el consumo de la cajera y lo reparte; una anulación de la cajera, no),
+  "Deberías tener" sin el consumo, el stock (general y por barra), GANANCIA (el mismo "le debo" que una anulada sin el
+  vale, en `consumidas` y no en `perdidas`), el vale y el papel del cierre, la hoja del cobro (destildado, sin quién no
+  deja, + OTRO, la nota, sin el SÍ no se guarda, sillas apagado, sin la opción no hay tilde) y VENDER de verdad. **Y
+  todo en seis tamaños** (pedido del usuario: "acordate de los responsives para tablet, PC, tele"): celular parado
+  (360×740) y acostado (740×360), tablet parada (800×1280) y acostada (1280×800), PC (1366×768) y tele (960×540), con
+  VENDER → cobro → pregunta → vales → VENTAS, y LAS CAJAS con el consumo por persona y el filtro.
+- `test/barra_repositorios_test.dart` (+4, contra SQLite de verdad): la venta y la marca en una sola transacción, las
+  dos encoladas; con la caja cerrada o sin quién no queda nada (nunca una venta sola, que contaría como cobrada).
+- `test/noche_completa_de_la_barra_test.dart`: Tino anota un consumo sin internet; llega a la central, a la encargada
+  y a la nube, y su "deberías tener" no lo cuenta.
+- **Lo que encontraron las pruebas (arreglado):** a 360 de ancho ANOTAR CONSUMO se salía (ahora ocupa lo que queda);
+  después de anotar, los vales decían "Venta guardada: $X" y "Cobrado $X" y ofrecían el TICKET CON PRECIOS (ahora
+  "Consumo anotado" arriba, `vales_consumo_anotado`, y "Consumo de MAXI · No se cobra" en `ElegirVales`,
+  `vales_consumo_de`, sin ticket); en LAS CAJAS un consumo tenía ANULAR prendido (ahora apagado con "Es un consumo
+  personal: no se anula" y la nota, `jefe_consumo_porque_<id>`). Lo de los vales con plata lo mostraron las capturas,
+  no los tests: **mirar las capturas antes de dar algo visual por bueno**.
+- Roturas: `tool/roturas_consumo_personal.txt` (32, todas atrapadas).
+- Capturas: `tool/consumo_muestra_test.dart` (el cobro, la pregunta, los vales, VENTAS y LAS CAJAS en los cinco
+  tamaños, y el vale en papel).
 
 **Lo que falta, en orden:**
-1. Correr las pruebas de la barra (`ls test | grep -iE "barra|cierre_con|ganancia|proveedor|central|stock|vale|
-   reimpresion|encargada|modo_jefe|reglas|noche|ticket"`) y arreglar lo que cambió a propósito: las que contaban
-   una anulada sin el vale como "anulada" o como "perdida" siguen igual salvo que sean consumo.
-2. `test/consumo_personal_test.dart` (lo del plan: modelo, regla, la central acepta el consumo de la cajera y le
-   rechaza una anulación común, "Deberías tener" no lo cuenta, el stock baja, GANANCIA da el mismo "le debo", sillas
-   no, sin el SÍ no se guarda), la hoja a 360 de ancho, y sumar un consumo a
-   `test/noche_completa_de_la_barra_test.dart`. Roturas en `tool/roturas_consumo_personal.txt`.
+1. ~~Pruebas de la barra~~, ~~`consumo_personal_test`~~, ~~la noche completa~~ **hechos** (arriba).
+2. Las roturas (31).
 3. La suite entera (`bash tool/suite_por_tandas.sh build/suite_6916`).
-4. Capturas (el cobro con el tilde, la pregunta, el vale, VENTAS, LAS CAJAS) y mandárselas.
+4. Capturas y mandárselas.
 5. **Publicar la 6.9.16** (él ya dijo "Y publicalo"): foto de la mora "antes de 6.9.16" contra `eb8e33fe…`;
    versión `6.9.16+91`; novedades (preguntarle; propuesta: "Barra: consumo personal del equipo"); el instalador desde
    cero (borrar antes `build\windows`, `build\flutter_assets`, `build\puesto`, `build\barra_pagina`,

@@ -1051,11 +1051,12 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                     ),
                   ),
                   Tooltip(
-                    message: esJefe ? 'Anular, con motivo' : kSoloEnModoJefe,
+                    // Un consumo personal (6-dic-2026) no se anula: se ve apagado, con el porqué.
+                    message: x.porQueNoSeAnula ?? (esJefe ? 'Anular, con motivo' : kSoloEnModoJefe),
                     child: TextButton.icon(
                       key: Key('jefe_anular_$id'),
                       style: TextButton.styleFrom(foregroundColor: error),
-                      onPressed: _ocupado || !esJefe ? null : () => _anular(x),
+                      onPressed: _ocupado || !esJefe || x.porQueNoSeAnula != null ? null : () => _anular(x),
                       icon: const Icon(Icons.block),
                       label: const Text('ANULAR'),
                     ),
@@ -1066,6 +1067,16 @@ class _CajasDeLaFiestaVistaState extends ConsumerState<CajasDeLaFiestaVista> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(porQueNo, style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave)),
+                ),
+              if (x.esConsumo)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    [x.porQueNoSeAnula!, if (x.anulacion?.notaDelConsumo != null) x.anulacion!.notaDelConsumo!]
+                        .join(' · '),
+                    key: Key('jefe_consumo_porque_$id'),
+                    style: TextStyle(fontSize: 12.5, color: TemaBarra.of(context).textoSuave),
+                  ),
                 ),
             ],
             if (aviso != null)

@@ -164,7 +164,25 @@ class _ValesDeLaVentaScreenState extends ConsumerState<ValesDeLaVentaScreen> {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               children: [
-                if (widget.recienCobrada)
+                // El consumo personal (6-dic-2026): no se cobró. Ni plata ni vuelto: quién.
+                if (widget.recienCobrada && widget.consumoDe != null)
+                  Card(
+                    key: const Key('vales_consumo_anotado'),
+                    margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    color: TemaBarra.of(context).bien.withValues(alpha: 0.16),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(Icons.check_circle, color: TemaBarra.of(context).bien),
+                          const SizedBox(width: 8),
+                          // Quién y "No se cobra" van en el renglón de abajo: acá no se repite.
+                          const Expanded(child: Text('Consumo anotado')),
+                        ],
+                      ),
+                    ),
+                  )
+                else if (widget.recienCobrada)
                   Card(
                     key: const Key('vales_venta_guardada'),
                     margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -211,12 +229,14 @@ class _ValesDeLaVentaScreenState extends ConsumerState<ValesDeLaVentaScreen> {
                     children: [
                       if (_avisoTicket != null)
                         Text(_avisoTicket!, key: const Key('vales_aviso_ticket')),
-                      OutlinedButton.icon(
-                        key: const Key('vales_ticket'),
-                        onPressed: _ticketImprimiendo ? null : _ticket,
-                        icon: const Icon(Icons.receipt_long_outlined),
-                        label: const Text('TICKET CON PRECIOS'),
-                      ),
+                      // Un consumo personal no tiene ticket con precios: no se cobró.
+                      if (widget.consumoDe == null)
+                        OutlinedButton.icon(
+                          key: const Key('vales_ticket'),
+                          onPressed: _ticketImprimiendo ? null : _ticket,
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: const Text('TICKET CON PRECIOS'),
+                        ),
                     ],
                   ),
                 ),

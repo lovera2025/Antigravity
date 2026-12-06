@@ -1,0 +1,192 @@
+el consumo cuenta como una anulada en la caja
+lib/features/barra/cuentas/cierre_de_barra.dart
+test/consumo_personal_test.dart
+      if (quien != null) {
+      if (false && quien != null) {
+---
+lo del equipo se cuenta como perdido
+lib/features/barra/cuentas/cierre_de_barra.dart
+test/consumo_personal_test.dart
+    _unidadesDe(ventas, {for (final a in anulaciones) if (!a.valeVolvio && !a.esConsumo) a.ventaId});
+    _unidadesDe(ventas, {for (final a in anulaciones) if (!a.valeVolvio) a.ventaId});
+---
+al proveedor no se le paga lo del equipo (lo que se le pagó)
+lib/features/barra/cuentas/cuenta_del_proveedor.dart
+test/consumo_personal_test.dart
+        ..leDebo += lista == null ? 0 : (vendidas + perdidas + delEquipo) * lista;
+        ..leDebo += lista == null ? 0 : (vendidas + perdidas) * lista;
+---
+al proveedor no se le paga lo del equipo (por producto)
+lib/features/barra/cuentas/cuenta_del_proveedor.dart
+test/consumo_personal_test.dart
+        leDebo: lista == null ? 0 : (vendidas + perdidas + delEquipo) * lista,
+        leDebo: lista == null ? 0 : (vendidas + perdidas) * lista,
+---
+las unidades para el proveedor sin lo del equipo
+lib/features/barra/cuentas/cuenta_del_proveedor.dart
+test/consumo_personal_test.dart
+  int get unidades => sueltas + perdidas + consumidas + enTragos;
+  int get unidades => sueltas + perdidas + enTragos;
+---
+GANANCIA no lee el consumo
+lib/features/barra/cuentas/cuenta_del_proveedor.dart
+test/consumo_personal_test.dart
+    final consumidas = consumidasSinCobrar(ventas, f.anulaciones);
+    final consumidas = <String, int>{};
+---
+la central acepta cualquier anulación de la cajera
+lib/features/barra/cuentas/reglas_de_la_barra.dart
+test/consumo_personal_test.dart
+            AnulacionBarra.esMotivoDeConsumo('${fila['motivo'] ?? ''}')) {
+            true) {
+---
+la central deja cambiar un consumo que ya está
+lib/features/barra/cuentas/reglas_de_la_barra.dart
+test/consumo_personal_test.dart
+            yaEsta == null &&
+
+---
+la central acepta el consumo en la caja de otro aparato
+lib/features/barra/cuentas/reglas_de_la_barra.dart
+test/consumo_personal_test.dart
+            cajaPropia &&
+
+---
+cualquiera anota un consumo
+lib/features/barra/cuentas/reglas_de_la_barra.dart
+test/consumo_personal_test.dart
+  static bool anotaConsumo(RolEnLaBarra? r) => abreCajaYVende(r);
+  static bool anotaConsumo(RolEnLaBarra? r) => true;
+---
+sin la segunda llave al anotar
+lib/features/barra/central/barra_con_la_red.dart
+test/consumo_personal_test.dart
+    _tieneQue(ReglasDeLaBarra.anotaConsumo, 'El consumo lo anotan la cajera y la encargada');
+
+---
+la marca de consumo no sale a la red
+lib/features/barra/central/barra_con_la_red.dart
+test/consumo_personal_test.dart test/noche_completa_de_la_barra_test.dart
+    aviso.avisar('barra_anulaciones', hecho.consumo.id);
+
+---
+VENDER no sube la marca de consumo
+lib/features/barra/widgets/vender_screen.dart
+test/consumo_personal_test.dart
+    unawaited(ref.read(subirDeLaBarraProvider)('barra_anulaciones', hecho.consumo.id));
+
+---
+el consumo devuelve el stock (como si el vale volviera)
+lib/features/barra/datos/anulacion_barra.dart
+test/consumo_personal_test.dart
+      valeVolvio: false,
+      valeVolvio: true,
+---
+la base guarda la venta sin la marca de consumo
+lib/features/barra/datos/barra_local.dart
+test/barra_repositorios_test.dart
+      await _guardar(txn, 'barra_anulaciones', consumo.id, consumo.toMap());
+
+---
+el vale no dice CONSUMO
+lib/features/barra/impresion/modelo_ticket.dart
+test/consumo_personal_test.dart
+        const GrandeTicket('CONSUMO'),
+
+---
+el papel del cierre no dice el consumo
+lib/features/barra/impresion/modelo_ticket.dart
+test/consumo_personal_test.dart
+          RenglonTicket('Consumo personal', '${cuentas.unidadesDeConsumo}'),
+
+---
+el historial del cierre dice ANULADA
+lib/features/barra/impresion/modelo_ticket.dart
+test/consumo_personal_test.dart
+            '${consumos.contains(v.id) ? 'CONSUMO' : anuladas.contains(v.id) ? 'ANULADA' : _medioCorto(v.medio)}',
+            '${anuladas.contains(v.id) ? 'ANULADA' : _medioCorto(v.medio)}',
+---
+en VENTAS el consumo es una anulada
+lib/features/barra/cuentas/reimpresion_de_barra.dart
+test/consumo_personal_test.dart
+  bool get anulada => anulacion != null && !anulacion!.esConsumo;
+  bool get anulada => anulacion != null;
+---
+el tilde viene tildado
+lib/features/barra/widgets/cobrar_hoja.dart
+test/consumo_personal_test.dart
+  bool _esConsumo = false;
+  bool _esConsumo = true;
+---
+sin el SÍ se anota igual
+lib/features/barra/widgets/cobrar_hoja.dart
+test/consumo_personal_test.dart
+    if (si != true || !mounted) return;
+    if (!mounted) return;
+---
+el tilde no se apaga con una silla
+lib/features/barra/widgets/cobrar_hoja.dart
+test/consumo_personal_test.dart
+      onChanged: apagado ? null : (v) => setState(() => _esConsumo = v ?? false),
+      onChanged: (v) => setState(() => _esConsumo = v ?? false),
+---
+sin quién deja anotar
+lib/features/barra/widgets/cobrar_hoja.dart
+test/consumo_personal_test.dart
+                onPressed: _quienConsume.isEmpty ? null : _anotarConsumo,
+                onPressed: _anotarConsumo,
+---
+VENDER no frena las sillas
+lib/features/barra/widgets/vender_screen.dart
+test/consumo_personal_test.dart
+      porQueNo: hayUnaSilla ? 'Las sillas de la noche se cobran siempre' : null,
+      porQueNo: null,
+---
+los vales del consumo no dicen CONSUMO
+lib/features/barra/widgets/vender_screen.dart
+test/consumo_personal_test.dart
+          consumoDe: hecho.consumo.quienConsumio,
+
+---
+después del consumo dice Venta guardada con la plata
+lib/features/barra/widgets/vales_de_la_venta_screen.dart
+test/consumo_personal_test.dart
+                if (widget.recienCobrada && widget.consumoDe != null)
+                if (false)
+---
+el consumo ofrece el ticket con precios
+lib/features/barra/widgets/vales_de_la_venta_screen.dart
+test/consumo_personal_test.dart
+                      if (widget.consumoDe == null)
+                      if (true)
+---
+LAS CAJAS deja anular un consumo
+lib/features/barra/jefe/cajas_de_la_fiesta.dart
+test/consumo_personal_test.dart
+                      onPressed: _ocupado || !esJefe || x.porQueNoSeAnula != null ? null : () => _anular(x),
+                      onPressed: _ocupado || !esJefe ? null : () => _anular(x),
+---
+el filtro Efectivo trae el consumo
+lib/features/barra/jefe/cajas_de_la_fiesta.dart
+test/consumo_personal_test.dart
+      _FiltroDeVentas.efectivo => !x.anulada && !x.esConsumo && v.medio == MedioBarra.efectivo,
+      _FiltroDeVentas.efectivo => !x.anulada && v.medio == MedioBarra.efectivo,
+---
+VENTAS de la cajera no dice CONSUMO
+lib/features/barra/widgets/ventas_de_la_caja_screen.dart
+test/consumo_personal_test.dart
+                  x.esConsumo ? 'CONSUMO · ${x.consumoDe}' : (conPlata ? '${pesos(v.cobrado)} · $medio' : medio),
+                  conPlata ? '${pesos(v.cobrado)} · $medio' : medio,
+---
+GANANCIA no dice lo del equipo
+lib/features/barra/jefe/ganancia_del_jefe.dart
+test/consumo_personal_test.dart
+      if (u.consumidas > 0) '${u.consumidas} del equipo',
+
+---
+los vales de un consumo dicen Cobrado con la plata
+lib/features/barra/widgets/elegir_vales.dart
+test/consumo_personal_test.dart
+            if (widget.consumoDe != null)
+            if (false)
+---

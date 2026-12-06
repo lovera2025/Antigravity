@@ -614,6 +614,71 @@ void main() {
     });
   });
 
+  // El consumo personal (6-dic-2026): la venta y su marca de consumo, juntas.
+  group('el consumo personal', () {
+    test('guarda la venta y la marca en una sola vez, las dos encoladas, y sigue la numeración', () async {
+      final caja = await abrirLaDeMarta();
+      await venderUnaCerveza(caja);
+      final hecho = await barra.anotarConsumo(
+        caja: caja,
+        renglones: [renglon('Coca-Cola 600', 2500, 2)],
+        deQuien: 'Maxi',
+        nota: 'para el DJ',
+        quien: 'Marta',
+      );
+      expect(hecho.venta.numero, 2, reason: 'sigue la serie de la caja');
+      expect(hecho.venta.medio, MedioBarra.efectivo);
+      expect(hecho.venta.efectivo, 5000);
+      expect(hecho.venta.recargo, 0);
+      expect(hecho.venta.deviceId, equipo);
+      final leida = AnulacionBarra.fromMap((await db.query('barra_anulaciones')).single);
+      expect(leida.ventaId, hecho.venta.id);
+      expect(leida.esConsumo, isTrue);
+      expect(leida.valeVolvio, isFalse);
+      expect(leida.quienConsumio, 'Maxi');
+      expect(leida.notaDelConsumo, 'para el DJ');
+      expect(leida.hechoPor, 'Marta');
+      expect(leida.deviceId, equipo);
+      expect([for (final f in await encolado('barra_ventas')) f['registro_id']], contains(hecho.venta.id));
+      expect((await encolado('barra_anulaciones')).single['registro_id'], hecho.consumo.id);
+    });
+
+    test('con la caja cerrada no se anota nada', () async {
+      final caja = await abrirLaDeMarta();
+      await barra.cerrarCaja(caja, efectivoContado: 20000, diferencia: 0, quien: 'Marta');
+      await expectLater(
+        barra.anotarConsumo(caja: caja, renglones: [renglon('Coca-Cola 600', 2500, 1)], deQuien: 'Maxi', quien: 'Marta'),
+        throwsStateError,
+      );
+      expect(await db.query('barra_ventas'), isEmpty);
+      expect(await db.query('barra_anulaciones'), isEmpty);
+    });
+
+    test('sin quién no se guarda ni la venta: nunca queda una venta sola, que contaría como cobrada', () async {
+      final caja = await abrirLaDeMarta();
+      await expectLater(
+        barra.anotarConsumo(caja: caja, renglones: [renglon('Coca-Cola 600', 2500, 1)], deQuien: '  ', quien: 'Marta'),
+        throwsArgumentError,
+      );
+      expect(await db.query('barra_ventas'), isEmpty);
+      expect(await db.query('barra_anulaciones'), isEmpty);
+      expect(await encolado('barra_ventas'), isEmpty);
+    });
+
+    test('anularlo después no agrega otra fila: queda el consumo', () async {
+      final caja = await abrirLaDeMarta();
+      final hecho = await barra.anotarConsumo(
+        caja: caja,
+        renglones: [renglon('Coca-Cola 600', 2500, 1)],
+        deQuien: 'Maxi',
+        quien: 'Marta',
+      );
+      final otra = await barra.anular(hecho.venta, motivo: 'error', quien: 'Jefe');
+      expect(otra.id, hecho.consumo.id);
+      expect(await db.query('barra_anulaciones'), hasLength(1));
+    });
+  });
+
   group('anular', () {
     test('anular agrega una fila y no toca la venta', () async {
       final venta = await venderUnaCerveza(await abrirLaDeMarta());
