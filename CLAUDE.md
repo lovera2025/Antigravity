@@ -1244,6 +1244,33 @@ de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`; la guía para el j
 - **En la tele, "Sumar un celular" se desplaza** y el puntero baja un cartel aunque esté al costado
   (`PunteroDeLaTele.dondeDesplazar` prueba también por el medio de la pantalla).
 
+**La 6.9.16: el consumo personal en la barra — EN PUBLICACIÓN el 6-dic a la tarde, con el usuario** ("Y publicalo";
+versión `6.9.16+91`; novedades **"Barra: consumo personal del equipo"**, las eligió él; sin SQL ni migración; foto de
+la mora "antes de 6.9.16" `16d9a26e…`, 0 sospechosos contra `eb8e33fe…`; la suite entera 7.940 en verde). Entrada:
+"EMPEZAR ACÁ" de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`; maqueta aprobada
+`docs/maqueta_consumo_personal_2026-12-06.html`. La regla del usuario: **lo que toma el equipo no se cobra, pero baja
+el stock y al proveedor se le debe igual**; lo anota la cajera sola, sin tope, con quién.
+- **Se guarda como la venta (en efectivo) y su anulación "sin el vale de vuelta" con el motivo `Consumo personal ·
+  <quién>[ · <nota>]`**, en una sola transacción (`BarraDeLaCaja.anotarConsumo`, `AnulacionBarra.consumo`,
+  `esConsumo`, `quienConsumio`): nunca queda la venta sola, que contaría como cobrada. Sin SQL: las cuentas de siempre
+  ya dan lo pedido.
+- **Un consumo no es una anulada:** `VentaDeLaCaja.anulada` lo deja afuera (no se anula, sin ticket), `CierreDeBarra`
+  lo saca de `anuladas` y `efectivoAnulado` y lo da por persona en `consumos`; GANANCIA lo cuenta en `consumidas`, no
+  en `perdidas` (`consumidasSinCobrar`), con el mismo "le debo". **Una cuenta o pantalla nueva que mire las
+  anulaciones pregunta por `esConsumo`.**
+- **La central acepta de la cajera solo un consumo nuevo de su caja** (`ReglasDeLaBarra.anotaConsumo`, en
+  `porQueNoSeGuarda`); una anulación común de la cajera sigue rechazada.
+- En el cobro de VENDER, el tilde **"Es consumo personal"** (siempre destildado; apagado con una silla de la noche),
+  quién (los nombres ya anotados en la caja son botones), una nota, "No se cobra" y **"¿Seguro que es consumo
+  personal?"**: sin el SÍ no se guarda nada (`pedirCobroOConsumo`). El vale sale con **CONSUMO** y el nombre en
+  grande; los vales de un consumo no dicen plata ni ofrecen ticket; VENTAS dice "CONSUMO · Maxi"; LAS CAJAS, el
+  consumo por persona ("No entra en lo que tiene que haber") y el filtro Consumo.
+- Probado en seis tamaños (celular parado y acostado, tablet parada y acostada, PC y tele): `test/consumo_personal_test.dart`,
+  capturas `tool/consumo_muestra_test.dart`, roturas `tool/roturas_consumo_personal.txt` (32).
+- **No usar el tilde hasta que las tablets, el celular central y las notebooks tengan la 6.9.16**: una 6.9.15 ve el
+  consumo como una venta anulada sin el vale (la plata y el stock dan igual, pero dice "ANULADA" y lo cuenta como
+  perdido), y su central le rechaza a la cajera la marca de consumo.
+
 **5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
 `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
 
