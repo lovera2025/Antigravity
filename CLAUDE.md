@@ -1222,8 +1222,9 @@ router del salón; la foto de la mora "después de 6.9.14" (cubre también la 6.
 ni LIBERAR hasta que todas las PCs la tengan. Entrada: "LO ÚLTIMO" de
 `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`.
 
-**La 6.9.15: la barra pasa lo que quedó de fiesta en fiesta — en publicación el 6-dic a la tarde, con el usuario**
-(versión `6.9.15+90`; novedades "La barra pasa lo que quedó de fiesta en fiesta", las eligió él; sin SQL ni
+**La 6.9.15: la barra pasa lo que quedó de fiesta en fiesta — PUBLICADA el 6-dic al mediodía, con el usuario**
+("Sale publicación?"; commit `56ce936`, tag `v6.9.15`, release con el Setup y los dos APK, y la web 6.9.15 / 90;
+la suite entera 7.892 en verde; **falta que la instale en todos los equipos y la foto de la mora "después"**; versión `6.9.15+90`; novedades "La barra pasa lo que quedó de fiesta en fiesta", las eligió él; sin SQL ni
 migración; foto de la mora "antes de 6.9.15" `eb8e33fe…`, ningún cambio contra la de la mañana). Entrada: "LA 6.9.15"
 de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`; la guía para el jefe,
 `docs/GUIA_BARRA_DE_FIESTA_EN_FIESTA_2026-12-06.md`. Lleva:

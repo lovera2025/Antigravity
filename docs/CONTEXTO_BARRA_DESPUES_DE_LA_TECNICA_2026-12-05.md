@@ -2,7 +2,25 @@
 
 ## Para retomar en otro chat
 
-### LA 6.9.15 (6-dic, mediodía): cada fiesta arranca con lo que quedó de la anterior — programada y probada, SIN PUBLICAR
+### LA 6.9.15 (6-dic, mediodía): cada fiesta arranca con lo que quedó de la anterior — PUBLICADA
+
+**Publicada el 6-dic al mediodía, con el usuario** ("Sale publicación?", después de pedir verificar y la guía de cada
+día: `docs/GUIA_BARRA_DE_FIESTA_EN_FIESTA_2026-12-06.md`, mandada). Cómo se publicó:
+- la suite entera **7.892 en verde** (`build/suite_6915b`); en la primera vuelta fallaron 2 controles, porque el
+  arranque guardaba sin la llave del modo jefe: ahora lo guarda BARRA (`_guardarElArranque`), con 15 de 15 roturas;
+- la foto de la mora "antes de 6.9.15", `eb8e33fe…` (656): ningún cambio contra `79599c23…`;
+- ningún nombre real en lo agregado;
+- el armado de cero: `ISCC` 431, las dos páginas 146 + 146 con sus letras, sin `kernel_blob`; Setup 42.932.753, los
+  dos APK firmados (121.203.430 y 120.686.710). Registro en `build/armado_6915/`;
+- commit `56ce936` (`6.9.15+90`), tag `v6.9.15`, release "Junior Eventos 6.9.15" (el último), novedades **"La barra
+  pasa lo que quedó de fiesta en fiesta"** (las eligió él, la opción corta), y la web 6.9.15 / 90.
+
+**Lo que falta:**
+1. Que la instale (las PCs, su celular, las tablets, las teles) y avise. La 6.9.14 no hace falta: la 6.9.15 la trae.
+2. Para Rotonda (hoy): con la 6.9.15, al entrar en BARRA → Rotonda se carga sola desde la Técnica (las cajas de la
+   Técnica están todas cerradas en la nube).
+3. Antes del 12: probar su celular como central con el wifi compartido y una tablet.
+4. La foto de la mora "después de 6.9.15" (cubre la 6.9.13 y la 6.9.14).
 
 Entró en BARRA a Rotonda (6-dic, la fiesta de ese día) y no había nada cargado. Su regla: **"vamos de fiesta en
 fiesta sabiendo lo que quedó de la anterior; si estaba tildado, tiene que quedar así para la próxima fiesta salvo
