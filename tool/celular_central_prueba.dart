@@ -64,7 +64,12 @@ Future<void> main() async {
   runApp(_CelularCentral(
     equipo: celular,
     nube: nube,
-    cambiarInternet: () => hayInternet = !hayInternet,
+    // Como la app (`subida_de_lo_de_otros_de_la_app.dart`): al volver el internet, el
+    // subidor sigue solo, sin esperar a que la central reciba algo nuevo.
+    cambiarInternet: () {
+      hayInternet = !hayInternet;
+      if (hayInternet) unawaited(celular.container.read(subidorDeLoDeOtrosProvider)?.alVolverInternet());
+    },
     hayInternet: () => hayInternet,
   ));
 }

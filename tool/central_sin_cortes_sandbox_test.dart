@@ -14,6 +14,8 @@
 //   sacar_Caro  → "Celulares de la puerta" → SACAR a Caro (por el nombre)
 //   sacar_idos  → SACAR LOS QUE NO ESTÁN
 //   reiniciar   → la tele se apaga y se prende esa noche (vuelve como Tele 1, con lo guardado)
+//   cortar      → se corta el internet de la tele (la red del salón sigue)
+//   volver      → vuelve el internet de la tele
 // Todo lo que pasa se escribe en la salida: los celulares, quién tiene la tele y cada ingreso
 // con si la tele lo saluda.
 import 'dart:io';
@@ -145,6 +147,12 @@ void main() {
           case 'recepcion':
             await central.prender(eventoMasivo);
             comoEsta('SALE DEL TÓTEM Y ABRE "SUMAR UN CELULAR"');
+          case 'cortar':
+            puerta.conexion.poner(AppConnectivity.offline);
+            decir('SE CORTÓ EL INTERNET DE LA TELE (la central sigue marcando por el wifi)');
+          case 'volver':
+            puerta.conexion.poner(AppConnectivity.online);
+            decir('VOLVIÓ EL INTERNET DE LA TELE');
           case 'sacar_idos':
             decir('SACAR LOS QUE NO ESTÁN: ${central.sacarLosQueNoEstan()}');
           case 'reiniciar':

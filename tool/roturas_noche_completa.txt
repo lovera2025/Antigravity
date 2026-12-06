@@ -1,0 +1,18 @@
+la caja que se cierra después de que la nube la tenía abierta no se vuelve a subir
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/noche_completa_de_la_barra_test.dart
+  if (cerradaAca && !cerradaNube) return QueHacerConLaFila.subir;
+  if (cerradaAca && !cerradaNube) return QueHacerConLaFila.noTocar;
+---
+la central no sube lo que solo se agrega (anulaciones, vales, cierres, retiros)
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/noche_completa_de_la_barra_test.dart
+      if (!tablasQueSoloAgregan.contains(tabla)) continue;
+      continue;
+---
+el "deberías tener" no descuenta el retiro de la encargada
+lib/features/barra/cuentas/cierre_de_barra.dart
+test/noche_completa_de_la_barra_test.dart
+      if (cajaId != null && m.cajaBarraId != cajaId) continue;
+      continue;
+---
