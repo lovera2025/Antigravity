@@ -1222,6 +1222,27 @@ router del salón; la foto de la mora "después de 6.9.14" (cubre también la 6.
 ni LIBERAR hasta que todas las PCs la tengan. Entrada: "LO ÚLTIMO" de
 `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`.
 
+**La 6.9.15: la barra pasa lo que quedó de fiesta en fiesta — en publicación el 6-dic a la tarde, con el usuario**
+(versión `6.9.15+90`; novedades "La barra pasa lo que quedó de fiesta en fiesta", las eligió él; sin SQL ni
+migración; foto de la mora "antes de 6.9.15" `eb8e33fe…`, ningún cambio contra la de la mañana). Entrada: "LA 6.9.15"
+de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`; la guía para el jefe,
+`docs/GUIA_BARRA_DE_FIESTA_EN_FIESTA_2026-12-06.md`. Lleva:
+- **Cada fiesta arranca con lo que quedó de la anterior** ("vamos de fiesta en fiesta sabiendo lo que quedó de la
+  anterior; si estaba tildado, tiene que quedar así salvo que se haga lo contrario"). Al entrar el jefe en BARRA (modo
+  jefe y `veElCostoYLaGanancia`) a una fiesta sin ninguna fila de precios, se cargan solos lo tildado, los precios, el
+  precio de lista, las recetas, el recargo y **el stock que quedó**. La cuenta es `LoQueQuedo`
+  (`barra/cuentas/lo_que_quedo.dart`: vendido de más → 0, tragos sin stock propio, botellas por cc con el cálculo
+  marcadas "contalas") y la regla `ArranqueConLaAnterior` (`barra/jefe/arranque_con_la_anterior.dart`: `decidir`,
+  `armar`, `preparar`, **que no guarda**). **Lo guarda BARRA en `_guardarElArranque`, con `_frenaSinModoJefe()`**
+  (`test/solo_modo_jefe_test.dart` lo exige; `arranque_con_la_anterior.dart` está entre los permitidos de
+  `test/precio_de_lista_solo_lo_lee_el_jefe_test.dart`). No arranca si la anterior no pasó (corte del mediodía) o tiene
+  cajas con ventas sin cerrar.
+- **Dos fiestas el mismo día** (12 y 19): la primera que se abre arranca con todo; la otra, con **el resto**; la fiesta
+  que sigue **suma lo que quedó en las dos**. Probado con el calendario entero (`tool/calendario_de_diciembre_test.dart`).
+- **COPIAR DE OTRA FIESTA** trae también el stock que quedó y las botellas sin tildar.
+- **En la tele, "Sumar un celular" se desplaza** y el puntero baja un cartel aunque esté al costado
+  (`PunteroDeLaTele.dondeDesplazar` prueba también por el medio de la pantalla).
+
 **5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
 `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
 
