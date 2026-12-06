@@ -1237,8 +1237,8 @@ central con otro código, y los celulares quedaron en "El código no es el de la
 - Pruebas: `test/central_sin_cortes_test.dart` y las roturas de `tool/roturas_central_sin_cortes.txt` (25).
 - Noche simulada: `tool/central_sin_cortes_sandbox_test.dart`, con órdenes por archivo en `build/sandbox_central/`.
 
-**5-dic (tarde): la barra después de la Técnica — plan aprobado, en curso, SIN PUBLICAR; tiene que estar instalado
-antes del 12-dic** (Buena Vista, en el campo; Puerto Viejo el 19-dic). Va en la 6.9.14. **Entrada para retomar: "Para
+**5-dic (tarde y noche): la barra después de la Técnica — etapas 1, 2 y 3 hechas (~80 %), SIN PUBLICAR; tiene que
+estar instalado antes del 12-dic** (Buena Vista, en el campo; Puerto Viejo el 19-dic). Va en la 6.9.14. **Entrada para retomar: "Para
 retomar en otro chat" de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`** (lo que falta, en orden, y el %).
 En la Técnica el STOCK no bajó (nadie repartió), las 4 cajas cerraron con $0 contado y lo de las tablets llegó a la nube
 a las 6. Lo vendido estaba completo.
@@ -1251,12 +1251,24 @@ a las 6. Lo vendido estaba completo.
 - **Las palabras del stock son claras, con números de verdad** (pedido fuerte del usuario: "sin tanto tecnicismo"):
   "Cargaste 120 · Se vendieron 125 · Se vendieron 5 más de las que cargaste", "Quedan 508". Salen de
   `repositor/texto_del_stock.dart`; **una pantalla nueva del stock no arma otro texto al lado**.
-- **El cierre de la cajera dice cuánto debería tener** (programado el 5-dic a la noche, roturas 8 de 8; falta la suite):
+- **El cierre de la cajera dice cuánto debería tener** (etapa 2, hecha):
   "Deberías tener en efectivo $X" y "en transferencia $Y", SÍ, ESTÁ o NO, TENGO OTRA CANTIDAD; **ya no se cuenta a
   ciegas** (`test/modo_barra_cerrado_test.dart` tiene la regla nueva). La transferencia que dice tener va en la nota con
   una marca (`cuentas/lo_que_dijo_la_cajera.dart`, sin SQL) y la encargada ve arriba del OK "Tino dice que tiene todo" o,
   en rojo, lo que le falta. La espera del OK y VENTAS siguen sin plata.
-- Falta: la central también en un celular Android del jefe o la encargada que sube lo de todos, y lo de con internet.
+- **La central sube lo de todas las cajas** (etapa 3a): compara con la nube, sin cola "de paso" ni migración
+  (`central/subida_de_lo_de_otros.dart`, `subidor_de_lo_de_otros.dart`); lo que solo agrega va sin pisar, una caja solo
+  si la nube no la tiene o la tiene abierta. **`subidorDeLoDeOtrosProvider` es null salvo en la app** (`main.dart` lo
+  reemplaza con `subidorDeLaApp`): ninguna prueba ni ventana de prueba le pide nada a la nube. Cada tablet saca de su
+  cola lo que la central ya subió (`sacarDeLaCola`, solo con el mismo `updated_at`): "Todo subido · por la central".
+- **El catálogo viaja de la central a las tablets** (etapa 3b, `guardarDelCatalogo`: solo lo más nuevo, nunca
+  `barra_costos`).
+- **La central en el celular Android del jefe (modo jefe) o de la encargada** (etapa 3c, `central_en_el_celular.dart`,
+  `ServicioDeLaCentral.kt` "connectedDevice", `esteEquipoEsAndroidProvider`), para una barra o **"las dos"**; la página
+  del iPhone va en el APK (`copiarPaginaDeLaBarra`). Probada en el emulador de celular, también con la pantalla apagada.
+- **"Todo está en este celular" por caja** (etapa 3d, `LoDeCadaCaja`) y "Lista para trabajar sin internet" con los PIN.
+- Falta, en orden: la etapa 4 (que la subida no se trabe con internet, y "Subiendo 12 de 40 · 30 %"), **la noche simulada
+  con todo lo nuevo (las teles y la barra)**, la revisión independiente y publicar con él.
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica

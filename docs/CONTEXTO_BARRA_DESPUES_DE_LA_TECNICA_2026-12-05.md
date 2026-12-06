@@ -2,70 +2,78 @@
 
 ## Para retomar en otro chat
 
-**Plan aprobado el 5-dic** (`C:\Users\lover\.claude\plans\ya-mas-o-menos-glimmering-dragonfly-of-ab51e315-c56e-4476-8c9a-7af9e7b19b2a.md`).
-Tiene que estar **publicado e instalado en todos los equipos antes del 12-dic** (Buena Vista, en el campo; después
-Puerto Viejo el 19-dic): publicar a más tardar el 10. Va en la 6.9.14, junto con la central de la puerta que no se
-corta (`docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`). Sin SQL ni migración hasta ahora.
+**Dónde quedamos (5-dic, casi medianoche): ~80 %. Etapas 1, 2 y 3 hechas, probadas, guardadas y subidas a GitHub; nada
+publicado.** Lo próximo es la **etapa 4, en modo plan** (el usuario pidió retomar en un chat nuevo en modo plan).
+Plan aprobado el 5-dic: `C:\Users\lover\.claude\plans\ya-mas-o-menos-glimmering-dragonfly-of-ab51e315-c56e-4476-8c9a-7af9e7b19b2a.md`.
+Tiene que estar **publicado e instalado en todos los equipos antes del 12-dic** (Buena Vista, en el campo; Puerto Viejo
+el 19-dic): publicar a más tardar el 10. Va en la **6.9.14**, junto con la central de la puerta que no se corta
+(`374419d`, `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`). **Sin SQL ni migración** (la base sigue en la v89).
 
-**Cómo se cuenta el avance:** diagnóstico 5 % · etapa 1, el stock, 25 % · etapa 2, el cierre, 15 % · etapa 3, la central
-en el celular con la subida de lo de todos, 35 % · etapa 4, con internet, 5 % · capturas y publicar, 15 %.
-**Al 5-dic a la noche, cerrada la etapa 2: 45 %** (diagnóstico 5 + etapa 1 25 + etapa 2 15; en el chat se le dijo
-58 % por error de cuenta, corregido al terminar la 3c) (diagnóstico y etapas 1 y 2 hechos y guardados: `3204582` y `78b09c7`). La etapa 2 se
-cerró el 5-dic a las 18 hs: las 8 roturas de `tool/roturas_cierre_deberias_tener.txt` atrapadas, **la suite entera en
-verde (7.735, `build/suite_etapa2`)**, la base de la PC igual antes y después (`tool/huella_de_la_base.py`), la memoria
-`barra-quien-puede-que` al día y **las capturas mandadas** (`Cierre_0_deberias_tener_tablet.png` y
-`Cierre_1_contar_tablet.png`). El usuario pidió que se le avise al empezar y al terminar cada etapa, con el porcentaje y
-si todo va bien. **Dijo "Seguí nomás" con el plan de la etapa 3 a la vista** (abajo, "Etapa 3, el plan detallado").
-**Etapa 3a hecha el 5-dic a la noche (~57 %)**: la central sube lo de todas las cajas y cada tablet saca de su cola lo
-que ya subió (detalle en "Etapa 3a, programada"); la suite entera en verde (7.765, `build/suite_etapa3a`, con
-`test/sync_tablas_v75_test.dart` apuntado al `runApp` nuevo de `main.dart`) y 16 de 16 roturas atrapadas. Sigue la 3b
-(los precios de la central a las tablets).
-**Etapa 3b hecha el 5-dic a la noche (~63 %)**: el catálogo viaja de la central a las tablets (detalle en "Etapa 3b,
-programada"); la suite entera en verde (7.775, `build/suite_etapa3b`) y 9 de 9 roturas atrapadas. Sigue la 3c (la
-central en el celular Android), ya empezada: `ServicioDeLaCentral.kt`, el canal `junior_eventos/central` en
-`MainActivity.kt`, los permisos y el servicio en el manifiesto, y `build/barra_pagina` en el APK
-(`copiarPaginaDeLaBarra` en `build.gradle.kts`).
-**Etapa 3c hecha el 5-dic a la noche (~75 %)**: la suite entera en verde (7.783, `build/suite_etapa3c`), 10 de 10
-roturas, y **probada en el emulador de celular** (`Medium_Phone_API_36.1`, Android 16): la central se prende sola de las
-dos barras con su aviso fijo y la página del iPhone; una tablet en esta PC (por `adb forward`) se conecta, recibe el
-catálogo, vende tres y queda "Todo subido · por la central"; **con la pantalla apagada y Android dormido a la fuerza
-(`dumpsys deviceidle force-idle`) siguió atendiendo**. Capturas en `build/capturas_central_celular/`. Lo que apareció
-probando: el aviso fijo no se veía si el permiso de los avisos se aceptaba después de prender (ahora, con el permiso,
-se vuelve a publicar) y en un celular el panel decía "Esta notebook" (ahora "Este celular"; con "las dos" no habla de
-la otra barra). **El emulador de tablet (`Recepcion_Tablet`) se quedó sin lugar** para un APK de 105 MB; en el de
-celular el APK de prueba se armó sin `build/puesto` (se movió y se volvió a poner). Falta probarlo con su celular de
-verdad y el wifi compartido (eso queda para él). Sigue la 3d.
+**Cómo se cuenta el avance** (avisarle al empezar y al terminar cada etapa, con el % y si todo va bien): diagnóstico 5 ·
+etapa 1 (el stock) 25 · etapa 2 (el cierre) 15 · etapa 3 (la central en el celular y la subida de lo de todos) 35 ·
+etapa 4 (con internet) 5 · noche simulada, capturas y publicar 15. **Ojo:** en el chat se le dijo 58 % al cerrar la
+etapa 2 por un error de cuenta (era 45 %); se le corrigió.
+
+**Lo hecho el 5-dic** (cada uno con su suite entera en verde y sus roturas a propósito atrapadas):
+- Etapa 1 (`3204582`): el stock baja siempre de lo cargado. **Con esta versión instalada, la Técnica muestra el stock de
+  verdad** (lo que "no bajó": es una cuenta, no hay datos que corregir); el simulacro con las 807 ventas dio igual que el
+  SQL (CORONA −5).
+- Etapa 2 (`78b09c7`): el cierre de la cajera con "Deberías tener…" y SÍ, ESTÁ / NO, TENGO OTRA CANTIDAD.
+- Etapa 3a (`0b126aa`): la central sube lo de todas las cajas y cada tablet saca de su cola lo que ya subió ("Todo
+  subido · por la central").
+- Etapa 3b (`aaa5171`): el catálogo (productos, precios con el stock, recetas, recargo) viaja de la central a las tablets.
+- Etapa 3c (`c19f433`, `931db5d`): la central en el celular Android del jefe (modo jefe) o de la encargada, "las dos"
+  barras, servicio con aviso fijo, la página del iPhone en el APK. **Probada en el emulador de celular**, también con
+  la pantalla apagada y Android dormido a la fuerza.
+- Etapa 3d (`d87891a`, `51c6aa4`): por caja "todo está en este celular" / "faltan N por pasar" (también desconectada) y
+  "Lista para trabajar sin internet" con los PIN y su detalle al tocarla. Probada en el emulador.
+- Lo que el usuario entendió y confirmó: **él, con su celular en modo jefe, es la central; las tablets le pasan todo a
+  su celular y su celular sube** (esa noche si tiene internet, o después, al abrir la app). Se le explicó qué hacer en
+  Goya con internet antes de ir al campo (instalar la versión, bajar precios, stock y PIN en cada tablet hasta que la
+  línea diga "Lista…" sin rojo, ensayar la central con el wifi compartido) y en el campo (prender la central, abrir las
+  cajas **en el salón, nunca antes del mediodía**: una caja abierta antes de las 12 es de la noche anterior; antes de
+  irse, cada caja "todo está en este celular"). No quiso la hoja impresa.
 
 ### Lo que falta, en orden
-1. ~~Cerrar la etapa 2~~: **hecho el 5-dic** (ver arriba). Ojo: para esperar a que termine una corrida de roturas no
-   sirve buscar `romper_una_regla` en los procesos con un bucle de bash, porque el bucle se encuentra a sí mismo; y la
-   prueba "las cinco apariencias se dibujan en la tele" tarda unos 5 minutos y medio (la tanda 3 de la suite no está
-   trabada).
-2. **Etapa 3: hecha entera el 5-dic a la noche (~80 %)** (3a, 3b, 3c y 3d, ver sus secciones abajo). Lo que fue la 3d:
-   - cada caja le dice a la central cuántas filas tiene de cada cosa (en su latido), y la central muestra por caja
-     "Todo está en este celular" o "Faltan 3 ventas por pasar a este celular" (`CajaConectada`, `_Caja` del panel);
-   - "Lista para trabajar sin internet" en BARRA: la fiesta, los precios, el stock y los operadores, con la hora en que
-     bajaron, y en rojo lo que falta (como la de Recepción, `EstadoSinInternet`).
-   - Y, con todo, la prueba de punta a punta en el emulador (`tool/celular_central_prueba.dart` y
-     `tool/tablet_contra_el_celular_test.dart`; el emulador de celular tiene ~500 MB libres: el APK de prueba se arma
-     sin `build/puesto`).
-3. **Etapa 4: con internet** (él comparte datos): probar la nube cada 30 s cuando hay algo por subir y quedó "no
-   disponible" (`connectivity_service.dart:31-59` no vuelve a probar solo); comprobar en el sandbox el OK del cierre,
-   LAS CAJAS y el stock de las dos barras por la nube; la guía de cuántos equipos acepta su celular.
-   - **Pedido del usuario (5-dic, noche): que diga que está subiendo y el porcentaje.** Hoy dice "3 ventas por subir"
-     y no se sabe si avanza o quedó trabado. Donde hoy dice "por subir" o "subiendo" (la línea de VENDER, la de la
-     notebook o el celular en el panel de la central, cada caja en el panel, "Subiendo lo de las cajas: N" y el detalle
-     de "Lista para trabajar sin internet"):
-     - **con internet, subiendo:** "Subiendo 12 de 40 · 30 %" (la tanda arranca con lo que había por subir cuando
-       empezó, y crece si se suma algo mientras sube; vuelve a empezar cuando llega a cero);
-     - **si no avanza:** con internet y sin bajar nada por más de unos minutos, en rojo, "No avanza desde las 23:10"
-       (eso es "trabado", y se tiene que poder distinguir de "esperando");
-     - **sin internet:** "Sin internet · 40 por subir: se suben cuando vuelva" (esperando, no trabado).
-     - Una sola cuenta para todos lados (por ejemplo `AvanceDeLaSubida`, pura, con su prueba), y las palabras en un
-       solo lugar. Mostrarle cómo queda (captura) antes de dar la etapa por cerrada.
-4. Capturas para él, la suite, una revisión independiente, la foto de la mora y publicar con él.
-5. **Aparte, sin aprobar:** el consumo personal (una venta en $0 con `consumo_de` en sus renglones, la cajera sola,
+1. **Etapa 4: con internet, que la subida no se trabe** (empezar en modo plan, con su OK):
+   - **Que no se trabe** (lo pidió así: "la idea es que no se trabe y que suba"): con algo por subir y la nube "no
+     disponible", probar cada 30 s (`connectivity_service.dart:31-59` no vuelve a probar solo; hoy puede tardar hasta 5
+     min). Atacar la causa, no solo mostrarla.
+   - **Que diga que está subiendo y el porcentaje** (pedido del 5-dic: "dice por subir y no sé si avanza o quedó
+     trabado"). Donde hoy dice "por subir" o "subiendo" (la línea de VENDER, la del equipo en el panel de la central,
+     cada caja en el panel, "Subiendo lo de las cajas: N" y el detalle de "Lista para trabajar sin internet"):
+     - con internet, subiendo: **"Subiendo 12 de 40 · 30 %"** (la tanda arranca con lo que había por subir cuando
+       empezó y crece si se suma algo; vuelve a empezar al llegar a cero);
+     - si no avanza: con internet y sin subir nada por unos minutos, en rojo, **"No avanza desde las 23:10"**;
+     - sin internet: **"Sin internet · 40 por subir: se suben cuando vuelva"** (esperando, no trabado).
+     - Una sola cuenta para todos lados (por ejemplo `AvanceDeLaSubida`, pura, con su prueba) y las palabras en un solo
+       lugar. Mostrarle la captura antes de cerrar la etapa.
+   - Comprobar en el sandbox, con la nube de prueba, el OK del cierre, LAS CAJAS y el stock de las dos barras por la
+     nube; y anotar cuántos equipos acepta su celular compartiendo wifi (suele ser 10).
+2. **La noche simulada con TODO lo nuevo** (pedido del 5-dic: "al final de todas las etapas probá una noche simulada con
+   todo lo nuevo en la app, también las teles con lo nuevo más esto de la barra"): la puerta con las dos teles y los
+   celulares (la central que no se corta, `tool/central_sin_cortes_sandbox_test.dart` y lo de la 6.9.12) y la barra con
+   la central en el celular, tablets sin internet, cierres con "Deberías tener…", la subida por la central y el stock
+   total. Con capturas por rol. Lo de Android, en el emulador de celular (`Medium_Phone_API_36.1`, ~500 MB libres: el
+   APK de prueba se arma moviendo `build/puesto` aparte y volviéndolo a poner; `Recepcion_Tablet` no tiene lugar).
+3. Capturas para él, la suite, **una revisión independiente**, la foto de la mora "antes de 6.9.14" y publicar con él
+   (a más tardar el 10-dic). **El APK crece**: ahora lleva también `build/barra_pagina` (~59 MB sin comprimir); el de
+   prueba x86_64 salió de 105 MB. Antes de armar el instalador después de una ventana de prueba, borrar `build\windows`,
+   `build\flutter_assets`, `build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build`.
+4. Después de instalar: probarlo con **su celular de verdad y su wifi compartido** (no se puede desde acá).
+5. **Las 4 cajas de la Técnica cerradas con $0 contado** siguen así en la nube (cada cierre dice que falta todo el
+   efectivo). No se corrigen: solo si él trae lo contado de cada caja, con DRY-RUN y su OK. Él aclaró que lo que le
+   importaba era el stock que no bajó (ya resuelto por la etapa 1).
+6. **Aparte, sin aprobar:** el consumo personal (una venta en $0 con `consumo_de` en sus renglones, la cajera sola,
    vale marcado). Con la etapa 1 ya baja del total como una venta.
+
+**Cómo se trabaja acá:** `bash tool/suite_por_tandas.sh build/<carpeta>` (sin escribir en lib/ ni test/ mientras corre;
+la tanda 3 tarda ~7 min por "las cinco apariencias se dibujan en la tele") y `bash tool/romper_una_regla.sh
+tool/roturas_<algo>.txt` (para esperar una corrida, no buscar `romper_una_regla` con un bucle de bash: se encuentra a
+sí mismo; una rotura no puede dejar el archivo sin compilar). La huella de la base antes y después:
+`python -I tool/huella_de_la_base.py build/huella_antes.txt` y `--comparar`. En el emulador: `tool/celular_central_prueba.dart`
+(`--dart-define=auto=true`) y `tool/tablet_contra_el_celular_test.dart --dart-define=central=127.0.0.1:8797
+--dart-define=caja=N` con `adb forward tcp:8797 tcp:8797`.
 
 ## Etapa 3a, programada (5-dic a la noche): la central sube lo de todas las cajas
 Sin SQL ni migración. Lo que hay:
