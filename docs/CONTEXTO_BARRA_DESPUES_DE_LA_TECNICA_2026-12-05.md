@@ -31,6 +31,17 @@ del mismo día (12 y 19), **"todavía no sé"** (va la regla segura). Commit `f0
   propósito: ahora trae el stock), **el simulacro con las 807 ventas reales de la Técnica**
   (`tool/simulacro_stock_tecnica_test.dart`: da la tabla que se le pasó, el Cosmic 119), roturas
   `tool/roturas_arranque_con_la_anterior.txt` 12 de 12, capturas `tool/arranque_muestra_test.dart` (mandadas).
+- **Dos fiestas el mismo día (decidido el 6-dic, plan corto aprobado; commit siguiente a `f0da338`):** "llevaré tanto
+  en esta fiesta y tanto en la otra". La primera que se abre arranca con todo y el aviso dice "Ese día también está X:
+  acá dejá solo lo que llevás…"; **la otra arranca con el resto** (lo que quedó menos el stock cargado en las
+  hermanas, `loQueSeLlevaron`, nunca menos de 0) y dice "menos lo que se llevó X"; **la fiesta que sigue junta lo que
+  quedó en las dos** (`anteriores`: todas las del último día con barra; `armar` suma `LoQueQuedo` de cada una; tildes
+  y precios de la más nueva). "Ya pasó" y "cajas abiertas" se miran en todas las del día anterior. El motivo
+  `mismoDia` ya no existe. Si se queda sin mercadería en el camino, se carga a mano (ENTRÓ MERCADERÍA o PRECIOS) y la
+  cadena sigue desde ahí. **El calendario que dio el usuario:** Técnica (4) → Rotonda (dom 6) → Güemes (lun 7) →
+  Gregoria Morales + Buena Vista (12) → Nacional (18) → Sagrado Corazón + Puerto Viejo (19) → Normal (26). Pruebas en
+  `test/arranque_con_la_anterior_test.dart` (grupo "dos fiestas el mismo día"), roturas 14 de 14, capturas 4 y 5 de
+  `tool/arranque_muestra_test.dart` (mandadas).
 - **En la nube, la Técnica tiene todas sus cajas cerradas:** con la 6.9.15, al entrar a Rotonda en BARRA arranca sola.
 - **Para publicar la 6.9.15** (lleva también el arreglo de la tele, `4a26953`): la suite entera, la foto de la mora
   "antes de 6.9.15" contra `79599c23…`, versión `6.9.15+90`, novedades (propuesta: "Barra: cada fiesta arranca con lo
