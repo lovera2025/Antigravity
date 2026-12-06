@@ -2,6 +2,104 @@
 
 ## Para retomar en otro chat
 
+### EMPEZAR POR ACÁ (6-dic, mediodía): ~90 %, la etapa 4 cerrada; sigue la etapa 5, la noche simulada
+
+**Nada publicado.** Todo guardado y subido a GitHub en la rama `feature/v4.6-cierre-por-sesiones` (último: `220b38d`
+y el commit de este CONTEXTO). Va en la **6.9.14**, junto con la central de la puerta que no se corta (`374419d`,
+`docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`). **Sin SQL ni migración** (la base sigue en la v89). Publicar con él
+**a más tardar el 10-dic** (el 12 es Buena Vista, en el campo, y él con su celular en modo jefe es la central; Puerto
+Viejo el 19-dic). El usuario pidió el 6-dic seguir en un chat nuevo. Planes aprobados: el del 5-dic
+(`C:\Users\lover\.claude\plans\ya-mas-o-menos-glimmering-dragonfly-of-ab51e315-c56e-4476-8c9a-7af9e7b19b2a.md`) y el
+del 6-dic con la etapa 4, la noche simulada y publicar
+(`C:\Users\lover\.claude\plans\background-from-the-session-wondrous-galaxy-of-7dfea81f-1c62-424f-a058-1b65394650a7.md`).
+
+**Avance:** diagnóstico 5 · etapa 1 (stock) 25 · etapa 2 (cierre) 15 · etapa 3 (central en el celular) 35 · etapa 4
+(que suba de verdad) 10 → **90 %** · etapa 5 (noche simulada) → 95 % · etapa 6 (revisión y publicar) → 100 %. Avisarle
+al empezar y al terminar cada etapa, con el % y si todo va bien.
+
+**Lo hecho (todo con su suite entera en verde y sus roturas atrapadas):**
+- Etapas 1 a 3 (5-dic): el stock baja siempre de lo cargado; el cierre de la cajera con "Deberías tener…"; la central
+  (notebook o el celular Android del jefe o la encargada, "las dos" barras) sube lo de todas las cajas, les pasa los
+  precios a las tablets y dice por caja "todo está en este celular". Detalle más abajo, en cada etapa.
+- **Etapa 4 (6-dic): nada se da por subido sin que la nube lo devuelva** (regla del usuario: "que por un error de
+  subida o fallido no invente que subió y no sea que no suba nada: que suba y confirme que realmente subió lo
+  pendiente"). Dos auditorías del código encontraron 10 caminos que daban algo por subido sin estarlo (abajo, "La
+  auditoría del 6-dic"); todos arreglados. Además: con la nube caída se prueba cada 30 s y el equipo se entera solo
+  cuando vuelve; la barra dice "Subiendo 12 de 40 · 30 %", en rojo "No avanza desde las 23:10" o "La nube no aceptó…",
+  "Sin internet · 40 por subir: se suben cuando vuelva", "No se pudo contar lo que falta subir"; la central confirma a
+  la tablet solo lo que la nube tiene igual en ese momento; la comprobación final ("Todo subido · comprobado con la nube
+  a las 23:41"). Suite **7.857** en verde, **32/32 roturas** (`tool/roturas_subida_de_verdad.txt`), la prueba por la nube
+  de prueba (`test/barra_por_la_nube_test.dart`: el OK del cierre, LAS CAJAS y el stock de las dos barras), y **la
+  captura mandada** (`tool/subida_muestra_test.dart` → `build/capturas_etapa4/`). Lo programado, archivo por archivo, en
+  "Historia de este chat (6-dic)", más abajo. La guía de los routers tiene el apartado del celular compartiendo wifi (suele
+  aceptar 10 equipos).
+
+**Lo que falta, en orden:**
+1. **Etapa 5, la noche simulada con TODO lo nuevo** (pedido del 5-dic: "al final de todas las etapas probá una noche
+   simulada con todo lo nuevo en la app, también las teles con lo nuevo más esto de la barra"). Todo en el sandbox,
+   nunca la base de la PC ni la nube de verdad: **huella de la base antes y después** (`python -I
+   tool/huella_de_la_base.py build/huella_antes.txt` y `--comparar`: IGUAL).
+   - **Primero, un arreglo chico pendiente:** en `tool/celular_central_prueba.dart:67`, VOLVER EL INTERNET solo da
+     vuelta un bool y no llama a `alVolverInternet()` del subidor (como hace la app en
+     `subida_de_lo_de_otros_de_la_app.dart`): la subida no sigue hasta que la central recibe algo nuevo.
+   - **La puerta:** `tool/central_sin_cortes_sandbox_test.dart` (puerto 8811, órdenes por archivo en
+     `build/sandbox_central/`: `totem`, `recepcion`, `sacar_<nombre>`, `sacar_idos`, `reiniciar`) con dos celulares en
+     el navegador; de Recepción al TÓTEM sin cortes, SACAR y volver. **Las dos teles:** `tool/tele_prueba.dart` (central
+     en 127.0.0.1:8787; choca con `tool/puerta_sandbox_test.dart`, que usa el mismo puerto). Sumarle a la puerta las
+     órdenes **"cortar" y "volver" internet** (`ConexionDePrueba.poner`, `test/helpers/puerta_en_memoria.dart:105`) y
+     que un ingreso marcado en la Tele 2 llegue a una nube de prueba (hoy `MotorDePrueba` no sube nada): es el caso que
+     arregló la etapa 4 (la fila que la Tele 1 le pasó sin subir).
+   - **La barra:** una ventana nueva, `tool/noche_completa_prueba.dart`, sobre `tool/salon_de_barra_prueba.dart`
+     (`armarEquipo`, `RedDePrueba`, `catalogoDePrueba`, `personasDelSalon`). La central "en el celular" se puede hacer
+     en Windows: `esteEquipoEsAndroidProvider` en true, "las dos" (`kLasDosBarras`), y `subidorDeLoDeOtrosProvider` por
+     `mas:` con `NubeDeLaSubidaEnMemoria`. Hace falta **internet por equipo** (tablets sin internet, la central con;
+     `tool/central_barra_prueba.dart` corta a todos juntos) y **una nube de prueba que guarde y se lea**: `NubeDePrueba`
+     con `guardaLoEscrito` ya lo hace (la usa `test/barra_por_la_nube_test.dart`), así la encargada lee LAS CAJAS con
+     `BarraNube` de verdad. Recorrido: ventas en las dos barras (dos tablets por barra), una anulación con "¿volvió el
+     vale?", un retiro de la encargada, los cierres con "Deberías tener…" (uno justo y otro con plata de menos) y el OK,
+     "Todo está en este celular" por caja, "Lo de las cajas: Subiendo … %", al volver el internet **todo comprobado en
+     la nube**, el STOCK total. **Al final, la nube de prueba tiene que tener exactamente lo vendido, fila por fila.**
+   - **Android, en el emulador de celular** (`Medium_Phone_API_36.1`, ~500 MB libres: el APK de prueba se arma moviendo
+     `build/puesto` aparte y volviéndolo a poner; `Recepcion_Tablet` no tiene lugar): `tool/celular_central_prueba.dart`
+     (`--dart-define=auto=true`) y del otro lado `tool/tablet_contra_el_celular_test.dart
+     --dart-define=central=127.0.0.1:8797` con `adb forward tcp:8797 tcp:8797`; cortar y volver el internet del
+     celular y ver que sube, lo confirma y lo dice.
+   - **Capturas por rol** (cajera, encargada, repositor, el jefe con la central en el celular, la recepcionista y las
+     dos teles) en `build/capturas_noche_6914/`, y mandárselas. Para traer una ventana de prueba al frente no se usa
+     `open_application` (abre otra copia): `(New-Object -ComObject WScript.Shell).AppActivate(<pid>)`.
+   - Lo que aparezca se arregla con su prueba y su rotura antes de seguir.
+2. **Etapa 6, la revisión y publicar con él:** la suite entera; **una revisión independiente** (otro agente, con el
+   código y sin mis conclusiones) de todo lo de la 6.9.14: la barra después de la Técnica (etapas 1 a 4) y la central
+   de la puerta que no se corta; cada arreglo con su rotura. Versión `6.9.14+89` (`pubspec.yaml` y
+   `installer/junior_eventos_setup.iss`); las novedades las elige él. **Con él presente, en el momento:** la foto de la
+   mora "antes de 6.9.14", el tag `v6.9.14`, el instalador (**por pasos**: tarda más que el tope de 10 minutos; borrar
+   antes `build\windows`, `build\flutter_assets`, `build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build`; en
+   el registro de `ISCC` que no aparezca `kernel_blob`; los tres archivos de la página del celular), **los dos APK**
+   (64 y 32 bits; el de 32 se suma a mano; el APK crece por la página del iPhone, ~59 MB más sin comprimir), el
+   release y la web. Sin SQL. Después: CLAUDE.md, este CONTEXTO y la memoria.
+3. Después de instalar: que lo pruebe con **su celular de verdad y su wifi compartido** antes del 12 (no se puede desde
+   acá), y la foto de la mora "después de 6.9.14".
+4. **Las 4 cajas de la Técnica cerradas con $0 contado** siguen así en la nube. No se corrigen: solo si él trae lo
+   contado de cada caja, con DRY-RUN y su OK.
+5. **Aparte, sin aprobar:** el consumo personal (una venta en $0 con `consumo_de`; ver "Lo que falta" de abajo).
+
+**Lo que no se probó de la etapa 4:** con un celular y una tablet de verdad (queda para él); préstamos y clientes (ya
+no borran su entrada de la cola, pero esos repositorios suben por la red y no tienen prueba); que la central no saque
+la marca si llega algo en el medio de una vuelta (está programado, sin rotura: la vuelta es difícil de cortar en una
+prueba).
+
+**Para trabajar (reglas que dejó la etapa 4):**
+- Una prueba que suba con el motor contra `NubeDePrueba` pasa `haySesion: () => true` (sin sesión, la nube ignoraría
+  cambios y borrados: el motor no los manda). Una nube de mentira propia tiene que **devolver lo escrito** cuando se le
+  pide (`loQueDevolveriaLaNube`, en `test/helpers/nube_de_prueba.dart`): si no, nada se da por subido.
+- Un camino nuevo de subida o de "Todo subido" se prueba con la nube contestando "listo" sin devolver la fila
+  (`NubeDePrueba.sinDevolver`).
+- `bash tool/suite_por_tandas.sh build/<carpeta>` (sin escribir en `lib/` ni `test/` mientras corre) y `bash
+  tool/romper_una_regla.sh <casos>` (tampoco compilar nada mientras corre: los archivos quedan rotos a propósito un
+  rato). Antes de correr roturas, mirar que no quede otra corrida viva.
+
+### Historia de este chat (6-dic)
+
 **6-dic (madrugada): plan de la etapa 4 aprobado, en un chat nuevo en modo plan**
 (`C:\Users\lover\.claude\plans\background-from-the-session-wondrous-galaxy-of-7dfea81f-1c62-424f-a058-1b65394650a7.md`).
 El usuario rechazó el primer plan: **"que por un error de subida o fallido no invente que subió y no sea que no suba
@@ -84,8 +182,8 @@ etapa 2 por un error de cuenta (era 45 %); se le corrigió.
   cajas **en el salón, nunca antes del mediodía**: una caja abierta antes de las 12 es de la noche anterior; antes de
   irse, cada caja "todo está en este celular"). No quiso la hoja impresa.
 
-### Lo que falta, en orden
-1. **Etapa 4: con internet, que la subida no se trabe** (empezar en modo plan, con su OK):
+### Lo que faltaba el 5-dic (historia; lo vigente está en "EMPEZAR POR ACÁ")
+1. **[HECHO el 6-dic, ver arriba] Etapa 4: con internet, que la subida no se trabe** (empezar en modo plan, con su OK):
    - **Que no se trabe** (lo pidió así: "la idea es que no se trabe y que suba"): con algo por subir y la nube "no
      disponible", probar cada 30 s (`connectivity_service.dart:31-59` no vuelve a probar solo; hoy puede tardar hasta 5
      min). Atacar la causa, no solo mostrarla.
