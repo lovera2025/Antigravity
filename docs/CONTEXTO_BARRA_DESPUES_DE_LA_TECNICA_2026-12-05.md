@@ -52,6 +52,17 @@ verdad y el wifi compartido (eso queda para él). Sigue la 3d.
 3. **Etapa 4: con internet** (él comparte datos): probar la nube cada 30 s cuando hay algo por subir y quedó "no
    disponible" (`connectivity_service.dart:31-59` no vuelve a probar solo); comprobar en el sandbox el OK del cierre,
    LAS CAJAS y el stock de las dos barras por la nube; la guía de cuántos equipos acepta su celular.
+   - **Pedido del usuario (5-dic, noche): que diga que está subiendo y el porcentaje.** Hoy dice "3 ventas por subir"
+     y no se sabe si avanza o quedó trabado. Donde hoy dice "por subir" o "subiendo" (la línea de VENDER, la de la
+     notebook o el celular en el panel de la central, cada caja en el panel, "Subiendo lo de las cajas: N" y el detalle
+     de "Lista para trabajar sin internet"):
+     - **con internet, subiendo:** "Subiendo 12 de 40 · 30 %" (la tanda arranca con lo que había por subir cuando
+       empezó, y crece si se suma algo mientras sube; vuelve a empezar cuando llega a cero);
+     - **si no avanza:** con internet y sin bajar nada por más de unos minutos, en rojo, "No avanza desde las 23:10"
+       (eso es "trabado", y se tiene que poder distinguir de "esperando");
+     - **sin internet:** "Sin internet · 40 por subir: se suben cuando vuelva" (esperando, no trabado).
+     - Una sola cuenta para todos lados (por ejemplo `AvanceDeLaSubida`, pura, con su prueba), y las palabras en un
+       solo lugar. Mostrarle cómo queda (captura) antes de dar la etapa por cerrada.
 4. Capturas para él, la suite, una revisión independiente, la foto de la mora y publicar con él.
 5. **Aparte, sin aprobar:** el consumo personal (una venta en $0 con `consumo_de` en sus renglones, la cajera sola,
    vale marcado). Con la etapa 1 ya baja del total como una venta.
