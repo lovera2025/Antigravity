@@ -16,6 +16,24 @@ todo"). Cómo se publicó:
   consumo personal del equipo"** (las eligió él, la corta), y la web 6.9.16 / 91. Sin SQL ni migración.
 - Capturas mandadas (9 de `build/capturas_6916/`, de las 31 que saca `tool/consumo_muestra_test.dart`).
 
+**6-dic (mediodía): Rotonda sin precio de lista — arreglado en la nube, con su OK.** Lo vio el jefe: "los precios de
+lista no figuran en los de la rotonda". Rotonda se cargó a mano el 6-dic a las 9:54 (19 productos, desde una PC que
+todavía no tenía la 6.9.15): no arrancó desde la Técnica y quedó sin precio de lista, sin recetas y sin los productos
+no tildados; y **Güemes (7-dic) iba a arrancar desde Rotonda, también sin precio de lista**. Él pidió "copia lo que
+quedó de técnica incluyendo los precios de lista" (y antes, lista y recetas). Hecho con la cuenta de la app
+(`tool/rotonda_desde_la_tecnica_test.dart`: `StockPorBarra` + `ArranqueConLaAnterior.armar` sobre los datos de la nube
+en `build/rotonda_desde_la_tecnica/`): **los 19 que él cargó coinciden exacto con lo que quedó** (0 distintos), y se
+agregaron **12 productos sin tildar** con lo que quedó (Imperial 326, Budweiser 229, Heineken 134, Corona 0, Sidra 60,
+Fernet Branca 31 y Cosmic 119 "contalas", Skyy 129, Agua 678, Mumm 116, Chandon 52, Speed 329), **25 precios de lista**
+(los de sus facturas de Rumbo al Norte y Hnos Pedro y el WhatsApp, con IVA: comprobados uno por uno contra las fotos que
+mandó) y **10 recetas** de los 5 tragos. Simulacro en la nube en un bloque que se deshace solo, después los INSERT con
+los ids fijos de la app y `on conflict do nothing`. Quedó: 31 precios (17 tildados, los mismos), 25 listas, 10 recetas;
+los 19 de antes sin tocar; 0 ventas de Rotonda. El recargo por transferencia de Rotonda **no se tocó** (la Técnica tenía
+5 %, Rotonda ninguno): preguntarle. ROLLBACK: borrar por los ids de `build/rotonda_desde_la_tecnica/agregar.sql`.
+- **Lo que deja como regla:** una fiesta cargada a mano corta la cadena del precio de lista (el arranque toma la lista
+  solo del último día con barra). Propuesto: que el arranque tome la lista y las recetas de la fiesta más nueva que las
+  tenga, y que complete lo que falta en una fiesta que ya tiene precios (sin pisar nada).
+
 **Lo que falta (de él):**
 1. Instalar la 6.9.16 en todo: las PCs, las notebooks, su celular, las tablets y las teles (la Quint, el APK de 32
    bits). La 6.9.14 y la 6.9.15 no hacen falta aparte: la 6.9.16 trae todo.
