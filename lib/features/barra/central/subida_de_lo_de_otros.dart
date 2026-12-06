@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/services/misma_fila.dart';
 import 'filas_de_la_red.dart';
 
 /// **La central sube lo de todas las cajas** (5-dic-2026, después de la Técnica). Hasta acá
@@ -21,6 +22,14 @@ import 'filas_de_la_red.dart';
 ///
 /// Lo que la nube confirma ([EnLaNube]) se les avisa a las tablets, que lo sacan de su
 /// cola si dice lo mismo: así VENDER dice "Todo subido · por la central".
+///
+/// **Confirmado es que la nube lo tiene igual** (6-dic-2026, "que suba y confirme que
+/// realmente subió"): después de subir se relee lo que la nube guardó y se compara
+/// ([mismaFila]); y lo que pregunta una tablet se compara con lo que la nube tiene en ese
+/// momento ([confirmarContraLaNube]), no con lo que esta central se acuerda que mandó.
+/// Hasta el 6-dic, "agregar sin pisar" daba por buena una fila que la nube tenía distinta
+/// (una anulación hecha en dos lugares), y una central con una versión anterior confirmaba
+/// una fila sin las columnas nuevas.
 
 /// Las tablas donde solo se agregan filas: subir una que ya estaba no cambia nada.
 const tablasQueSoloAgregan = {
@@ -100,14 +109,22 @@ bool _mismoNumero(Object? a, Object? b) {
 /// Lo que la central le pide a la nube. En la app, Supabase; en las pruebas, una nube en
 /// memoria que cuenta lo que se le pidió.
 abstract interface class NubeDeLaSubida {
-  /// Sube [filas] de [tabla] **sin pisar** las que ya están (`ignoreDuplicates`).
-  Future<void> agregarSinPisar(String tabla, List<Map<String, Object?>> filas);
+  /// Sube [filas] de [tabla] **sin pisar** las que ya están (`ignoreDuplicates`). Devuelve
+  /// los ids que la nube agregó (las que ya estaban no vuelven).
+  Future<Set<String>> agregarSinPisar(String tabla, List<Map<String, Object?>> filas);
 
   /// Sube [filas] de [tabla] pisando lo que haya (las cajas que se decidió subir).
   Future<void> poner(String tabla, List<Map<String, Object?>> filas);
 
   /// Las filas de [tabla] de la fiesta, por id, con solo [columnas].
   Future<Map<String, Map<String, Object?>>> deLaFiesta(String tabla, String eventoId, List<String> columnas);
+
+  /// **Las filas de [tabla] con esos [ids], enteras, como las tiene la nube ahora**
+  /// (6-dic-2026): para comparar antes de confirmar.
+  Future<Map<String, Map<String, Object?>>> porId(String tabla, Iterable<String> ids);
+
+  /// [fila] de [tabla] lista para la nube (la misma limpieza que al subirla).
+  Map<String, Object?> limpia(String tabla, Map<String, Object?> fila);
 }
 
 /// Cómo quedó una vuelta de la subida.
@@ -126,12 +143,30 @@ class ResultadoDeLaSubida {
   const ResultadoDeLaSubida({required this.enLaNube, required this.subidas, required this.sinConfirmar});
 }
 
+/// Lo que falta de la fiesta en la nube, para la central.
+@immutable
+class LoQueFalta {
+  /// Filas de otros equipos que esta central todavía no confirmó en la nube.
+  final int faltan;
+
+  /// Filas que la nube tiene distintas y esta central no toca: las sube su tablet.
+  final int lasSubeSuTablet;
+
+  const LoQueFalta({required this.faltan, required this.lasSubeSuTablet});
+
+  bool get nada => faltan == 0 && lasSubeSuTablet == 0;
+}
+
 /// La cuenta de una vuelta, sin pantalla: qué subir, en tandas, y qué quedó confirmado.
 class SubidaDeLoDeOtros {
   SubidaDeLoDeOtros({required NubeDeLaSubida nube, this.tanda = 200}) : _nube = nube;
 
   final NubeDeLaSubida _nube;
   final int tanda;
+
+  /// Después de cada tanda, cuántas lleva confirmadas la vuelta: la central lo dice
+  /// mientras sube ("Subiendo 120 de 807").
+  void Function(int confirmadas)? alAvanzar;
 
   /// Lo que ya se confirmó en esta sesión, por clave: el `updated_at` con que se confirmó.
   /// Lo que sigue igual no se vuelve a mandar. Solo en memoria: al reiniciar, la primera
@@ -155,7 +190,32 @@ class SubidaDeLoDeOtros {
     return _confirmadas.containsKey(clave) && _confirmadas[clave] == actualizada?.toString();
   }
 
-  /// Lo confirmado de [pedidas] (lo que una tablet tiene en su cola), si dice lo mismo.
+  /// **Lo de [pedidas] (lo que una tablet tiene en su cola) que la nube tiene igual,
+  /// ahora** (6-dic-2026): se lee de la nube y se compara con la fila que mandó la tablet
+  /// ([EnLaNube.fila]). Una tablet de antes no la manda: no se le confirma nada (lo sube
+  /// ella). Tira si la nube no contesta: no se confirma nada.
+  Future<List<EnLaNube>> confirmarContraLaNube(Iterable<EnLaNube> pedidas) async {
+    final porTabla = <String, List<EnLaNube>>{};
+    for (final p in pedidas) {
+      if (p.fila == null || p.actualizada == null) continue;
+      (porTabla[p.tabla] ??= []).add(p);
+    }
+    final ok = <EnLaNube>[];
+    for (final e in porTabla.entries) {
+      for (final t in _enTandasDe(e.value)) {
+        final enLaNube = await _nube.porId(e.key, [for (final p in t) p.id]);
+        for (final p in t) {
+          final nube = enLaNube[p.id];
+          if (nube != null && mismaFila(_nube.limpia(e.key, p.fila!), nube)) ok.add(p);
+        }
+      }
+    }
+    return ok;
+  }
+
+  /// Lo confirmado de [pedidas] en esta sesión, sin preguntarle a la nube (las pruebas de
+  /// antes). La central usa [confirmarContraLaNube].
+  @visibleForTesting
   List<EnLaNube> confirmadasDe(Iterable<EnLaNube> pedidas) => [
         for (final p in pedidas)
           if (_confirmadas.containsKey(p.clave) && _confirmadas[p.clave] == p.actualizada) p,
@@ -181,8 +241,24 @@ class SubidaDeLoDeOtros {
     EnLaNube confirmar(String tabla, Map<String, Object?> fila) {
       final e = EnLaNube(tabla: tabla, id: fila['id'] as String, actualizada: fila['updated_at']?.toString());
       _confirmadas[e.clave] = e.actualizada;
+      _noSeTocan.remove(e.clave);
       confirmadas.add(e);
       return e;
+    }
+
+    /// Después de subir [t]: **se relee lo que la nube guardó y se confirma solo lo que
+    /// quedó igual** (6-dic-2026). Lo que quedó distinto no se toca: lo sube su tablet.
+    Future<void> confirmarLoQueQuedo(String tabla, List<Map<String, Object?>> t) async {
+      final enLaNube = await _nube.porId(tabla, [for (final f in t) f['id'] as String]);
+      for (final f in t) {
+        final nube = enLaNube[f['id']];
+        if (nube != null && mismaFila(_nube.limpia(tabla, f), nube)) {
+          confirmar(tabla, f);
+        } else if (nube != null) {
+          noTocar(tabla, f);
+        }
+        // Si la nube no la tiene después de subirla, no se decide: la vuelta siguiente.
+      }
     }
 
     List<Map<String, Object?>> pendientes(String tabla) => [
@@ -213,20 +289,26 @@ class SubidaDeLoDeOtros {
       for (final t in _enTandas(aSubir)) {
         await _nube.poner('barra_cajas', t);
         subidas += t.length;
-        for (final c in t) {
-          confirmar('barra_cajas', c);
-        }
+        await confirmarLoQueQuedo('barra_cajas', t);
+        alAvanzar?.call(confirmadas.length);
       }
     }
 
     for (final tabla in tablasDeLaRed) {
       if (!tablasQueSoloAgregan.contains(tabla)) continue;
       for (final t in _enTandas(pendientes(tabla))) {
-        await _nube.agregarSinPisar(tabla, t);
-        subidas += t.length;
+        final agregadas = await _nube.agregarSinPisar(tabla, t);
+        subidas += agregadas.length;
+        // Las que la nube agregó, confirmadas; las que ya estaban, se comparan.
+        final yaEstaban = [
+          for (final f in t)
+            if (!agregadas.contains(f['id'])) f,
+        ];
         for (final f in t) {
-          confirmar(tabla, f);
+          if (agregadas.contains(f['id'])) confirmar(tabla, f);
         }
+        if (yaEstaban.isNotEmpty) await confirmarLoQueQuedo(tabla, yaEstaban);
+        alAvanzar?.call(confirmadas.length);
       }
     }
 
@@ -245,31 +327,64 @@ class SubidaDeLoDeOtros {
         }
       }
       for (final t in _enTandas(faltan)) {
-        await _nube.agregarSinPisar('barra_stock_barras', t);
-        subidas += t.length;
+        final agregadas = await _nube.agregarSinPisar('barra_stock_barras', t);
+        subidas += agregadas.length;
         for (final r in t) {
-          confirmar('barra_stock_barras', r);
+          if (agregadas.contains(r['id'])) confirmar('barra_stock_barras', r);
         }
+        final yaEstaban = [
+          for (final r in t)
+            if (!agregadas.contains(r['id'])) r,
+        ];
+        if (yaEstaban.isNotEmpty) await confirmarLoQueQuedo('barra_stock_barras', yaEstaban);
       }
     }
 
     return ResultadoDeLaSubida(enLaNube: confirmadas, subidas: subidas, sinConfirmar: sinConfirmar);
   }
 
-  /// Cuántas filas de otros equipos de la fiesta quedan sin confirmar en la nube.
-  int faltan({
+  /// Cuántas filas confirmó la nube en esta sesión (solo crece): lo que cuenta como
+  /// subido en "Lo de las cajas: Subiendo 120 de 807 · 14 %".
+  int get confirmadasEnLaSesion => _confirmadas.length;
+
+  /// Lo que falta de la fiesta: lo no confirmado, y aparte lo que no le toca a esta
+  /// central (6-dic-2026: antes eso contaba como hecho y la central decía "todo en la
+  /// nube").
+  LoQueFalta loQueFalta({
     required Map<String, List<Map<String, Object?>>> filas,
     required Set<String> propias,
   }) {
-    var n = 0;
+    var faltan = 0, suTablet = 0;
     for (final tabla in tablasDeLaRed) {
       for (final f in filas[tabla] ?? const <Map<String, Object?>>[]) {
         final id = f['id'];
         if (id is! String || propias.contains(id)) continue;
-        if (!_decidida(tabla, id, f['updated_at'])) n++;
+        final clave = '$tabla/$id', u = f['updated_at']?.toString();
+        if (_confirmadas.containsKey(clave) && _confirmadas[clave] == u) continue;
+        if (_noSeTocan.containsKey(clave) && _noSeTocan[clave] == u) {
+          suTablet++;
+        } else {
+          faltan++;
+        }
       }
     }
-    return n;
+    return LoQueFalta(faltan: faltan, lasSubeSuTablet: suTablet);
+  }
+
+  /// Cuántas filas de otros equipos de la fiesta quedan sin confirmar en la nube: las
+  /// que faltan y las que la nube tiene distintas (6-dic-2026: antes estas no contaban).
+  int faltan({
+    required Map<String, List<Map<String, Object?>>> filas,
+    required Set<String> propias,
+  }) {
+    final f = loQueFalta(filas: filas, propias: propias);
+    return f.faltan + f.lasSubeSuTablet;
+  }
+
+  Iterable<List<EnLaNube>> _enTandasDe(List<EnLaNube> lista) sync* {
+    for (var i = 0; i < lista.length; i += tanda) {
+      yield lista.sublist(i, i + tanda > lista.length ? lista.length : i + tanda);
+    }
   }
 
   Iterable<List<Map<String, Object?>>> _enTandas(List<Map<String, Object?>> filas) sync* {

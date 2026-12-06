@@ -814,6 +814,18 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
       };
 
   @override
+  Future<Map<String, List<Map<String, Object?>>>> filasDeLaFiestaEnteras(String eventoId) async {
+    final db = await _abrir();
+    return {
+      for (final tabla in tablasDeLaRed)
+        tabla: [
+          for (final f in await db.query(tabla, where: 'evento_id = ?', whereArgs: [eventoId]))
+            Map<String, Object?>.from(f),
+        ],
+    };
+  }
+
+  @override
   Future<Map<String, Object?>?> filaDeLaRed(String tabla, String id) async {
     if (!tablasDeLaRed.contains(tabla)) return null;
     final filas = await _leer(tabla, where: 'id = ?', whereArgs: [id]);
@@ -860,6 +872,9 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
           tabla: f['tabla'] as String,
           id: f['registro_id'] as String,
           actualizada: payload['updated_at']?.toString(),
+          // La fila entera (6-dic-2026): la central la compara con la nube antes de
+          // decir que ya está.
+          fila: Map<String, Object?>.from(payload),
         ));
       }
       return lista;
@@ -890,8 +905,10 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
             continue;
           }
           // Solo si la entrada dice lo mismo que lo que la central confirmó: si la tablet
-          // la cambió después (cerró la caja), queda para subir.
-          if (payload is! Map || payload['updated_at']?.toString() != e.actualizada) continue;
+          // la cambió después (cerró la caja), queda para subir. Sin la hora, nunca
+          // (6-dic-2026: dos vacías "coincidían").
+          if (payload is! Map || e.actualizada == null) continue;
+          if (payload['updated_at']?.toString() != e.actualizada) continue;
           final leida = DateTime.tryParse(f['created_at'] as String? ?? '');
           if (leida == null) continue;
           if (await SyncQueue.markCompleted(

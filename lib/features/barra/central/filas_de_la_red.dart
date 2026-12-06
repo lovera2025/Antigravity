@@ -77,6 +77,11 @@ abstract interface class BarraDeLaRed {
   /// conectarse.
   Future<Map<String, List<Map<String, Object?>>>> filasDeLaFiesta(String eventoId);
 
+  /// **Lo mismo, pero si no se puede leer alguna tabla, tira** (6-dic-2026): lo usan la
+  /// subida de lo de las cajas y lo que la tablet le cuenta a la central. Con una tabla
+  /// sin leer, [filasDeLaFiesta] la da vacía, y eso era "todo en la nube".
+  Future<Map<String, List<Map<String, Object?>>>> filasDeLaFiestaEnteras(String eventoId);
+
   /// Una fila de este equipo, para mandarla. Null si no está.
   Future<Map<String, Object?>?> filaDeLaRed(String tabla, String id);
 
@@ -120,20 +125,33 @@ class EnLaNube {
   final String id;
   final String? actualizada;
 
-  const EnLaNube({required this.tabla, required this.id, this.actualizada});
+  /// **La fila como la tiene la tablet en su cola** (6-dic-2026): la central la compara
+  /// con lo que la nube tiene en ese momento antes de confirmarla. Solo viaja en la
+  /// pregunta de la tablet ("porSubir"); una tablet de antes no la manda.
+  final Map<String, Object?>? fila;
+
+  const EnLaNube({required this.tabla, required this.id, this.actualizada, this.fila});
 
   String get clave => '$tabla/$id';
 
-  Map<String, Object?> toJson() => {'tabla': tabla, 'id': id, 'u': actualizada};
+  Map<String, Object?> toJson() => {'tabla': tabla, 'id': id, 'u': actualizada, 'p': ?fila};
 
   /// Null si no es una de las tablas de la red o el id no es un id.
   static EnLaNube? deJson(Object? j) {
     if (j is! Map) return null;
-    final tabla = j['tabla'], id = j['id'], u = j['u'];
+    final tabla = j['tabla'], id = j['id'], u = j['u'], p = j['p'];
     if (tabla is! String || !tablasDeLaRed.contains(tabla)) return null;
     if (id is! String || id.length != 36) return null;
-    return EnLaNube(tabla: tabla, id: id, actualizada: u is String ? u : null);
+    return EnLaNube(
+      tabla: tabla,
+      id: id,
+      actualizada: u is String ? u : null,
+      fila: p is Map && p['id'] == id ? Map<String, Object?>.from(p) : null,
+    );
   }
+
+  /// La misma, sin la fila (la respuesta de la central no la devuelve).
+  EnLaNube get sinFila => EnLaNube(tabla: tabla, id: id, actualizada: actualizada);
 
   /// La lista de un mensaje: lo que no se entiende, se deja afuera.
   static List<EnLaNube> listaDe(Object? j) => [

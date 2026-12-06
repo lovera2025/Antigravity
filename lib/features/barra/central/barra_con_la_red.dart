@@ -411,6 +411,10 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
       _red.filasDeLaFiesta(eventoId);
 
   @override
+  Future<Map<String, List<Map<String, Object?>>>> filasDeLaFiestaEnteras(String eventoId) =>
+      _red.filasDeLaFiestaEnteras(eventoId);
+
+  @override
   Future<bool> guardarDeLaPagina(String tabla, Map<String, Object?> fila) => _red.guardarDeLaPagina(tabla, fila);
 
   @override

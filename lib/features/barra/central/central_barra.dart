@@ -225,7 +225,10 @@ class CentralBarra {
   /// **Lo que esta central ya subió a la nube** (5-dic-2026, `SubidorDeLoDeOtros`), de lo
   /// que una tablet tiene en su cola y le pregunta (`porSubir`). Null: esta central no
   /// sube lo de los otros, y no contesta.
-  final List<EnLaNube> Function(List<EnLaNube> pedidas)? confirmadasEnLaNube;
+  ///
+  /// **Lo que la nube tiene igual en ese momento** (6-dic-2026): se compara con lo que
+  /// mandó la tablet, no con lo que esta central se acuerda que subió.
+  final Future<List<EnLaNube>> Function(List<EnLaNube> pedidas)? confirmadasEnLaNube;
 
   /// Una tablet preguntó por algo que esta central todavía no confirmó: que se dé otra
   /// vuelta de la subida, si hay internet.
@@ -967,7 +970,7 @@ class CentralBarra {
         final filas = json['filas'];
         if (filas is Map) unawaited(_recibir(conexion, filas));
       case 'porSubir':
-        _contestarLoQueEstaEnLaNube(conexion, json['filas']);
+        unawaited(_contestarLoQueEstaEnLaNube(conexion, json['filas']));
       case 'tengo':
         unawaited(_compararLoDeSusCajas(conexion, json['cajas']));
     }
@@ -996,16 +999,23 @@ class CentralBarra {
 
   /// **La tablet pregunta qué de su cola ya está en la nube** (5-dic-2026): se le contesta
   /// con lo que esta central subió tal como lo tiene ella, y la tablet lo saca de su cola.
-  void _contestarLoQueEstaEnLaNube(_Conexion conexion, Object? filas) {
+  Future<void> _contestarLoQueEstaEnLaNube(_Conexion conexion, Object? filas) async {
     final confirmadas = confirmadasEnLaNube;
     if (confirmadas == null || conexion.rol == null) return;
     final pedidas = EnLaNube.listaDe(filas);
     if (pedidas.isEmpty) return;
-    final ok = confirmadas(pedidas);
-    if (ok.isNotEmpty) {
+    final List<EnLaNube> ok;
+    try {
+      ok = await confirmadas(pedidas);
+    } catch (e) {
+      debugPrint('Central de la barra: no se pudo confirmar con la nube: $e');
+      return;
+    }
+    if (ok.isNotEmpty && _conexiones.contains(conexion)) {
       conexion.mandar(jsonEncode({
         't': 'enLaNube',
-        'filas': [for (final e in ok) e.toJson()],
+        // La respuesta va sin la fila: la tablet la tiene.
+        'filas': [for (final e in ok) e.sinFila.toJson()],
       }));
     }
     if (ok.length < pedidas.length) alPreguntarPorLaNube?.call();

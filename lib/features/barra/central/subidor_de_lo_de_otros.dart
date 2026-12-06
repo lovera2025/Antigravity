@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/services/avance_de_la_subida.dart';
 import '../../../core/services/respuesta_de_la_nube.dart';
 import 'filas_de_la_red.dart';
 import 'subida_de_lo_de_otros.dart';
@@ -31,26 +32,64 @@ class MarcaDeLoDeOtrosEnMemoria implements MarcaDeLoDeOtros {
 /// Cómo va la subida de lo de las cajas de una fiesta, para la central.
 @immutable
 class EstadoDeLaSubida {
-  /// Filas de otros equipos que todavía no están en la nube.
+  /// Filas de otros equipos que todavía no están confirmadas en la nube.
   final int faltan;
 
-  /// Si la última vuelta no pudo hablar con la nube.
+  /// **Filas que la nube tiene distintas y esta central no toca** (6-dic-2026): las sube
+  /// su tablet. Antes contaban como hechas.
+  final int lasSubeSuTablet;
+
+  /// Si la última vuelta no pudo hablar con la nube (la red).
   final bool sinNube;
+
+  /// **La nube contestó con un error que no es de la red** (la sesión, una regla suya),
+  /// en palabras (6-dic-2026): antes se decía "Sin internet".
+  final String? noAcepto;
+
+  /// No se pudo leer lo de la fiesta en este equipo: no se sabe cuánto falta.
+  final bool noSePudoLeer;
 
   /// Cuándo terminó la última vuelta que dejó todo en la nube.
   final DateTime? todoEnLaNubeA;
 
-  const EstadoDeLaSubida({this.faltan = 0, this.sinNube = false, this.todoEnLaNubeA});
+  /// Cuánto va la vuelta ("Subiendo 120 de 807 · 14 %").
+  final AvanceDeLaSubida? avance;
 
-  bool get todoEnLaNube => faltan == 0 && !sinNube;
+  const EstadoDeLaSubida({
+    this.faltan = 0,
+    this.lasSubeSuTablet = 0,
+    this.sinNube = false,
+    this.noAcepto,
+    this.noSePudoLeer = false,
+    this.todoEnLaNubeA,
+    this.avance,
+  });
 
-  /// "Todo en la nube" / "Subiendo lo de las cajas: 12" / "Sin internet: lo de las cajas
-  /// queda en este equipo (12)".
-  String get enPalabras {
-    if (faltan == 0 && !sinNube) return 'Lo de las cajas: todo en la nube';
-    if (sinNube) return 'Sin internet: lo de las cajas queda guardado acá ($faltan)';
-    return 'Subiendo lo de las cajas: $faltan';
+  bool get todoEnLaNube =>
+      faltan == 0 && lasSubeSuTablet == 0 && !sinNube && noAcepto == null && !noSePudoLeer;
+
+  /// Lo que dice el panel de la central, con las palabras de la subida
+  /// ([PalabrasDeLaSubida]): "Lo de las cajas: todo en la nube", "Lo de las cajas:
+  /// Subiendo 120 de 807 · 14 %", "Lo de las cajas: Sin internet · 40 por subir: se suben
+  /// cuando vuelva", "Lo de las cajas: La nube no aceptó: hay que volver a entrar".
+  PalabrasDeLaSubida palabras({required DateTime ahora}) {
+    const de = 'Lo de las cajas';
+    final suTablet = lasSubeSuTablet == 0
+        ? ''
+        : ' · ${lasSubeSuTablet == 1 ? '1 la sube su tablet' : '$lasSubeSuTablet las sube su tablet'}';
+    if (noSePudoLeer) return const PalabrasDeLaSubida('$de: ${PalabrasDeLaSubida.noSePudoContar}', TonoDeLaSubida.mal);
+    if (todoEnLaNube) return const PalabrasDeLaSubida('$de: todo en la nube', TonoDeLaSubida.bien);
+    if (noAcepto != null) return PalabrasDeLaSubida('$de: La nube no aceptó: $noAcepto$suTablet', TonoDeLaSubida.mal);
+    if (faltan == 0) {
+      // Lo que le toca a esta central está; lo demás lo sube su tablet.
+      return PalabrasDeLaSubida('$de: en la nube$suTablet', TonoDeLaSubida.espera);
+    }
+    final p = PalabrasDeLaSubida.de(quedan: faltan, avance: avance, conInternet: !sinNube, ahora: ahora);
+    return PalabrasDeLaSubida('$de: ${p.texto}$suTablet', p.tono);
   }
+
+  /// [palabras], con la hora de ahora.
+  String get enPalabras => palabras(ahora: DateTime.now()).texto;
 }
 
 /// **El que sube lo de los otros equipos** (5-dic-2026): lo usa la central (la notebook o
@@ -102,6 +141,11 @@ class SubidorDeLoDeOtros {
   final _timers = <String, Timer>{};
   final _para = <String, DateTime>{};
   final _fallos = <String, int>{};
+
+  /// Cuántas veces se pidió una vuelta por fiesta: si llega un pedido mientras una vuelta
+  /// sube, esa vuelta no saca la marca (6-dic-2026: la sacaba, y si la app se reiniciaba
+  /// lo que llegó en el medio no se subía).
+  final _pedidos = <String, int>{};
   Future<void> _enCurso = Future<void>.value();
   bool _cerrado = false;
 
@@ -115,13 +159,24 @@ class SubidorDeLoDeOtros {
   /// tablets ([CentralBarra.avisarQueSubio]).
   Stream<String> get subio => _subio.stream;
 
-  /// Lo que la nube ya tiene, de lo que una tablet tiene en su cola.
-  List<EnLaNube> confirmadasDe(Iterable<EnLaNube> pedidas) => _subida.confirmadasDe(pedidas);
+  /// **Lo que la nube tiene igual, ahora**, de lo que una tablet tiene en su cola
+  /// (6-dic-2026): se lee de la nube y se compara con lo que mandó la tablet. Sin internet,
+  /// o si la nube no contesta, nada.
+  Future<List<EnLaNube>> confirmadasDe(Iterable<EnLaNube> pedidas) async {
+    if (_cerrado || !_hayInternet()) return const [];
+    try {
+      return await _subida.confirmarContraLaNube(pedidas);
+    } catch (e) {
+      debugPrint('Barra: no se pudo comparar con la nube lo que pregunta una tablet: $e');
+      return const [];
+    }
+  }
 
   /// Llegó algo de otro equipo a [eventoId] (o se prendió la central): se anota y, en
   /// [demora], se da una vuelta.
   void pedir(String eventoId) {
     if (_cerrado) return;
+    _pedidos[eventoId] = (_pedidos[eventoId] ?? 0) + 1;
     unawaited(_marca.poner(eventoId));
     _programar(eventoId, demora);
   }
@@ -171,31 +226,97 @@ class SubidorDeLoDeOtros {
 
   Future<void> _darLaVuelta(String eventoId) async {
     if (_cerrado) return;
-    final filas = await _barra.filasDeLaFiesta(eventoId);
-    final propias = await _barra.idsEnLaCola();
+    final pedidosAlEmpezar = _pedidos[eventoId] ?? 0;
+    final Map<String, List<Map<String, Object?>>> filas;
+    final Set<String> propias;
+    try {
+      // Entera, o nada (6-dic-2026): con una tabla sin leer, "faltan" daba 0 y se decía
+      // "todo en la nube".
+      filas = await _barra.filasDeLaFiestaEnteras(eventoId);
+      propias = await _barra.idsEnLaCola();
+    } catch (e) {
+      debugPrint('Barra: no se pudo leer lo de la fiesta para subirlo ($eventoId): $e');
+      _poner(eventoId, const EstadoDeLaSubida(noSePudoLeer: true));
+      _programar(eventoId, esperaConLaNubeCaida);
+      return;
+    }
+    final inicio = _subida.loQueFalta(filas: filas, propias: propias);
+    AvanceDeLaSubida? avance(int quedan) => AvanceDeLaSubida.siguiente(
+          _estados[eventoId]?.avance,
+          quedan: quedan,
+          confirmadas: _subida.confirmadasEnLaSesion,
+          conInternet: _hayInternet(),
+          ahora: _ahora(),
+        );
     if (!_hayInternet()) {
-      _poner(eventoId, EstadoDeLaSubida(faltan: _subida.faltan(filas: filas, propias: propias), sinNube: true));
+      _poner(
+        eventoId,
+        EstadoDeLaSubida(
+          faltan: inicio.faltan,
+          lasSubeSuTablet: inicio.lasSubeSuTablet,
+          sinNube: true,
+          avance: avance(inicio.faltan),
+        ),
+      );
       return; // La vuelta la vuelve a pedir [alVolverInternet].
     }
+    // Mientras sube, después de cada tanda: cuánto va.
+    _subida.alAvanzar = (n) {
+      final quedan = inicio.faltan - n < 0 ? 0 : inicio.faltan - n;
+      _poner(
+        eventoId,
+        EstadoDeLaSubida(faltan: quedan, lasSubeSuTablet: inicio.lasSubeSuTablet, avance: avance(quedan)),
+      );
+    };
     try {
       final r = await _subida.subir(eventoId, filas: filas, propias: propias);
       _fallos.remove(eventoId);
-      final faltan = _subida.faltan(filas: filas, propias: propias);
-      _poner(eventoId, EstadoDeLaSubida(faltan: faltan, todoEnLaNubeA: faltan == 0 ? _ahora() : null));
-      if (faltan == 0) await _marca.sacar(eventoId);
+      // Lo que falta, **releído** (6-dic-2026): lo que llegó mientras subía también cuenta.
+      final ahora = await _barra.filasDeLaFiestaEnteras(eventoId);
+      final falta = _subida.loQueFalta(filas: ahora, propias: await _barra.idsEnLaCola());
+      _poner(
+        eventoId,
+        EstadoDeLaSubida(
+          faltan: falta.faltan,
+          lasSubeSuTablet: falta.lasSubeSuTablet,
+          todoEnLaNubeA: falta.nada ? _ahora() : null,
+          avance: avance(falta.faltan),
+        ),
+      );
+      // La marca se saca solo con todo confirmado y si no llegó nada mientras subía.
+      if (falta.nada && (_pedidos[eventoId] ?? 0) == pedidosAlEmpezar) await _marca.sacar(eventoId);
+      // Lo que la nube todavía no tiene igual se vuelve a mirar (sin martillar).
+      if (falta.faltan > 0) _programar(eventoId, esperaConLaNubeCaida);
       if (r.enLaNube.isNotEmpty && !_subio.isClosed) _subio.add(eventoId);
     } catch (e) {
       debugPrint('Barra: no se pudo subir lo de las cajas ($eventoId): $e');
-      _poner(eventoId, EstadoDeLaSubida(faltan: _subida.faltan(filas: filas, propias: propias), sinNube: true));
-      if (esCaidaDeLaNube(e)) {
+      final caida = esCaidaDeLaNube(e);
+      final antes = _estados[eventoId];
+      _poner(
+        eventoId,
+        EstadoDeLaSubida(
+          faltan: antes?.faltan ?? inicio.faltan,
+          lasSubeSuTablet: antes?.lasSubeSuTablet ?? inicio.lasSubeSuTablet,
+          sinNube: caida,
+          // Un error que no es de la red se dice como es (6-dic-2026): antes, "Sin internet".
+          noAcepto: caida ? null : motivoEnPalabras(_comoError(e)),
+          avance: antes?.avance,
+        ),
+      );
+      if (caida) {
         _programar(eventoId, esperaConLaNubeCaida);
       } else {
         final n = (_fallos[eventoId] ?? 0) + 1;
         _fallos[eventoId] = n;
         _programar(eventoId, esperas[(n - 1).clamp(0, esperas.length - 1)]);
       }
+    } finally {
+      _subida.alAvanzar = null;
     }
   }
+
+  /// El error como lo anota la cola, para decirlo en palabras.
+  static String _comoError(Object e) => queDijoLaNube(e) == QueDijoLaNube.sinPermiso ? 'SIN_PERMISO: $e' : '$e';
 
   void _poner(String eventoId, EstadoDeLaSubida estado) {
     _estados[eventoId] = estado;

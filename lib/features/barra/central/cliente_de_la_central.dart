@@ -388,6 +388,12 @@ class ClienteDeLaCentral extends ChangeNotifier {
       return;
     }
     _enviar({'t': 'hola', 'ventas': p.ventas, 'otros': p.otros});
+    // Con algo nuevo esperando, ya no es "Todo subido · por la central" (6-dic-2026: la
+    // marca no se apagaba nunca).
+    if (!p.vacio && _subioPorLaCentral) {
+      _subioPorLaCentral = false;
+      if (!_cerrado) notifyListeners();
+    }
     final ultima = _ultimaPregunta;
     if (!p.vacio && (ultima == null || _ahora().difference(ultima) >= preguntaCada)) {
       await _preguntarQueEstaEnLaNube();
@@ -399,7 +405,15 @@ class ClienteDeLaCentral extends ChangeNotifier {
   /// Le dice a la central cuánto tiene esta tablet de sus cajas (las que se abrieron acá).
   Future<void> _contarLoDeMisCajas() async {
     if (!conectada || !_verificada) return;
-    final filas = await _barra.filasDeLaFiesta(eventoId);
+    final Map<String, List<Map<String, Object?>>> filas;
+    try {
+      // Entera, o no se cuenta (6-dic-2026): con una tabla sin leer se mandaban ceros y la
+      // central decía "todo está en este celular".
+      filas = await _barra.filasDeLaFiestaEnteras(eventoId);
+    } catch (e) {
+      debugPrint('La tablet no pudo contar lo de sus cajas: $e');
+      return;
+    }
     final mias = LoDeCadaCaja.cajasDe(filas, equipo);
     // Sin cajas todavía, se vuelve a mirar en el próximo latido.
     if (mias.isEmpty) return;

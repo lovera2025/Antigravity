@@ -218,14 +218,25 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
               if (estado.subida case final subida?)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    subida.enPalabras,
-                    key: const Key('central_barra_subida'),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: subida.todoEnLaNube ? TemaBarra.of(context).bien : TemaBarra.of(context).atencion,
-                    ),
-                  ),
+                  child: Builder(builder: (context) {
+                    // Las palabras de la subida (6-dic-2026): "Lo de las cajas: Subiendo 120
+                    // de 807 · 14 %", en rojo si no avanza o la nube no aceptó algo.
+                    final palabras = subida.palabras(ahora: DateTime.now());
+                    final tema = TemaBarra.of(context);
+                    return Text(
+                      palabras.texto,
+                      key: const Key('central_barra_subida'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: switch (palabras.tono) {
+                          TonoDeLaSubida.bien => tema.bien,
+                          TonoDeLaSubida.mal => tema.mal,
+                          TonoDeLaSubida.avanza => tema.atencion,
+                          TonoDeLaSubida.espera => tema.textoMedio,
+                        },
+                      ),
+                    );
+                  }),
                 ),
               const SizedBox(height: 10),
               if (estado.soloCajas.isEmpty)

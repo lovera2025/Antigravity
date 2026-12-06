@@ -489,6 +489,16 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
     return true;
   }
 
+  /// Si leer la fiesta entera falla (una tabla que no se pudo leer): para probar que eso no
+  /// se toma por "todo en la nube" (6-dic-2026).
+  bool fallaAlLeerEntera = false;
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> filasDeLaFiestaEnteras(String eventoId) async {
+    if (fallaAlLeerEntera) throw StateError('una tabla sin leer (prueba)');
+    return filasDeLaFiesta(eventoId);
+  }
+
   @override
   Future<Map<String, List<Map<String, Object?>>>> filasDeLaFiesta(String eventoId) async => {
         'barra_cajas': [for (final c in cajasGuardadas) if (c.eventoId == eventoId) c.toMap()],
@@ -524,7 +534,7 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
       for (final tabla in tablasDeLaRed)
         for (final f in filas[tabla] ?? const <Map<String, Object?>>[])
           if (sinSubir.contains(f['id']) || otrosSinSubir.contains(f['id']))
-            EnLaNube(tabla: tabla, id: f['id'] as String, actualizada: f['updated_at']?.toString()),
+            EnLaNube(tabla: tabla, id: f['id'] as String, actualizada: f['updated_at']?.toString(), fila: f),
     ];
   }
 

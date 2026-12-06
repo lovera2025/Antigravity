@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/core/utils/uuid_utils.dart';
@@ -75,15 +76,36 @@ void main() {
   });
 
   group('lo que solo agrega', () {
-    test('se sube sin pisar lo que la nube ya tiene, y queda confirmado', () async {
+    test('se sube sin pisar lo que la nube ya tiene; lo que la nube tiene distinto no se confirma', () async {
+      // Hasta el 6-dic se confirmaban las dos: "agregar sin pisar" no avisa que no agregó,
+      // y la tablet sacaba de su cola una fila que la nube tenía distinta.
       final vieja = _venta(total: 3500);
+      final igual = _venta(total: 4000);
       final nueva = _venta();
       nube.yaTiene('barra_ventas', {...vieja, 'total': 999});
-      final r = await subida.subir(_fiesta, filas: _filas(ventas: [vieja, nueva]), propias: const {});
+      nube.yaTiene('barra_ventas', {...igual});
+      final r = await subida.subir(_fiesta, filas: _filas(ventas: [vieja, igual, nueva]), propias: const {});
       expect(nube.de('barra_ventas')[vieja['id']]!['total'], 999, reason: 'sin pisar: la nube no cambia');
       expect(nube.de('barra_ventas')[nueva['id']], isNotNull);
-      expect(r.enLaNube.map((e) => e.id), containsAll([vieja['id'], nueva['id']]));
-      expect(r.subidas, 2);
+      expect(r.enLaNube.map((e) => e.id).toSet(), {igual['id'], nueva['id']},
+          reason: 'la igual ya estaba; la distinta no');
+      expect(r.subidas, 1, reason: 'la nube agregó solo la nueva');
+      expect(r.sinConfirmar, 1);
+      final falta = subida.loQueFalta(filas: _filas(ventas: [vieja, igual, nueva]), propias: const {});
+      expect(falta.lasSubeSuTablet, 1);
+      expect(falta.nada, isFalse, reason: 'no es "todo en la nube"');
+    });
+
+    test('lo que otro equipo pisa en la nube después de subir no se confirma', () async {
+      final v = _venta();
+      nube.despuesDeGuardar = () => nube.de('barra_ventas')[v['id']]!['total'] = 1;
+      final r = await subida.subir(_fiesta, filas: _filas(ventas: [v]), propias: const {});
+      // La agregó la nube: confirmada por el alta (la relectura es para las que ya estaban).
+      expect(r.enLaNube.map((e) => e.id), [v['id']]);
+      final c = _caja(cerrada: '2026-12-05T06:00:00.000Z', contado: 1000);
+      nube.despuesDeGuardar = () => nube.de('barra_cajas')[c['id']]!['efectivo_contado'] = 5;
+      final r2 = await subida.subir(_fiesta, filas: _filas(cajas: [c]), propias: const {});
+      expect(r2.enLaNube, isEmpty, reason: 'se relee lo que quedó: no es lo que se mandó');
     });
 
     test('lo que este equipo tiene en su cola no se sube ni se confirma: lo sube su motor', () async {
@@ -116,7 +138,7 @@ void main() {
     test('si la nube se cae a mitad, lo subido queda confirmado y la próxima vuelta sigue desde ahí', () async {
       final ventas = [for (var i = 0; i < 450; i++) _venta()];
       nube.contestaHasta = 1;
-      await expectLater(subida.subir(_fiesta, filas: _filas(ventas: ventas), propias: const {}), throwsStateError);
+      await expectLater(subida.subir(_fiesta, filas: _filas(ventas: ventas), propias: const {}), throwsA(isA<TimeoutException>()));
       expect(nube.de('barra_ventas'), hasLength(200));
       expect(subida.faltan(filas: _filas(ventas: ventas), propias: const {}), 250);
       nube.contestaHasta = null;
@@ -154,8 +176,12 @@ void main() {
       expect(nube.pedidos, ['leer barra_cajas']);
       expect(r.enLaNube, isEmpty);
       expect(r.sinConfirmar, 1);
-      expect(subida.faltan(filas: _filas(cajas: [abierta]), propias: const {}), 0,
-          reason: 'no es de la central: la sube su tablet');
+      // No es de la central (la sube su tablet), **pero no está en la nube así**: no es
+      // "todo en la nube" (6-dic-2026; antes contaba como hecha).
+      final falta = subida.loQueFalta(filas: _filas(cajas: [abierta]), propias: const {});
+      expect(falta.faltan, 0);
+      expect(falta.lasSubeSuTablet, 1);
+      expect(subida.faltan(filas: _filas(cajas: [abierta]), propias: const {}), 1);
     });
 
     test('cerrada igual en los dos lados (la fecha y los números escritos distinto): ya está', () async {
@@ -180,7 +206,8 @@ void main() {
       nube.pedidos.clear();
       final cerrada = {...abierta, 'cerrada_at': '2026-12-05T06:00:00.000Z', 'updated_at': '2026-12-05T06:00:00.000Z'};
       await subida.subir(_fiesta, filas: _filas(cajas: [cerrada]), propias: const {});
-      expect(nube.pedidos, ['leer barra_cajas', 'poner barra_cajas 1']);
+      expect(nube.pedidos, ['leer barra_cajas', 'poner barra_cajas 1', 'releer barra_cajas'],
+          reason: 'después de ponerla se relee: se confirma lo que quedó');
     });
   });
 
@@ -195,6 +222,49 @@ void main() {
       expect(nube.de('barra_stock_barras')[falta['id']], isNotNull);
       expect(nube.de('barra_stock_barras')[distinto['id']]!['arranque'], 48, reason: 'lo del jefe en la nube no se pisa');
       expect(r.enLaNube.map((e) => e.id).toSet(), {falta['id'], igual['id']});
+    });
+  });
+
+  group('lo que una tablet pregunta, comparado con la nube ahora (6-dic-2026)', () {
+    test('igual en la nube: se confirma; distinto, o una tablet de antes sin la fila: no', () async {
+      final igual = _venta(total: 3500);
+      final distinta = _venta(total: 3500);
+      final sinFila = _venta();
+      nube.yaTiene('barra_ventas', {...igual, 'updated_at': '2026-12-05T09:00:00+00:00'});
+      nube.yaTiene('barra_ventas', {...distinta, 'total': 999});
+      nube.yaTiene('barra_ventas', {...sinFila});
+      final pedidas = [
+        EnLaNube(tabla: 'barra_ventas', id: igual['id'] as String, actualizada: '${igual['updated_at']}', fila: igual),
+        EnLaNube(tabla: 'barra_ventas', id: distinta['id'] as String, actualizada: '${distinta['updated_at']}', fila: distinta),
+        EnLaNube(tabla: 'barra_ventas', id: sinFila['id'] as String, actualizada: '${sinFila['updated_at']}'),
+        EnLaNube(tabla: 'barra_ventas', id: UuidUtils.generate(), actualizada: 'x', fila: _venta()),
+      ];
+      final ok = await subida.confirmarContraLaNube(pedidas);
+      expect(ok.map((e) => e.id), [igual['id']],
+          reason: 'la hora de la nube no cuenta; el contenido sí');
+    });
+
+    test('una central con una versión anterior no le borra nada a la tablet: la columna nueva '
+        'que la nube no tiene igual no se confirma', () async {
+      final v = {..._venta(), 'columna_nueva': 'algo'};
+      // La central vieja la subió sin la columna: la nube la tiene vacía.
+      nube.yaTiene('barra_ventas', {...v, 'columna_nueva': null});
+      final ok = await subida.confirmarContraLaNube([
+        EnLaNube(tabla: 'barra_ventas', id: v['id'] as String, actualizada: '${v['updated_at']}', fila: v),
+      ]);
+      expect(ok, isEmpty);
+    });
+
+    test('si la nube no contesta, no se confirma nada', () async {
+      final v = _venta();
+      nube.yaTiene('barra_ventas', v);
+      nube.caida = true;
+      await expectLater(
+        subida.confirmarContraLaNube([
+          EnLaNube(tabla: 'barra_ventas', id: v['id'] as String, actualizada: '${v['updated_at']}', fila: v),
+        ]),
+        throwsA(anything),
+      );
     });
   });
 
@@ -233,6 +303,7 @@ void main() {
         hayInternet: () => hayInternet,
         demora: const Duration(milliseconds: 10),
         esperas: const [Duration(milliseconds: 30)],
+        esperaConLaNubeCaida: const Duration(milliseconds: 30),
       );
     });
 
@@ -281,12 +352,50 @@ void main() {
       subidor.pedir(_fiesta);
       await hasta(() => subidor.estadoDe(_fiesta)?.sinNube == true);
       expect(subidor.estadoDe(_fiesta)!.faltan, 2);
-      expect(subidor.estadoDe(_fiesta)!.enPalabras, 'Sin internet: lo de las cajas queda guardado acá (2)');
+      expect(subidor.estadoDe(_fiesta)!.enPalabras,
+          'Lo de las cajas: Sin internet · 2 por subir: se suben cuando vuelva');
       expect(nube.pedidos, isEmpty);
       hayInternet = true;
       await subidor.alVolverInternet();
       await hasta(() => subidor.estadoDe(_fiesta)?.todoEnLaNube == true);
       expect(nube.de('barra_ventas'), hasLength(1));
+    });
+
+    test('con una tabla sin leer no dice "todo en la nube" ni saca la marca', () async {
+      await llegaDeUnaTablet();
+      central.fallaAlLeerEntera = true;
+      subidor.pedir(_fiesta);
+      await hasta(() => subidor.estadoDe(_fiesta)?.noSePudoLeer == true);
+      expect(subidor.estadoDe(_fiesta)!.todoEnLaNube, isFalse);
+      expect(subidor.estadoDe(_fiesta)!.enPalabras, 'Lo de las cajas: No se pudo contar lo que falta subir');
+      expect(await marca.fiestas(), {_fiesta});
+      central.fallaAlLeerEntera = false;
+      await hasta(() => subidor.estadoDe(_fiesta)?.todoEnLaNube == true, que: 'la vuelta siguiente');
+    });
+
+    test('un error que no es de la red se dice como es, no "Sin internet"', () async {
+      nube.rechaza = Exception('SIN_PERMISO (prueba)');
+      await llegaDeUnaTablet();
+      subidor.pedir(_fiesta);
+      await hasta(() => subidor.estadoDe(_fiesta)?.noAcepto != null);
+      expect(subidor.estadoDe(_fiesta)!.sinNube, isFalse);
+      expect(subidor.estadoDe(_fiesta)!.enPalabras, startsWith('Lo de las cajas: La nube no aceptó:'));
+      nube.rechaza = null;
+      await hasta(() => subidor.estadoDe(_fiesta)?.todoEnLaNube == true, que: 'el reintento');
+    });
+
+    test('lo que la nube tiene distinto: "la sube su tablet", y la marca queda', () async {
+      final r = await llegaDeUnaTablet();
+      nube.yaTiene('barra_cajas', {
+        ...(await central.filasDeLaFiesta(_fiesta))['barra_cajas']!.single,
+        'cerrada_at': '2026-12-05T06:00:00+00:00',
+      });
+      subidor.pedir(_fiesta);
+      await hasta(() => (subidor.estadoDe(_fiesta)?.lasSubeSuTablet ?? 0) == 1);
+      expect(nube.de('barra_ventas').keys, [r.venta]);
+      expect(subidor.estadoDe(_fiesta)!.todoEnLaNube, isFalse);
+      expect(subidor.estadoDe(_fiesta)!.enPalabras, 'Lo de las cajas: en la nube · 1 la sube su tablet');
+      expect(await marca.fiestas(), {_fiesta});
     });
 
     test('si la nube no contesta, reintenta sola hasta que anda', () async {

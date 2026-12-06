@@ -26,11 +26,40 @@ class NubeDeLaSubidaSupabase implements NubeDeLaSubida {
   List<Map<String, dynamic>> _limpias(String tabla, List<Map<String, Object?>> filas) =>
       [for (final f in filas) _limpiar(tabla, Map<String, dynamic>.from(f))];
 
+  /// Con "ignorar duplicados" la nube devuelve solo las que agregó (6-dic-2026): las que
+  /// ya estaban se releen y se comparan antes de confirmarlas.
   @override
-  Future<void> agregarSinPisar(String tabla, List<Map<String, Object?>> filas) async {
-    if (filas.isEmpty) return;
-    await _supabase.from(tabla).upsert(_limpias(tabla, filas), ignoreDuplicates: true);
+  Future<Set<String>> agregarSinPisar(String tabla, List<Map<String, Object?>> filas) async {
+    if (filas.isEmpty) return const {};
+    final agregadas = await _supabase
+        .from(tabla)
+        .upsert(_limpias(tabla, filas), ignoreDuplicates: true)
+        .select('id');
+    return {
+      for (final f in agregadas)
+        if (f['id'] case final String id) id,
+    };
   }
+
+  @override
+  Future<Map<String, Map<String, Object?>>> porId(String tabla, Iterable<String> ids) async {
+    final todas = <String, Map<String, Object?>>{};
+    final lista = ids.toList();
+    // De a 100: la lista de ids va en la dirección del pedido.
+    for (var i = 0; i < lista.length; i += 100) {
+      final tanda = lista.sublist(i, i + 100 > lista.length ? lista.length : i + 100);
+      final filas = await _supabase.from(tabla).select().inFilter('id', tanda);
+      for (final f in filas) {
+        final id = f['id'];
+        if (id is String) todas[id] = Map<String, Object?>.from(f);
+      }
+    }
+    return todas;
+  }
+
+  @override
+  Map<String, Object?> limpia(String tabla, Map<String, Object?> fila) =>
+      _limpiar(tabla, Map<String, dynamic>.from(fila));
 
   @override
   Future<void> poner(String tabla, List<Map<String, Object?>> filas) async {
