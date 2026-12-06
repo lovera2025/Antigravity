@@ -41,7 +41,7 @@ verdad y el wifi compartido (eso queda para él). Sigue la 3d.
    sirve buscar `romper_una_regla` en los procesos con un bucle de bash, porque el bucle se encuentra a sí mismo; y la
    prueba "las cinco apariencias se dibujan en la tele" tarda unos 5 minutos y medio (la tanda 3 de la suite no está
    trabada).
-2. **Etapa 3:** ~~3a, 3b y 3c~~ **hechas el 5-dic a la noche** (ver sus secciones, abajo). **Lo que sigue es la 3d:**
+2. **Etapa 3: hecha entera el 5-dic a la noche (~80 %)** (3a, 3b, 3c y 3d, ver sus secciones abajo). Lo que fue la 3d:
    - cada caja le dice a la central cuántas filas tiene de cada cosa (en su latido), y la central muestra por caja
      "Todo está en este celular" o "Faltan 3 ventas por pasar a este celular" (`CajaConectada`, `_Caja` del panel);
    - "Lista para trabajar sin internet" en BARRA: la fiesta, los precios, el stock y los operadores, con la hora en que
@@ -122,8 +122,13 @@ Sin SQL ni migración.
   cajeras: conectalo un momento a internet"; con internet, "todavía no está lista… se cargan en OPERADORES". **Tocar la
   línea** muestra "Para trabajar sin internet": los precios de N fiestas, los PIN de N personas, al día, lo que espera
   subir, en rojo lo que falta (`RenglonesSinInternet`, `mostrarQueTieneEsteEquipo`).
-- Pruebas: `test/lo_de_cada_caja_test.dart` (6, con la central y una tablet por loopback y el panel a 360 de ancho) y
-  `test/sin_internet_de_la_barra_test.dart` (5). Roturas: `tool/roturas_lo_de_cada_caja.txt` (**9 de 9**).
+- **Después de escribir algo, la tablet vuelve a contar en el próximo latido** (cada 5 s; `_contarEnElProximoLatido`),
+  sin esperar la vuelta de 15 s.
+- Pruebas: `test/lo_de_cada_caja_test.dart` (7, con la central y una tablet por loopback y el panel a 360 de ancho) y
+  `test/sin_internet_de_la_barra_test.dart` (5). Roturas: `tool/roturas_lo_de_cada_caja.txt` (**10 de 10**).
+- **Probado en el emulador de celular** (5-dic, 23:53): con la tablet de esta PC conectada a la central del celular, al
+  irse la tablet la caja quedó "desconectada · todo está en este celular"
+  (`build/capturas_central_celular/4_todo_esta.png`). **Etapa 3d hecha: ~80 %.**
 
 ## Etapa 3c, programada (5-dic a la noche): la central en un celular Android
 Sin SQL ni migración. En el campo la central puede ser el celular del jefe (en modo jefe) o de la encargada.

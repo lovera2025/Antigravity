@@ -250,7 +250,12 @@ class ClienteDeLaCentral extends ChangeNotifier {
         tabla: [fila],
       },
     });
+    // Escribió algo: en el próximo latido le dice a la central cuánto tiene de sus cajas
+    // (5-dic-2026), así "Todo está en este celular" no espera a la vuelta de 15 s.
+    _contarEnElProximoLatido();
   }
+
+  void _contarEnElProximoLatido() => _ultimaCuenta = null;
 
   /// Manda [filas] como están, si está conectada: lo nuevo que la central de este
   /// enganche recibió de sus cajas. Sin conexión no se guarda nada aparte: al volver,
@@ -385,10 +390,11 @@ class ClienteDeLaCentral extends ChangeNotifier {
   /// Le dice a la central cuánto tiene esta tablet de sus cajas (las que se abrieron acá).
   Future<void> _contarLoDeMisCajas() async {
     if (!conectada || !_verificada) return;
-    _ultimaCuenta = _ahora();
     final filas = await _barra.filasDeLaFiesta(eventoId);
     final mias = LoDeCadaCaja.cajasDe(filas, equipo);
+    // Sin cajas todavía, se vuelve a mirar en el próximo latido.
     if (mias.isEmpty) return;
+    _ultimaCuenta = _ahora();
     _enviar(LoDeCadaCaja.aMensaje(LoDeCadaCaja.contar(filas, mias)));
   }
 

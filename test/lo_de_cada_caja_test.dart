@@ -108,7 +108,10 @@ void main() {
       await central.cerrar();
     });
 
-    Future<({BarraEnMemoria barra, BarraConLaRed caja, ClienteDeLaCentral cliente})> tablet(String equipo) async {
+    Future<({BarraEnMemoria barra, BarraConLaRed caja, ClienteDeLaCentral cliente})> tablet(
+      String equipo, {
+      Duration cuentaCada = const Duration(milliseconds: 200),
+    }) async {
       final barra = BarraEnMemoria()
         ..equipo = equipo
         ..reloj = () => DateTime.now().toUtc();
@@ -122,7 +125,7 @@ void main() {
         latido: const Duration(milliseconds: 100),
         silencioMaximo: const Duration(seconds: 2),
         pausa: const Duration(milliseconds: 50),
-        cuentaCada: const Duration(milliseconds: 200),
+        cuentaCada: cuentaCada,
       );
       aCerrar.add(cliente);
       final aviso = AvisoALaRed()..salida = cliente.mandar;
@@ -140,6 +143,24 @@ void main() {
         );
 
     CajaConectada? enLaCentral(String equipo) => central.cajas.where((c) => c.equipo == equipo).firstOrNull;
+
+    test('la tablet vuelve a contar enseguida después de vender, sin esperar su vuelta', () async {
+      final t = await tablet('tablet-b', cuentaCada: const Duration(hours: 1));
+      final c = await t.caja.abrirCaja(eventoId: _fiesta, operadorId: 'op-tablet-b', operadorNombre: 'Marta', numeroCaja: 2);
+      await hasta(() => enLaCentral('tablet-b')?.faltan?.vacio == true, que: 'la primera cuenta');
+      // Una que no salió por la red, y después otra que sí: la cuenta nueva tiene que decir
+      // que falta la primera, sin esperar la hora.
+      await t.barra.vender(
+        caja: c,
+        renglones: [RenglonVenta(productoId: 'p', nombre: 'Agua', precio: 2000, cantidad: 1)],
+        medio: MedioBarra.efectivo,
+        efectivo: 2000,
+        quien: 'Marta',
+      );
+      await vender(t.caja, c);
+      await hasta(() => enLaCentral('tablet-b')?.faltan == const PendientesDeLaBarra(ventas: 1),
+          que: 'la central sabe enseguida que le falta una');
+    });
 
     test('con todo pasado: "todo está"; lo vendido sin central, "faltan"; al volver, "todo está" otra vez', () async {
       final t = await tablet('tablet-a');

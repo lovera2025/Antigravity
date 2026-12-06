@@ -52,3 +52,9 @@ test/sin_internet_de_la_barra_test.dart
           onTap: () => mostrarQueTieneEsteEquipo(context, puesta.datos, ahora: ahora()),
           onTap: () {},
 ---
+la tablet no avisa enseguida después de vender
+lib/features/barra/central/cliente_de_la_central.dart
+test/lo_de_cada_caja_test.dart
+    _contarEnElProximoLatido();
+
+---

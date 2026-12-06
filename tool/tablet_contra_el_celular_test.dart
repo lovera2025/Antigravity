@@ -90,5 +90,8 @@ void main() {
     expect(cliente.subioPorLaCentral, isTrue);
     // ignore: avoid_print
     print('Todo subido · por la central.');
+    // Un latido más (cada 5 s): la tablet le dice al celular cuánto tiene de su caja, y el
+    // celular muestra "todo está en este celular" (etapa 3d) antes de que la tablet se vaya.
+    await Future<void>.delayed(const Duration(seconds: 7));
   }, skip: central.isEmpty ? 'Sin --dart-define=central=: necesita el celular o el emulador' : null);
 }
