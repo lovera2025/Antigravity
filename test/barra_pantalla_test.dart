@@ -36,6 +36,10 @@ void main() {
     fiesta = fiestaDePrueba(BarraEnPrueba.id(1), 'PUERTO VIEJO', DateTime.now().add(const Duration(days: 5)));
     prueba.eventos.add(fiesta);
     final b = prueba.barra;
+    // La caja se abre con la hora de verdad, la misma con que VENDER mira la noche: con la
+    // hora fija de la barra de prueba, pasado el mediodía la caja quedaba "de otra noche"
+    // y en el celular acostado ese aviso tapaba los productos (6-dic-2026).
+    b.reloj = () => DateTime.now().toUtc();
     cerveza = b.producto('Cerveza lata', categoria: 'Cervezas');
     fernet = b.producto('Fernet con coca', categoria: 'Tragos');
     agua = b.producto('Agua sin gas', categoria: 'Sin alcohol');

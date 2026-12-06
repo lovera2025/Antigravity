@@ -2,6 +2,39 @@
 
 ## Para retomar en otro chat
 
+### LO ÚLTIMO (6-dic, madrugada): ~95 %, la etapa 5 cerrada; corre la etapa 6 (suite y revisión)
+
+Plan del chat: `C:\Users\lover\.claude\plans\sigamos-bro-que-sigue-delegated-bonbon-of-41c0a8c5-3721-462a-ac6d-c62c79eca1c8.md`
+(el usuario: "la idea es publicar ni bien me digas que ya se puede"). Commit `728353d`, sin publicar.
+
+**La etapa 5, la noche simulada, hecha** (huella de la base IGUAL antes y después; capturas mandadas, en
+`build/capturas_noche_6914/`):
+- **La barra:** `tool/noche_completa_prueba.dart` (ventana nueva: el celular del jefe es la central de "las dos"
+  barras en Windows, con `esteEquipoEsAndroidProvider` en true; 4 cajeras sin internet, Marta 1111 y Sofía 2222 en la
+  Barra 1, Lucía 3333 y Tino 4444 en la Barra 2; Romi 7777 encargada; CORTAR INTERNET y **COMPARAR CON LA NUBE**).
+  Recorrida con el mouse cruzando la medianoche: ventas en efectivo y transferencia con recargo, cortar el internet del
+  celular, Romi sacó $5.000 de la Caja 1 y anuló un fernet con "NO, YA SE ENTREGÓ", Marta cerró con "Deberías tener
+  $2.000" justo, Tino con $2.000 de menos (la encargada lo vio en rojo), las otras dos cerraron con internet. Resultado:
+  "La nube tiene todo, fila por fila: 22 filas (4 cajas, 7 ventas). Ninguna tablet tiene algo en su cola." STOCK:
+  "Cargaste 24 · Se vendieron 7 · Barra 1 vendió 5 · Barra 2 vendió 2"; el fernet anulado sin el vale, contado.
+- **La prueba automática de lo mismo:** `test/noche_completa_de_la_barra_test.dart` (central de verdad por loopback,
+  4 tablets + la encargada, la nube cortada y vuelta, dos cajas que cierran después de que la nube las tenía abiertas;
+  compara la nube fila por fila con lo de cada tablet y el stock de la nube con el del celular). Roturas:
+  `tool/roturas_noche_completa.txt`, 3 de 3 atrapadas.
+- **La puerta:** `tool/central_sin_cortes_sandbox_test.dart` con las órdenes nuevas `cortar` y `volver`; dos
+  celulares en el navegador: Recepción → TÓTEM con el mismo código y puerto, marcar sin internet, SACAR a Juli ("Te
+  sacaron desde la tele") y volver escaneando, tomar la tele (a Caro le queda el cartel chico con RETOMAR), reiniciar la
+  tele (los dos vuelven solos). **Las dos teles:** `tool/tele_prueba.dart`, un celular en cada una; cada tele saluda lo
+  suyo. **Ojo al probar:** con la puerta de prueba (8811) y las teles de prueba (8787) prendidas a la vez, la Tele 2 se
+  engancha a la de la puerta (misma fiesta inventada); se prueba una por vez.
+- `tool/celular_central_prueba.dart`: VOLVER EL INTERNET ahora llama a `alVolverInternet()`.
+- **No se repitió en el emulador de Android:** lo de Android (el servicio, la pantalla apagada) no cambió desde la etapa
+  3c-3d, que se probó ahí; lo de la etapa 4 es Dart común, probado en Windows y en las pruebas.
+
+**Sigue (etapa 6):** la suite entera (`build/suite_6914`) y la revisión independiente (otro agente, solo con el
+código desde `v6.9.13`); cada arreglo con su rotura. Después, decirle "ya se puede" y publicar con él (paso a paso en
+el plan del chat y abajo, punto 2).
+
 ### EMPEZAR POR ACÁ (6-dic, mediodía): ~90 %, la etapa 4 cerrada; sigue la etapa 5, la noche simulada
 
 **Nada publicado.** Todo guardado y subido a GitHub en la rama `feature/v4.6-cierre-por-sesiones` (último: `220b38d`
