@@ -12,6 +12,38 @@ reales que hoy dan algo por subido sin estarlo; la etapa 4 los arregla primero (
 palabras con el porcentaje (4c), la nube de prueba que guarda (4d) y las pruebas, roturas y la captura (4e). Avance:
 etapa 4 → 90 %, la noche simulada → 95 %, revisión y publicar con él el 10-dic → 100 %.
 
+**6-dic (mañana): etapa 4 casi entera (~88 %), programada y probada por partes, en 5 commits** (`573edbc`,
+`ef2822c`, `e52153d`, `ba26441` y el de este CONTEXTO). Lo hecho:
+- **4a.2-4a.4, 4b (el motor):** `core/services/respuesta_de_la_nube.dart` (`subirConfirmando`: alta y cambio piden
+  de vuelta el id; un cambio sin la fila en la nube sube la fila entera; borrado y cambio solo con sesión;
+  `queDijoLaNube` por código: 23503 padre, 42501/PGRST30x sin permiso, el resto rechazo; nunca se descarta por el
+  texto). La cola: alta+borrado → borrado; borrado+cambio → borrado, o alta entera si la fila está acá;
+  `markCompleted` da false si ya no estaba y cuenta lo confirmado (`SyncQueue.confirmadasDe`). Préstamos y clientes
+  ya no borran su entrada de la cola. **Caída → 30 s fijos (10 veces), después la espera de siempre**; ocupado → 3 s;
+  `ConnectivityService` lo decide un ping (`laNubeContesto`, `verificarLaNube`; reprueba cada 30 s solo en
+  "no contesta", no en la web); volver de la nube sube y baja lo del cobro solo si hace más de 5 min.
+- **4a.5-4a.6:** las cuentas que fallan tiran (barra, entradas, entregas) y se dice "No se pudo contar…"; la caja sin
+  latido "esperando su primer aviso"; Recepción cuenta los borrados (con `evento_id` en el payload).
+- **4c:** `core/services/avance_de_la_subida.dart` (`AvanceDeLaSubida`, `PalabrasDeLaSubida`): VENDER, "Lista para
+  trabajar sin internet" y su detalle, la línea del equipo y "Lo de las cajas" en el panel. "Con internet" = la nube
+  contesta (`online`).
+- **4a.1 (la central):** `core/services/misma_fila.dart`; la tablet manda su fila (`EnLaNube.fila`) y la central la
+  compara con la nube **en ese momento** (`confirmarContraLaNube`); después de subir se relee (`porId`); "agregar sin
+  pisar" devuelve lo agregado; `loQueFalta` separa "las sube su tablet"; `filasDeLaFiestaEnteras` (tira); un error
+  que no es de red se dice como es; la marca no se saca si llegó algo durante la vuelta.
+- **4a.7-4a.10:** `LoDeCadaCaja.claves` (fila por fila; desconectada "a las 04:10 estaba todo"); la bajada no
+  reabre una caja cerrada (`cajaQueNoSeReabre`); **la comprobación final** (`central/comprobacion_con_la_nube*.dart`,
+  `comprobacionConLaNubeProvider`, null salvo en la app): al vaciarse la cola, lo de las cajas de este equipo que la
+  nube no tiene vuelve a la cola ("Todo subido · comprobado con la nube a las 23:41"); fuera `clearQueue` y
+  `sanitizeLegacyData`; los dos `tool/` copian la cola antes de vaciarla.
+- Pruebas nuevas: `subida_confirmada_test`, `conectividad_prueba_sola_test`, `avance_de_la_subida_test`,
+  `comprobacion_con_la_nube_test`, y casos en `subida_de_lo_de_otros_test`, `lo_de_cada_caja_test`,
+  `sync_en_reposo_test` (6 y 6b). `NubeDePrueba` devuelve lo escrito (y guarda con `guardaLoEscrito`).
+- **Falta de la etapa 4, en orden:** 4d (`test/barra_por_la_nube_test.dart`: el OK del cierre, LAS CAJAS y el stock
+  de las dos barras por la nube que guarda; el apartado del celular compartiendo wifi en la guía); 4e (las roturas
+  `tool/roturas_subida_de_verdad.txt`, la captura `tool/subida_muestra_test.dart` para mandarle, la suite entera).
+  Después, la etapa 5 (la noche simulada) y la 6.
+
 **Dónde quedamos (5-dic, casi medianoche): ~80 %. Etapas 1, 2 y 3 hechas, probadas, guardadas y subidas a GitHub; nada
 publicado.** Lo próximo es la **etapa 4, en modo plan** (el usuario pidió retomar en un chat nuevo en modo plan).
 Plan aprobado el 5-dic: `C:\Users\lover\.claude\plans\ya-mas-o-menos-glimmering-dragonfly-of-ab51e315-c56e-4476-8c9a-7af9e7b19b2a.md`.
