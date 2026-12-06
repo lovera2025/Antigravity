@@ -211,6 +211,7 @@ void main() {
       await abrir(tester, esJefe: false);
       expect(prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id), isEmpty);
       expect(find.byKey(const Key('jefe_arranque_aviso')), findsNothing);
+      expect(prueba.barra.lecturasDeCostos, 0, reason: 'sin modo jefe ni se mira el precio de lista de la anterior');
     });
 
     testWidgets('con algo ya cargado no se toca ni se dice nada', (tester) async {

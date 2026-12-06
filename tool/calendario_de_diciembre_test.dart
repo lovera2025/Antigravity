@@ -22,6 +22,7 @@ import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
 import 'package:arguello_events/features/barra/jefe/arranque_con_la_anterior.dart';
 import 'package:arguello_events/models/evento.dart';
 
+import '../test/arranque_con_la_anterior_test.dart' show guardarLoPreparado;
 import '../test/helpers/barra_en_memoria.dart';
 
 void main() {
@@ -103,14 +104,10 @@ void main() {
 
     /// El jefe entra en BARRA a [e] a la hora [ahora].
     Future<({ArranqueDeLaFiesta que, CargaDeLaFiesta? carga})> entrar(Evento e, DateTime ahora) async {
-      final r = await ArranqueConLaAnterior.hacer(
-        fiesta: e,
-        todas: todas,
-        barra: b,
-        totalesDe: totalesDe,
-        subir: (_, _) async {},
-        quien: 'Jefe',
-        ahora: ahora,
+      final r = await guardarLoPreparado(
+        b,
+        ArranqueConLaAnterior.preparar(fiesta: e, todas: todas, barra: b, totalesDe: totalesDe, ahora: ahora),
+        [],
       );
       final aviso = r.carga == null ? r.que.porQueNo : textoDeLoQueTrajo(r.que, r.carga!, nombres);
       print('── ${EventoPresentacionCorta.de(e)} (${ahora.day}/12 ${ahora.hour} hs): ${aviso ?? '(nada)'}');

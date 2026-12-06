@@ -139,6 +139,9 @@ void main() {
       'lib/features/barra/jefe/barra_jefe_providers.dart', // listaDelProveedorProvider
       'lib/features/barra/jefe/ganancia_del_jefe.dart', // gananciaDelJefeProvider
       'lib/features/barra/jefe/precios_de_la_fiesta.dart', // copiar de otra fiesta (jefe)
+      // La fiesta que arranca con lo que quedó de la anterior (6-dic-2026): BARRA la llama solo
+      // en modo jefe y con `veElCostoYLaGanancia` (`barra_jefe_screen.dart`, `_mirarElArranque`).
+      'lib/features/barra/jefe/arranque_con_la_anterior.dart',
     };
     final lectura = RegExp(r'\.costos\(');
     final fuera = <String>[];

@@ -212,7 +212,8 @@ void main() {
       }
     }
     // Si aparece otra función que guarda, que pregunte y se sume acá.
-    expect(encontradas, {'_guardarProducto', '_guardar', '_guardarReparto', '_anular', '_reimprimir'});
+    // _guardarElArranque (6-dic-2026): la fiesta que arranca con lo que quedó de la anterior.
+    expect(encontradas, {'_guardarProducto', '_guardar', '_guardarReparto', '_anular', '_reimprimir', '_guardarElArranque'});
   });
 
   test('quien manda en las cajas de la barra es el jefe en modo jefe o la encargada, '

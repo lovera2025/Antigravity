@@ -86,18 +86,45 @@ class _Mundo {
     DateTime? ahora,
     Map<String, Map<String, StockDeProducto>>? totales,
   }) =>
-      ArranqueConLaAnterior.hacer(
-        fiesta: fiesta,
-        todas: todas ?? [_tecnica, _rotonda, _siete],
-        barra: barra,
-        totalesDe: (e) async => (totales ?? {_tecnica.id: totalesTecnica})[e.id] ?? const {},
-        subir: (tabla, id) async => subidas.add('$tabla $id'),
-        quien: 'Jefe',
-        ahora: ahora ?? _ahora,
+      guardarLoPreparado(
+        barra,
+        ArranqueConLaAnterior.preparar(
+          fiesta: fiesta,
+          todas: todas ?? [_tecnica, _rotonda, _siete],
+          barra: barra,
+          totalesDe: (e) async => (totales ?? {_tecnica.id: totalesTecnica})[e.id] ?? const {},
+          ahora: ahora ?? _ahora,
+        ),
+        subidas,
       );
 
   PrecioBarra? precioDe(String evento, ProductoBarra p) =>
       barra.preciosGuardados.where((x) => x.eventoId == evento && x.productoId == p.id).firstOrNull;
+}
+
+/// Lo que hace BARRA con lo preparado (`_guardarElArranque`): guarda cada fila y la manda a
+/// subir. Acá, en la barra en memoria.
+Future<({ArranqueDeLaFiesta que, CargaDeLaFiesta? carga})> guardarLoPreparado(
+  BarraEnMemoria barra,
+  Future<({ArranqueDeLaFiesta que, CargaDeLaFiesta? carga})> preparado,
+  List<String> subidas,
+) async {
+  final r = await preparado;
+  final carga = r.carga;
+  if (carga == null) return r;
+  for (final p in carga.precios) {
+    subidas.add('barra_precios ${(await barra.guardarPrecio(p, quien: 'Jefe')).id}');
+  }
+  for (final c in carga.costos) {
+    subidas.add('barra_costos ${(await barra.guardarCosto(c, quien: 'Jefe')).id}');
+  }
+  for (final x in carga.recetas) {
+    subidas.add('barra_recetas ${(await barra.guardarReceta(x, quien: 'Jefe')).id}');
+  }
+  if (carga.recargo case final x?) {
+    subidas.add('barra_recargos ${(await barra.guardarRecargo(x, quien: 'Jefe')).id}');
+  }
+  return r;
 }
 
 void main() {
@@ -337,7 +364,7 @@ void main() {
 
   test('si otro aparato se adelantó mientras se armaba, no pisa nada', () async {
     final m = _Mundo();
-    final r = await ArranqueConLaAnterior.hacer(
+    final r = await ArranqueConLaAnterior.preparar(
       fiesta: _rotonda,
       todas: [_tecnica, _rotonda],
       barra: m.barra,
@@ -346,10 +373,9 @@ void main() {
         m.barra.precio(_rotonda.id, m.agua, 3000, stock: 1);
         return m.totalesTecnica;
       },
-      subir: (_, _) async {},
-      quien: 'Jefe',
       ahora: _ahora,
     );
+    expect(r.carga, isNull);
     expect(r.que.motivo, MotivoDelArranque.yaTiene);
     expect([for (final p in m.barra.preciosGuardados) if (p.eventoId == _rotonda.id) p], hasLength(1));
   });

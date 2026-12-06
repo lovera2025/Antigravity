@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import '../../../models/evento.dart';
@@ -382,19 +381,19 @@ abstract final class ArranqueConLaAnterior {
         totales: await totalesDe(e),
       );
 
-  /// **Arranca [fiesta] con lo que quedó de la anterior**, si se puede: decide, arma y
-  /// guarda (y manda a subir cada fila). Devuelve lo que pasó y, si arrancó, lo guardado.
+  /// **Prepara el arranque de [fiesta] con lo que quedó de la anterior**, si se puede:
+  /// decide y arma. Devuelve lo que pasó y, si arranca, lo que hay que guardar. **No guarda
+  /// nada:** lo guarda BARRA (`_guardarElArranque`, con la llave del modo jefe, como todo
+  /// guardado de `jefe/`; `test/solo_modo_jefe_test.dart`).
   ///
   /// [totalesDe] es el total de cada producto de una fiesta (`stockDeLaFiestaProvider`: el
-  /// mismo número que STOCK y PRECIOS). Antes de guardar mira otra vez que la fiesta siga
-  /// sin nada: si otro aparato del jefe se adelantó, no pisa nada.
-  static Future<({ArranqueDeLaFiesta que, CargaDeLaFiesta? carga})> hacer({
+  /// mismo número que STOCK y PRECIOS). Al final mira otra vez que la fiesta siga sin nada:
+  /// si otro aparato del jefe se adelantó, no arma nada.
+  static Future<({ArranqueDeLaFiesta que, CargaDeLaFiesta? carga})> preparar({
     required Evento fiesta,
     required Iterable<Evento> todas,
     required BarraDelJefe barra,
     required Future<Map<String, StockDeProducto>> Function(Evento) totalesDe,
-    required Future<void> Function(String tabla, String id) subir,
-    required String quien,
     required DateTime ahora,
   }) async {
     Future<bool> tiene(String id) async => (await barra.precios(id, conBajas: true)).isNotEmpty;
@@ -434,22 +433,6 @@ abstract final class ArranqueConLaAnterior {
       ahora: ahora,
     );
     if (await tiene(fiesta.id)) return (que: const ArranqueDeLaFiesta(MotivoDelArranque.yaTiene), carga: null);
-    for (final p in carga.precios) {
-      final g = await barra.guardarPrecio(p, quien: quien);
-      unawaited(subir('barra_precios', g.id));
-    }
-    for (final c in carga.costos) {
-      final g = await barra.guardarCosto(c, quien: quien);
-      unawaited(subir('barra_costos', g.id));
-    }
-    for (final r in carga.recetas) {
-      final g = await barra.guardarReceta(r, quien: quien);
-      unawaited(subir('barra_recetas', g.id));
-    }
-    if (carga.recargo case final r?) {
-      final g = await barra.guardarRecargo(r, quien: quien);
-      unawaited(subir('barra_recargos', g.id));
-    }
     return (que: que, carga: carga);
   }
 }

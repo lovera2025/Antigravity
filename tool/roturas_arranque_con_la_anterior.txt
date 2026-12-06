@@ -82,3 +82,9 @@ test/barra_jefe_pantalla_test.dart
           f.stock.text = de.stockInicial?.toString() ?? '';
 
 ---
+BARRA guarda el arranque sin preguntar por el modo jefe
+lib/features/barra/jefe/barra_jefe_screen.dart
+test/solo_modo_jefe_test.dart
+    if (_frenaSinModoJefe()) return false;
+
+---

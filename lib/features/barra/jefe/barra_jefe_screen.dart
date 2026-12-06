@@ -64,6 +64,39 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
   /// El aviso de arriba (de qué fiesta y qué dice): arrancó sola, o por qué no.
   ({String eventoId, String texto, bool error})? _arranque;
 
+  /// La llave de todo guardado de BARRA del jefe (`test/solo_modo_jefe_test.dart`): sin modo
+  /// jefe no se guarda.
+  bool _frenaSinModoJefe() {
+    if (ref.read(esRolJefeProvider)) return false;
+    return true;
+  }
+
+  /// Guarda lo que preparó el arranque de la fiesta (`ArranqueConLaAnterior.preparar`), igual
+  /// que GUARDAR CAMBIOS de PRECIOS: cada fila y su subida. Sin modo jefe, nada.
+  Future<bool> _guardarElArranque(CargaDeLaFiesta carga) async {
+    if (_frenaSinModoJefe()) return false;
+    final barra = ref.read(barraDelJefeProvider);
+    final subir = ref.read(subirDeLaBarraProvider);
+    final quien = quienEsElJefe(ref);
+    for (final p in carga.precios) {
+      final g = await barra.guardarPrecio(p, quien: quien);
+      unawaited(subir('barra_precios', g.id));
+    }
+    for (final c in carga.costos) {
+      final g = await barra.guardarCosto(c, quien: quien);
+      unawaited(subir('barra_costos', g.id));
+    }
+    for (final r in carga.recetas) {
+      final g = await barra.guardarReceta(r, quien: quien);
+      unawaited(subir('barra_recetas', g.id));
+    }
+    if (carga.recargo case final r?) {
+      final g = await barra.guardarRecargo(r, quien: quien);
+      unawaited(subir('barra_recargos', g.id));
+    }
+    return true;
+  }
+
   /// **Cada fiesta arranca con lo que quedó de la anterior** (6-dic-2026, el usuario: "vamos
   /// de fiesta en fiesta sabiendo lo que quedó de la anterior"): al entrar en modo jefe a una
   /// fiesta sin nada cargado, trae y guarda lo tildado, los precios, el precio de lista, las
@@ -76,19 +109,19 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
       if (!mounted) return;
       final barra = ref.read(barraDelJefeProvider);
       try {
-        final r = await ArranqueConLaAnterior.hacer(
+        final r = await ArranqueConLaAnterior.preparar(
           fiesta: fiesta,
           todas: todas,
           barra: barra,
           // El mismo número que STOCK y PRECIOS.
           totalesDe: (e) async => (await ref.read(stockDeLaFiestaProvider(fiestaDelStock(e)).future)).stock.totales,
-          subir: ref.read(subirDeLaBarraProvider),
-          quien: quienEsElJefe(ref),
           ahora: ref.read(relojDelJefeProvider)(),
         );
         if (!mounted) return;
         final carga = r.carga;
         if (carga != null) {
+          if (!await _guardarElArranque(carga)) return;
+          if (!mounted) return;
           ref.invalidate(preciosDelJefeProvider(fiesta.id));
           ref.invalidate(listaDelProveedorProvider(fiesta.id));
           ref.invalidate(cajasDelJefeProvider(fiesta.id));
