@@ -3,6 +3,7 @@
 // prueba le pone cada estado. La central de verdad se prueba en
 // `central_puerta_test.dart` y `central_provider_test.dart`.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -11,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:arguello_events/features/recepcion/central/central_provider.dart';
 import 'package:arguello_events/features/recepcion/central/central_puerta.dart';
 import 'package:arguello_events/features/recepcion/recepcion_unified_screen.dart';
+import 'package:arguello_events/features/tele/puntero_de_la_tele.dart';
 
 import 'helpers/puerta_en_memoria.dart';
 
@@ -87,19 +89,26 @@ void main() {
     EstadoCentral alPrender, {
     EstadoCentral alAbrir = const EstadoCentral(),
     String elegido = eventoMasivo,
+    Size tamano = const Size(1366, 900),
+    bool esTele = false,
   }) async {
     central = _CentralDePrueba(alPrender, alAbrir: alAbrir);
     final mundo = PuertaEnMemoria(supabase, alumnos: [
       alumnoDePrueba('c1', 'PÉREZ, JUAN', mesas: [12]),
     ]);
-    tester.view.physicalSize = const Size(1366, 900);
+    tester.view.physicalSize = tamano;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     addTearDown(mundo.motor.bajo.close);
+    PunteroDeLaTele.olvidar();
     await tester.pumpWidget(mundo.recepcion(
       const RecepcionUnifiedScreen(),
       elegido: elegido,
-      extra: [centralDeLaPuertaProvider.overrideWith(() => central)],
+      extra: [
+        centralDeLaPuertaProvider.overrideWith(() => central),
+        if (esTele) esTeleProvider.overrideWith((ref) async => true),
+      ],
+      builder: esTele ? (context, child) => PunteroDeLaTele(child: child!) : null,
     ));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 30));
@@ -301,5 +310,64 @@ void main() {
     await asentar(tester);
     expect(central.cambios, 1);
     expect(find.textContaining('5555', findRichText: true), findsOneWidget);
+  });
+  // La foto de la tele (6-dic-2026): con el locutor abierto, en 540 de alto el QR del
+  // locutor y su dirección quedaban cortados abajo, sin manera de bajar.
+  group('en una tele (960×540)', () {
+    const tele = Size(960, 540);
+
+    ScrollPosition desplazamiento(WidgetTester tester) => tester
+        .state<ScrollableState>(find.descendant(
+          of: find.byKey(const Key('sumar_celular_desplaza')),
+          matching: find.byType(Scrollable),
+        ).first)
+        .position;
+
+    testWidgets('con el locutor abierto nada se corta: baja solo hasta su QR, y se llega hasta lo último',
+        (tester) async {
+      await abrir(tester, _prendida(locutores: 1), tamano: tele);
+      await abrirVentana(tester);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byKey(const Key('sumar_al_locutor')));
+      // Baja animado: unos cuadros.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.takeException(), isNull, reason: 'antes no entraba y se desbordaba');
+      // Bajó solo: el título del locutor queda a la vista.
+      final titulo = tester.getRect(find.text('EL LOCUTOR'));
+      expect(titulo.top, greaterThanOrEqualTo(0));
+      expect(titulo.bottom, lessThanOrEqualTo(tele.height));
+      expect(desplazamiento(tester).pixels, greaterThan(0));
+      // Hasta lo último, y CERRAR sigue a la vista.
+      desplazamiento(tester).jumpTo(desplazamiento(tester).maxScrollExtent);
+      await tester.pump();
+      final ultimo = tester.getRect(find.byKey(const Key('locutor_cambiar_codigo')));
+      final cerrar = tester.getRect(find.text('CERRAR'));
+      expect(ultimo.bottom, lessThanOrEqualTo(cerrar.top));
+      expect(cerrar.bottom, lessThanOrEqualTo(tele.height));
+    });
+
+    testWidgets('con el puntero al costado del cartel, abajo contra el borde lo baja', (tester) async {
+      await abrir(tester, _prendida(locutores: 1), tamano: tele, esTele: true);
+      // CELULARES con el puntero no: se abre directo (el puntero se prueba con el cartel).
+      await abrirVentana(tester);
+      await tester.tap(find.byKey(const Key('sumar_al_locutor')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      desplazamiento(tester).jumpTo(0);
+      await tester.pump();
+      // El puntero arranca en el medio: a la derecha, fuera del cartel (600 de ancho), y
+      // abajo hasta el borde y más.
+      for (var i = 0; i < 35; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      }
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(desplazamiento(tester).pixels, greaterThan(0));
+    });
   });
 }

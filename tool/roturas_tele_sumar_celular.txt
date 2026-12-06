@@ -1,0 +1,18 @@
+SUMAR UN CELULAR sin desplazarse: en la tele se corta abajo
+lib/features/recepcion/widgets/sumar_celular.dart
+test/sumar_celular_test.dart
+              Flexible(
+              Padding(padding: EdgeInsets.zero,
+---
+SUMAR AL LOCUTOR no baja solo hasta su QR
+lib/features/recepcion/widgets/sumar_celular.dart
+test/sumar_celular_test.dart
+          onPressed: _abrirElLocutor,
+          onPressed: () => setState(() => _locutor = true),
+---
+el puntero al costado de un cartel no lo baja (sin buscar por el medio)
+lib/features/tele/puntero_de_la_tele.dart
+test/sumar_celular_test.dart
+    return buscarDesde(borde) ?? buscarDesde(medio) ?? borde;
+    return buscarDesde(borde) ?? borde;
+---

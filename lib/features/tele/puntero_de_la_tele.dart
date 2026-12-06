@@ -251,8 +251,10 @@ class _PunteroDeLaTeleState extends ConsumerState<PunteroDeLaTele> {
   }
 
   /// Dónde mandar la rueda: en [borde] si ahí hay una lista; si no, la más cercana
-  /// hacia adentro (de a 24 puntos, hasta el 60 % de la pantalla). Sin ninguna, en
-  /// el borde, como antes.
+  /// hacia adentro (de a 24 puntos, hasta el 60 % de la pantalla). **Si en esa línea no
+  /// hay ninguna, prueba la del medio de la pantalla** (6-dic-2026, la foto de la tele:
+  /// con el puntero al costado de un cartel, como SUMAR UN CELULAR, la flecha abajo no
+  /// bajaba el cartel; los carteles van en el medio). Sin ninguna, en el borde, como antes.
   @visibleForTesting
   Offset dondeDesplazar(
     Offset borde,
@@ -265,12 +267,19 @@ class _PunteroDeLaTeleState extends ConsumerState<PunteroDeLaTele> {
         ? Offset(0, delta.dy > 0 ? -24 : 24)
         : Offset(delta.dx > 0 ? -24 : 24, 0);
     final limite = (vertical ? tam.height : tam.width) * 0.6;
-    var q = borde;
-    for (var recorrido = 0.0; recorrido <= limite; recorrido += 24) {
-      if (hayLista(q, delta)) return q;
-      q += adentro;
+    Offset? buscarDesde(Offset inicio) {
+      var q = inicio;
+      for (var recorrido = 0.0; recorrido <= limite; recorrido += 24) {
+        if (hayLista(q, delta)) return q;
+        q += adentro;
+      }
+      return null;
     }
-    return borde;
+
+    final medio = vertical
+        ? Offset(tam.width / 2, borde.dy)
+        : Offset(borde.dx, tam.height / 2);
+    return buscarDesde(borde) ?? buscarDesde(medio) ?? borde;
   }
 
   void _soltarTodo() {

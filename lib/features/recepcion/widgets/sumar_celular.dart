@@ -81,6 +81,29 @@ class _VentanaSumarCelularState extends ConsumerState<VentanaSumarCelular> {
   /// SUMAR AL LOCUTOR abierto (28-nov-2026).
   var _locutor = false;
 
+  /// **Lo de adentro se desplaza** (6-dic-2026, la foto de la tele): en una tele (540 de
+  /// alto) con el locutor abierto no entraba, y el QR del locutor y su dirección quedaban
+  /// cortados abajo, sin manera de bajar. El título y CERRAR quedan siempre a la vista.
+  final _desplazar = ScrollController();
+  final _llaveDelLocutor = GlobalKey();
+
+  @override
+  void dispose() {
+    _desplazar.dispose();
+    super.dispose();
+  }
+
+  /// Al abrir SUMAR AL LOCUTOR, baja hasta su QR: en una pantalla baja quedaría abajo,
+  /// fuera de la vista.
+  void _abrirElLocutor() {
+    setState(() => _locutor = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final c = _llaveDelLocutor.currentContext;
+      if (!mounted || c == null) return;
+      Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 250), alignment: 0);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -224,7 +247,13 @@ class _VentanaSumarCelularState extends ConsumerState<VentanaSumarCelular> {
                 ),
               ),
               const SizedBox(height: 14),
-              _contenido(estado),
+              Flexible(
+                child: SingleChildScrollView(
+                  key: const Key('sumar_celular_desplaza'),
+                  controller: _desplazar,
+                  child: _contenido(estado),
+                ),
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -324,7 +353,7 @@ class _VentanaSumarCelularState extends ConsumerState<VentanaSumarCelular> {
         alignment: Alignment.centerLeft,
         child: TextButton.icon(
           key: const Key('sumar_al_locutor'),
-          onPressed: () => setState(() => _locutor = true),
+          onPressed: _abrirElLocutor,
           icon: const Icon(Icons.mic_none, color: _perla),
           label: Text(
             estado.locutores > 0 ? 'SUMAR AL LOCUTOR · conectado' : 'SUMAR AL LOCUTOR',
@@ -337,7 +366,7 @@ class _VentanaSumarCelularState extends ConsumerState<VentanaSumarCelular> {
       key: const Key('locutor_qr'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('EL LOCUTOR', style: _letra(size: 14, negrita: true)),
+        Text('EL LOCUTOR', key: _llaveDelLocutor, style: _letra(size: 14, negrita: true)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 20,

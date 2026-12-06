@@ -2,6 +2,25 @@
 
 ## Para retomar en otro chat
 
+### DESPUÉS DE PUBLICAR (6-dic, mañana): lo que vio en la tele con la 6.9.14 — arreglado, SIN PUBLICAR
+
+Instaló la 6.9.14 en la tele: Recepción baja bien con el puntero ("baja bien, tiene algunos detalles"). Mandó una
+foto: **"SUMAR UN CELULAR" con el locutor abierto no entraba en la tele (540 de alto)**: el QR del locutor y su
+dirección quedaban cortados abajo, sin manera de bajar. Arreglado, para la próxima versión:
+- **El cartel se desplaza** (`sumar_celular.dart`: `Flexible` + `SingleChildScrollView`, `Key('sumar_celular_desplaza')`);
+  el título y CERRAR quedan siempre a la vista, y **SUMAR AL LOCUTOR baja solo hasta su QR** (`_abrirElLocutor`,
+  `Scrollable.ensureVisible`).
+- **El puntero de la tele baja un cartel aunque esté al costado** (`PunteroDeLaTele.dondeDesplazar`: si en la línea
+  del puntero no hay nada que se desplace, prueba la del medio de la pantalla, donde van los carteles).
+- Pruebas en `test/sumar_celular_test.dart` (grupo "en una tele (960×540)"); roturas
+  `tool/roturas_tele_sumar_celular.txt`, 3 de 3 atrapadas; capturas con `tool/sumar_celular_tele_muestra_test.dart`
+  (en `build/capturas_sumar_celular_tele/`, mandadas).
+- **Contó también** (con una versión anterior, "6.9.13 creo, o antes"): al entrar, en el cartel del PIN del modo
+  jefe, el puntero "se teletransportaba". No se pudo repetir sin la tele (no hay emulador de tele: bajar la imagen de
+  Android TV, ~1 GB, pide su OK). Sospecha: el teclado de la tele se abre solo con el campo del PIN y se queda con las
+  flechas. Preguntarle si pasa con la 6.9.14.
+- La barra todavía no la probó.
+
 ### LO ÚLTIMO (6-dic, ~7:50): LA 6.9.14 ESTÁ PUBLICADA (100 %)
 
 **Publicada el 6-dic a la mañana, con el usuario** ("Dale dale"). Cómo se publicó:
