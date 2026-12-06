@@ -176,6 +176,21 @@ Duration esperaCreciente(int intento) {
   return intento < pasos.length ? pasos[intento] : pasos.last;
 }
 
+/// Las cajas de la barra que este equipo tiene cerradas (6-dic-2026).
+Future<Set<String>> cajasCerradasEnLaBase(DatabaseExecutor db) async {
+  try {
+    final filas = await db.query('barra_cajas', columns: ['id'], where: 'cerrada_at IS NOT NULL');
+    return {for (final f in filas) f['id'] as String};
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// Si la fila [enLaNube] de una caja que este equipo tiene cerrada ([cerradasAca]) la
+/// volvería a abrir: entonces no se baja (6-dic-2026).
+bool cajaQueNoSeReabre(Set<String> cerradasAca, String id, Map<String, dynamic> enLaNube) =>
+    cerradasAca.contains(id) && enLaNube['cerrada_at'] == null;
+
 /// Qué entradas de la cola se intentan en esta pasada: las frescas siempre, y
 /// las trabadas solo cuando les toca el reintento, **todas juntas**.
 List<SyncQueueEntry> entradasDeEstaPasada(
@@ -2745,6 +2760,15 @@ class SyncEngine {
           .map((r) => r['registro_id'] as String)
           .toSet();
 
+      // **Una caja cerrada acá no vuelve a abierta por una bajada** (6-dic-2026). La
+      // central tiene la caja que le pasó la tablet (cerrada) sin tenerla en su cola; si la
+      // nube todavía la tiene abierta, la bajada la reabría acá y la central decía "todo en
+      // la nube". La cerrada sube por la tablet o por la central; la abierta de la nube
+      // queda vieja.
+      final cajasCerradasAca = table == 'barra_cajas'
+          ? await cajasCerradasEnLaBase(db)
+          : const <String>{};
+
       // Qué versión de cada fila hay acá, para avisar solo si algo cambió.
       final versionesLocales = dateColumn == null
           ? null
@@ -2863,6 +2887,10 @@ class SyncEngine {
         // mano en la nube) pisaría el de esta PC por el UNIQUE de `evento_id`,
         // y después el sorteo de esa fiesta no podría guardar: se saltea.
         if (table == 'planos_evento' && !planoTraeIdFijo(row)) {
+          skipped++;
+          continue;
+        }
+        if (table == 'barra_cajas' && id != null && cajaQueNoSeReabre(cajasCerradasAca, id, row)) {
           skipped++;
           continue;
         }

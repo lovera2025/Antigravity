@@ -8,6 +8,7 @@ import '../../../core/database/sync_queue.dart';
 import '../../../core/services/respuesta_de_la_nube.dart';
 import '../../../core/services/instalacion_id.dart';
 import '../../../core/utils/uuid_utils.dart';
+import '../central/comprobacion_con_la_nube.dart';
 import '../central/filas_de_la_red.dart';
 import '../cuentas/stock_por_barra.dart';
 import 'barra_repositorio.dart';
@@ -22,7 +23,7 @@ import 'barra_repositorio.dart';
 /// sin la cola: lo sube el equipo que lo hizo.
 ///
 /// Leer sin las tablas (una base que todavía no migró) no tira: da la lista vacía.
-class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
+class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCajas {
   BarraLocal({
     Future<Database> Function()? abrir,
     Future<String?> Function()? equipo,
@@ -812,6 +813,57 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
               Map<String, Object?>.from(f),
           ],
       };
+
+  // ── La comprobación final con la nube (6-dic-2026) ──────────────────────────
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> loDeMisCajas({required DateTime desde}) async {
+    final equipo = await _equipo();
+    if (equipo == null) return const {};
+    final db = await _abrir();
+    final cajas = [
+      for (final c in await db.query(
+        'barra_cajas',
+        where: 'device_id = ? AND abierta_at >= ?',
+        whereArgs: [equipo, desde.toUtc().toIso8601String()],
+      ))
+        Map<String, Object?>.from(c),
+    ];
+    final ids = [for (final c in cajas) c['id'] as String];
+    final r = <String, List<Map<String, Object?>>>{'barra_cajas': cajas};
+    if (ids.isEmpty) return r;
+    final marcas = List.filled(ids.length, '?').join(',');
+    for (final tabla in ComprobacionConLaNube.tablasPorCaja) {
+      r[tabla] = [
+        for (final f in await db.query(tabla, where: 'caja_barra_id IN ($marcas)', whereArgs: ids))
+          Map<String, Object?>.from(f),
+      ];
+    }
+    return r;
+  }
+
+  @override
+  Future<bool> volverASubir(String tabla, Map<String, Object?> fila) async {
+    final id = fila['id'];
+    if (id is! String || id.length != 36) return false;
+    final db = await _abrir();
+    final ya = await db.query(
+      '_sync_queue',
+      columns: ['id'],
+      where: 'tabla = ? AND registro_id = ?',
+      whereArgs: [tabla, id],
+      limit: 1,
+    );
+    if (ya.isNotEmpty) return false;
+    await SyncQueue.enqueue(
+      tabla: tabla,
+      operacion: SyncOperation.insert,
+      registroId: id,
+      payload: Map<String, dynamic>.from(fila),
+      executor: db,
+    );
+    return true;
+  }
 
   @override
   Future<Map<String, List<Map<String, Object?>>>> filasDeLaFiestaEnteras(String eventoId) async {

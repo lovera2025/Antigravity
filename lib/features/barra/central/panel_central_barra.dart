@@ -439,8 +439,11 @@ class _Caja extends StatelessWidget {
     // queda lo de siempre (lo que tiene sin subir a la nube).
     final faltan = caja.faltan;
     final (texto, color) = switch (faltan) {
-      final f? when f.vacio =>
-        ('${caja.conectada ? '' : 'desconectada · '}todo está en $esteEquipo', caja.conectada ? tema.bien : tema.textoMedio),
+      // Desconectada, con la hora de la última vez que lo dijo (6-dic-2026): desde ahí pudo
+      // seguir vendiendo sin la central.
+      final f? when f.vacio => caja.conectada
+          ? ('todo está en $esteEquipo', tema.bien)
+          : ('desconectada · a las ${PalabrasDeLaSubida.horaDe(caja.ultimaVez)} estaba todo en $esteEquipo', tema.textoMedio),
       final f? => ('${caja.conectada ? '' : 'desconectada · '}faltan ${f.enPalabras} por pasar a $esteEquipo', tema.atencion),
       null when !caja.conectada => ('desconectada', tema.textoSuave),
       // Todavía no avisó cuánto tiene (o no pudo contar): no se dice "al día" (6-dic-2026).

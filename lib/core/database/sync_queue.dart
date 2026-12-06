@@ -347,11 +347,6 @@ class SyncQueue {
     );
   }
 
-  /// Saneamiento total: Limpia toda la cola de sincronización.
-  static Future<void> clearQueue() async {
-    final db = await LocalDatabase.instance;
-    await db.delete('_sync_queue');
-  }
 
   // NO agregar acá ninguna función que borre de la cola por cantidad de
   // intentos o por "error permanente". Existieron dos (purgeDeadLetters y

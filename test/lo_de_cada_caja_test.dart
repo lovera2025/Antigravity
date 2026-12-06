@@ -75,6 +75,44 @@ void main() {
           reason: 'la central no tiene nada de esas cajas');
     });
 
+    test('fila por fila: una anulación de más en la central no tapa un vale que falta (6-dic-2026)', () {
+      final tablet = {
+        _caja1: (ventas: {'v1', 'v2'}, otros: {'barra_cajas/c@1', 'barra_vales/x'}),
+      };
+      final central = {
+        // La encargada anuló desde su iPhone: tiene una anulación de más, y le falta el vale.
+        _caja1: (ventas: {'v1', 'v2'}, otros: {'barra_cajas/c@1', 'barra_anulaciones/a'}),
+      };
+      // Contando, daba "todo está": dos y dos.
+      expect(
+        LoDeCadaCaja.faltan(
+          enLaTablet: {_caja1: const PendientesDeLaBarra(ventas: 2, otros: 2)},
+          enLaCentral: {_caja1: const PendientesDeLaBarra(ventas: 2, otros: 2)},
+        ),
+        PendientesDeLaBarra.nada,
+      );
+      expect(LoDeCadaCaja.faltanPorClaves(enLaTablet: tablet, enLaCentral: central),
+          const PendientesDeLaBarra(otros: 1));
+      // La caja cambiada en la tablet (otra hora) también falta.
+      expect(
+        LoDeCadaCaja.faltanPorClaves(
+          enLaTablet: {_caja1: (ventas: <String>{}, otros: {'barra_cajas/c@2'})},
+          enLaCentral: {_caja1: (ventas: <String>{}, otros: {'barra_cajas/c@1'})},
+        ),
+        const PendientesDeLaBarra(otros: 1),
+      );
+    });
+
+    test('las claves viajan en el mensaje; una tablet de antes no las manda', () {
+      final claves = LoDeCadaCaja.claves(filas, {_caja1});
+      final m = LoDeCadaCaja.aMensaje(LoDeCadaCaja.contar(filas, {_caja1}), claves: claves);
+      final vuelta = LoDeCadaCaja.clavesDeMensaje(m['cajas']);
+      expect(vuelta[_caja1]!.ventas, claves[_caja1]!.ventas);
+      expect(vuelta[_caja1]!.otros, claves[_caja1]!.otros);
+      expect(LoDeCadaCaja.clavesDeMensaje(LoDeCadaCaja.aMensaje(LoDeCadaCaja.contar(filas, {_caja1}))['cajas']),
+          isEmpty);
+    });
+
     test('el mensaje va y vuelve; lo que no se entiende se deja afuera', () {
       final m = LoDeCadaCaja.aMensaje({_caja1: const PendientesDeLaBarra(ventas: 3, otros: 2)});
       expect(m['t'], 'tengo');
@@ -221,6 +259,19 @@ void main() {
           ultimaVez: DateTime(2026, 12, 5, 4),
           porSubir: const PendientesDeLaBarra(ventas: 3),
         ),
+        CajaConectada(
+          equipo: 'tablet-d',
+          nombre: 'Caja 2 · Lucía',
+          conectada: false,
+          ultimaVez: DateTime(2026, 12, 5, 4, 10),
+          faltan: PendientesDeLaBarra.nada,
+        ),
+        CajaConectada(
+          equipo: 'tablet-e',
+          nombre: 'Caja 3 · Sofía',
+          conectada: true,
+          ultimaVez: DateTime(2026, 12, 5, 4, 10),
+        ),
       ],
     );
     await tester.pumpWidget(ProviderScope(
@@ -240,6 +291,9 @@ void main() {
     expect(estadoDe('tablet-a'), 'todo está en este celular');
     expect(estadoDe('tablet-b'), 'desconectada · faltan 2 ventas y 1 cambio por pasar a este celular');
     expect(estadoDe('tablet-c'), '3 ventas por subir', reason: 'una tablet de antes: lo de siempre');
+    expect(estadoDe('tablet-d'), 'desconectada · a las 04:10 estaba todo en este celular',
+        reason: 'desde ahí pudo seguir vendiendo sin la central');
+    expect(estadoDe('tablet-e'), 'esperando su primer aviso', reason: 'nunca "al día" sin saberlo');
     expect(tester.takeException(), isNull, reason: 'nada se sale en un celular');
     await tester.pumpWidget(const SizedBox());
   });

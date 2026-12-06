@@ -24,6 +24,7 @@ import '../services/barra_sin_internet.dart';
 import '../services/fiestas_de_la_barra.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../services/papel_de_la_barra.dart';
+import '../central/comprobacion_con_la_nube_de_la_app.dart';
 import 'barra_del_jefe_provider.dart';
 
 export 'barra_del_jefe_provider.dart' show enLaWebProvider, relojDeLaBarraProvider;
@@ -204,6 +205,8 @@ final accesosBarraProvider = Provider<AccesosBarra>((ref) {
     contarPendientes: ref.watch(barraDeEsteEquipoProvider).pendientesDeLaBarra,
     // Los PIN en este equipo (5-dic-2026): sin ellos, sin internet nadie entra.
     contarOperadores: () async => (await ref.read(operadoresCajaRepositoryProvider).listar(soloActivos: true)).length,
+    // La comprobación final con la nube (6-dic-2026): solo en la app.
+    comprobar: ref.watch(comprobacionConLaNubeProvider)?.comprobar,
   );
 });
 

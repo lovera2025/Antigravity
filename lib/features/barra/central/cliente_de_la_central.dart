@@ -418,7 +418,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
     // Sin cajas todavía, se vuelve a mirar en el próximo latido.
     if (mias.isEmpty) return;
     _ultimaCuenta = _ahora();
-    _enviar(LoDeCadaCaja.aMensaje(LoDeCadaCaja.contar(filas, mias)));
+    _enviar(LoDeCadaCaja.aMensaje(LoDeCadaCaja.contar(filas, mias), claves: LoDeCadaCaja.claves(filas, mias)));
   }
 
   /// **Le pregunta a la central qué de lo que esta caja tiene en su cola ya está en la

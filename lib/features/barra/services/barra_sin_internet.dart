@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/database/sync_queue.dart';
 import '../../../core/services/avance_de_la_subida.dart';
 import '../../recepcion/services/lista_sin_internet.dart';
+import '../central/comprobacion_con_la_nube.dart';
 import '../central/filas_de_la_red.dart';
 
 export '../../../core/services/avance_de_la_subida.dart' show AvanceDeLaSubida, PalabrasDeLaSubida, TonoDeLaSubida;
@@ -91,6 +92,7 @@ class DatosSinInternetBarra {
     AvanceDeLaSubida? avance,
     bool sinAvance = false,
     DateTime? comprobadoA,
+    bool sinComprobado = false,
   }) =>
       DatosSinInternetBarra(
         hayInternet: hayInternet ?? this.hayInternet,
@@ -104,7 +106,7 @@ class DatosSinInternetBarra {
         contado: contado ?? this.contado,
         noSePudoContar: noSePudoContar ?? this.noSePudoContar,
         avance: sinAvance ? null : (avance ?? this.avance),
-        comprobadoA: comprobadoA ?? this.comprobadoA,
+        comprobadoA: sinComprobado ? null : (comprobadoA ?? this.comprobadoA),
       );
 
   /// **Lo que dice la subida** (6-dic-2026), con las palabras de [PalabrasDeLaSubida]:
@@ -261,6 +263,11 @@ class AccesosBarra {
   /// **Cuántas filas de la barra confirmó la nube en esta sesión** (6-dic-2026): lo único
   /// que cuenta como "subido" en "Subiendo 12 de 40". Solo crece.
   final int Function() confirmadas;
+
+  /// **La comprobación final con la nube** (6-dic-2026): cuando la cola queda vacía después
+  /// de subir, se mira en la nube que esté todo lo de las cajas de este equipo y lo que no
+  /// está vuelve a subir. Null: no se comprueba (las pruebas, la web).
+  final Future<ResultadoDeLaComprobacion> Function()? comprobar;
   final Future<DateTime?> Function() leerAlDia;
   final Future<void> Function(DateTime cuando) anotarAlDia;
   final DateTime Function() ahora;
@@ -272,6 +279,7 @@ class AccesosBarra {
     this.contarPendientes,
     this.contarOperadores,
     this.confirmadas = _confirmadasDeLaBarra,
+    this.comprobar,
     this.leerAlDia = AlDiaDeLaBarra.leer,
     this.anotarAlDia = AlDiaDeLaBarra.anotar,
     this.ahora = DateTime.now,
@@ -425,6 +433,7 @@ class PuestaAlDiaBarra extends ChangeNotifier {
       final operadores = await accesos.contarOperadores?.call();
       if (!_cerrada) {
         final quedan = pendientes?.total ?? sinSubir;
+        final quedabaAntes = _datos.contado ? _datos.porSubir.total : 0;
         final avance = AvanceDeLaSubida.siguiente(
           _datos.avance,
           quedan: quedan,
@@ -443,7 +452,11 @@ class PuestaAlDiaBarra extends ChangeNotifier {
           noSePudoContar: false,
           avance: avance,
           sinAvance: avance == null,
+          // Con algo esperando, la comprobación de antes ya no vale.
+          sinComprobado: quedan > 0,
         ));
+        // Terminó de subir: se comprueba con la nube (6-dic-2026). En reposo no.
+        if (quedan == 0 && quedabaAntes > 0 && _datos.hayInternet) unawaited(_comprobar());
       }
     } catch (e) {
       // Sin la cuenta no se dice "Todo subido" (6-dic-2026): se dice que no se pudo.
@@ -452,6 +465,34 @@ class PuestaAlDiaBarra extends ChangeNotifier {
     }
     _otraCuenta();
   }
+
+  bool _comprobando = false;
+
+  /// La comprobación final con la nube: si todo está, "comprobado con la nube a las
+  /// 23:41"; si algo no estaba, vuelve a la cola y se vuelve a contar (sube solo).
+  Future<void> _comprobar() async {
+    final comprobar = accesos.comprobar;
+    if (comprobar == null || _comprobando || _cerrada) return;
+    _comprobando = true;
+    try {
+      final r = await comprobar();
+      if (_cerrada) return;
+      if (r.volvieronASubir > 0) {
+        await recontar();
+      } else if (_datos.porSubir.vacio) {
+        _poner(_datos.copyWith(comprobadoA: r.a));
+      }
+    } catch (e) {
+      // Sin comprobar no se dice "comprobado": queda "Todo subido".
+      debugPrint('No se pudo comprobar con la nube lo de la barra: $e');
+    } finally {
+      _comprobando = false;
+    }
+  }
+
+  /// Si hay una comprobación en curso (para las pruebas).
+  @visibleForTesting
+  bool get comprobando => _comprobando;
 
   @override
   void dispose() {

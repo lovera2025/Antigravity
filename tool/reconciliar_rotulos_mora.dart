@@ -470,6 +470,7 @@ void main(List<String> args) {
     final now = DateTime.now().toUtc().toIso8601String();
     db.execute('BEGIN');
     try {
+      copiarLaColaAntesDeVaciarla(db, dbPath, 'rotulos_mora');
       db.execute('DELETE FROM _sync_queue');
       print('Cola vaciada.');
 
@@ -505,4 +506,14 @@ void main(List<String> args) {
   } finally {
     db.dispose();
   }
+}
+
+/// **Antes de vaciar la cola, una copia** (6-dic-2026): lo que estaba sin subir queda en
+/// un archivo al lado de la base. Vaciar la cola sin copia era perder lo pendiente.
+void copiarLaColaAntesDeVaciarla(Database db, String dbPath, String porQue) {
+  final filas = db.select('SELECT * FROM _sync_queue');
+  final hora = DateTime.now().toIso8601String().replaceAll(':', '-');
+  final archivo = File('${File(dbPath).parent.path}${Platform.pathSeparator}cola_antes_de_${porQue}_$hora.json');
+  archivo.writeAsStringSync(jsonEncode([for (final f in filas) {for (final c in f.keys) c: f[c]}]));
+  print('Copia de la cola (${filas.length} entradas): ${archivo.path}');
 }

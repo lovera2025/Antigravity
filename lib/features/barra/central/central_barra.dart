@@ -981,12 +981,18 @@ class CentralBarra {
   Future<void> _compararLoDeSusCajas(_Conexion conexion, Object? cajas) async {
     if (conexion.rol == null || conexion.esCentral) return;
     final enLaTablet = LoDeCadaCaja.deMensaje(cajas);
+    final clavesDeLaTablet = LoDeCadaCaja.clavesDeMensaje(cajas);
     try {
-      final enLaCentral = await _encolar(() async {
-        final filas = await _barra.filasDeLaFiesta(eventoId);
-        return LoDeCadaCaja.contar(filas, enLaTablet.keys.toSet());
+      final (enLaCentral, clavesDeLaCentral) = await _encolar(() async {
+        // Entera, o no se compara (6-dic-2026): con una tabla sin leer, faltaba de más.
+        final filas = await _barra.filasDeLaFiestaEnteras(eventoId);
+        final cajasDeLaTablet = enLaTablet.keys.toSet();
+        return (LoDeCadaCaja.contar(filas, cajasDeLaTablet), LoDeCadaCaja.claves(filas, cajasDeLaTablet));
       });
-      final faltan = LoDeCadaCaja.faltan(enLaTablet: enLaTablet, enLaCentral: enLaCentral);
+      // Fila por fila si la tablet las mandó; si no (una de antes), por cantidades.
+      final faltan = clavesDeLaTablet.length == enLaTablet.length && clavesDeLaTablet.isNotEmpty
+          ? LoDeCadaCaja.faltanPorClaves(enLaTablet: clavesDeLaTablet, enLaCentral: clavesDeLaCentral)
+          : LoDeCadaCaja.faltan(enLaTablet: enLaTablet, enLaCentral: enLaCentral);
       final antes = _cajas[conexion.equipo];
       if (antes != null) {
         _cajas[conexion.equipo] = antes.con(faltan: faltan);

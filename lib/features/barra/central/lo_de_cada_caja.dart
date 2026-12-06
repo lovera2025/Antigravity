@@ -1,5 +1,10 @@
 import 'filas_de_la_red.dart';
 
+/// **Qué filas tiene un equipo de una caja** (6-dic-2026): las ventas por su id (una venta
+/// nunca cambia) y lo demás por tabla, id y hora. Comparar cantidades no alcanzaba: una
+/// anulación de más (la hizo la encargada desde su iPhone) tapaba un vale que faltaba.
+typedef ClavesDeCaja = ({Set<String> ventas, Set<String> otros});
+
 /// **Cuánto tiene un equipo de cada caja** (5-dic-2026, etapa 3d): para que la central
 /// diga, antes de irse, si ya tiene todo lo de cada tablet ("Todo está en este celular")
 /// o cuánto le falta ("Faltan 3 ventas por pasar a este celular"). Hasta acá la central
@@ -68,13 +73,78 @@ abstract final class LoDeCadaCaja {
     return PendientesDeLaBarra(ventas: ventas, otros: otros);
   }
 
-  /// Lo que viaja en el latido de la tablet.
-  static Map<String, Object?> aMensaje(Map<String, PendientesDeLaBarra> cuenta) => {
+  /// **Las claves de cada una de [cajas] en [filas]** (6-dic-2026): qué filas, no cuántas.
+  static Map<String, ClavesDeCaja> claves(
+    Map<String, List<Map<String, Object?>>> filas,
+    Set<String> cajas,
+  ) {
+    final ventas = <String, Set<String>>{for (final c in cajas) c: {}};
+    final otros = <String, Set<String>>{for (final c in cajas) c: {}};
+    for (final c in filas['barra_cajas'] ?? const <Map<String, Object?>>[]) {
+      final id = c['id'];
+      // La caja con su hora: una caja cerrada (o con el cambio puesto) en la tablet y no en
+      // la central es algo que falta pasar.
+      if (id is String && cajas.contains(id)) otros[id]!.add('barra_cajas/$id@${c['updated_at']}');
+    }
+    for (final v in filas['barra_ventas'] ?? const <Map<String, Object?>>[]) {
+      final caja = v['caja_barra_id'], id = v['id'];
+      if (caja is String && cajas.contains(caja) && id is String) ventas[caja]!.add(id);
+    }
+    for (final tabla in _porCaja) {
+      for (final f in filas[tabla] ?? const <Map<String, Object?>>[]) {
+        final caja = f['caja_barra_id'], id = f['id'];
+        if (caja is String && cajas.contains(caja) && id is String) otros[caja]!.add('$tabla/$id');
+      }
+    }
+    return {for (final c in cajas) c: (ventas: ventas[c]!, otros: otros[c]!)};
+  }
+
+  /// **Lo que le falta a la central, fila por fila** (6-dic-2026): lo que la tablet tiene
+  /// y la central no. Lo que la central tiene de más no resta.
+  static PendientesDeLaBarra faltanPorClaves({
+    required Map<String, ClavesDeCaja> enLaTablet,
+    required Map<String, ClavesDeCaja> enLaCentral,
+  }) {
+    var ventas = 0, otros = 0;
+    for (final e in enLaTablet.entries) {
+      final aca = enLaCentral[e.key];
+      ventas += e.value.ventas.where((k) => !(aca?.ventas.contains(k) ?? false)).length;
+      otros += e.value.otros.where((k) => !(aca?.otros.contains(k) ?? false)).length;
+    }
+    return PendientesDeLaBarra(ventas: ventas, otros: otros);
+  }
+
+  /// Lo que viaja en el latido de la tablet: cuántas y, desde el 6-dic-2026, cuáles
+  /// ([claves]; una central de antes las ignora).
+  static Map<String, Object?> aMensaje(
+    Map<String, PendientesDeLaBarra> cuenta, {
+    Map<String, ClavesDeCaja>? claves,
+  }) =>
+      {
         't': 'tengo',
         'cajas': {
-          for (final e in cuenta.entries) e.key: {'v': e.value.ventas, 'o': e.value.otros},
+          for (final e in cuenta.entries)
+            e.key: {
+              'v': e.value.ventas,
+              'o': e.value.otros,
+              if (claves?[e.key] case final k?) ...{'vk': k.ventas.toList(), 'ok': k.otros.toList()},
+            },
         },
       };
+
+  /// Las claves que llegaron, de las cajas que las traen (una tablet de antes no las manda).
+  static Map<String, ClavesDeCaja> clavesDeMensaje(Object? cajas) {
+    if (cajas is! Map) return const {};
+    final r = <String, ClavesDeCaja>{};
+    for (final e in cajas.entries) {
+      final id = e.key, n = e.value;
+      if (id is! String || id.length != 36 || n is! Map) continue;
+      final vk = n['vk'], ok = n['ok'];
+      if (vk is! List || ok is! List) continue;
+      r[id] = (ventas: {for (final k in vk) if (k is String) k}, otros: {for (final k in ok) if (k is String) k});
+    }
+    return r;
+  }
 
   /// Lo que llegó: lo que no se entiende se deja afuera.
   static Map<String, PendientesDeLaBarra> deMensaje(Object? cajas) {
