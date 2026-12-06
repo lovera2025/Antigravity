@@ -2,7 +2,27 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR ACÁ (6-dic, tarde): LA 6.9.16 ESTÁ PUBLICADA — el consumo personal
+### EMPEZAR ACÁ (6-dic, tarde): LA 6.9.17 ESTÁ PUBLICADA (y la 6.9.16 antes)
+
+**La 6.9.17, publicada el 6-dic a la tarde** ("Si obviamente"): commit `345c0dd` (`6.9.17+92`), tag `v6.9.17`, release
+"Junior Eventos 6.9.17" (el último) con el Setup (42.952.451) y los dos APK (121.271.818 y 120.755.098), novedades
+**"Barra: el precio de lista y las recetas pasan de fiesta en fiesta"**, la web 6.9.17 / 92. La suite entera 7.948 en
+verde (`build/suite_6917`), foto de la mora "antes de 6.9.17" `ef4f1c8f…` (0 sospechosos), el armado de cero igual que
+siempre (431, 146 + 146 con sus letras, sin `kernel_blob`; `build/armado_6917/`). Lo que lleva: ver "6-dic (mediodía):
+Rotonda sin precio de lista", abajo. **Falta: que la instale en todo (la 6.9.16 no hace falta aparte) y la foto de la
+mora "después".**
+
+**Lo que se vio con él esa tarde (sin código):**
+- **No encontraba el tilde del consumo:** con el modo jefe prendido en la PC, VENDER toma al jefe (`rolEnLaBarraProvider`)
+  aunque se haya entrado con el PIN de una cajera, y el jefe no vende ni anota consumo. Con eso apagado lo encontró
+  ("Listo si"). Se le mandó dónde está (`Consumo_0_el_cobro_*`, la ventana del cobro antes de tildar).
+- **Las Coronas de la Técnica:** cargó 120 (10 cajas, 5 por barra) y las cajas vendieron 125: la Barra 1 vendió 93 y la
+  Barra 2, 32 (se pasaron Coronas de una a otra). Lo más probable, 5 veces se apretó CORONA y se entregó otra cerveza;
+  y en la Caja 1 de la Barra 1 hay una en efectivo y otra igual por transferencia 30 s después (01:45 y 01:46). Se le
+  sugirió contar lo que quedó de Heineken, Budweiser e Imperial y que el repositor use ANOTAR LO QUE HAY al final de cada
+  noche.
+
+### LA 6.9.16 (6-dic, ~11:30): el consumo personal — PUBLICADA
 
 **Publicada el 6-dic a las ~11:30, con el usuario** ("Y publicalo" y, con todo probado, "Dale actualiza y que funcione
 todo"). Cómo se publicó:

@@ -1244,7 +1244,7 @@ de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`; la guía para el j
 - **En la tele, "Sumar un celular" se desplaza** y el puntero baja un cartel aunque esté al costado
   (`PunteroDeLaTele.dondeDesplazar` prueba también por el medio de la pantalla).
 
-**La 6.9.16: el consumo personal en la barra — PUBLICADA el 6-dic a las ~11:30, con el usuario** ("Dale actualiza y
+**La 6.9.16: el consumo personal en la barra — PUBLICADA el 6-dic a las ~11:30, con el usuario (la trae la 6.9.17)** ("Dale actualiza y
 que funcione todo"; commit `83068c3`, tag `v6.9.16`, release "Junior Eventos 6.9.16" con el Setup y los dos APK, y la
 web 6.9.16 / 91; versión `6.9.16+91`; novedades **"Barra: consumo personal del equipo"**, las eligió él; sin SQL ni
 migración; foto de la mora "antes de 6.9.16" `16d9a26e…`, 0 sospechosos contra `eb8e33fe…`; la suite entera 7.940 en
@@ -1273,8 +1273,10 @@ el stock y al proveedor se le debe igual**; lo anota la cajera sola, sin tope, c
   consumo como una venta anulada sin el vale (la plata y el stock dan igual, pero dice "ANULADA" y lo cuenta como
   perdido), y su central le rechaza a la cajera la marca de consumo.
 
-**La 6.9.17: el precio de lista y las recetas pasan de fiesta en fiesta — EN PUBLICACIÓN el 6-dic a la tarde, con el
-usuario** ("Si obviamente"; versión `6.9.17+92`; novedades **"Barra: el precio de lista y las recetas pasan de fiesta
+**La 6.9.17: el precio de lista y las recetas pasan de fiesta en fiesta — PUBLICADA el 6-dic a la tarde, con el
+usuario** ("Si obviamente"; commit `345c0dd`, tag `v6.9.17`, release "Junior Eventos 6.9.17" con el Setup y los dos
+APK, y la web 6.9.17 / 92; **falta que la instale en todo y la foto de la mora "después"**, que cubre de la 6.9.13 en
+adelante; la 6.9.16 no hace falta aparte; versión `6.9.17+92`; novedades **"Barra: el precio de lista y las recetas pasan de fiesta
 en fiesta"**, las eligió él; sin SQL ni migración; foto de la mora "antes de 6.9.17" `ef4f1c8f…`, 0 sospechosos; la
 suite entera 7.948 en verde). Entrada: "6-dic (mediodía): Rotonda sin precio de lista" en "EMPEZAR ACÁ" de
 `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`. Salió de que Rotonda (6-dic) se cargó a mano antes de la
