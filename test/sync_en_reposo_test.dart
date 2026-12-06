@@ -323,6 +323,57 @@ void main() {
       expect(await SyncQueue.pendingCount, 0);
     });
 
+    test('vuelve la nube (no la red) con una bajada reciente: sube, y no baja todo de nuevo', () async {
+      final m = motor();
+      expect(await m.pullOperationalUpdates(), isTrue);
+      await m.aquietar();
+      red.poner(AppConnectivity.cloudUnavailable);
+      await SyncQueue.enqueue(
+        tabla: 'pagos_contrato_alumno',
+        operacion: SyncOperation.insert,
+        registroId: 'aaaaaaaa-0000-4000-8000-000000000004',
+        payload: _pago('aaaaaaaa-0000-4000-8000-000000000004'),
+      );
+      final marca = nube.pedidas.length;
+      red.poner(AppConnectivity.online);
+      await Future<void>.delayed(Duration.zero);
+      await m.aquietar();
+      final despues = nube.desde(marca);
+      expect(despues, contains('POST pagos_contrato_alumno'), reason: 'sube enseguida');
+      expect(despues.where((p) => p.startsWith('GET')), isEmpty,
+          reason: 'bajó hace nada: una nube que va y viene no hace bajar todo cada 30 s');
+      expect(await SyncQueue.pendingCount, 0);
+    });
+
+    test('una subida pedida con el motor bajando vuelve a probar a los 3 s (no queda sin reintento)', () async {
+      final m = motor();
+      await reloj.avanzar(const Duration(seconds: 25));
+      await m.aquietar();
+      nube.frenadas['sesiones_caja'] = Completer<void>();
+      final bajada = m.pullOperationalUpdates();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      // En la cola sin pasar por `enqueue` (que arma su propia subida a los 2 s): así la
+      // única que queda es la que se pide con el motor ocupado.
+      final db = await LocalDatabase.instance;
+      await db.insert(
+        '_sync_queue',
+        SyncQueueEntry(
+          tabla: 'pagos_contrato_alumno',
+          operacion: SyncOperation.insert,
+          registroId: 'aaaaaaaa-0000-4000-8000-000000000005',
+          payload: _pago('aaaaaaaa-0000-4000-8000-000000000005'),
+        ).toMap(),
+      );
+      // Pedida directo (como "subir ya"), con el motor ocupado.
+      await m.flushPending();
+      nube.frenadas.remove('sesiones_caja')!.complete();
+      await bajada;
+      await m.aquietar();
+      await reloj.avanzar(const Duration(seconds: 3));
+      await m.aquietar();
+      expect(await SyncQueue.pendingCount, 0, reason: 'subió en el reintento');
+    });
+
     test('la vuelta de la red no sale si alguien acaba de bajar todo', () async {
       final m = motor();
       await reloj.avanzar(const Duration(minutes: 4, seconds: 30));

@@ -114,14 +114,16 @@ void main() {
     expect(await enCola(), 0);
   });
 
-  test('una entrada que ya no está no es un error', () async {
+  test('una entrada que ya no está no es un error, pero no la sacó esta llamada', () async {
+    // Desde el 6-dic-2026 dice false: antes decía que sí, y la tablet lo contaba como
+    // "sacado por la central".
     expect(
       await SyncQueue.markCompleted(
         999,
         leidaCon: DateTime.utc(2026, 10, 1),
         executor: db,
       ),
-      isTrue,
+      isFalse,
     );
   });
 

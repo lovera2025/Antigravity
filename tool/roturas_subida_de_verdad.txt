@@ -1,0 +1,192 @@
+el alta se da por subida sin que la nube la devuelva
+lib/core/services/respuesta_de_la_nube.dart
+test/subida_confirmada_test.dart
+    if (!_devolvio(escritas, id)) {
+    if (false) {
+---
+un cambio sin la fila en la nube se da por subido (el ingreso de la Tele 2)
+lib/core/services/respuesta_de_la_nube.dart
+test/subida_confirmada_test.dart
+      if (_devolvio(tocadas, id)) return;
+      return;
+---
+un borrado se manda sin sesión
+lib/core/services/sync_engine.dart
+test/subida_confirmada_test.dart
+  bool get _haySesion => _haySesionDada?.call() ?? _supabase.auth.currentSession != null;
+  bool get _haySesion => true;
+---
+sin permiso se toma por "falta el padre"
+lib/core/services/respuesta_de_la_nube.dart
+test/subida_confirmada_test.dart
+    if (codigo == '23503') return QueDijoLaNube.faltaElPadre;
+    if (codigo == '23503' || codigo == '42501') return QueDijoLaNube.faltaElPadre;
+---
+vuelve el descarte por el texto del error
+lib/core/services/respuesta_de_la_nube.dart
+test/subida_confirmada_test.dart
+  return QueDijoLaNube.rechazo;
+  return '$e'.contains('duplicate') || '$e'.contains('unique') ? QueDijoLaNube.noEsta : QueDijoLaNube.rechazo;
+---
+un borrado pendiente se vuelve cambio (la fila resucita)
+lib/core/database/sync_queue.dart
+test/subida_confirmada_test.dart
+        finalOp = filaEntera == null ? SyncOperation.delete : SyncOperation.insert;
+        finalOp = SyncOperation.update;
+---
+sacar una entrada que no estaba dice que la sacó
+lib/core/database/sync_queue.dart
+test/subida_confirmada_test.dart
+    if (rows.isEmpty) return false;
+    if (rows.isEmpty) return true;
+---
+lo confirmado por la nube no se cuenta
+lib/core/database/sync_queue.dart
+test/subida_confirmada_test.dart
+      if (e.key.startsWith(prefijo)) n += e.value;
+      if (e.key.startsWith(prefijo)) n += 0;
+---
+con la nube caída la espera vuelve a crecer a 5 minutos
+lib/core/services/sync_engine.dart
+test/sync_en_reposo_test.dart
+      if (caida && _caidasSeguidas < reintentosCadaTreintaSegundos) {
+      if (false) {
+---
+ocupado, la subida queda sin reintento
+lib/core/services/sync_engine.dart
+test/sync_en_reposo_test.dart
+      debugPrint('🔄 Sync ocupado: la subida se vuelve a probar en 3 s');
+      return;
+---
+el motor no le avisa a la conectividad que la nube no contestó
+lib/core/services/sync_engine.dart
+test/sync_en_reposo_test.dart
+        unawaited(_connectivity.verificarLaNube());
+        // sin aviso
+---
+volver de la nube baja todo aunque recién haya bajado
+lib/core/services/sync_engine.dart
+test/sync_en_reposo_test.dart
+    if (soloLaNube &&
+    if (false &&
+---
+la conectividad no vuelve a probar sola
+lib/core/services/connectivity_service.dart
+test/conectividad_prueba_sola_test.dart
+      unawaited(_probar());
+      // sin prueba
+---
+"la nube contestó" no sube el estado
+lib/core/services/connectivity_service.dart
+test/conectividad_prueba_sola_test.dart
+    if (_currentStatus == AppConnectivity.cloudUnavailable) {
+    if (false) {
+---
+lo que salió de la cola sin confirmar cuenta como subido
+lib/core/services/avance_de_la_subida.dart
+test/avance_de_la_subida_test.dart
+    final subidas = confirmadas - antes.base;
+    final subidas = antes.total - quedan;
+---
+"no avanza" corre sin internet
+lib/core/services/avance_de_la_subida.dart
+test/avance_de_la_subida_test.dart
+    final reloj = avanzo || !conInternet || !antes.conInternet;
+    final reloj = avanzo;
+---
+sin la cuenta dice "Todo subido"
+lib/core/services/avance_de_la_subida.dart
+test/avance_de_la_subida_test.dart
+    if (quedan == null) return const PalabrasDeLaSubida(contando, TonoDeLaSubida.espera);
+    if (quedan == null) return const PalabrasDeLaSubida(todoSubido, TonoDeLaSubida.bien);
+---
+la barra: si la cuenta falla, se toma por nada
+lib/features/barra/services/barra_sin_internet.dart
+test/sin_internet_de_la_barra_test.dart
+      if (!_cerrada) _poner(_datos.copyWith(noSePudoContar: true));
+      if (!_cerrada) _poner(_datos.copyWith(contado: true, pendientes: PendientesDeLaBarra.nada));
+---
+entradas: sin la cuenta dice "Todo subido"
+lib/features/entradas/cuentas/linea_de_subida.dart
+test/linea_de_subida_entradas_test.dart
+        ? (texto: 'No se pudo contar lo que falta subir', atencion: true)
+        ? (texto: 'Todo subido', atencion: false)
+---
+la puerta no cuenta los borrados
+lib/features/recepcion/repositories/invitados_repository.dart
+test/subida_confirmada_test.dart
+      "WHERE q.tabla = 'invitados' AND q.operacion = 'delete' "
+      "WHERE q.tabla = 'invitados' AND q.operacion = 'nunca' "
+---
+la central confirma lo que pregunta la tablet sin compararlo con la nube
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+          if (nube != null && mismaFila(_nube.limpia(e.key, p.fila!), nube)) ok.add(p);
+          ok.add(p);
+---
+la central da por buena una fila que la nube ya tenía distinta
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+        if (yaEstaban.isNotEmpty) await confirmarLoQueQuedo(tabla, yaEstaban);
+        for (final f in yaEstaban) { confirmar(tabla, f); }
+---
+la central toma lo agregado sin mirar qué agregó la nube
+lib/features/barra/central/subida_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+      if (!agregadas.contains(f['id'])) f,
+      if (false) f,
+---
+un error que no es de la red se dice "Sin internet"
+lib/features/barra/central/subidor_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+          noAcepto: caida ? null : motivoEnPalabras(_comoError(e)),
+          noAcepto: null,
+---
+con una tabla sin leer, la central dice "todo en la nube"
+lib/features/barra/central/subidor_de_lo_de_otros.dart
+test/subida_de_lo_de_otros_test.dart
+      _poner(eventoId, const EstadoDeLaSubida(noSePudoLeer: true));
+      _poner(eventoId, const EstadoDeLaSubida());
+---
+"por la central" no se apaga nunca
+lib/features/barra/central/cliente_de_la_central.dart
+test/central_sube_lo_de_todos_test.dart
+    if (!p.vacio && _subioPorLaCentral) {
+    if (false) {
+---
+"todo está en este celular" vuelve a contar cantidades
+lib/features/barra/central/lo_de_cada_caja.dart
+test/lo_de_cada_caja_test.dart
+      otros += e.value.otros.where((k) => !(aca?.otros.contains(k) ?? false)).length;
+      otros += (e.value.otros.length - (aca?.otros.length ?? 0)).clamp(0, 1 << 30);
+---
+una caja sin aviso dice "al día"
+lib/features/barra/central/panel_central_barra.dart
+test/lo_de_cada_caja_test.dart
+      null when p == null => ('esperando su primer aviso', tema.textoSuave),
+      null when p == null => ('al día', tema.bien),
+---
+una bajada reabre una caja cerrada
+lib/core/services/sync_engine.dart
+test/comprobacion_con_la_nube_test.dart
+        if (table == 'barra_cajas' && id != null && cajaQueNoSeReabre(cajasCerradasAca, id, row)) {
+        if (false) {
+---
+la comprobación no vuelve a subir lo que falta
+lib/features/barra/central/comprobacion_con_la_nube.dart
+test/comprobacion_con_la_nube_test.dart
+        if (await aca.volverASubir(tabla, f)) n++;
+        n += 0;
+---
+la comprobación pisa una caja que el jefe cambió
+lib/features/barra/central/comprobacion_con_la_nube.dart
+test/comprobacion_con_la_nube_test.dart
+      if (cajaParaSubir(aca: c, enLaNube: enLaNube[c['id']]) != QueHacerConLaFila.subir) continue;
+      if (false) continue;
+---
+la comprobación corre en reposo
+lib/features/barra/services/barra_sin_internet.dart
+test/comprobacion_con_la_nube_test.dart
+        if (quedan == 0 && quedabaAntes > 0 && _datos.hayInternet) unawaited(_comprobar());
+        if (quedan == 0 && _datos.hayInternet) unawaited(_comprobar());
+---

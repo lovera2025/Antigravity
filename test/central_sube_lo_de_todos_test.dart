@@ -219,6 +219,16 @@ void main() {
     await hasta(() => t.barra.sinSubir.isEmpty && t.barra.otrosSinSubir.isEmpty, que: 'la cola de la tablet vacía');
   });
 
+  test('"por la central" se apaga cuando la tablet vuelve a tener algo esperando', () async {
+    final t = await tablet('tablet-a');
+    final c = await t.caja.abrirCaja(eventoId: _fiesta, operadorId: 'op-tablet-a', operadorNombre: 'Marta', numeroCaja: 1);
+    await vender(t.caja, c);
+    await hasta(() => t.cliente.subioPorLaCentral, que: 'la central lo subió');
+    internetEnLaCentral = false;
+    await vender(t.caja, c);
+    await hasta(() => !t.cliente.subioPorLaCentral, que: 'con algo nuevo, ya no es "por la central"');
+  });
+
   test('lo que la tablet hizo después de lo confirmado no sale de su cola', () async {
     final t = await tablet('tablet-a');
     final c = await t.caja.abrirCaja(eventoId: _fiesta, operadorId: 'op-tablet-a', operadorNombre: 'Marta', numeroCaja: 1);

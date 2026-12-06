@@ -16,6 +16,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/core/database/sync_queue.dart';
+import 'package:arguello_events/core/services/connectivity_service.dart';
 import 'package:arguello_events/core/services/respuesta_de_la_nube.dart';
 import 'package:arguello_events/core/services/sync_engine.dart';
 import 'package:arguello_events/features/recepcion/repositories/invitados_repository.dart';
@@ -137,9 +138,11 @@ void main() {
         registroId: _juan,
         payload: _invitado(_juan),
       );
+      final antes = SyncQueue.confirmadasDe('invitados');
       await m.flushPending();
       expect(await cola(), isEmpty);
       expect(nube.filas['invitados']!.single['id'], _juan);
+      expect(SyncQueue.confirmadasDe('invitados'), antes + 1, reason: 'cuenta como subida confirmada');
     });
 
     test('si la nube contesta sin devolver la fila, no se da por subida', () async {
@@ -350,6 +353,36 @@ void main() {
       final e = (await cola()).single;
       expect(await SyncQueue.markCompleted(e.id!, leidaCon: e.createdAt), isTrue);
       expect(await SyncQueue.markCompleted(e.id!, leidaCon: e.createdAt), isFalse);
+    });
+  });
+
+  group('la puerta: lo que cuenta la línea', () {
+    late Directory docs;
+
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      docs = Directory.systemTemp.createTempSync('borrados_puerta');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async => docs.path,
+      );
+      await LocalDatabase.instance;
+    });
+
+    tearDown(() async {
+      await LocalDatabase.close();
+      if (docs.existsSync()) docs.deleteSync(recursive: true);
+    });
+
+    test('un borrado sin subir cuenta para la línea (antes decía "Todo subido")', () async {
+      final nube = NubeDePrueba();
+      final cliente = nube.clienteSupabase();
+      addTearDown(cliente.dispose);
+      final repo = InvitadosRepository(cliente, RedDePrueba(AppConnectivity.offline), haySesion: () => true);
+      final db = await LocalDatabase.instance;
+      await db.insert('invitados', _invitado(_juan));
+      await repo.eliminar(_juan);
+      expect(await repo.idsSinSubir(_ev), {_juan});
     });
   });
 

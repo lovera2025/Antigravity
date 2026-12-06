@@ -20,6 +20,13 @@ void main() {
     );
   });
 
+  test('sin la cuenta nunca dice "Todo subido" (6-dic-2026)', () {
+    expect(lineaDeSubidaDeEntradas(hayInternet: true, pendientes: null).texto, 'Contando lo que falta subir…');
+    final r = lineaDeSubidaDeEntradas(hayInternet: true, pendientes: null, noSePudoContar: true);
+    expect(r.texto, 'No se pudo contar lo que falta subir');
+    expect(r.atencion, isTrue);
+  });
+
   test('solo ventas, como siempre', () {
     expect(linea(const PendientesDeEntradas(ventas: 1)), '1 venta subiendo');
     expect(linea(const PendientesDeEntradas(ventas: 3), internet: false),

@@ -165,7 +165,9 @@ void main() {
         haySesion: () => true,
       );
       addTearDown(motor.dispose);
-      await motor.bajarParaLaBarra();
+      // Las cajas bajan con lo del cobro (el jefe las mira en vivo).
+      expect(await motor.pullOperationalUpdates(incluirTablasDeCarga: false), isTrue);
+      expect(nube.pedidas, contains('GET barra_cajas'));
       final aca = await db.query('barra_cajas', where: 'id = ?', whereArgs: [_caja]);
       expect(aca.single['cerrada_at'], isNotNull, reason: 'antes la reabría');
       expect(cajaQueNoSeReabre({_caja}, _caja, {'cerrada_at': null}), isTrue);

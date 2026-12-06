@@ -74,6 +74,24 @@ void main() {
     expect(sinContar.last.falta, isTrue);
   });
 
+  test('si no se puede contar lo que espera subir, la línea lo dice y nunca "Todo subido"', () async {
+    final puesta = PuestaAlDiaBarra(
+      accesos: AccesosBarra(
+        bajar: () async => true,
+        contarFiestas: () async => 1,
+        contarSinSubir: () async => throw StateError('la base no contesta (prueba)'),
+        leerAlDia: () async => alDia,
+        anotarAlDia: (_) async {},
+        ahora: () => ahora,
+      ),
+      hayInternet: true,
+    );
+    addTearDown(puesta.dispose);
+    await puesta.recontar();
+    expect(puesta.datos.noSePudoContar, isTrue);
+    expect(puesta.datos.palabras(ahora: ahora).texto, 'No se pudo contar lo que falta subir');
+  });
+
   testWidgets('la puesta al día cuenta los PIN, y tocar la línea muestra qué tiene el equipo', (tester) async {
     final puesta = PuestaAlDiaBarra(
       accesos: AccesosBarra(
