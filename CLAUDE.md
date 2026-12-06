@@ -1282,8 +1282,20 @@ a las 6. Lo vendido estaba completo.
   equipo que la nube no tiene vuelve a subir ("Todo subido · comprobado con la nube a las 23:41"). **Un camino nuevo
   de subida o de "Todo subido" se prueba con la nube contestando "listo" sin guardar** (`NubeDePrueba.sinDevolver`,
   `guardaLoEscrito`). Entrada: "Para retomar" del CONTEXTO de la barra después de la Técnica.
-- Falta, en orden: **la noche simulada con todo lo nuevo (las teles y la barra)**, la revisión independiente y publicar
-  con él.
+- **6-dic (madrugada): la noche simulada y la revisión independiente, hechas** (detalle en "LO ÚLTIMO" del CONTEXTO de
+  la barra después de la Técnica). La noche: `tool/noche_completa_prueba.dart` (el celular del jefe como central de las
+  dos barras, 4 tablets sin internet, la encargada, COMPARAR CON LA NUBE) y su prueba automática
+  `test/noche_completa_de_la_barra_test.dart`: la nube termina con exactamente lo de cada tablet. La revisión encontró
+  4 cosas, arregladas:
+  - **Un cambio pendiente no vuelve a crear en la nube una fila que otra PC borró a mano** (`SeBorroEnLaNube`): en las
+    tablas de `_tablasAReconciliar` gana el borrado; "subir la fila entera" queda para `invitados` y la barra. **Una
+    tabla nueva que se borre a mano va en `_tablasAReconciliar`, y con eso queda protegida.**
+  - El aviso de Android de la central se va con la app (`START_NOT_STICKY`, `onTaskRemoved`).
+  - CERRAR CAJA relee el "Deberías tener" cada 5 s y al tocar CERRAR.
+  - "Todo está en este celular" compara la caja por cómo está, no por su `updated_at` (`_claveDeLaCaja`).
+- **Una prueba que mire la noche de la barra no usa la hora fija de `BarraEnMemoria` con la hora de verdad de la
+  pantalla**: pasado el mediodía, la caja queda "de otra noche" (así falló `barra_pantalla_test` el 6-dic).
+- **Lista para publicar** (6-dic: la suite entera 7.865 en verde). Falta: publicar con él.
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica

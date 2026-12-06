@@ -355,6 +355,39 @@ void main() {
     expect(texto(tester, 'cierre_esperado'), r'Tenía que haber $ 17.000');
   });
 
+  // 6-dic-2026 (la revisión de la 6.9.14): con CERRAR CAJA abierta, el número no se quedaba
+  // quieto con lo de antes, y un SÍ, ESTÁ mandaba como contado lo que ya no tenía.
+  testWidgets('el retiro que llega mientras cuenta cambia lo que debería tener y borra el SÍ, ESTÁ',
+      (tester) async {
+    await abrir(tester);
+    await irACerrar(tester);
+    expect(texto(tester, 'cierre_efectivo_esperado'), r'$ 27.000');
+    await tocar(tester, porClave('cierre_efectivo_esta'));
+    await tocar(tester, porClave('cierre_transferencia_esta'));
+    expect(prendido(tester, 'cierre_cerrar'), isTrue);
+    await llegaUnRetiroDeRomi(10000);
+    await tester.pump(CerrarCajaBarraScreen.kReleerLoQueTieneQueHaber + const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(texto(tester, 'cierre_efectivo_esperado'), r'$ 17.000', reason: 'se volvió a leer');
+    expect(find.textContaining('Mientras contabas cambió'), findsOneWidget);
+    expect(prendido(tester, 'cierre_cerrar'), isFalse, reason: 'el SÍ, ESTÁ era para el número de antes');
+    expect(pasos(), isEmpty);
+  });
+
+  testWidgets('si el retiro llega justo antes de tocar CERRAR, no se manda el número viejo', (tester) async {
+    await abrir(tester);
+    await irACerrar(tester);
+    await tocar(tester, porClave('cierre_efectivo_esta'));
+    await tocar(tester, porClave('cierre_transferencia_esta'));
+    await llegaUnRetiroDeRomi(10000);
+    await tocar(tester, porClave('cierre_cerrar'));
+    expect(porClave('cierre_confirmar'), findsNothing, reason: 'no le muestra el número viejo para confirmar');
+    expect(find.textContaining('Mientras contabas cambió'), findsOneWidget);
+    expect(texto(tester, 'cierre_efectivo_esperado'), r'$ 17.000');
+    expect(prendido(tester, 'cierre_cerrar'), isFalse, reason: 'vuelve a contestar con el número nuevo');
+    expect(pasos(), isEmpty);
+  });
+
   testWidgets('el retiro que llega mientras espera el OK también cuenta al cerrar', (tester) async {
     await abrir(tester);
     await irACerrar(tester);

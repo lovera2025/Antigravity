@@ -2258,6 +2258,10 @@ class SyncEngine {
       _ultimoReintentoTrabados = _reloj.ahora();
     }
 
+    // Las tablas en las que esta pasada encontró una fila que otro equipo borró a mano:
+    // cada una se revisa una sola vez ([SeBorroEnLaNube]).
+    final tablasBorradasEnLaNube = <String>{};
+
     pasada:
     for (final entry in aProcesar) {
       if (entry.intentos >= intentosParaTrabado) {
@@ -2340,6 +2344,19 @@ class SyncEngine {
         // para que re-intente procesar hijos pausados en esta misma vuelta si es posible.
       } catch (e) {
         debugPrint('  ✗ Error sync ${entry.tabla}/${entry.registroId}: $e');
+
+        if (e is SeBorroEnLaNube) {
+          // Otro equipo la borró a mano: el cambio de acá no se sube y gana el borrado
+          // (la regla de la 6.1.1). Sale de la cola —si no cambió mientras tanto— y la
+          // revisión de esa tabla saca la fila de este equipo, con su constancia en
+          // `borrados_en_otra_pc.txt` y la cuenta del alumno rehecha.
+          await SyncQueue.markCompleted(entry.id!, leidaCon: entry.createdAt, confirmadaEn: entry.tabla);
+          anySuccess = true;
+          if (tablasBorradasEnLaNube.add(entry.tabla)) {
+            await _revisarBorradosDe(await LocalDatabase.instance, entry.tabla, camino: CaminoDelBorrado.cuenta);
+          }
+          continue;
+        }
 
         // **Qué quiso decir la nube, por el código del error** (6-dic-2026). Nada sale
         // de la cola por un error: solo cuando la nube devolvió la fila (arriba).
@@ -2501,6 +2518,9 @@ class SyncEngine {
         payload: payload,
         haySesion: _haySesion,
         filaEntera: () => _filaEnteraParaLaNube(entry.tabla, id),
+        // Lo que se borra a mano no se vuelve a crear con un cambio pendiente: gana el
+        // borrado del otro equipo (ver `SeBorroEnLaNube`).
+        seBorraAMano: _tablasAReconciliar.contains(entry.tabla),
       );
       return;
     }

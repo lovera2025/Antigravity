@@ -49,6 +49,9 @@ class CerrarCajaBarraScreen extends ConsumerStatefulWidget {
 
   const CerrarCajaBarraScreen({super.key, required this.caja, required this.fiesta});
 
+  /// Cada cuánto se vuelve a leer lo que tiene que haber mientras cuenta.
+  static const kReleerLoQueTieneQueHaber = Duration(seconds: 5);
+
   @override
   ConsumerState<CerrarCajaBarraScreen> createState() => _CerrarCajaBarraScreenState();
 }
@@ -104,11 +107,43 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
       // Si ya había pedido cerrar (cerró la app, o volvió a entrar), sigue esperando.
       unawaited(_retomarElPedido());
       unawaited(_cargarLoQueTieneQueHaber());
+      // Mientras cuenta, lo que tiene que haber se vuelve a leer: un retiro o una anulación
+      // de la encargada llega por la red del salón con la pantalla abierta (6-dic-2026, la
+      // revisión de la 6.9.14).
+      _relectura = Timer.periodic(
+        CerrarCajaBarraScreen.kReleerLoQueTieneQueHaber,
+        (_) => unawaited(_releerLoQueTieneQueHaber()),
+      );
     }
+  }
+
+  Timer? _relectura;
+
+  /// Vuelve a leer la caja y lo vendido. Si cambió lo que tiene que haber, lo que había
+  /// contestado con SÍ, ESTÁ ya no vale: se borra y se le avisa. Devuelve si cambió.
+  Future<bool> _releerLoQueTieneQueHaber() async {
+    if (_cajaLeida == null || _cerrada != null || _pedido != null || _ocupado) return false;
+    final antes = (centavos(_cuentas.efectivoEsperado), centavos(_cuentas.transferencia));
+    await _cargarLoQueTieneQueHaber();
+    if (!mounted) return false;
+    final ahora = (centavos(_cuentas.efectivoEsperado), centavos(_cuentas.transferencia));
+    if (ahora == antes) return false;
+    setState(() {
+      // Solo se borra la respuesta del número que cambió.
+      if (ahora.$1 != antes.$1 && _efectivoEsta == true) _efectivoEsta = null;
+      if (ahora.$2 != antes.$2 && _transferenciaEsta == true) _transferenciaEsta = null;
+    });
+    _decir(
+      'Mientras contabas cambió lo que tenés que tener (un retiro o una anulación de la '
+      'encargada). Fijate de nuevo.',
+      error: true,
+    );
+    return true;
   }
 
   @override
   void dispose() {
+    _relectura?.cancel();
     _vigia?.cancel();
     _contado.dispose();
     _transferencia.dispose();
@@ -202,6 +237,10 @@ class _CerrarCajaBarraScreenState extends ConsumerState<CerrarCajaBarraScreen> {
   // ── 1. Contar y cerrar ────────────────────────────────────────────────────
 
   Future<void> _cerrar() async {
+    if (!_contesto || _ocupado) return;
+    // Antes de mostrarle lo que va a mandar, lo que tiene que haber se lee otra vez: si
+    // cambió, no se manda un SÍ, ESTÁ que contestó para otro número.
+    if (await _releerLoQueTieneQueHaber() || !mounted) return;
     final contado = _efectivoQueTiene;
     final transferencia = _transferenciaQueTiene;
     if (!_contesto || contado == null || transferencia == null || _ocupado) return;

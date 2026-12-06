@@ -325,6 +325,10 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         multicast?.let { if (it.isHeld) it.release() }
         multicast = null
+        // La central de la barra corre en la app: si la app se cierra de verdad, el aviso
+        // "Central de la barra prendida" se va con ella (6-dic-2026, la revisión de la
+        // 6.9.14). Con la pantalla apagada la app no se cierra: esto no la apaga.
+        if (isFinishing) stopService(Intent(this, ServicioDeLaCentral::class.java))
         super.onDestroy()
     }
 }

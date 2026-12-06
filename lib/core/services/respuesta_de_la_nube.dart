@@ -122,12 +122,30 @@ class SinSesionParaSubir implements Exception {
   String toString() => 'SIN_SESION: hay que volver a entrar para subir';
 }
 
+/// **La fila que se quería cambiar ya no está en la nube, y es de una tabla que se borra a
+/// mano** (un pago, un alumno, una sesión de caja…): la borró otro equipo. El cambio no
+/// se sube —subir la fila entera la haría revivir, como el pago de ARAUCARIA en la
+/// 6.1.1— y gana el borrado: la entrada sale de la cola y la revisión de lo borrado saca
+/// la fila de este equipo. Lo encontró la revisión independiente de la 6.9.14 (6-dic-2026).
+class SeBorroEnLaNube implements Exception {
+  const SeBorroEnLaNube(this.tabla, this.id);
+  final String tabla;
+  final String id;
+
+  @override
+  String toString() => 'SE_BORRO_EN_LA_NUBE: $tabla/$id ya no está allá (la borró otro equipo)';
+}
+
 /// **Sube una operación de la cola y vuelve solo si la nube confirmó esa fila.**
 ///
 /// - Alta: `upsert` pidiendo de vuelta el id; si no vuelve, no subió.
 /// - Cambio: `update` pidiendo de vuelta el id. **Si la nube no tiene la fila** (contesta
 ///   sin tocar nada), se sube la fila entera de este equipo ([filaEntera], ya limpia
 ///   para la nube) con un `upsert`, también confirmado. Sin la fila entera, no subió.
+///   **Salvo en una tabla que se borra a mano ([seBorraAMano])**: ahí se pregunta si la
+///   fila está; si no está, la borró otro equipo y se tira [SeBorroEnLaNube] (nunca se la
+///   vuelve a crear). Lo de la fila entera es para lo que otro equipo le pasó a este sin
+///   subirlo (la lista de la puerta de la Tele 1, lo de la barra).
 /// - Borrado: solo con [haySesion] (sin sesión la nube lo ignora en silencio). Que no
 ///   borre nada está bien: la fila no estaba, que es lo que se quería.
 ///
@@ -141,6 +159,7 @@ Future<void> subirConfirmando(
   required Map<String, dynamic> payload,
   required bool haySesion,
   Future<Map<String, dynamic>?> Function()? filaEntera,
+  bool seBorraAMano = false,
 }) async {
   Future<void> upsertConfirmado(Map<String, dynamic> fila) async {
     final escritas = await nube.from(tabla).upsert(fila).select('id');
@@ -157,8 +176,17 @@ Future<void> subirConfirmando(
       final cambio = Map<String, dynamic>.from(payload)..remove('id');
       final tocadas = await nube.from(tabla).update(cambio).eq('id', id).select('id');
       if (_devolvio(tocadas, id)) return;
-      // La nube no tiene la fila (otro equipo se la pasó a este sin subirla, o se
-      // borró allá): se sube entera.
+      if (seBorraAMano) {
+        // Antes de dar por borrada la fila, se pregunta: si está y no la dejó cambiar,
+        // no subió (queda en la cola, contada).
+        final esta = await nube.from(tabla).select('id').eq('id', id);
+        if (_devolvio(esta, id)) {
+          throw NoLaConfirmo('la nube tiene $tabla/$id pero no la dejó cambiar');
+        }
+        throw SeBorroEnLaNube(tabla, id);
+      }
+      // La nube no tiene la fila: otro equipo se la pasó a este sin subirla (la Tele 1 a
+      // la Tele 2, una tablet a la central). Se sube entera.
       final entera = await filaEntera?.call();
       if (entera == null) {
         throw NoLaConfirmo('la nube no tiene $tabla/$id y este equipo tampoco la tiene entera');

@@ -1,0 +1,42 @@
+un pago borrado en otra PC vuelve a la nube con un cambio pendiente
+lib/core/services/sync_engine.dart
+test/subida_confirmada_test.dart
+        seBorraAMano: _tablasAReconciliar.contains(entry.tabla),
+        seBorraAMano: false,
+---
+se da por borrada una fila que la nube tiene pero no dejó cambiar
+lib/core/services/respuesta_de_la_nube.dart
+test/subida_confirmada_test.dart
+        if (_devolvio(esta, id)) {
+        if (false) {
+---
+lo borrado en la nube no se saca de la cola
+lib/core/services/sync_engine.dart
+test/subida_confirmada_test.dart
+          await SyncQueue.markCompleted(entry.id!, leidaCon: entry.createdAt, confirmadaEn: entry.tabla);
+          await SyncQueue.markFailed(entry.id!, 'SE_BORRO');
+---
+el "deberías tener" no se vuelve a leer mientras cuenta
+lib/features/barra/widgets/cerrar_caja_barra_screen.dart
+test/barra_cerrar_test.dart
+        (_) => unawaited(_releerLoQueTieneQueHaber()),
+        (_) {},
+---
+se manda el SÍ, ESTÁ del número viejo al tocar CERRAR
+lib/features/barra/widgets/cerrar_caja_barra_screen.dart
+test/barra_cerrar_test.dart
+    if (await _releerLoQueTieneQueHaber() || !mounted) return;
+    if (!mounted) return;
+---
+la caja vuelve a compararse con su hora y la que bajó de la nube "falta"
+lib/features/barra/central/lo_de_cada_caja.dart
+test/lo_de_cada_caja_test.dart
+      if (id is String && cajas.contains(id)) otros[id]!.add(_claveDeLaCaja(id, c));
+      if (id is String && cajas.contains(id)) otros[id]!.add('barra_cajas/$id@${c['updated_at']}');
+---
+el cierre se compara como texto y "+00:00" no es "Z"
+lib/features/barra/central/lo_de_cada_caja.dart
+test/lo_de_cada_caja_test.dart
+      return d == null ? '${v ?? ''}' : '${d.toUtc().millisecondsSinceEpoch}';
+      return '${v ?? ''}';
+---

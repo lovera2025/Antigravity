@@ -82,9 +82,9 @@ abstract final class LoDeCadaCaja {
     final otros = <String, Set<String>>{for (final c in cajas) c: {}};
     for (final c in filas['barra_cajas'] ?? const <Map<String, Object?>>[]) {
       final id = c['id'];
-      // La caja con su hora: una caja cerrada (o con el cambio puesto) en la tablet y no en
-      // la central es algo que falta pasar.
-      if (id is String && cajas.contains(id)) otros[id]!.add('barra_cajas/$id@${c['updated_at']}');
+      // La caja con cómo está: una caja cerrada (o con el cambio puesto) en la tablet y no
+      // en la central es algo que falta pasar.
+      if (id is String && cajas.contains(id)) otros[id]!.add(_claveDeLaCaja(id, c));
     }
     for (final v in filas['barra_ventas'] ?? const <Map<String, Object?>>[]) {
       final caja = v['caja_barra_id'], id = v['id'];
@@ -97,6 +97,26 @@ abstract final class LoDeCadaCaja {
       }
     }
     return {for (final c in cajas) c: (ventas: ventas[c]!, otros: otros[c]!)};
+  }
+
+  /// **Cómo está una caja, sin su `updated_at`** (6-dic-2026, la revisión de la 6.9.14): la
+  /// nube le pone su propia hora a cada fila que guarda, y la central que la baja se queda
+  /// con esa; con la hora en la clave, cada caja que la central subió aparecía como "falta
+  /// 1 por pasar" aunque estuviera entera. Van el cierre (el momento, no cómo se escribió:
+  /// la nube lo devuelve con "+00:00"), el cambio, lo contado, la diferencia y la nota.
+  static String _claveDeLaCaja(String id, Map<String, Object?> c) {
+    String momento(Object? v) {
+      final d = v == null ? null : DateTime.tryParse('$v');
+      return d == null ? '${v ?? ''}' : '${d.toUtc().millisecondsSinceEpoch}';
+    }
+
+    String plata(Object? v) {
+      final n = v is num ? v : num.tryParse('${v ?? ''}');
+      return n == null ? '' : '${(n * 100).round()}';
+    }
+
+    return 'barra_cajas/$id@${momento(c['cerrada_at'])}|${plata(c['cambio_inicial'])}|'
+        '${plata(c['efectivo_contado'])}|${plata(c['diferencia'])}|${c['nota_cierre'] ?? ''}';
   }
 
   /// **Lo que le falta a la central, fila por fila** (6-dic-2026): lo que la tablet tiene

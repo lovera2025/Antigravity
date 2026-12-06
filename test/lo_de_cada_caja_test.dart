@@ -103,6 +103,47 @@ void main() {
       );
     });
 
+    // La revisión de la 6.9.14: la central que bajó la caja de la nube tiene otra hora y el
+    // cierre escrito de otra forma; con la hora en la clave decía "falta 1" sin faltar nada.
+    test('la caja que la central bajó de la nube (otra hora, otro formato) no falta; cerrada en la tablet y '
+        'abierta en la central, sí', () {
+      Map<String, List<Map<String, Object?>>> conLaCaja(Map<String, Object?> caja) => {
+            'barra_cajas': [
+              {'id': _caja1, 'device_id': 'tablet-a', ...caja},
+            ],
+          };
+      final enLaTablet = LoDeCadaCaja.claves(
+        conLaCaja({
+          'cerrada_at': '2026-12-06T03:01:00.000Z',
+          'cambio_inicial': 0,
+          'efectivo_contado': 2000,
+          'diferencia': 0,
+          'nota_cierre': null,
+          'updated_at': '2026-12-06T03:01:00.000Z',
+        }),
+        {_caja1},
+      );
+      final enLaCentral = LoDeCadaCaja.claves(
+        conLaCaja({
+          'cerrada_at': '2026-12-06T03:01:00+00:00',
+          'cambio_inicial': 0.0,
+          'efectivo_contado': 2000.0,
+          'diferencia': 0.0,
+          'nota_cierre': null,
+          'updated_at': '2026-12-06T03:05:12.345678+00:00',
+        }),
+        {_caja1},
+      );
+      expect(LoDeCadaCaja.faltanPorClaves(enLaTablet: enLaTablet, enLaCentral: enLaCentral), PendientesDeLaBarra.nada);
+
+      final abiertaEnLaCentral = LoDeCadaCaja.claves(
+        conLaCaja({'cerrada_at': null, 'cambio_inicial': 0, 'updated_at': '2026-12-05T23:56:00Z'}),
+        {_caja1},
+      );
+      expect(LoDeCadaCaja.faltanPorClaves(enLaTablet: enLaTablet, enLaCentral: abiertaEnLaCentral),
+          const PendientesDeLaBarra(otros: 1));
+    });
+
     test('las claves viajan en el mensaje; una tablet de antes no las manda', () {
       final claves = LoDeCadaCaja.claves(filas, {_caja1});
       final m = LoDeCadaCaja.aMensaje(LoDeCadaCaja.contar(filas, {_caja1}), claves: claves);

@@ -28,7 +28,13 @@ class ServicioDeLaCentral : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val texto = intent?.getStringExtra(EXTRA_TEXTO) ?: "Las tablets de la barra están conectadas a este celular."
+        // Sin el pedido de la app (Android lo levantó solo) no hay central que cuidar: no se
+        // muestra un aviso que diga que está prendida.
+        if (intent == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val texto = intent.getStringExtra(EXTRA_TEXTO) ?: "Las tablets de la barra están conectadas a este celular."
         val aviso = armarAviso(texto)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(ID_DEL_AVISO, aviso, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
@@ -36,8 +42,16 @@ class ServicioDeLaCentral : Service() {
             startForeground(ID_DEL_AVISO, aviso)
         }
         tomarLosBloqueos()
-        // Si Android la mata igual, que la vuelva a levantar.
-        return START_STICKY
+        // La central de verdad corre en la app (Dart): si Android mata el proceso, levantar
+        // solo el servicio dejaría el aviso prendido sin central (6-dic-2026, la revisión de
+        // la 6.9.14). La central vuelve cuando se abre la app.
+        return START_NOT_STICKY
+    }
+
+    /// Sacaron la app de las recientes: la central se fue con ella, y el aviso también.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

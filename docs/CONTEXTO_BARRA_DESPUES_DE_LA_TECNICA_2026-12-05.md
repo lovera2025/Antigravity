@@ -2,7 +2,42 @@
 
 ## Para retomar en otro chat
 
-### LO ÚLTIMO (6-dic, madrugada): ~95 %, la etapa 5 cerrada; corre la etapa 6 (suite y revisión)
+### LO ÚLTIMO (6-dic, madrugada): ~98 %, todo probado; LISTA PARA PUBLICAR la 6.9.14 con él
+
+**Se puede publicar.** Las etapas 1 a 6 están hechas y probadas: la suite entera **7.865 en verde, 0 fallas**
+(`build/suite_6914_b`, después de los arreglos de la revisión), todas las roturas atrapadas, la noche simulada con el
+mouse y la huella de la base IGUAL. Sin SQL ni migración (la base sigue en la v89). Falta solo publicar, con él
+presente (el 100 %).
+
+**Lo hecho en este chat (6-dic):** la etapa 5 (la noche simulada: barra, puerta y las dos teles) y la etapa 6 (la
+suite, la revisión independiente y sus 4 arreglos). El detalle, abajo en este mismo bloque.
+
+**Lo pendiente, en orden:**
+1. **Publicar la 6.9.14 con él** (cada paso en el momento, con su OK):
+   - la foto de la mora "antes de 6.9.14", comparada con la "antes de 6.9.13" (`4601aee5…`);
+   - la versión `6.9.14+89` en `pubspec.yaml` y `installer/junior_eventos_setup.iss`;
+   - las novedades, que elige él. Propuesta: "Barra: el stock baja siempre, el cierre dice cuánto debería haber y la
+     central puede ser tu celular; los celulares de la puerta no se cortan";
+   - el instalador **por pasos** (tarda más de 10 minutos). Antes, borrar `build\windows`, `build\flutter_assets`,
+     `build\puesto`, `build\barra_pagina` y `.dart_tool\flutter_build`. Después, mirar en el registro de `ISCC` que no
+     aparezca `kernel_blob` y que `build\puesto` vaya entero (`FontManifest.json`, la letra de los íconos y
+     `Roboto-Regular.ttf`);
+   - **los dos APK**, 64 y 32 bits (el de 32 se suma a mano, firmado y comprobado con `apksigner`);
+   - el tag `v6.9.14`, el release y la web.
+2. **Avisarle al publicar:**
+   - la tele y los celulares de la puerta tienen que tener la misma versión;
+   - la 6.9.13 no hace falta instalarla aparte: se instala directo la 6.9.14 (lleva todo);
+   - no usar SACAR, las devoluciones ni LIBERAR hasta que todas las PCs la tengan.
+3. **Después de instalar (le queda a él, con aparatos de verdad):**
+   - **antes del 12-dic**, probar su celular como central con el wifi compartido y una tablet;
+   - la tele con dos celulares en el router del salón;
+   - avisar cuando esté en todos los equipos, y ahí la foto de la mora "después de 6.9.14".
+4. **Lo que no se probó:** el arreglo del aviso de Android en el emulador (el código compila) y todo con aparatos de
+   verdad.
+5. **Anotado, sin arreglar** (menores; abajo, en "Anotado, sin arreglar"). Y aparte, sin aprobar, el consumo personal.
+   Las 4 cajas de la Técnica con $0 contado quedan así, salvo que él traiga lo contado.
+
+#### El detalle de lo hecho el 6-dic
 
 Plan del chat: `C:\Users\lover\.claude\plans\sigamos-bro-que-sigue-delegated-bonbon-of-41c0a8c5-3721-462a-ac6d-c62c79eca1c8.md`
 (el usuario: "la idea es publicar ni bien me digas que ya se puede"). Commit `728353d`, sin publicar.
@@ -31,9 +66,39 @@ Plan del chat: `C:\Users\lover\.claude\plans\sigamos-bro-que-sigue-delegated-bon
 - **No se repitió en el emulador de Android:** lo de Android (el servicio, la pantalla apagada) no cambió desde la etapa
   3c-3d, que se probó ahí; lo de la etapa 4 es Dart común, probado en Windows y en las pruebas.
 
-**Sigue (etapa 6):** la suite entera (`build/suite_6914`) y la revisión independiente (otro agente, solo con el
-código desde `v6.9.13`); cada arreglo con su rotura. Después, decirle "ya se puede" y publicar con él (paso a paso en
-el plan del chat y abajo, punto 2).
+**La etapa 6 (6-dic, madrugada):**
+- **La suite entera** (`build/suite_6914`): 7.858 de 7.859. Lo que falló fue `test/barra_pantalla_test.dart` en un
+  celular acostado, **por la hora**: la barra de prueba abre la caja a las 23 del 4-dic y, pasado el mediodía del 5,
+  VENDER la ve "de otra noche" y ese aviso tapaba los productos. Arreglado en la prueba (`8d111bf`: abre con la hora de
+  verdad); la app hacía lo correcto.
+- **La revisión independiente** (otro agente, solo con `git diff v6.9.13..HEAD -- lib`; no encontró ningún camino por
+  el que algo salga de la cola sin la nube). Arreglados, cada uno con su prueba y su rotura
+  (`tool/roturas_revision_6914.txt`, 7 de 7):
+  1. **GRAVE: un cambio pendiente volvía a crear en la nube un pago que otra PC borró a mano** (lo de "subir la
+     fila entera" de la etapa 4, pensado para la Tele 2). Ahora, en una tabla que se borra a mano
+     (`_tablasAReconciliar`), el cambio que no encuentra la fila pregunta si está; si no está tira `SeBorroEnLaNube`
+     (`respuesta_de_la_nube.dart`): sale de la cola, **gana el borrado** (la regla de la 6.1.1) y se revisa esa
+     tabla en el momento. Si está y no dejó cambiarla, queda en la cola. La fila entera sigue para `invitados` y la
+     barra.
+  2. **Android: el aviso "Central de la barra prendida" quedaba sin central** (la app sacada de recientes o
+     cerrada): `ServicioDeLaCentral` con `START_NOT_STICKY`, `onTaskRemoved` y sin intent se apaga, y
+     `MainActivity.onDestroy` lo apaga si la app se cierra de verdad. Con la pantalla apagada no cambia nada. Kotlin
+     compilado (`gradlew :app:compileReleaseKotlin` con `JAVA_HOME` en el `jbr` de Android Studio); **no probado en el
+     emulador**.
+  3. **"Deberías tener" no se refrescaba con CERRAR CAJA abierta**: un retiro o una anulación de la encargada llegaba y
+     un SÍ, ESTÁ mandaba el número viejo como contado. Ahora se relee cada 5 s
+     (`CerrarCajaBarraScreen.kReleerLoQueTieneQueHaber`) y otra vez al tocar CERRAR; si cambió, se borra el SÍ, ESTÁ de
+     ese número y dice "Mientras contabas cambió lo que tenés que tener…".
+  4. **"Todo está en este celular" decía "falta 1" por cada caja que la central subió** (la nube le pone su hora y la
+     central la baja): la clave de la caja ya no lleva `updated_at` sino cómo está (el momento del cierre, el cambio, lo
+     contado, la diferencia y la nota; `_claveDeLaCaja`).
+- **Anotado, sin arreglar (menores):** "Sumar un celular" para una fiesta que la tele no conoce muestra el QR de la de
+  la tele (raro); el catálogo que reparte la central compara `updated_at` de relojes distintos (hace falta un reloj
+  corrido y editar desde dos lugares); la tablet manda toda su cola en `porSubir` cada 30 s (pesado, no rompe); una
+  central más vieja que la tablet confirmaría sin una columna nueva (con versiones iguales no pasa); la central vuelve a
+  confirmar lo ya subido después de cada bajada (`_confirmadas` atado a `updated_at`: pedidos de más); y, de antes, una
+  subida colgada sin tiempo límite deja al motor "ocupado" hasta reiniciar.
+- **La suite entera otra vez** (`build/suite_6914_b`): **7.865 en verde, 0 fallas.** Se le dijo "ya se puede".
 
 ### EMPEZAR POR ACÁ (6-dic, mediodía): ~90 %, la etapa 4 cerrada; sigue la etapa 5, la noche simulada
 

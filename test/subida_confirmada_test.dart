@@ -183,6 +183,79 @@ void main() {
       expect(await cola(), isEmpty);
     });
 
+    test('un pago que otra PC borró a mano no revive con un cambio pendiente de esta: gana el borrado',
+        () async {
+      // Lo encontró la revisión independiente de la 6.9.14: el operario cobra sin internet,
+      // la cuenta del alumno le reescribe los pagos (un cambio por pago), y mientras tanto
+      // el jefe borra uno en la oficina. Al volver internet, ese pago no puede volver.
+      final m = motor();
+      const pago = 'bbbbbbbb-0000-4000-8000-000000000009';
+      final db = await LocalDatabase.instance;
+      await db.insert('pagos_contrato_alumno', {
+        'id': pago,
+        'contrato_alumno_id': 'cccccccc-0000-4000-8000-000000000001',
+        'monto': 60000,
+        'concepto': 'Cuota 2',
+        'fecha_pago': '2026-12-04',
+        'created_at': '2026-12-04T20:00:00.000Z',
+        'updated_at': '2026-12-04T20:00:00.000Z',
+      });
+      await SyncQueue.enqueue(
+        tabla: 'pagos_contrato_alumno',
+        operacion: SyncOperation.update,
+        registroId: pago,
+        payload: {'id': pago, 'concepto': 'Cuota 2 y 3', 'updated_at': '2026-12-04T23:30:00.000Z'},
+      );
+      // Otro pago de la familia, en los dos lados (con la nube vacía la revisión no
+      // borra nada: lo toma por la sesión).
+      final otro = {
+        'id': 'bbbbbbbb-0000-4000-8000-000000000008',
+        'contrato_alumno_id': 'cccccccc-0000-4000-8000-000000000001',
+        'monto': 60000,
+        'concepto': 'Cuota 1',
+        'updated_at': '2026-11-04T20:00:00.000Z',
+      };
+      await db.insert('pagos_contrato_alumno', otro);
+      // En la nube ya no está el de la cuota 2: lo borró el jefe.
+      nube.filas['pagos_contrato_alumno'] = [Map<String, Object?>.from(otro)];
+
+      await m.flushPending();
+
+      expect(nube.filas['pagos_contrato_alumno']!.map((f) => f['id']), [otro['id']],
+          reason: 'antes subía el pago entero y revivía');
+      expect(nube.pedidas, isNot(contains('POST pagos_contrato_alumno')));
+      expect(await cola(), isEmpty, reason: 'el cambio se descarta: ganó el borrado');
+      expect(await db.query('pagos_contrato_alumno', where: 'id = ?', whereArgs: [pago]), isEmpty,
+          reason: 'y la revisión de lo borrado lo saca de esta PC');
+    });
+
+    test('si la nube tiene la fila pero no dejó cambiarla, no se da por borrada: queda en la cola', () async {
+      final m = motor();
+      const pago = 'bbbbbbbb-0000-4000-8000-000000000010';
+      final fila = {
+        'id': pago,
+        'contrato_alumno_id': 'cccccccc-0000-4000-8000-000000000001',
+        'monto': 60000,
+        'concepto': 'Cuota 2',
+        'updated_at': '2026-12-04T20:00:00.000Z',
+      };
+      final db = await LocalDatabase.instance;
+      await db.insert('pagos_contrato_alumno', fila);
+      await SyncQueue.enqueue(
+        tabla: 'pagos_contrato_alumno',
+        operacion: SyncOperation.update,
+        registroId: pago,
+        payload: {'id': pago, 'concepto': 'Cuota 2 y 3'},
+      );
+      nube.filas['pagos_contrato_alumno'] = [Map<String, Object?>.from(fila)];
+      nube.sinDevolver.add('PATCH pagos_contrato_alumno');
+
+      await m.flushPending();
+
+      expect(await cola(), hasLength(1), reason: 'no se inventa ni que subió ni que se borró');
+      expect(await db.query('pagos_contrato_alumno', where: 'id = ?', whereArgs: [pago]), hasLength(1));
+    });
+
     test('un cambio que no está ni acá ni en la nube queda en la cola, contado', () async {
       final m = motor();
       await SyncQueue.enqueue(
