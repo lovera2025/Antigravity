@@ -1273,6 +1273,24 @@ el stock y al proveedor se le debe igual**; lo anota la cajera sola, sin tope, c
   consumo como una venta anulada sin el vale (la plata y el stock dan igual, pero dice "ANULADA" y lo cuenta como
   perdido), y su central le rechaza a la cajera la marca de consumo.
 
+**La 6.9.17: el precio de lista y las recetas pasan de fiesta en fiesta — EN PUBLICACIÓN el 6-dic a la tarde, con el
+usuario** ("Si obviamente"; versión `6.9.17+92`; novedades **"Barra: el precio de lista y las recetas pasan de fiesta
+en fiesta"**, las eligió él; sin SQL ni migración; foto de la mora "antes de 6.9.17" `ef4f1c8f…`, 0 sospechosos; la
+suite entera 7.948 en verde). Entrada: "6-dic (mediodía): Rotonda sin precio de lista" en "EMPEZAR ACÁ" de
+`docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`. Salió de que Rotonda (6-dic) se cargó a mano antes de la
+6.9.15 y quedó sin precio de lista: se arregló en la nube con su OK (`tool/rotonda_desde_la_tecnica_test.dart`) y,
+para que no vuelva a pasar:
+- **Al arrancar una fiesta, el precio de lista y las recetas que la anterior no tiene salen de la fiesta más nueva que
+  los tenga** (`ArranqueConLaAnterior.armar(masViejas:)`, `leerListas`); lo que quedó y los tildes siguen saliendo
+  solo de la del día anterior.
+- **A una fiesta ya cargada se le completa lo que le falta al entrar el jefe en BARRA** (`completar`,
+  `prepararLoQueFalta`, `_guardarLoQueFalta` con la llave del modo jefe; aviso `textoDeLoQueFalta`): el precio de lista
+  de lo que no tiene **ninguna** fila y las recetas de los tragos sin **ninguna** fila. **Nunca pisa nada**; no agrega
+  productos ni tilda. **Una receta sacada a propósito no vuelve:** `BarraDelJefe.tragosConReceta` (las prendidas y las
+  apagadas; `recetas()` trae solo las prendidas). Una implementación nueva de `BarraDelJefe` lo tiene que traer.
+- **Con el modo jefe prendido, VENDER toma al jefe** (`rolEnLaBarraProvider`): no vende ni anota consumo, aunque se
+  haya entrado con el PIN de una cajera (el 6-dic el usuario no encontraba el tilde por eso).
+
 **5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
 `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
 
