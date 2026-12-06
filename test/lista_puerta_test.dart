@@ -503,9 +503,10 @@ void main() {
       ]);
     });
 
-    test('sortear y deshacer antes de que suba no deja nada para subir',
+    test('sortear y deshacer antes de que suba deja solo el borrado para subir',
         () async {
-      // La fila nunca llegó a la nube: el alta y la baja se anulan en la cola.
+      // El alta pudo estar subiendo en ese momento: no se supone que nunca llegó
+      // (6-dic-2026). Queda el borrado, que en la nube no hace nada si no estaba.
       await repo.aplicarListaPuerta(
         ev,
         planListaPuerta(
@@ -521,7 +522,9 @@ void main() {
         ),
       );
       expect(await repo.getLocalesByEvento(ev), isEmpty);
-      expect(await cola(), isEmpty);
+      final quedan = await cola();
+      expect(quedan, isNotEmpty);
+      expect({for (final e in quedan) e['operacion']}, {'delete'});
     });
 
     test('deshacer y restaurar vuelve a dejar la lista, con las mismas filas',

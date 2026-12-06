@@ -16,7 +16,7 @@ import 'package:arguello_events/features/entradas/datos/entradas_local.dart';
 import 'package:arguello_events/features/entradas/datos/entradas_repositorio.dart';
 import 'package:arguello_events/models/entradas_retiro.dart' show TramoTalonario;
 
-import 'helpers/nube_de_prueba.dart' show RedDePrueba;
+import 'helpers/nube_de_prueba.dart' show RedDePrueba, loQueDevolveriaLaNube;
 
 /// La tabla de la v82 (las entradas para rendir) en el motor de sincronización,
 /// en el SQL de la nube y en la base: **la nube y la PC dicen lo mismo** (regla
@@ -481,6 +481,7 @@ void main() {
         connectivity: RedDePrueba(),
         supabase: cliente,
         conCanalDelPulso: false,
+        haySesion: () => true,
       );
       addTearDown(m.dispose);
       return m;
@@ -610,7 +611,10 @@ class _Nube {
           for (final f in cuerpo is List ? cuerpo : [cuerpo]) {
             subidas.add((tabla: tabla, fila: Map<String, dynamic>.from(f as Map)));
           }
-          return http.Response('', req.method == 'POST' ? 201 : 204, request: req);
+          // Devuelve lo escrito, como la nube (6-dic-2026: si no, no se da por subido).
+          return http.Response(jsonEncode(loQueDevolveriaLaNube(req)),
+              req.method == 'POST' ? 201 : 200,
+              headers: {'content-type': 'application/json'}, request: req);
         }
         final pagina = filas[tabla] ?? const [];
         return http.Response(

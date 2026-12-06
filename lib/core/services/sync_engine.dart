@@ -16,6 +16,7 @@ import 'cuerpo_del_broadcast.dart';
 import 'pulso_entre_equipos.dart';
 import 'instalacion_id.dart';
 import 'reloj_del_motor.dart';
+import 'respuesta_de_la_nube.dart';
 import '../../features/cierre_caja/cierre_caja_sync_config.dart';
 import '../../features/eventos/repositories/contratos_repository.dart';
 import '../../features/eventos/repositories/mora_congelada_repository.dart';
@@ -23,6 +24,8 @@ import '../../features/mi_empresa/repositories/finanzas_repository.dart';
 import '../../features/eventos/services/mora_tracked_recovery.dart';
 import '../../features/eventos/services/revision_mora_constancia.dart';
 import '../../models/contrato_alumno.dart';
+
+export 'respuesta_de_la_nube.dart' show esCaidaDeLaNube, kSinPermisoParaSubir;
 
 /// Estado del motor de sincronización.
 enum SyncStatus { idle, wakingUp, syncing, probing, error, offline }
@@ -171,43 +174,6 @@ Duration esperaCreciente(int intento) {
   ];
   if (intento <= 0) return pasos.first;
   return intento < pasos.length ? pasos[intento] : pasos.last;
-}
-
-/// Si un error quiere decir que **la nube no está**, y no que rechazó lo que
-/// se le mandó (6.3.3).
-///
-/// Es lo que separa "no hay a quién preguntarle" —esperar y volver a probar—
-/// de "la fila tiene un problema" —que se queda en la cola, contada—. Por el
-/// texto y no por el tipo: el motor también se arma en la web, donde los
-/// errores de red no son los de `dart:io`.
-///
-/// Cuenta como caída: sin red o sin respuesta (`SocketException`,
-/// `ClientException`, una espera vencida), un 5xx de la puerta de entrada (el
-/// 504/522/524 del 6-nov), y los errores de Postgres que dicen que la base no
-/// atiende (no se pudo conectar, se está apagando, una consulta que se cortó
-/// por tiempo con la base trabada).
-bool esCaidaDeLaNube(Object e) {
-  if (e is TimeoutException) return true;
-  if (e is PostgrestException) {
-    final codigo = e.code ?? '';
-    if (RegExp(r'^5\d\d$').hasMatch(codigo)) return true;
-    if (codigo.startsWith('PGRST00')) return true;
-    return const {'57014', '57P01', '57P02', '57P03', '08000', '08001', '08006'}
-        .contains(codigo);
-  }
-  final texto = '${e.runtimeType} $e';
-  const seniales = [
-    'SocketException',
-    'ClientException',
-    'HandshakeException',
-    'Failed host lookup',
-    'Connection refused',
-    'Connection reset',
-    'Connection closed',
-    'Network is unreachable',
-    'timed out',
-  ];
-  return seniales.any(texto.contains);
 }
 
 /// Qué entradas de la cola se intentan en esta pasada: las frescas siempre, y
@@ -579,12 +545,19 @@ class SyncEngine {
     SupabaseClient? supabase,
     RelojDelMotor reloj = const RelojDelMotor.real(),
     bool conCanalDelPulso = true,
+    bool Function()? haySesion,
   }) : _connectivity = connectivity,
        _supabase = supabase ?? Supabase.instance.client,
        _reloj = reloj,
-       _conCanalDelPulso = conCanalDelPulso;
+       _conCanalDelPulso = conCanalDelPulso,
+       _haySesionDada = haySesion;
 
   final bool _conCanalDelPulso;
+
+  /// Si hay una sesión con la que la nube acepta cambios y borrados (6-dic-2026): sin
+  /// ella los ignora en silencio. Las pruebas, que no inician sesión, la dan.
+  final bool Function()? _haySesionDada;
+  bool get _haySesion => _haySesionDada?.call() ?? _supabase.auth.currentSession != null;
 
   /// Para las pruebas: lo último que esta PC armó para avisarle a la otra.
   @visibleForTesting
@@ -631,7 +604,7 @@ class SyncEngine {
       final antes = _ultimaConectividad;
       _ultimaConectividad = status;
       if (status == AppConnectivity.online && antes != AppConnectivity.online) {
-        _seguir(_alVolverLaRed());
+        _seguir(_alVolverLaRed(soloLaNube: antes == AppConnectivity.cloudUnavailable));
       }
     });
 
@@ -732,10 +705,22 @@ class SyncEngine {
   /// Volvió la red (o la nube): primero sube lo que esperaba y después baja lo
   /// del cobro. Es el caso del campo: se cobró todo el día sin internet y al
   /// llegar a la oficina sube solo.
-  Future<void> _alVolverLaRed() async {
+  ///
+  /// [soloLaNube]: la red estaba y la que no contestaba era la nube (6-dic-2026). Se
+  /// sube igual enseguida, pero lo del cobro se baja solo si nunca bajó o hace más de
+  /// [cadaCuantoLaRedDelCobro]: si no, una nube que va y viene haría bajar todo cada
+  /// 30 s.
+  Future<void> _alVolverLaRed({bool soloLaNube = false}) async {
     debugPrint('🌐 Volvió la red: se sube lo que esperaba y se baja lo del cobro');
     _intentoSubida = 0;
+    _caidasSeguidas = 0;
     await _subirSiHayQue();
+    final ultima = _ultimaBajadaDelCobro;
+    if (soloLaNube &&
+        ultima != null &&
+        _reloj.ahora().difference(ultima) < cadaCuantoLaRedDelCobro) {
+      return;
+    }
     // Lo que avisó la otra PC mientras esta no tenía red (o justo antes).
     await _atenderElPulso();
     await _bajar(
@@ -866,10 +851,31 @@ class SyncEngine {
   Timer? _reintentoSubida;
   Timer? _reintentoTrabados;
 
-  Future<void> _armarReintentosDeSubida() async {
+  /// **Con la nube caída, la subida se vuelve a probar cada 30 s** (6-dic-2026,
+  /// "la idea es que no se trabe y que suba"): hasta acá la espera crecía a 5
+  /// minutos, y cada guardado o pasada a medias la estiraba más.
+  static const reintentoConLaNubeCaida = Duration(seconds: 30);
+
+  /// Cuántas veces seguidas: después vuelve la espera creciente (una fila que la
+  /// nube no termina de tomar no se martilla para siempre) y la vuelta de la nube
+  /// la retoma (`ConnectivityService` prueba sola cada 30 s).
+  static const reintentosCadaTreintaSegundos = 10;
+  var _caidasSeguidas = 0;
+
+  Future<void> _armarReintentosDeSubida({bool caida = false, bool subioAlgo = false}) async {
+    // Una pasada que subió algo vuelve la cuenta a cero: antes las pasadas a medias
+    // la estiraban como si no hubiera subido nada.
+    if (subioAlgo) _intentoSubida = 0;
+    if (!caida) _caidasSeguidas = 0;
     final listos = await SyncQueue.readyCount;
     if (listos > 0) {
-      final espera = esperaCreciente(_intentoSubida++);
+      final Duration espera;
+      if (caida && _caidasSeguidas < reintentosCadaTreintaSegundos) {
+        _caidasSeguidas++;
+        espera = reintentoConLaNubeCaida;
+      } else {
+        espera = esperaCreciente(_intentoSubida++);
+      }
       _reintentoSubida?.cancel();
       _reintentoSubida = _reloj.programar(
         espera,
@@ -944,7 +950,11 @@ class SyncEngine {
   /// Sube todos los cambios locales pendientes a la nube.
   Future<void> flushPending({DateTime? createdSince}) async {
     if (_isBusy) {
-      debugPrint('🔄 Sync ocupado, ignorando flush...');
+      // Ocupado bajando: se vuelve a probar enseguida (6-dic-2026). Hasta acá se
+      // volvía sin dejar ningún reintento armado, y lo que esperaba quedaba hasta el
+      // próximo guardado.
+      debugPrint('🔄 Sync ocupado: la subida se vuelve a probar en 3 s');
+      _programarSubida(_esperaSiOcupadoParaSubir);
       return;
     }
     if (_connectivity.currentStatus == AppConnectivity.offline) {
@@ -953,12 +963,18 @@ class SyncEngine {
       return;
     }
 
+    // Cómo terminó esta pasada, anotado **antes** de avisarle a la otra PC: el
+    // indicador de la caída lo comparten la subida y la bajada, y con el motor libre
+    // una bajada puede ponerlo en false (6-dic-2026).
+    var caida = false;
+    var subioAlgo = false;
     try {
       // Sin ping antes (6.3.3): si la nube no está, lo dice el primer envío, y
       // ese envío no se le cuenta a la fila (ver `_flushQueue`).
       _updateStatus(SyncStatus.syncing);
       _lastError = null;
       _caidaEnEstaTanda = false;
+      _sinPermisoEnEstaTanda = false;
 
       var rounds = 0;
       const maxRounds = 50;
@@ -967,15 +983,22 @@ class SyncEngine {
           unlimited: true,
           createdSince: createdSince,
         );
-        if (!progress || _caidaEnEstaTanda) break;
+        subioAlgo = subioAlgo || progress;
+        if (!progress || _caidaEnEstaTanda || _sinPermisoEnEstaTanda) break;
         rounds++;
       }
 
+      caida = _caidaEnEstaTanda;
+      final sinPermiso = _sinPermisoEnEstaTanda;
       _lastUploadTime = _reloj.ahora();
-      if (_caidaEnEstaTanda) {
+      if (caida) {
         _lastError = 'Nube no disponible';
         _updateStatus(SyncStatus.error);
         debugPrint('⏸️ La nube no contesta: lo que falta se reintenta solo');
+      } else if (sinPermiso) {
+        _lastError = kSinPermisoParaSubir;
+        _updateStatus(SyncStatus.error);
+        debugPrint('⏸️ La nube no acepta lo de esta sesión: hay que volver a entrar');
       } else {
         _updateStatus(SyncStatus.idle);
         debugPrint('✅ Subida completada ($_pendingCount pendientes restantes)');
@@ -985,11 +1008,18 @@ class SyncEngine {
       await _emitirPulso();
     } catch (e) {
       debugPrint('❌ Error flushPending: $e');
+      caida = caida || esCaidaDeLaNube(e);
       _lastError = e.toString();
       _updateStatus(SyncStatus.error);
     } finally {
+      // La nube contestó o no: que la conectividad sepa la verdad (6-dic-2026).
+      if (caida) {
+        unawaited(_connectivity.verificarLaNube());
+      } else if (subioAlgo) {
+        _connectivity.laNubeContesto();
+      }
       await refreshPendingCount();
-      await _armarReintentosDeSubida();
+      await _armarReintentosDeSubida(caida: caida, subioAlgo: subioAlgo);
     }
   }
 
@@ -1865,8 +1895,11 @@ class SyncEngine {
         // próxima vuelta (la red de seguridad, un aviso, antes de cobrar).
         _lastError = 'Nube no disponible';
         _updateStatus(SyncStatus.error);
+        unawaited(_connectivity.verificarLaNube());
         return false;
       }
+      // La primera tabla bajó: la nube contesta (6-dic-2026).
+      _connectivity.laNubeContesto();
       await Future.wait([
         for (final tabla in tablas.skip(1)) _pullTable(db, tabla, 'updated_at'),
       ]);
@@ -2210,6 +2243,7 @@ class SyncEngine {
       _ultimoReintentoTrabados = _reloj.ahora();
     }
 
+    pasada:
     for (final entry in aProcesar) {
       if (entry.intentos >= intentosParaTrabado) {
         debugPrint(
@@ -2291,53 +2325,48 @@ class SyncEngine {
       } catch (e) {
         debugPrint('  ✗ Error sync ${entry.tabla}/${entry.registroId}: $e');
 
-        // La nube no está (6.3.3): no es culpa de la fila. No se le suma un
-        // intento —si no, un corte largo dejaba cobros "trabados" sin que
-        // tuvieran nada malo— y no se sigue con las demás: se reintenta todo
-        // junto con la espera creciente.
-        if (esCaidaDeLaNube(e)) {
-          _caidaEnEstaTanda = true;
-          break;
-        }
-
-        bool isNonRetryable = _isNonRetryableError(e);
-
-        // Detección de Código 23503 (FK Violation / Huérfamos) -> AUTOCURACIÓN
-        if (e is PostgrestException &&
-            (e.code == '23503' || e.message.contains('violates'))) {
-          isNonRetryable = false;
-          debugPrint(
-            '  ⏳ Pausa Referencial (${entry.tabla}/${entry.registroId}): Esperando integridad en la nube.',
-          );
-
-          // Intentar Autocuración en silencio
-          final healed = await _attemptSelfHealing(entry);
-
-          if (healed) {
-            await SyncQueue.markPaused(entry.id!, 'ESPERANDO_PADRE: $e');
-          } else {
-            // Si el padre no existe localmente, es un error referencial insalvable localmente.
-            // Incrementa los intentos. Al llegar a 10 se marcará como ERROR_PERMANENTE.
-            final isPermanent = entry.intentos >= 9;
-            final errorMsg = isPermanent
-                ? 'ERROR_PERMANENTE: Padre no encontrado localmente'
-                : 'ESPERANDO_PADRE: Padre no encontrado localmente';
-            await SyncQueue.markFailed(entry.id!, errorMsg);
-          }
-          continue;
-        }
-
-        // Sacar algo de la cola sin haberlo subido es perder el dato. Sólo se
-        // saca cuando el error prueba que YA está en la nube (unique/duplicate).
-        // Todo lo demás queda en cuarentena, contado y visible, reintentando.
-        if (isNonRetryable) {
-          debugPrint(
-            '  = ${entry.tabla}/${entry.registroId} ya existía en la nube: '
-            'se saca de la cola',
-          );
-          await SyncQueue.markCompleted(entry.id!, leidaCon: entry.createdAt);
-        } else {
-          await SyncQueue.markFailed(entry.id!, e.toString());
+        // **Qué quiso decir la nube, por el código del error** (6-dic-2026). Nada sale
+        // de la cola por un error: solo cuando la nube devolvió la fila (arriba).
+        switch (queDijoLaNube(e)) {
+          case QueDijoLaNube.noEsta:
+            // La nube no está (6.3.3): no es culpa de la fila. No se le suma un
+            // intento —si no, un corte largo dejaba cobros "trabados" sin que
+            // tuvieran nada malo— y no se sigue con las demás: se reintenta todo
+            // junto.
+            _caidaEnEstaTanda = true;
+            break pasada;
+          case QueDijoLaNube.sinPermiso:
+            // La sesión vencida o cerrada: todas van a fallar igual. No es culpa de
+            // la fila (no se le cuenta) y no se toca nada más: antes esto entraba
+            // por "violates" al camino del padre y volvía a subir el padre con la
+            // copia vieja de esta PC.
+            await SyncQueue.markPaused(entry.id!, 'SIN_PERMISO: $e');
+            _sinPermisoEnEstaTanda = true;
+            break pasada;
+          case QueDijoLaNube.faltaElPadre:
+            debugPrint(
+              '  ⏳ Pausa Referencial (${entry.tabla}/${entry.registroId}): Esperando integridad en la nube.',
+            );
+            // Solo acá se vuelve a subir el padre: la nube dijo que no lo tiene.
+            final healed = await _attemptSelfHealing(entry);
+            if (healed) {
+              await SyncQueue.markPaused(entry.id!, 'ESPERANDO_PADRE: $e');
+            } else {
+              // Si el padre no existe localmente, es un error referencial insalvable
+              // localmente. Incrementa los intentos: a los 10 queda trabada, contada.
+              final isPermanent = entry.intentos >= 9;
+              final errorMsg = isPermanent
+                  ? 'ERROR_PERMANENTE: Padre no encontrado localmente'
+                  : 'ESPERANDO_PADRE: Padre no encontrado localmente';
+              await SyncQueue.markFailed(entry.id!, errorMsg);
+            }
+          case QueDijoLaNube.rechazo:
+            // La nube no la aceptó por una regla suya, o no la confirmó: queda en la
+            // cola, contada y a la vista, reintentando. **Nunca se saca por el texto
+            // del error**: hasta el 6-dic, uno que dijera "unique" o "duplicate" se
+            // sacaba como si ya estuviera arriba (un 23505 por otro único, o un
+            // 42P10, son justo lo contrario).
+            await SyncQueue.markFailed(entry.id!, e.toString());
         }
       }
     }
@@ -2443,20 +2472,29 @@ class SyncEngine {
       );
     }
 
+    // **Subida solo si la nube la confirma** (6-dic-2026): ver `subirConfirmando`. Una
+    // entrada de antes con el id armado "evento_servicio" se confirma por el id de la
+    // fila; su borrado va por el camino de siempre (abajo).
+    if (entry.registroId.length == 36 || entry.operacion != SyncOperation.delete) {
+      final id = entry.registroId.length == 36 ? entry.registroId : '${payload['id'] ?? ''}';
+      await subirConfirmando(
+        _supabase,
+        tabla: entry.tabla,
+        operacion: entry.operacion,
+        id: id,
+        payload: payload,
+        haySesion: _haySesion,
+        filaEntera: () => _filaEnteraParaLaNube(entry.tabla, id),
+      );
+      return;
+    }
     switch (entry.operacion) {
       case SyncOperation.insert:
-        await _supabase.from(entry.tabla).upsert(payload);
-        break;
       case SyncOperation.update:
-        await _supabase
-            .from(entry.tabla)
-            .update(payload)
-            .eq('id', entry.registroId);
-        break;
+        break; // Arriba.
       case SyncOperation.delete:
-        if (entry.registroId.length == 36) {
-          await _supabase.from(entry.tabla).delete().eq('id', entry.registroId);
-        } else if (entry.tabla == 'eventos_servicios' ||
+        if (!_haySesion) throw const SinSesionParaSubir();
+        if (entry.tabla == 'eventos_servicios' ||
             entry.tabla == 'presupuesto_servicios') {
           // Legado: eventoId_servicioId
           final parts = entry.registroId.split('_');
@@ -2474,6 +2512,21 @@ class SyncEngine {
           await _supabase.from(entry.tabla).delete().eq('id', entry.registroId);
         }
         break;
+    }
+  }
+
+  /// La fila entera de este equipo, lista para la nube: la sube un cambio que no
+  /// encontró la fila allá ([subirConfirmando]). Null si este equipo no la tiene.
+  Future<Map<String, dynamic>?> _filaEnteraParaLaNube(String tabla, String id) async {
+    if (id.length != 36) return null;
+    try {
+      final db = await LocalDatabase.instance;
+      final filas = await db.query(tabla, where: 'id = ?', whereArgs: [id], limit: 1);
+      if (filas.isEmpty) return null;
+      return _cleanForRemote(tabla, Map<String, dynamic>.from(filas.first));
+    } catch (e) {
+      debugPrint('No se pudo leer $tabla/$id entera para subirla: $e');
+      return null;
     }
   }
 
@@ -3043,6 +3096,9 @@ class SyncEngine {
   /// Si en la bajada o la subida en curso la nube no contestó (ver
   /// [esCaidaDeLaNube]).
   var _caidaEnEstaTanda = false;
+
+  /// Si en la última pasada de subida la nube dijo que no hay permiso (la sesión).
+  var _sinPermisoEnEstaTanda = false;
 
   /// Las tablas que Recepción necesita de un evento masivo: el evento, los
   /// alumnos, cómo repartió cada familia sus sillas y el plano.
@@ -4505,11 +4561,6 @@ class SyncEngine {
   /// match es por substring del texto, cualquier error que contuviera esas
   /// palabras hacía desaparecer el registro para siempre. Un payload
   /// malformado no se descarta más: queda en cuarentena para poder verlo.
-  bool _isNonRetryableError(dynamic e) {
-    final msg = e.toString().toLowerCase();
-    return msg.contains('unique') || msg.contains('duplicate');
-  }
-
   Future<void> refreshPendingCount() async {
     _pendingCount = await SyncQueue.pendingCount;
     // Algo que el motor arrancó solo puede terminar después de cerrarlo.

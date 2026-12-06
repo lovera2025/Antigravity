@@ -259,21 +259,14 @@ class ClientesRepository {
     };
     try {
       await _supabase.from('clientes').upsert(payload);
-      await _removeFromQueue(clienteId);
+      // Lo de la cola lo saca el motor cuando la nube lo confirma (6-dic-2026): esto
+      // sube solo algunas columnas, y borrar la entrada perdía las demás.
       debugPrint('☁️ Cliente asegurado en nube (FK): $clienteId');
       return true;
     } catch (e) {
       debugPrint('⚠️ ensureClienteEnNube falló: $e');
       return false;
     }
-  }
-
-  Future<void> _removeFromQueue(String registroId) async {
-    final db = await LocalDatabase.instance;
-    await db.delete('_sync_queue',
-      where: 'tabla = ? AND registro_id = ?',
-      whereArgs: ['clientes', registroId],
-    );
   }
 
   /// Genera un UUID v4 simple (sin dependencia externa).

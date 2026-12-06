@@ -105,23 +105,27 @@ class SyncQueue {
     );
 
     if (existing.isNotEmpty) {
-      // Si la nueva operación es DELETE, prevalece sobre INSERT/UPDATE.
-      // Si había un INSERT y ahora es UPDATE, mantenemos INSERT con datos nuevos.
+      // Cómo se juntan dos operaciones sobre la misma fila (6-dic-2026: **sin suponer
+      // nada de lo que ya llegó a la nube**):
+      // - Borrado después de lo que sea → borrado. Antes alta + borrado se anulaban
+      //   ("nunca existió en la nube"), pero el alta pudo estar subiendo en ese momento
+      //   (o haber subido y no haber llegado la respuesta): la fila quedaba en la nube y
+      //   volvía en la próxima bajada. Un borrado de una fila que no está no hace nada.
+      // - Cambio después de un borrado → si la fila ya no está en este equipo, sigue el
+      //   borrado (el cambio venía de una pantalla vieja; antes quedaba el cambio y la
+      //   fila resucitaba). Si está, la volvieron a cargar: sube entera, como alta.
+      // - Alta después de un borrado → alta (la misma fila vuelta a cargar, con su id
+      //   fijo).
+      // - Cambio después de un alta → alta con los datos nuevos.
       final oldOp = SyncOperation.values.byName(existing.first['operacion'] as String);
-      SyncOperation finalOp;
+      final SyncOperation finalOp;
+      Map<String, dynamic>? filaEntera;
 
       if (operacion == SyncOperation.delete) {
-        if (oldOp == SyncOperation.insert) {
-          // INSERT + DELETE = no hacer nada (el registro nunca existió en la nube)
-          await db.delete('_sync_queue',
-            where: 'tabla = ? AND registro_id = ?',
-            whereArgs: [tabla, registroId],
-          );
-          debugPrint('🔄 Sync: INSERT+DELETE cancelados para $tabla/$registroId');
-          onChanged?.call();
-          return;
-        }
         finalOp = SyncOperation.delete;
+      } else if (oldOp == SyncOperation.delete && operacion == SyncOperation.update) {
+        filaEntera = await _filaDeEsteEquipo(db, tabla, registroId);
+        finalOp = filaEntera == null ? SyncOperation.delete : SyncOperation.insert;
       } else if (oldOp == SyncOperation.insert) {
         // INSERT + UPDATE = INSERT con datos actualizados
         finalOp = SyncOperation.insert;
@@ -133,7 +137,8 @@ class SyncQueue {
       final Map<String, dynamic> existingPayload = jsonDecode(existingPayloadString);
       
       // Combinamos: prevalece lo nuevo pero conservamos lo viejo que no se cambió
-      final Map<String, dynamic> mergedPayload = {...existingPayload, ...payload};
+      final Map<String, dynamic> mergedPayload =
+          filaEntera ?? {...existingPayload, ...payload};
 
       await db.update(
         '_sync_queue',
@@ -162,6 +167,23 @@ class SyncQueue {
       // debugPrint('📝 Sync: Encolado ${operacion.name} para $tabla/$registroId');
     }
     onChanged?.call();
+  }
+
+  /// La fila de [tabla] con [id] tal como está en este equipo, o null si no está (o la
+  /// tabla no existe acá). La usa [enqueue] para saber si un cambio después de un
+  /// borrado es una fila vuelta a cargar.
+  static Future<Map<String, dynamic>?> _filaDeEsteEquipo(
+    DatabaseExecutor db,
+    String tabla,
+    String id,
+  ) async {
+    try {
+      final filas = await db.query(tabla, where: 'id = ?', whereArgs: [id], limit: 1);
+      return filas.isEmpty ? null : Map<String, dynamic>.from(filas.first);
+    } catch (e) {
+      debugPrint('Sync: no se pudo leer $tabla/$id para juntar la cola: $e');
+      return null;
+    }
   }
 
   /// Obtiene operaciones pendientes, ordenadas FIFO.
@@ -260,7 +282,9 @@ class SyncQueue {
       whereArgs: [entryId],
       limit: 1,
     );
-    if (rows.isEmpty) return true;
+    // Ya no estaba: no la sacó esta llamada (6-dic-2026; antes decía que sí, y la tablet
+    // lo contaba como "sacado por la central").
+    if (rows.isEmpty) return false;
     final guardado = rows.first['created_at'] as String?;
     // Se compara el momento y no el texto: una entrada vieja puede tener la
     // fecha escrita en otro formato, y no por eso cambió.

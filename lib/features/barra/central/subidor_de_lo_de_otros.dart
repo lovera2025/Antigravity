@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/services/respuesta_de_la_nube.dart';
 import 'filas_de_la_red.dart';
 import 'subida_de_lo_de_otros.dart';
 
@@ -72,6 +73,7 @@ class SubidorDeLoDeOtros {
       Duration(minutes: 2),
       Duration(minutes: 5),
     ],
+    this.esperaConLaNubeCaida = const Duration(seconds: 30),
   })  : _barra = barra,
         _marca = marca,
         _hayInternet = hayInternet,
@@ -87,8 +89,12 @@ class SubidorDeLoDeOtros {
   /// Cuánto espera desde que llega algo hasta subirlo: lo que llega junto va junto.
   final Duration demora;
 
-  /// Las esperas entre reintentos si la nube no contesta (la última se repite).
+  /// Las esperas entre reintentos si la nube rechazó algo (la última se repite).
   final List<Duration> esperas;
+
+  /// **Con la nube caída, se vuelve a probar cada 30 s** (6-dic-2026, "que no se
+  /// trabe y que suba"): hasta acá esperaba hasta 5 minutos.
+  final Duration esperaConLaNubeCaida;
 
   final _estados = <String, EstadoDeLaSubida>{};
   final _cambios = StreamController<String>.broadcast();
@@ -181,9 +187,13 @@ class SubidorDeLoDeOtros {
     } catch (e) {
       debugPrint('Barra: no se pudo subir lo de las cajas ($eventoId): $e');
       _poner(eventoId, EstadoDeLaSubida(faltan: _subida.faltan(filas: filas, propias: propias), sinNube: true));
-      final n = (_fallos[eventoId] ?? 0) + 1;
-      _fallos[eventoId] = n;
-      _programar(eventoId, esperas[(n - 1).clamp(0, esperas.length - 1)]);
+      if (esCaidaDeLaNube(e)) {
+        _programar(eventoId, esperaConLaNubeCaida);
+      } else {
+        final n = (_fallos[eventoId] ?? 0) + 1;
+        _fallos[eventoId] = n;
+        _programar(eventoId, esperas[(n - 1).clamp(0, esperas.length - 1)]);
+      }
     }
   }
 

@@ -37,6 +37,17 @@ class NubeDePrueba {
   /// Sin red: cada pedido falla antes de llegar.
   var caida = false;
 
+  /// **Guarda lo que se le escribe** (6-dic-2026): un alta queda en [filas] (si ya
+  /// estaba, se le pisan las columnas que vinieron, como un `upsert`; con "ignorar
+  /// duplicados", no se toca), un cambio solo toca las filas que tiene y un borrado las
+  /// saca. Sin esto (las pruebas de antes) la nube contesta como si tuviera todo: el
+  /// cambio devuelve la fila aunque no la tenga.
+  var guardaLoEscrito = false;
+
+  /// "MÉTODO tabla" que la nube contesta sin error pero **sin devolver nada** (como un
+  /// cambio que no encontró la fila): para probar que eso no se da por subido.
+  final sinDevolver = <String>{};
+
   /// Lo que se pidió, sin las bajadas del arranque: para contar el reposo.
   List<String> desde(int marca) => pedidas.sublist(marca);
 
@@ -81,7 +92,18 @@ class NubeDePrueba {
         }
 
         if (req.method == 'POST' || req.method == 'PATCH' || req.method == 'DELETE') {
-          return http.Response('', req.method == 'POST' ? 201 : 204, request: req);
+          final devueltas = _escribir(req, tabla);
+          final quiere = (req.headers['Prefer'] ?? req.headers['prefer'] ?? '')
+              .contains('return=representation');
+          if (!quiere) {
+            return http.Response('', req.method == 'POST' ? 201 : 204, request: req);
+          }
+          return http.Response(
+            jsonEncode(sinDevolver.contains(pedido) ? const [] : devueltas),
+            req.method == 'POST' ? 201 : 200,
+            headers: {'content-type': 'application/json'},
+            request: req,
+          );
         }
 
         final q = req.url.queryParameters;
@@ -113,12 +135,93 @@ class NubeDePrueba {
         );
       });
 
+  /// Hace la escritura y devuelve las filas que la nube devolvería.
+  List<Map<String, Object?>> _escribir(http.Request req, String tabla) {
+    final q = req.url.queryParameters;
+    bool coincide(Map<String, Object?> f) => q.entries
+        .where((e) => e.value.startsWith('eq.'))
+        .every((e) => f[e.key]?.toString() == e.value.substring(3));
+    final lista = filas[tabla] ??= [];
+    switch (req.method) {
+      case 'POST':
+        final cuerpo = jsonDecode(req.body.isEmpty ? '[]' : req.body);
+        final nuevas = [
+          for (final f in (cuerpo is List ? cuerpo : [cuerpo]))
+            Map<String, Object?>.from(f as Map),
+        ];
+        final ignorar = (req.headers['Prefer'] ?? req.headers['prefer'] ?? '')
+            .contains('resolution=ignore-duplicates');
+        final devueltas = <Map<String, Object?>>[];
+        for (final n in nuevas) {
+          final i = lista.indexWhere((f) => f['id'] == n['id']);
+          if (i >= 0 && ignorar) continue; // Ya estaba: la nube no la toca ni la devuelve.
+          if (guardaLoEscrito) {
+            if (i >= 0) {
+              lista[i] = {...lista[i], ...n};
+            } else {
+              lista.add(n);
+            }
+          }
+          devueltas.add(guardaLoEscrito && i >= 0 ? lista[i] : n);
+        }
+        return devueltas;
+      case 'PATCH':
+        final cambio = Map<String, Object?>.from(jsonDecode(req.body) as Map);
+        if (!guardaLoEscrito) {
+          // Las pruebas de antes: como si la nube tuviera todo.
+          final id = q['id'];
+          return [
+            {'id': id != null && id.startsWith('eq.') ? id.substring(3) : null, ...cambio},
+          ];
+        }
+        final devueltas = <Map<String, Object?>>[];
+        for (var i = 0; i < lista.length; i++) {
+          if (!coincide(lista[i])) continue;
+          lista[i] = {...lista[i], ...cambio};
+          devueltas.add(lista[i]);
+        }
+        return devueltas;
+      default: // DELETE
+        if (!guardaLoEscrito) return const [];
+        final borradas = lista.where(coincide).toList();
+        lista.removeWhere(coincide);
+        return borradas;
+    }
+  }
+
   /// Un cliente de Supabase que le habla a esta nube.
   SupabaseClient clienteSupabase() {
     final c = SupabaseClient('https://nube.test', 'anon-de-test',
         httpClient: cliente);
     c.auth.stopAutoRefresh();
     return c;
+  }
+}
+
+/// Lo que devolvería la nube a una escritura que pide de vuelta lo escrito (6-dic-2026,
+/// `subirConfirmando`), para las nubes de mentira que no guardan: el alta devuelve sus
+/// filas; el cambio, la fila con el id del filtro (como si la nube la tuviera); el
+/// borrado, nada. Vacío si el pedido no pidió nada de vuelta.
+List<Map<String, Object?>> loQueDevolveriaLaNube(http.Request req) {
+  final prefer = req.headers['Prefer'] ?? req.headers['prefer'] ?? '';
+  if (!prefer.contains('return=representation')) return const [];
+  final cuerpo = req.body.isEmpty ? null : jsonDecode(req.body);
+  switch (req.method) {
+    case 'POST':
+      return [
+        for (final f in (cuerpo is List ? cuerpo : [cuerpo]))
+          if (f is Map) Map<String, Object?>.from(f),
+      ];
+    case 'PATCH':
+      final id = req.url.queryParameters['id'];
+      return [
+        {
+          if (cuerpo is Map) ...Map<String, Object?>.from(cuerpo),
+          'id': id != null && id.startsWith('eq.') ? id.substring(3) : null,
+        },
+      ];
+    default:
+      return const [];
   }
 }
 
@@ -144,6 +247,17 @@ class RedDePrueba extends ConnectivityService {
     despertares++;
     return estado == AppConnectivity.online;
   }
+
+  /// Cuántas veces el motor avisó que la nube contestó, y cuántas pidió verificarla
+  /// (6-dic-2026). La red de prueba no cambia sola: el estado lo pone la prueba.
+  var contestos = 0;
+  var verificaciones = 0;
+
+  @override
+  void laNubeContesto() => contestos++;
+
+  @override
+  Future<void> verificarLaNube() async => verificaciones++;
 
   void poner(AppConnectivity nuevo) {
     estado = nuevo;

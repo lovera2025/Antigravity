@@ -9,6 +9,7 @@ import '../../../core/database/local_database.dart';
 import '../../../core/database/sync_queue.dart';
 import '../../../core/services/connectivity_service.dart';
 import '../../../core/services/kiosk_launcher.dart';
+import '../../../core/services/respuesta_de_la_nube.dart';
 import '../../../core/services/sync_engine.dart';
 import '../../../core/utils/uuid_utils.dart';
 import '../../../models/invitado.dart';
@@ -25,7 +26,13 @@ class InvitadosRepository {
   final ConnectivityService _connectivity;
   final _changesController = StreamController<String>.broadcast();
 
-  InvitadosRepository(this._supabase, this._connectivity);
+  InvitadosRepository(this._supabase, this._connectivity, {bool Function()? haySesion})
+      : _haySesionDada = haySesion;
+
+  /// Si hay una sesión con la que la nube acepta cambios y borrados (6-dic-2026). Las
+  /// pruebas, que no inician sesión, la dan.
+  final bool Function()? _haySesionDada;
+  bool get _haySesion => _haySesionDada?.call() ?? _supabase.auth.currentSession != null;
 
   // Set in memory to prevent unnecessary pulls when the db is explicitly empty
   final _hasInitialPull = <String>{};
@@ -596,15 +603,18 @@ class InvitadosRepository {
       final datos = Map<String, dynamic>.from(entrada.payload);
       final evento = datos['evento_id'];
       if (evento is String && evento.length != 36) return;
-      switch (entrada.operacion) {
-        case SyncOperation.insert:
-          await _supabase.from('invitados').upsert(datos);
-        case SyncOperation.update:
-          datos.remove('id');
-          await _supabase.from('invitados').update(datos).eq('id', invitadoId);
-        case SyncOperation.delete:
-          await _supabase.from('invitados').delete().eq('id', invitadoId);
-      }
+      // **Solo sale de la cola si la nube devolvió la fila** (6-dic-2026): un cambio
+      // sobre una fila que la nube no tiene (la Tele 2 tiene invitados que le pasó la
+      // Tele 1 sin subirlos) contestaba "listo" sin tocar nada, y el ingreso se perdía.
+      // Si la nube no la tiene, queda en la cola: el motor sube la fila entera.
+      await subirConfirmando(
+        _supabase,
+        tabla: 'invitados',
+        operacion: entrada.operacion,
+        id: invitadoId,
+        payload: datos,
+        haySesion: _haySesion,
+      );
       await SyncQueue.markCompleted(entrada.id!, leidaCon: entrada.createdAt);
     } catch (e) {
       debugPrint('⚠️ Sync de la puerta fallido: $e');
@@ -702,6 +712,9 @@ class InvitadosRepository {
             for (final e in enCola.map(SyncQueueEntry.fromMap))
               if (ids.contains(e.registroId)) e,
           ];
+          // Sin sesión la nube ignora el borrado en silencio: quedan en la cola para el
+          // motor (6-dic-2026).
+          if (!_haySesion) throw const SinSesionParaSubir();
           await _supabase.from('invitados').delete().eq('evento_id', eventoId);
           for (final e in leidas) {
             await SyncQueue.markCompleted(e.id!, leidaCon: e.createdAt);

@@ -125,6 +125,7 @@ void main() {
         supabase: cliente,
         reloj: reloj,
         conCanalDelPulso: false,
+        haySesion: () => true,
       );
       reloj.esperarAlMotor = m.aquietar;
       m.start();
@@ -396,13 +397,14 @@ void main() {
       expect(nube.desde(marca), isEmpty);
     });
 
-    test('6. lo que la nube no toma se reintenta a los 30 s, 1, 2 y 5 minutos, '
+    test('6. lo que la nube rechaza se reintenta a los 30 s, 1, 2 y 5 minutos, '
         'y cada 5 minutos para siempre; al subir, se termina', () async {
       final m = motor();
       // Que pase la primera revisión de borrados (a los 20 s de abrir).
       await reloj.avanzar(const Duration(seconds: 25));
       await m.aquietar();
-      nube.fallan['POST pagos_contrato_alumno'] = 503;
+      // Un rechazo de la fila (no una caída): la espera crece como siempre.
+      nube.fallan['POST pagos_contrato_alumno'] = 400;
       await SyncQueue.enqueue(
         tabla: 'pagos_contrato_alumno',
         operacion: SyncOperation.insert,
@@ -441,6 +443,45 @@ void main() {
       await reloj.avanzar(const Duration(seconds: 2));
       await m.aquietar();
       expect(reloj.esperasSueltas, isEmpty, reason: 'subió: no queda reintento');
+    });
+
+    test('6b. con la nube caída (un 503) se reintenta cada 30 s, 10 veces; después, '
+        'la espera de siempre; y la conectividad se entera', () async {
+      final m = motor();
+      await reloj.avanzar(const Duration(seconds: 25));
+      await m.aquietar();
+      nube.fallan['POST pagos_contrato_alumno'] = 503;
+      await SyncQueue.enqueue(
+        tabla: 'pagos_contrato_alumno',
+        operacion: SyncOperation.insert,
+        registroId: 'dddddddd-0000-4000-8000-000000000001',
+        payload: _pago('dddddddd-0000-4000-8000-000000000001'),
+      );
+      await reloj.avanzar(const Duration(seconds: 2));
+      await m.aquietar();
+      int intentos() =>
+          nube.pedidas.where((p) => p == 'POST pagos_contrato_alumno').length;
+      expect(intentos(), 1);
+      expect(red.verificaciones, 1, reason: 'la nube no contestó: que una prueba decida');
+
+      for (var n = 2; n <= SyncEngine.reintentosCadaTreintaSegundos + 1; n++) {
+        expect(reloj.esperasSueltas, [SyncEngine.reintentoConLaNubeCaida], reason: 'vuelta $n');
+        await reloj.avanzar(SyncEngine.reintentoConLaNubeCaida);
+        await m.aquietar();
+        expect(intentos(), n);
+      }
+      // Después de 10 seguidas, la espera de siempre (la toma la prueba de la nube).
+      expect(reloj.esperasSueltas, [const Duration(seconds: 30)]);
+      await reloj.avanzar(const Duration(seconds: 30));
+      await m.aquietar();
+      expect(reloj.esperasSueltas, [const Duration(minutes: 1)]);
+      expect(await SyncQueue.pendingCount, 1, reason: 'nada se saca por fallar');
+
+      nube.fallan.clear();
+      await reloj.avanzar(const Duration(minutes: 1));
+      await m.aquietar();
+      expect(await SyncQueue.pendingCount, 0);
+      expect(red.contestos, greaterThan(0), reason: 'subió: la nube contesta');
     });
 
     test('si toca subir con el motor bajando, prueba de nuevo a los 3 s', () async {
@@ -700,6 +741,7 @@ void main() {
         supabase: cliente,
         reloj: reloj,
         conCanalDelPulso: false,
+        haySesion: () => true,
       );
       reloj.esperarAlMotor = m.aquietar;
       m.start();

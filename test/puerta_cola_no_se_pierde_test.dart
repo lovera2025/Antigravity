@@ -21,6 +21,8 @@ import 'package:arguello_events/core/services/connectivity_service.dart';
 import 'package:arguello_events/features/recepcion/repositories/invitados_repository.dart';
 import 'package:arguello_events/features/recepcion/repositories/sillas_puerta_repository.dart';
 
+import 'helpers/nube_de_prueba.dart' show loQueDevolveriaLaNube;
+
 const _ev = 'eeeeeeee-0000-4000-8000-000000000009';
 
 class _ConConexion extends ConnectivityService {
@@ -39,6 +41,7 @@ class _Nube {
         if (req.url.pathSegments.last != 'invitados') {
           return http.Response('{}', 202, request: req);
         }
+        final devuelve = loQueDevolveriaLaNube(req);
         final suelta = Completer<bool>();
         pedidos.add((
           metodo: req.method,
@@ -47,7 +50,8 @@ class _Nube {
         ));
         final bien = await suelta.future;
         return http.Response(
-          bien ? '[]' : jsonEncode({'message': 'se cortó', 'code': '500'}),
+          // Bien: devuelve lo escrito, como la nube (6-dic-2026).
+          bien ? jsonEncode(devuelve) : jsonEncode({'message': 'se cortó', 'code': '500'}),
           bien ? 201 : 500,
           headers: {'content-type': 'application/json'},
           request: req,
@@ -76,7 +80,7 @@ void main() {
     );
     c.auth.stopAutoRefresh();
     addTearDown(c.dispose);
-    repo = InvitadosRepository(c, _ConConexion());
+    repo = InvitadosRepository(c, _ConConexion(), haySesion: () => true);
   });
 
   tearDown(() async {

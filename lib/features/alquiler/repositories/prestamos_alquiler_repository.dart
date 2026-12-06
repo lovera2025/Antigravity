@@ -290,14 +290,8 @@ class PrestamosAlquilerRepository {
           for (final l in lineas) {
             await _supabase.from('prestamo_alquiler_lineas').upsert(_lineaRemote(l));
           }
-          final dbq = await LocalDatabase.instance;
-          await dbq.delete('_sync_queue',
-              where: 'tabla = ? AND registro_id = ?', whereArgs: ['prestamos_alquiler', prestamoId]);
-          for (final l in lineas) {
-            await dbq.delete('_sync_queue',
-                where: 'tabla = ? AND registro_id = ?',
-                whereArgs: ['prestamo_alquiler_lineas', l.id]);
-          }
+          // Lo de la cola lo saca el motor cuando la nube lo confirma (6-dic-2026): borrarlo
+          // acá perdía un cambio hecho mientras esto subía.
           debugPrint('☁️ Préstamo sync inmediato OK: $prestamoId');
         } catch (e) {
           debugPrint('⚠️ Sync inmediato préstamo (queda en cola): $e');
@@ -485,19 +479,8 @@ class PrestamosAlquilerRepository {
           for (final l in resolved) {
             await _supabase.from('prestamo_alquiler_lineas').upsert(_lineaRemote(l));
           }
-          final dbq = await LocalDatabase.instance;
-          await dbq.delete('_sync_queue',
-              where: 'tabla = ? AND registro_id = ?', whereArgs: ['prestamos_alquiler', prestamoId]);
-          for (final l in resolved) {
-            await dbq.delete('_sync_queue',
-                where: 'tabla = ? AND registro_id = ?',
-                whereArgs: ['prestamo_alquiler_lineas', l.id]);
-          }
-          for (final bid in idsBorrar) {
-            await dbq.delete('_sync_queue',
-                where: 'tabla = ? AND registro_id = ?',
-                whereArgs: ['prestamo_alquiler_lineas', bid]);
-          }
+          // Lo de la cola lo saca el motor cuando la nube lo confirma (6-dic-2026): borrarlo
+          // acá perdía un cambio hecho mientras esto subía.
           debugPrint('☁️ Préstamo actualizado sync OK: $prestamoId');
         } catch (e) {
           debugPrint('⚠️ Sync inmediato actualización préstamo (queda en cola): $e');
