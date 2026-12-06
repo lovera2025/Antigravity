@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/features/barra/cuentas/dia_de_operacion.dart';
+import 'package:arguello_events/features/barra/cuentas/lo_que_quedo.dart';
 import 'package:arguello_events/features/barra/cuentas/recetas_de_la_barra.dart';
 import 'package:arguello_events/features/barra/cuentas/stock_de_la_barra.dart';
 import 'package:arguello_events/features/barra/cuentas/stock_por_barra.dart';
@@ -175,6 +176,66 @@ void main() {
     // Lo vendido por barra suma lo vendido.
     for (final t in stock.totales.values) {
       expect(t.vendidoPorBarra.values.fold<int>(0, (s, n) => s + n), t.vendido, reason: nombres[t.productoId]);
+    }
+
+    // **Con lo que arranca la fiesta que sigue** (6-dic-2026, el usuario: "lo que queda de
+    // Técnica pasa a Rotonda"): la tabla que se le pasó el 6-dic. Los cc que trae cada
+    // botella, como están en la nube (`barra_costos` de la Técnica).
+    const trae = {
+      'COCA-COLA 1,5 L': 1500,
+      'COCA-COLA 1,5 L VIDRIO': 1500,
+      'COCA-COLA ZERO 1,5 L': 1500,
+      'FERNET BRANCA 750': 750,
+      'SKYY VODKA 700': 700,
+      'SKYY VODKA COSMIC 700': 700,
+      'SPRITE 1,5 L': 1500,
+    };
+    final quedo = LoQueQuedo.de(
+      totales: stock.totales,
+      recetas: [
+        for (final r in d['recetas'] as List)
+          RecetaBarra.para(
+            eventoId: _evento,
+            productoId: _producto(r[0] as int),
+            ingredienteId: _producto(r[1] as int),
+            cantidad: r[2] as int,
+            unidad: r[3] == 'cc' ? UnidadDeReceta.cc : UnidadDeReceta.unidad,
+            ahora: ahora,
+          ),
+      ],
+      contenidos: {for (final e in nombres.entries) e.key: trae[e.value]},
+    );
+    QuedoDeUnProducto arranca(String nombre) =>
+        quedo[[for (final e in nombres.entries) if (e.value == nombre) e.key].single]!;
+    final tabla = <String, int?>{
+      'AGUA 600': 678,
+      'BUDWEISER 330': 229,
+      'CORONA 710': 0,
+      'COCA-COLA 1,5 L': 508,
+      'COCA-COLA 1,5 L VIDRIO': 113,
+      'FERNET BRANCA 750': 31,
+      'SKYY VODKA COSMIC 700': 119,
+      'SKYY VODKA 700': 129,
+      'SPEED UNLIMITED 250': 329,
+      'CHANDON EXTRA BRUT 750': 52,
+      'MUMM EXTRA BRUT 750': 116,
+      // Los combos y tragos, sin stock propio: los limitan sus botellas.
+      'TRAGO FERNET': null,
+      'VODKA TRAGO': null,
+      'CHANDON + 2 SPEED': null,
+      'MUMM + 2 SPEED': null,
+      'SKY+ 4 SPEED': null,
+    };
+    for (final e in tabla.entries) {
+      expect(arranca(e.key).stock, e.value, reason: e.key);
+    }
+    expect([for (final q in quedo.values) if (q.aproximado) nombres[q.productoId]]..sort(),
+        ['COCA-COLA 1,5 L VIDRIO', 'FERNET BRANCA 750', 'SKYY VODKA COSMIC 700'],
+        reason: 'las botellas que se sirven por cc: para contar');
+    for (final q in quedo.values) {
+      // ignore: avoid_print
+      print('ARRANCA ${nombres[q.productoId]!.padRight(26)} ${q.stock ?? 'sin stock propio'}'
+          '${q.aproximado ? ' (más o menos: contalas)' : ''}');
     }
   }, skip: archivo.existsSync() ? false : 'Falta build/simulacro_tecnica/ventas_tecnica_2026-12-04.json');
 }

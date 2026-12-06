@@ -1,0 +1,72 @@
+lo vendido de más pasa en negativo a la fiesta que sigue
+lib/features/barra/cuentas/lo_que_quedo.dart
+test/lo_que_quedo_test.dart
+      final queda = math.max(0, t.queda!);
+      final queda = t.queda!;
+---
+las botellas por cc no restan lo que se fue en los tragos
+lib/features/barra/cuentas/lo_que_quedo.dart
+test/lo_que_quedo_test.dart
+        stock: usadas == null ? queda : math.max(0, queda - usadas),
+        stock: queda,
+---
+un trago o un combo lleva stock propio a la fiesta que sigue
+lib/features/barra/cuentas/lo_que_quedo.dart
+test/lo_que_quedo_test.dart
+      if (tragos.contains(id) || !t.controla) {
+      if (!t.controla) {
+---
+el stock pasa como se cargó, sin descontar lo vendido
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+      final stock = p.stockInicial == null ? null : (q == null ? p.stockInicial : q.stock);
+      final stock = p.stockInicial;
+---
+otra fiesta del mismo día no frena el arranque (la mercadería contada dos veces)
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+      if (_dia(e.fechaEvento) == hoy) return ArranqueDeLaFiesta(MotivoDelArranque.mismoDia, desde: e);
+      if (_dia(e.fechaEvento) == hoy) continue;
+---
+arranca con la anterior aunque todavía no se haya hecho
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+    if (!laFiestaYaPaso(anterior, ahora)) {
+    if (false) {
+---
+arranca con la anterior aunque tenga cajas con ventas sin cerrar
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+    if (abiertas > 0) {
+    if (abiertas > 99) {
+---
+pisa lo que otro aparato cargó mientras se armaba
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+    if (await tiene(fiesta.id)) return (que: const ArranqueDeLaFiesta(MotivoDelArranque.yaTiene), carga: null);
+
+---
+lo dado de baja en CATÁLOGO pasa a la fiesta que sigue
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+      if (!productosActivos.contains(p.productoId)) continue;
+
+---
+una fiesta cancelada cuenta como la anterior
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+        if (e.id != fiesta.id && e.estado != EstadoEvento.cancelado && _dia(e.fechaEvento).isBefore(hoy)) e,
+        if (e.id != fiesta.id && _dia(e.fechaEvento).isBefore(hoy)) e,
+---
+la fiesta arranca sola también sin modo jefe
+lib/features/barra/jefe/barra_jefe_screen.dart
+test/barra_jefe_pantalla_test.dart
+          if (fiesta != null && esJefe && veGanancia && !simple) _mirarElArranque(fiesta, datos.todas);
+          if (fiesta != null && !simple) _mirarElArranque(fiesta, datos.todas);
+---
+COPIAR DE OTRA FIESTA no trae el stock que quedó
+lib/features/barra/jefe/precios_de_la_fiesta.dart
+test/barra_jefe_pantalla_test.dart
+          f.stock.text = de.stockInicial?.toString() ?? '';
+
+---

@@ -25,6 +25,7 @@ import '../services/fiestas_del_jefe.dart';
 import '../services/imagen_de_producto.dart';
 import '../services/productos_para_vender.dart' show paraBuscar;
 import '../widgets/pesos_enteros_formatter.dart';
+import 'arranque_con_la_anterior.dart';
 import 'barra_jefe_providers.dart';
 import 'catalogo_del_jefe.dart';
 import '../repositor/stock_de_la_fiesta.dart' show fiestaDelStock, stockDeLaFiestaProvider;
@@ -434,20 +435,36 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
     );
     if (origen == null || !mounted) return;
     final barra = ref.read(barraDelJefeProvider);
-    final precios = await barra.precios(origen.id);
     final recargo = await barra.recargo(origen.id);
     // También el precio de lista, lo que trae cada botella y las recetas (maqueta del 27-nov).
     final costos = await barra.costos(origen.id);
     final recetas = await barra.recetas(origen.id);
+    // **Y el stock que quedó** (6-dic-2026, el usuario: "lo que queda de Técnica pasa a
+    // Rotonda y así"), con las botellas sin tildar: el mismo armado que el arranque solo de
+    // BARRA (`ArranqueConLaAnterior.armar`).
+    final totales = (await ref.read(stockDeLaFiestaProvider(fiestaDelStock(origen)).future)).stock.totales;
+    final carga = ArranqueConLaAnterior.armar(
+      destino: widget.fiesta.id,
+      precios: await barra.precios(origen.id, conBajas: true),
+      costos: costos,
+      recetas: recetas,
+      recargo: recargo,
+      productosActivos: {for (final f in _filas) f.producto.id},
+      totales: totales,
+      ahora: DateTime.now(),
+    );
     if (!mounted) return;
     var copiados = 0;
     setState(() {
       for (final f in _filas) {
-        final de = precios.where((p) => p.productoId == f.producto.id).firstOrNull;
+        final de = carga.precios.where((p) => p.productoId == f.producto.id).firstOrNull;
         if (de != null) {
-          f.va = true;
-          f.precio.text = PesosEnterosFormatter.escribir(de.precio);
-          copiados++;
+          f.va = de.activo;
+          // Lo que no se vende solo (la botella del fernet) va sin precio, como al cargarlo.
+          f.precio.text = de.activo ? PesosEnterosFormatter.escribir(de.precio) : '';
+          f.stock.text = de.stockInicial?.toString() ?? '';
+          f.aviso.text = de.avisoStock?.toString() ?? '';
+          if (de.activo) copiados++;
         }
         final costo = costos.where((c) => c.productoId == f.producto.id).firstOrNull;
         if (costo != null) {
@@ -482,8 +499,13 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
     final nombre = EventoPresentacion.tituloPrincipal(origen);
     _decir(error: copiados == 0, copiados == 0
         ? '$nombre no tiene precios de productos que estén en el catálogo.'
-        : 'Se copiaron $copiados precios de $nombre${recargo != null ? ' y su recargo' : ''}, con el precio '
-            'de lista y las recetas. El stock no se copia. Revisá y tocá GUARDAR CAMBIOS.');
+        : [
+            'Se copiaron $copiados precios de $nombre${recargo != null ? ' y su recargo' : ''}, con el precio '
+                'de lista, las recetas y el stock que quedó. Revisá y tocá GUARDAR CAMBIOS.',
+            if (carga.paraContar.isNotEmpty)
+              'Contá las botellas de los tragos (es un cálculo): '
+                  '${[for (final q in carga.paraContar) '${_filaDe(q.productoId)?.producto.nombre ?? 'un producto'} ~${q.stock}'].join(', ')}.',
+          ].join('\n'));
   }
 
   List<LineaTicket> get _lista => ModeloTicket.deListaDePrecios(
@@ -1304,8 +1326,9 @@ class _CopiarDeOtraFiesta extends ConsumerWidget {
           shrinkWrap: true,
           children: [
             const Text(
-              'Se copian los productos que van y sus precios, y el recargo. El stock no: cada '
-              'fiesta carga el suyo. Nada se guarda hasta que toques GUARDAR CAMBIOS.',
+              'Se copian los productos que van y sus precios, el recargo, el precio de lista, las '
+              'recetas y el stock que quedó en esa fiesta. Nada se guarda hasta que toques GUARDAR '
+              'CAMBIOS.',
             ),
             const SizedBox(height: 8),
             for (final e in otras)

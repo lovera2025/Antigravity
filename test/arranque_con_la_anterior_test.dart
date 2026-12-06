@@ -1,0 +1,277 @@
+// Cada fiesta arranca con lo que quedó de la anterior (6-dic-2026, el usuario: "vamos de
+// fiesta en fiesta sabiendo lo que quedó de la anterior; si estaba tildado, tiene que
+// quedar así para la próxima fiesta salvo que se haga lo contrario").
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:arguello_events/features/barra/cuentas/stock_de_la_barra.dart';
+import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
+import 'package:arguello_events/features/barra/jefe/arranque_con_la_anterior.dart';
+import 'package:arguello_events/models/evento.dart';
+
+import 'helpers/barra_en_memoria.dart';
+
+final _tecnica = fiestaDePrueba(BarraEnPrueba.id(4), 'TÉCNICA', DateTime(2026, 12, 4, 21));
+final _rotonda = fiestaDePrueba(BarraEnPrueba.id(6), 'ROTONDA', DateTime(2026, 12, 6, 21));
+final _siete = fiestaDePrueba(BarraEnPrueba.id(7), 'LA DEL 7', DateTime(2026, 12, 7, 21));
+
+/// El 6-dic a la mañana: la Técnica ya pasó, Rotonda es hoy.
+final _ahora = DateTime(2026, 12, 6, 10);
+
+StockDeProducto _t(String id, int? inicial, int vendido) =>
+    StockDeProducto(productoId: id, inicial: inicial, aviso: null, vendido: vendido);
+
+/// Una Técnica como la de verdad, en chico: agua y corona sueltas, el fernet que no se vende
+/// solo (stock, sin tildar), el TRAGO FERNET con su receta por cc, el hielo sin stock, un
+/// producto que después se dio de baja y una lata sin tildar y sin stock (nada que pasar).
+class _Mundo {
+  final barra = BarraEnMemoria();
+  late final agua = barra.producto('AGUA 600');
+  late final corona = barra.producto('CORONA 710');
+  late final fernet = barra.producto('FERNET BRANCA 750');
+  late final trago = barra.producto('TRAGO FERNET', categoria: 'Tragos');
+  late final hielo = barra.producto('Hielo');
+  late final vieja = barra.producto('PRODUCTO VIEJO');
+  late final lata = barra.producto('LATA SIN NADA');
+  final subidas = <String>[];
+
+  _Mundo() {
+    final r = barra.reloj();
+    barra.precio(_tecnica.id, agua, 2000, orden: 1, stock: 720, aviso: 50);
+    barra.precio(_tecnica.id, corona, 6000, orden: 2, stock: 120);
+    barra.preciosGuardados.add(PrecioBarra.para(
+      eventoId: _tecnica.id, productoId: fernet.id, precio: 0, activo: false, stockInicial: 60, ahora: r));
+    barra.precio(_tecnica.id, trago, 5000, orden: 3, stock: 100);
+    barra.precio(_tecnica.id, hielo, 1000, orden: 4);
+    barra.precio(_tecnica.id, vieja, 500, orden: 5, stock: 10);
+    barra.preciosGuardados.add(PrecioBarra.para(
+      eventoId: _tecnica.id, productoId: lata.id, precio: 0, activo: false, ahora: r));
+    barra.costosGuardados.addAll([
+      CostoBarra.para(eventoId: _tecnica.id, productoId: agua.id, precioLista: 700, ahora: r),
+      CostoBarra.para(eventoId: _tecnica.id, productoId: fernet.id, precioLista: 15000, contenidoCc: 750, ahora: r),
+      CostoBarra.para(eventoId: _tecnica.id, productoId: vieja.id, precioLista: 100, ahora: r),
+    ]);
+    barra.recetasGuardadas.add(RecetaBarra.para(
+      eventoId: _tecnica.id,
+      productoId: trago.id,
+      ingredienteId: fernet.id,
+      cantidad: 150,
+      unidad: UnidadDeReceta.cc,
+      ahora: r,
+    ));
+    barra.recargosGuardados.add(RecargoBarra.para(eventoId: _tecnica.id, pct: 5, ahora: r));
+    // El producto viejo se dio de baja en CATÁLOGO.
+    final i = barra.productosGuardados.indexWhere((p) => p.id == vieja.id);
+    barra.productosGuardados[i] = ProductoBarra(
+      id: vieja.id,
+      nombre: vieja.nombre,
+      activo: false,
+      createdAt: vieja.createdAt,
+      updatedAt: vieja.updatedAt,
+    );
+  }
+
+  /// Lo que quedó de la Técnica (lo que daría STOCK).
+  Map<String, StockDeProducto> get totalesTecnica => {
+        agua.id: _t(agua.id, 720, 42),
+        corona.id: _t(corona.id, 120, 125),
+        fernet.id: _t(fernet.id, 60, 0),
+        trago.id: _t(trago.id, 100, 141),
+        hielo.id: _t(hielo.id, null, 37),
+        vieja.id: _t(vieja.id, 10, 0),
+      };
+
+  Future<({ArranqueDeLaFiesta que, CargaDeLaFiesta? carga})> arrancar(
+    Evento fiesta, {
+    List<Evento>? todas,
+    DateTime? ahora,
+    Map<String, Map<String, StockDeProducto>>? totales,
+  }) =>
+      ArranqueConLaAnterior.hacer(
+        fiesta: fiesta,
+        todas: todas ?? [_tecnica, _rotonda, _siete],
+        barra: barra,
+        totalesDe: (e) async => (totales ?? {_tecnica.id: totalesTecnica})[e.id] ?? const {},
+        subir: (tabla, id) async => subidas.add('$tabla $id'),
+        quien: 'Jefe',
+        ahora: ahora ?? _ahora,
+      );
+
+  PrecioBarra? precioDe(String evento, ProductoBarra p) =>
+      barra.preciosGuardados.where((x) => x.eventoId == evento && x.productoId == p.id).firstOrNull;
+}
+
+void main() {
+  test('Rotonda vacía arranca sola con lo que quedó de la Técnica: tildes, precios, stock, lista, recetas y recargo',
+      () async {
+    final m = _Mundo();
+    final r = await m.arrancar(_rotonda);
+    expect(r.que.motivo, MotivoDelArranque.arranca);
+    expect(r.que.desde!.id, _tecnica.id);
+
+    final agua = m.precioDe(_rotonda.id, m.agua)!;
+    expect(agua.activo, isTrue);
+    expect(agua.precio, 2000);
+    expect(agua.stockInicial, 678, reason: '720 − 42');
+    expect(agua.avisoStock, 50);
+    expect(agua.orden, 1);
+    expect(m.precioDe(_rotonda.id, m.corona)!.stockInicial, 0, reason: 'lo vendido de más pasa como 0');
+    // El fernet: sin tildar, con lo que quedó menos lo que se fue en los tragos.
+    final fernet = m.precioDe(_rotonda.id, m.fernet)!;
+    expect(fernet.activo, isFalse);
+    expect(fernet.stockInicial, 31, reason: '141 × 150 cc ÷ 750 = 28,2 → 29');
+    expect(r.carga!.paraContar.map((q) => q.productoId), [m.fernet.id]);
+    // El trago: tildado, sin stock propio (lo limita el fernet).
+    final trago = m.precioDe(_rotonda.id, m.trago)!;
+    expect(trago.activo, isTrue);
+    expect(trago.stockInicial, isNull);
+    expect(m.precioDe(_rotonda.id, m.hielo)!.stockInicial, isNull, reason: 'sin control sigue sin control');
+    expect(m.precioDe(_rotonda.id, m.vieja), isNull, reason: 'lo dado de baja en CATÁLOGO no pasa');
+    expect(m.precioDe(_rotonda.id, m.lata), isNull, reason: 'sin tildar y sin stock: nada que pasar');
+
+    final costos = {for (final c in m.barra.costosGuardados) if (c.eventoId == _rotonda.id) c.productoId: c};
+    expect(costos.keys.toSet(), {m.agua.id, m.fernet.id});
+    expect(costos[m.fernet.id]!.contenidoCc, 750);
+    expect(costos[m.agua.id]!.precioLista, 700);
+    final recetas = [for (final x in m.barra.recetasGuardadas) if (x.eventoId == _rotonda.id) x];
+    expect(recetas.single.ingredienteId, m.fernet.id);
+    expect(recetas.single.cantidad, 150);
+    expect((await m.barra.recargo(_rotonda.id))!.pct, 5);
+    // Cada fila, mandada a subir.
+    expect(m.subidas.where((s) => s.startsWith('barra_precios ')), hasLength(5));
+    expect(m.subidas, contains(startsWith('barra_recargos ')));
+  });
+
+  test('con algo cargado no se toca', () async {
+    final m = _Mundo();
+    m.barra.precio(_rotonda.id, m.agua, 2500, stock: 5);
+    final antes = m.barra.preciosGuardados.length;
+    final r = await m.arrancar(_rotonda);
+    expect(r.que.motivo, MotivoDelArranque.yaTiene);
+    expect(r.que.porQueNo, isNull);
+    expect(m.barra.preciosGuardados, hasLength(antes));
+  });
+
+  test('sin ninguna fiesta anterior con la barra cargada no pasa nada', () async {
+    final m = _Mundo();
+    final r = await m.arrancar(_rotonda, todas: [_rotonda, _siete]);
+    expect(r.que.motivo, MotivoDelArranque.sinAnterior);
+    expect(r.que.porQueNo, isNull);
+  });
+
+  test('la anterior todavía no se hizo: no arranca, y dice cuándo', () async {
+    final m = _Mundo();
+    // El 3-dic: la Técnica es mañana.
+    final r = await m.arrancar(_rotonda, ahora: DateTime(2026, 12, 3, 10));
+    expect(r.que.motivo, MotivoDelArranque.anteriorNoPaso);
+    expect(r.que.porQueNo, contains('después de su noche'));
+    expect(m.precioDe(_rotonda.id, m.agua), isNull);
+  });
+
+  test('la noche siguiente pasa recién al mediodía (el corte de la barra)', () async {
+    final m = _Mundo();
+    // Rotonda con su barra cargada y la del 7 vacía: el 7 a la mañana Rotonda sigue siendo
+    // "la de anoche"; al mediodía ya pasó.
+    m.barra.precio(_rotonda.id, m.agua, 2000, stock: 678);
+    final manana = await m.arrancar(_siete, ahora: DateTime(2026, 12, 7, 10));
+    expect(manana.que.motivo, MotivoDelArranque.anteriorNoPaso);
+    final mediodia = await m.arrancar(
+      _siete,
+      ahora: DateTime(2026, 12, 7, 12, 30),
+      totales: {_rotonda.id: {m.agua.id: _t(m.agua.id, 678, 100)}},
+    );
+    expect(mediodia.que.motivo, MotivoDelArranque.arranca);
+    expect(mediodia.que.desde!.id, _rotonda.id);
+  });
+
+  test('la anterior con cajas con ventas sin cerrar: no arranca, y lo dice', () async {
+    final m = _Mundo();
+    final caja = CajaBarra.abrir(eventoId: _tecnica.id, numeroCaja: 1, sede: 'Barra 1', ahora: DateTime(2026, 12, 4, 22));
+    final vacia = CajaBarra.abrir(eventoId: _tecnica.id, numeroCaja: 2, sede: 'Barra 1', ahora: DateTime(2026, 12, 4, 22));
+    m.barra.cajasGuardadas.addAll([caja, vacia]);
+    m.barra.ventasGuardadas.add(VentaBarra.nueva(
+      cajaBarraId: caja.id,
+      eventoId: _tecnica.id,
+      numero: 1,
+      renglones: [RenglonVenta(productoId: m.agua.id, nombre: 'AGUA 600', precio: 2000, cantidad: 1)],
+      medio: MedioBarra.efectivo,
+      efectivo: 2000,
+      ahora: DateTime(2026, 12, 4, 23),
+    ));
+    final r = await m.arrancar(_rotonda);
+    expect(r.que.motivo, MotivoDelArranque.anteriorConCajasAbiertas);
+    expect(r.que.cajasAbiertas, 1, reason: 'la caja sin ventas no frena');
+    expect(r.que.porQueNo, contains('1 caja con ventas sin cerrar'));
+    expect(m.precioDe(_rotonda.id, m.agua), isNull);
+  });
+
+  test('otra fiesta del mismo día con la barra cargada: no arranca sola (no se cuenta dos veces la mercadería)',
+      () async {
+    final m = _Mundo();
+    final otra = fiestaDePrueba(BarraEnPrueba.id(66), 'OTRA DEL 6', DateTime(2026, 12, 6, 22));
+    m.barra.precio(otra.id, m.agua, 2000, stock: 678);
+    final r = await m.arrancar(_rotonda, todas: [_tecnica, _rotonda, otra, _siete]);
+    expect(r.que.motivo, MotivoDelArranque.mismoDia);
+    expect(r.que.porQueNo, contains('COPIAR DE OTRA FIESTA'));
+    expect(m.precioDe(_rotonda.id, m.agua), isNull);
+  });
+
+  test('una fiesta cancelada no cuenta como la anterior', () async {
+    final m = _Mundo();
+    final cancelada = Evento(
+      id: BarraEnPrueba.id(5),
+      clienteId: 'c',
+      tipo: 'Recepción',
+      fechaEvento: DateTime(2026, 12, 5, 21),
+      estado: EstadoEvento.cancelado,
+      modalidad: 'masivo',
+      encabezadoEvento: 'CANCELADA',
+    );
+    m.barra.precio(cancelada.id, m.agua, 9999, stock: 1);
+    final r = await m.arrancar(_rotonda, todas: [_tecnica, cancelada, _rotonda]);
+    expect(r.que.desde!.id, _tecnica.id);
+  });
+
+  test('la cadena: lo que queda de Rotonda arranca la del 7 (con lo que se cambió en Rotonda)', () async {
+    final m = _Mundo();
+    await m.arrancar(_rotonda);
+    // En Rotonda el jefe destildó la corona y le subió el precio al agua.
+    final i = m.barra.preciosGuardados.indexWhere((p) => p.eventoId == _rotonda.id && p.productoId == m.corona.id);
+    final c = m.barra.preciosGuardados[i];
+    m.barra.preciosGuardados[i] = PrecioBarra.para(
+      eventoId: c.eventoId, productoId: c.productoId, precio: c.precio, activo: false, ahora: m.barra.reloj());
+    final j = m.barra.preciosGuardados.indexWhere((p) => p.eventoId == _rotonda.id && p.productoId == m.agua.id);
+    final a = m.barra.preciosGuardados[j];
+    m.barra.preciosGuardados[j] = PrecioBarra.para(
+      eventoId: a.eventoId, productoId: a.productoId, precio: 2500, orden: a.orden, stockInicial: a.stockInicial,
+      ahora: m.barra.reloj());
+    final r = await m.arrancar(
+      _siete,
+      ahora: DateTime(2026, 12, 7, 13),
+      totales: {_rotonda.id: {m.agua.id: _t(m.agua.id, 678, 100), m.fernet.id: _t(m.fernet.id, 31, 0)}},
+    );
+    expect(r.que.desde!.id, _rotonda.id);
+    final agua = m.precioDe(_siete.id, m.agua)!;
+    expect(agua.precio, 2500);
+    expect(agua.stockInicial, 578, reason: '678 − 100');
+    expect(m.precioDe(_siete.id, m.corona), isNull, reason: 'destildada y sin stock en Rotonda: no pasa');
+  });
+
+  test('si otro aparato se adelantó mientras se armaba, no pisa nada', () async {
+    final m = _Mundo();
+    final r = await ArranqueConLaAnterior.hacer(
+      fiesta: _rotonda,
+      todas: [_tecnica, _rotonda],
+      barra: m.barra,
+      totalesDe: (e) async {
+        // Mientras se lee lo de la Técnica, otro aparato del jefe carga Rotonda.
+        m.barra.precio(_rotonda.id, m.agua, 3000, stock: 1);
+        return m.totalesTecnica;
+      },
+      subir: (_, _) async {},
+      quien: 'Jefe',
+      ahora: _ahora,
+    );
+    expect(r.que.motivo, MotivoDelArranque.yaTiene);
+    expect([for (final p in m.barra.preciosGuardados) if (p.eventoId == _rotonda.id) p], hasLength(1));
+  });
+}

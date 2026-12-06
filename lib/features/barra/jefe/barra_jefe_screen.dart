@@ -17,9 +17,11 @@ import '../estilos/disenio_barra.dart';
 import '../providers/barra_del_jefe_provider.dart';
 import '../providers/barra_providers.dart';
 import '../repositor/aviso_de_vendido_sin_stock.dart';
+import '../repositor/stock_de_la_fiesta.dart' show fiestaDelStock, stockDeLaFiestaProvider;
 import '../repositor/stock_de_las_barras_screen.dart';
 import '../services/fiestas_del_jefe.dart';
 import '../widgets/elegir_impresora_screen.dart';
+import 'arranque_con_la_anterior.dart';
 import 'barra_jefe_providers.dart';
 import 'cajas_de_la_fiesta.dart';
 import 'catalogo_del_jefe.dart';
@@ -55,6 +57,58 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
 
   /// La fiesta para la que este aparato ya buscó la central de la barra.
   String? _buscoLaCentralDe;
+
+  /// La fiesta para la que este aparato ya miró si arranca con lo que quedó de la anterior.
+  String? _arranqueMiradoDe;
+
+  /// El aviso de arriba (de qué fiesta y qué dice): arrancó sola, o por qué no.
+  ({String eventoId, String texto, bool error})? _arranque;
+
+  /// **Cada fiesta arranca con lo que quedó de la anterior** (6-dic-2026, el usuario: "vamos
+  /// de fiesta en fiesta sabiendo lo que quedó de la anterior"): al entrar en modo jefe a una
+  /// fiesta sin nada cargado, trae y guarda lo tildado, los precios, el precio de lista, las
+  /// recetas, el recargo y el stock que quedó (`ArranqueConLaAnterior`). Una vez por fiesta y
+  /// por vez que se abre BARRA. Si no se puede, el aviso dice por qué.
+  void _mirarElArranque(Evento fiesta, List<Evento> todas) {
+    if (_arranqueMiradoDe == fiesta.id) return;
+    _arranqueMiradoDe = fiesta.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final barra = ref.read(barraDelJefeProvider);
+      try {
+        final r = await ArranqueConLaAnterior.hacer(
+          fiesta: fiesta,
+          todas: todas,
+          barra: barra,
+          // El mismo número que STOCK y PRECIOS.
+          totalesDe: (e) async => (await ref.read(stockDeLaFiestaProvider(fiestaDelStock(e)).future)).stock.totales,
+          subir: ref.read(subirDeLaBarraProvider),
+          quien: quienEsElJefe(ref),
+          ahora: ref.read(relojDelJefeProvider)(),
+        );
+        if (!mounted) return;
+        final carga = r.carga;
+        if (carga != null) {
+          ref.invalidate(preciosDelJefeProvider(fiesta.id));
+          ref.invalidate(listaDelProveedorProvider(fiesta.id));
+          ref.invalidate(cajasDelJefeProvider(fiesta.id));
+          ref.invalidate(stockDeLaFiestaProvider(fiestaDelStock(fiesta)));
+          final nombres = {for (final p in await barra.productos(conBajas: true)) p.id: p.nombre};
+          if (!mounted) return;
+          setState(() => _arranque = (eventoId: fiesta.id, texto: textoDeLoQueTrajo(r.que, carga, nombres), error: false));
+        } else if (r.que.porQueNo case final texto?) {
+          setState(() => _arranque = (eventoId: fiesta.id, texto: texto, error: false));
+        }
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _arranque = (
+              eventoId: fiesta.id,
+              texto: 'No se pudo traer lo que quedó de la fiesta anterior. Probá con COPIAR DE OTRA FIESTA, en PRECIOS.',
+              error: true,
+            ));
+      }
+    });
+  }
 
   /// **La vista simple** (27-nov-2026, `vista_simple_de_la_notebook.dart`): en la notebook
   /// de la barra queda a la vista solo la central. Lo demás vuelve con el logo y la clave.
@@ -306,6 +360,8 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
           // La de esta noche, si hay (25-nov-2026): la barra abre en la fiesta en curso.
           final fiesta = datos.elegida(ref.watch(fiestaElegidaDelJefeProvider), enLaBarra: true);
           if (fiesta != null && esJefe && !enLaWeb) _buscarLaCentral(fiesta.id);
+          // Lo que quedó de la anterior: solo el jefe (lee el precio de lista), también en la web.
+          if (fiesta != null && esJefe && veGanancia && !simple) _mirarElArranque(fiesta, datos.todas);
           if (fiesta == null) {
             return const Center(
               key: Key('jefe_sin_fiestas'),
@@ -377,6 +433,14 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
                       ),
                       onCambiar: datos.todas.length > 1 ? () => _cambiarFiesta(datos, fiesta, context) : null,
                     ),
+                    if (_arranque case final a? when a.eventoId == fiesta.id) ...[
+                      const SizedBox(height: 10),
+                      _AvisoDelArranque(
+                        texto: a.texto,
+                        error: a.error,
+                        onOk: () => setState(() => _arranque = null),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     _Pestanas(
                       elegida: _pestana,
@@ -428,6 +492,49 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
 }
 
 /// Arriba de todo: la fiesta, en grande, con su fecha.
+/// El aviso de arriba de BARRA (6-dic-2026): la fiesta arrancó con lo que quedó de la
+/// anterior, o por qué no. Se va con OK.
+class _AvisoDelArranque extends StatelessWidget {
+  final String texto;
+  final bool error;
+  final VoidCallback onOk;
+
+  const _AvisoDelArranque({required this.texto, required this.error, required this.onOk});
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = TemaBarra.of(context);
+    return DecoratedBox(
+      key: const Key('jefe_arranque_aviso'),
+      decoration: BoxDecoration(
+        color: tema.alertaFondo,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: error ? tema.mal : tema.alertaBorde),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        child: Row(
+          children: [
+            Icon(
+              error ? Icons.error_outline : Icons.inventory_2_outlined,
+              color: error ? tema.mal : tema.acentoTexto,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                texto,
+                key: const Key('jefe_arranque_texto'),
+                style: TextStyle(fontWeight: FontWeight.w600, color: error ? tema.mal : tema.texto, height: 1.35),
+              ),
+            ),
+            TextButton(key: const Key('jefe_arranque_ok'), onPressed: onOk, child: const Text('OK')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _BloqueFiesta extends StatelessWidget {
   final Evento fiesta;
   final String fecha;

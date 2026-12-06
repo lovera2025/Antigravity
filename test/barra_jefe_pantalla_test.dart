@@ -177,6 +177,61 @@ void main() {
     });
   });
 
+  // 6-dic-2026, el usuario: "vamos de fiesta en fiesta sabiendo lo que quedó de la anterior;
+  // si estaba tildado, tiene que quedar así para la próxima fiesta salvo que se haga lo
+  // contrario".
+  group('cada fiesta arranca con lo que quedó de la anterior', () {
+    void cargarLaDeOctubre() {
+      prueba.barra.precio(vieja.id, fernet, 5500, orden: 1, stock: 100, aviso: 15);
+      prueba.barra.precio(vieja.id, agua, 2000, orden: 2);
+    }
+
+    testWidgets('en modo jefe, la fiesta vacía se carga y se guarda sola, y lo dice arriba', (tester) async {
+      cargarLaDeOctubre();
+      await abrir(tester);
+      final dePinaroli = prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id).toList();
+      expect({for (final p in dePinaroli) p.productoId: (p.precio, p.activo, p.stockInicial)},
+          {fernet.id: (5500.0, true, 100), agua.id: (2000.0, true, null)});
+      expect(texto(tester, 'jefe_arranque_texto'),
+          contains('Esta fiesta arrancó con lo que quedó de LA DE OCTUBRE (30/10): 2 productos tildados'));
+      expect(prueba.subidasDeLaBarra.where((s) => s.startsWith('barra_precios ')), hasLength(2));
+      // Las cajeras ya la ven.
+      expect(await prueba.barra.fiestasConPrecio(), contains(pinaroli.id));
+      // En PRECIOS ya está.
+      await tocar(tester, find.text('PRECIOS'));
+      final stock = tester.widget<TextField>(find.byKey(Key('jefe_stock_${fernet.id}')));
+      expect(stock.controller!.text, '100');
+      // OK lo saca.
+      await tocar(tester, find.byKey(const Key('jefe_arranque_ok')));
+      expect(find.byKey(const Key('jefe_arranque_aviso')), findsNothing);
+    });
+
+    testWidgets('sin modo jefe no se escribe nada', (tester) async {
+      cargarLaDeOctubre();
+      await abrir(tester, esJefe: false);
+      expect(prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id), isEmpty);
+      expect(find.byKey(const Key('jefe_arranque_aviso')), findsNothing);
+    });
+
+    testWidgets('con algo ya cargado no se toca ni se dice nada', (tester) async {
+      cargarLaDeOctubre();
+      prueba.barra.precio(pinaroli.id, cerveza, 4000, stock: 5);
+      await abrir(tester);
+      expect(prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id), hasLength(1));
+      expect(find.byKey(const Key('jefe_arranque_aviso')), findsNothing);
+    });
+
+    testWidgets('si la anterior todavía no se hizo, no carga nada y dice cuándo', (tester) async {
+      prueba.barra.precio(pinaroli.id, fernet, 5500, stock: 100);
+      await abrir(tester);
+      await tocar(tester, find.byKey(const Key('jefe_cambiar_fiesta')));
+      await tocar(tester, find.byKey(Key('jefe_fiesta_${rotonda.id}')));
+      expect(prueba.barra.preciosGuardados.where((p) => p.eventoId == rotonda.id), isEmpty);
+      expect(texto(tester, 'jefe_arranque_texto'),
+          'Esta fiesta va a arrancar con lo que quede de TÉCNICA PINAROLI (4/12), después de su noche.');
+    });
+  });
+
   group('CATÁLOGO', () {
     testWidgets('cargar un producto nuevo: queda guardado y sube', (tester) async {
       await abrir(tester);
@@ -501,7 +556,7 @@ void main() {
       await abrir(tester, pestana: PestanaBarraJefe.precios);
       await tocar(tester, find.byKey(const Key('jefe_copiar')));
       await tocar(tester, find.byKey(Key('jefe_copiar_de_${rotonda.id}')));
-      expect(find.textContaining('con el precio de lista y las recetas'), findsOneWidget);
+      expect(find.textContaining('con el precio de lista, las recetas y el stock que quedó'), findsOneWidget);
       await tocar(tester, find.byKey(const Key('jefe_precios_guardar')));
       final costo = prueba.barra.costosGuardados.where((c) => c.eventoId == pinaroli.id).single;
       expect((costo.productoId, costo.precioLista, costo.contenidoCc), (botellaFernet.id, 11000, 750));
@@ -520,7 +575,8 @@ void main() {
       expect(p.stockInicial, 200);
     });
 
-    testWidgets('COPIAR DE OTRA FIESTA trae los precios y el recargo, no el stock, y espera GUARDAR', (tester) async {
+    // Desde el 6-dic-2026 también el stock que quedó ("lo que queda de Técnica pasa a Rotonda").
+    testWidgets('COPIAR DE OTRA FIESTA trae los precios, el recargo y el stock que quedó, y espera GUARDAR', (tester) async {
       prueba.barra.precio(rotonda.id, fernet, 5500, stock: 100, aviso: 15);
       prueba.barra.precio(rotonda.id, agua, 2000);
       await prueba.barra.guardarRecargo(
@@ -545,11 +601,13 @@ void main() {
       expect(find.textContaining('Se copiaron 2 precios de ROTONDA y su recargo'), findsOneWidget);
       expect(texto(tester, 'jefe_recargo_pct'), '8 %');
       final stock = tester.widget<TextField>(find.byKey(Key('jefe_stock_${fernet.id}')));
-      expect(stock.controller!.text, '', reason: 'el stock no se copia');
+      expect(stock.controller!.text, '100', reason: 'el stock que quedó (ROTONDA no vendió nada)');
       expect(prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id), isEmpty);
       await tocar(tester, find.byKey(const Key('jefe_precios_guardar')));
       final dePinaroli = prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id).toList();
       expect({for (final p in dePinaroli) p.productoId: p.precio}, {fernet.id: 5500, agua.id: 2000});
+      expect({for (final p in dePinaroli) p.productoId: (p.stockInicial, p.avisoStock)},
+          {fernet.id: (100, 15), agua.id: (null, null)});
       expect((await prueba.barra.recargo(pinaroli.id))!.pct, 8);
     });
 
