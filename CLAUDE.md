@@ -1244,9 +1244,11 @@ de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`; la guía para el j
 - **En la tele, "Sumar un celular" se desplaza** y el puntero baja un cartel aunque esté al costado
   (`PunteroDeLaTele.dondeDesplazar` prueba también por el medio de la pantalla).
 
-**La 6.9.16: el consumo personal en la barra — EN PUBLICACIÓN el 6-dic a la tarde, con el usuario** ("Y publicalo";
-versión `6.9.16+91`; novedades **"Barra: consumo personal del equipo"**, las eligió él; sin SQL ni migración; foto de
-la mora "antes de 6.9.16" `16d9a26e…`, 0 sospechosos contra `eb8e33fe…`; la suite entera 7.940 en verde). Entrada:
+**La 6.9.16: el consumo personal en la barra — PUBLICADA el 6-dic a las ~11:30, con el usuario** ("Dale actualiza y
+que funcione todo"; commit `83068c3`, tag `v6.9.16`, release "Junior Eventos 6.9.16" con el Setup y los dos APK, y la
+web 6.9.16 / 91; versión `6.9.16+91`; novedades **"Barra: consumo personal del equipo"**, las eligió él; sin SQL ni
+migración; foto de la mora "antes de 6.9.16" `16d9a26e…`, 0 sospechosos contra `eb8e33fe…`; la suite entera 7.940 en
+verde). **Falta que la instale en todo y avise, y la foto de la mora "después"** (cubre de la 6.9.13 en adelante). Entrada:
 "EMPEZAR ACÁ" de `docs/CONTEXTO_BARRA_DESPUES_DE_LA_TECNICA_2026-12-05.md`; maqueta aprobada
 `docs/maqueta_consumo_personal_2026-12-06.html`. La regla del usuario: **lo que toma el equipo no se cobra, pero baja
 el stock y al proveedor se le debe igual**; lo anota la cajera sola, sin tope, con quién.

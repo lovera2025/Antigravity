@@ -2,7 +2,34 @@
 
 ## Para retomar en otro chat
 
-### EMPEZAR ACÁ (6-dic, tarde): el consumo personal — PROGRAMADO, SIN PROBAR NI PUBLICAR (la 6.9.16)
+### EMPEZAR ACÁ (6-dic, tarde): LA 6.9.16 ESTÁ PUBLICADA — el consumo personal
+
+**Publicada el 6-dic a las ~11:30, con el usuario** ("Y publicalo" y, con todo probado, "Dale actualiza y que funcione
+todo"). Cómo se publicó:
+- la suite entera **7.940 en verde, 0 fallas** (`build/suite_6916`); 32 de 32 roturas atrapadas;
+- la foto de la mora "antes de 6.9.16", `16d9a26e…` (656): **nada sospechoso** contra `eb8e33fe…` (2 fichas tocadas,
+  ningún saldo cambiado);
+- el armado de cero (borrados `build\windows`, `buildlutter_assets`, `build\puesto`, `buildarra_pagina` y
+  `.dart_toollutter_build`): `ISCC` 431, las dos páginas 146 + 146 con sus letras, sin `kernel_blob`; Setup
+  42.944.900, los dos APK firmados (121.206.278 y 120.738.710). Registro en `build/armado_6916/`;
+- commit `83068c3` (`6.9.16+91`), tag `v6.9.16`, release "Junior Eventos 6.9.16" (el último), novedades **"Barra:
+  consumo personal del equipo"** (las eligió él, la corta), y la web 6.9.16 / 91. Sin SQL ni migración.
+- Capturas mandadas (9 de `build/capturas_6916/`, de las 31 que saca `tool/consumo_muestra_test.dart`).
+
+**Lo que falta (de él):**
+1. Instalar la 6.9.16 en todo: las PCs, las notebooks, su celular, las tablets y las teles (la Quint, el APK de 32
+   bits). La 6.9.14 y la 6.9.15 no hacen falta aparte: la 6.9.16 trae todo.
+2. **No usar el tilde del consumo hasta que las tablets, el celular central y las notebooks tengan la 6.9.16**: una
+   central con la 6.9.15 le rechaza a la cajera la marca de consumo (para ella la venta quedaría cobrada).
+3. Antes del 12: su celular como central con el wifi compartido y una tablet, y la tele con dos celulares en el router
+   del salón (preguntó el 6-dic si "los QR de las teles ya andan": el arreglo salió en la 6.9.14, probado en el sandbox,
+   no con aparatos de verdad).
+4. La foto de la mora "después de 6.9.16" (cubre de la 6.9.13 en adelante).
+
+**Lo que no se probó:** con aparatos de verdad (la tablet, la impresora y el celular central). El vale con CONSUMO se
+vio en pantalla (`PapelEnPantalla`), no impreso: **mirar el primero que salga en la TP-POS58, con foto**.
+
+#### Lo de antes de publicar (6-dic, tarde)
 
 **Lo pidió el jefe** (audio del 4-dic; el 6-dic: "Dale hay que hacerlo" y, con la maqueta, **"Mandale" y "Y publicalo"**):
 lo que toma el equipo se anota en la caja de la barra, con **quién**, **sin cobrar**, y **baja del stock**. Decidió:
@@ -67,7 +94,7 @@ vuelta" con el motivo `Consumo personal · <quién>` (y ` · <nota>`). Las cuent
 - Capturas: `tool/consumo_muestra_test.dart` (el cobro, la pregunta, los vales, VENTAS y LAS CAJAS en los cinco
   tamaños, y el vale en papel).
 
-**Lo que falta, en orden:**
+**Lo que faltaba (hecho todo: ver arriba, "LA 6.9.16 ESTÁ PUBLICADA"):**
 1. ~~Pruebas de la barra~~, ~~`consumo_personal_test`~~, ~~la noche completa~~ **hechos** (arriba).
 2. Las roturas (31).
 3. La suite entera (`bash tool/suite_por_tandas.sh build/suite_6916`).
