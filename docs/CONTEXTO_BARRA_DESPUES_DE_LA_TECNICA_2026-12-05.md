@@ -2,6 +2,16 @@
 
 ## Para retomar en otro chat
 
+**6-dic (madrugada): plan de la etapa 4 aprobado, en un chat nuevo en modo plan**
+(`C:\Users\lover\.claude\plans\background-from-the-session-wondrous-galaxy-of-7dfea81f-1c62-424f-a058-1b65394650a7.md`).
+El usuario rechazó el primer plan: **"que por un error de subida o fallido no invente que subió y no sea que no suba
+nada: que suba y confirme que realmente subió lo pendiente. Mirá bien los bugs; que todo sea lo más fiel posible y
+profesional."** Regla: **algo está subido solo cuando la nube lo devuelve en su respuesta, con esa fila**; si no se puede
+contar, se dice, nunca "Todo subido". Dos auditorías del código (abajo, "La auditoría del 6-dic") encontraron caminos
+reales que hoy dan algo por subido sin estarlo; la etapa 4 los arregla primero (4a), después los 30 s (4b), las
+palabras con el porcentaje (4c), la nube de prueba que guarda (4d) y las pruebas, roturas y la captura (4e). Avance:
+etapa 4 → 90 %, la noche simulada → 95 %, revisión y publicar con él el 10-dic → 100 %.
+
 **Dónde quedamos (5-dic, casi medianoche): ~80 %. Etapas 1, 2 y 3 hechas, probadas, guardadas y subidas a GitHub; nada
 publicado.** Lo próximo es la **etapa 4, en modo plan** (el usuario pidió retomar en un chat nuevo en modo plan).
 Plan aprobado el 5-dic: `C:\Users\lover\.claude\plans\ya-mas-o-menos-glimmering-dragonfly-of-ab51e315-c56e-4476-8c9a-7af9e7b19b2a.md`.
@@ -74,6 +84,58 @@ sí mismo; una rotura no puede dejar el archivo sin compilar). La huella de la b
 `python -I tool/huella_de_la_base.py build/huella_antes.txt` y `--comparar`. En el emulador: `tool/celular_central_prueba.dart`
 (`--dart-define=auto=true`) y `tool/tablet_contra_el_celular_test.dart --dart-define=central=127.0.0.1:8797
 --dart-define=caja=N` con `adb forward tcp:8797 tcp:8797`.
+
+## La auditoría del 6-dic: lo que hoy se da por subido sin estarlo
+Dos revisiones del código (la cola y el motor; la central y la tablet). [V] = seguido en el código.
+**La central** (`central/subida_de_lo_de_otros*.dart`, `subidor_de_lo_de_otros.dart`, `cliente_de_la_central.dart`):
+- [V] `faltan` cuenta como hechas las filas "no se toca" (`subida_de_lo_de_otros.dart:146-150, 269`) → "todo en la nube"
+  y `_marca.sacar` (`subidor:177-179`). Caso: caja abierta con internet, `ponerCambio` sin internet → nunca sube por la
+  central (la tablet la conserva).
+- [V] `agregarSinPisar` (`upsert ignoreDuplicates`, `_de_la_app.dart:32`) confirma aunque la nube conserve otra versión
+  (el test `subida_de_lo_de_otros_test.dart:78-87` lo deja asentado). Anulaciones con id fijo por venta
+  (`anulacion_barra.dart:82`): dos anulaciones distintas de la misma venta → la tablet saca la suya y no sube nunca.
+- [V] Una central con una versión anterior sube la fila recortada (`barra_local.dart:772-779`, `sync_engine.dart:4150`)
+  y la confirma con el mismo `updated_at` → la tablet nueva saca su fila completa.
+- [V] Nadie relee lo escrito; `poner` pisa sin condición; la memoria `_confirmadas`/`_noSeTocan` es solo RAM y nunca se
+  revalida.
+- [V] `_leer` devuelve `[]` ante un error (`barra_local.dart:43-49`) → `faltan` 0 → "todo en la nube" y se saca la marca.
+- [V] `faltan` usa las filas leídas al empezar la vuelta; `pedir` marca sin esperar y la vuelta en curso desmarca.
+- [V] "Todo está en este celular" compara cantidades (`lo_de_cada_caja.dart:63-66`; una anulación de más tapa un vale
+  que falta) y queda fijo con la tablet desconectada.
+- [V] La bajada (`_pullTable`, `sync_engine.dart:2795-2800, 2906-2910`) puede volver a abrir en la central una caja que
+  tiene cerrada.
+- Menores: `subioPorLaCentral` nunca se apaga (`cliente:443`); `markCompleted` da true si la entrada ya no estaba
+  (`sync_queue.dart:263`); `null == null` en `updated_at` (`barra_local.dart:892`, `subida_de_lo_de_otros.dart:161`);
+  cualquier error de la nube se muestra "Sin internet" (`subidor:50, 183`); quien sepa un PIN de cajera puede hacerse
+  pasar por la central (anotado, fuera de esta etapa).
+**El motor y la cola** (`core/services/sync_engine.dart`, `core/database/sync_queue.dart`):
+- [V] `update` y `delete` sin `.select()` (`sync_engine.dart:2450-2474`; `invitados_repository.dart:602-608`): un 2xx
+  con 0 filas se da por subido. Caso: la Tele 2 tiene invitados que le pasó la Tele 1 (`guardarDeOtraTele`, sin cola) y
+  todavía no están en la nube → el ingreso marcado en la Tele 2 se pierde. Con la sesión vencida (anónima) la RLS
+  `authenticated` filtra los UPDATE y DELETE en silencio.
+- [V] Cualquier error con "violates" va al camino del padre que falta (`:2306-2327`): `markPaused` sin sumar intento
+  (nunca "trabada") y `_attemptSelfHealing` vuelve a encolar el padre local como INSERT (`:2389-2394`), que pisa en la
+  nube lo de otra PC. Incluye RLS 42501, UNIQUE 23505 y CHECK 23514.
+- [V] Descarte por texto `'unique'`/`'duplicate'` (`:2333-2338`, `:4508-4511`): un 42P10 se descartaría como subido.
+- [V] `enqueue`: alta + borrado se anulan (`sync_queue.dart:113-122`) aunque el alta pueda estar subiendo; borrado +
+  cambio queda cambio (`:128-130`) y la fila resucita.
+- [V] Préstamos y clientes borran su entrada de la cola sin `leidaCon` (`prestamos_alquiler_repository.dart:293-300,
+  488-500`; `clientes_repository.dart:271-276`).
+- [V] Las cuentas que fallan dan 0 → "Todo subido": `pendientesDeLaBarra` (`barra_local.dart:965-967`), `ventasSinSubir`
+  (`:193-196`), `entradas_local.dart:697-699, 722-724`, `familiasSinSubir`; valores iniciales "Todo subido"
+  (`panel_central_barra.dart:484`) y caja nueva "al día" (`central_barra.dart:919`).
+- [V] Recepción no cuenta los DELETE pendientes (JOIN con la tabla local: `invitados_repository.dart:225-227`, sillas,
+  nombres).
+- [V] Código que vaciaría la cola: `clearQueue`, `sanitizeLegacyData` (sin uso); `tool/fix_mesa_sync_de_un_alumno.dart:135`
+  y `tool/reconciliar_rotulos_mora.dart:473` (borran la cola entera de la base real, sin copia). `scripts/descartar_cola.dart`
+  y `scripts_ver_cola.dart` (sin guardar en git) apuntan a `Documents\JuniorEventos` (sin espacio), que la app no usa.
+- [V] Las trabadas (10 intentos) nunca se descartan y se cuentan; pero las que esperan al padre o van por `markPaused`
+  nunca llegan a trabadas, y una entrada de `eventos` trabada deja esperando lo de barra y entradas de esa fiesta.
+**Por qué se traba** (otra revisión): `esperaCreciente` llega a 5 min y cada fallo la estira (`sync_engine.dart:869-896`);
+`ConnectivityService` no vuelve a probar solo y nadie le avisa (`connectivity_service.dart:31-59`); `flushPending` ocupado
+no arma reintento (`:946`); la central no reintenta sin "online" (`subidor:170`). Diseño revisado: el estado de la nube lo
+decide un ping (`laNubeContesto()` / `verificarLaNube()`), re-ping cada 30 s solo en "no contesta" (no en la web), y
+volver de "la nube" (no de la red) sube y baja lo del cobro solo si hace más de 5 min.
 
 ## Etapa 3a, programada (5-dic a la noche): la central sube lo de todas las cajas
 Sin SQL ni migración. Lo que hay:
