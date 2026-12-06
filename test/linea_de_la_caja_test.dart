@@ -17,6 +17,7 @@ void main() {
       hayInternet: false,
       alDia: DateTime(2026, 12, 4, 21, 40),
       pendientes: const PendientesDeLaBarra(ventas: 12, otros: 3),
+      contado: true,
     ),
     central: EstadoDeLaCentral.sinCentral,
     desde: DateTime(2026, 12, 4, 23, 36),
@@ -97,7 +98,7 @@ void main() {
     testWidgets('en $nombre se lee entera, sin cortes ni desbordes', (tester) async {
       await armar(tester, ancho);
       expect(tester.takeException(), isNull);
-      expect(find.text('Sin internet · 12 ventas y 3 cambios por subir'), findsOneWidget);
+      expect(find.text('Sin internet · 15 por subir: se suben cuando vuelva'), findsOneWidget);
       expect(find.text('Sin central desde las 23:36 · 15 por mandar'), findsOneWidget);
       entero(tester, 'caja_subida');
       entero(tester, 'caja_central_texto');
@@ -112,7 +113,8 @@ void main() {
   });
 
   testWidgets('si entran, van en el mismo renglón', (tester) async {
-    await armar(tester, 1280);
+    // Más ancho que antes: la subida dice ahora "se suben cuando vuelva" (6-dic-2026).
+    await armar(tester, 1800);
     final subida = tester.getTopLeft(find.byKey(const Key('caja_subida')));
     final central = tester.getTopLeft(find.byKey(const Key('caja_central_texto')));
     expect(central.dy, subida.dy);

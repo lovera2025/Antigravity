@@ -3,8 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/database/sync_queue.dart';
+import '../../../core/services/avance_de_la_subida.dart';
 import '../../recepcion/services/lista_sin_internet.dart';
 import '../central/filas_de_la_red.dart';
+
+export '../../../core/services/avance_de_la_subida.dart' show AvanceDeLaSubida, PalabrasDeLaSubida, TonoDeLaSubida;
 
 export '../../recepcion/services/lista_sin_internet.dart' show TipoSinInternet;
 export '../central/filas_de_la_red.dart' show PendientesDeLaBarra;
@@ -42,6 +46,19 @@ class DatosSinInternetBarra {
   /// internet nadie entra. Null: no se contó.
   final int? operadores;
 
+  /// **Si ya se contó lo que espera subir** (6-dic-2026). Antes de la primera cuenta no
+  /// se dice "Todo subido": "Contando…".
+  final bool contado;
+
+  /// La última cuenta falló: se dice, nunca "Todo subido".
+  final bool noSePudoContar;
+
+  /// Cuánto va la subida ([AvanceDeLaSubida]). Null: no hay nada subiendo.
+  final AvanceDeLaSubida? avance;
+
+  /// La última vez que se comprobó con la nube que estaba todo lo de este equipo.
+  final DateTime? comprobadoA;
+
   const DatosSinInternetBarra({
     required this.hayInternet,
     this.alDia,
@@ -51,6 +68,10 @@ class DatosSinInternetBarra {
     this.sinSubir = 0,
     this.pendientes,
     this.operadores,
+    this.contado = false,
+    this.noSePudoContar = false,
+    this.avance,
+    this.comprobadoA,
   });
 
   /// Lo que espera subir, con lo que se haya contado.
@@ -65,6 +86,11 @@ class DatosSinInternetBarra {
     int? sinSubir,
     PendientesDeLaBarra? pendientes,
     int? operadores,
+    bool? contado,
+    bool? noSePudoContar,
+    AvanceDeLaSubida? avance,
+    bool sinAvance = false,
+    DateTime? comprobadoA,
   }) =>
       DatosSinInternetBarra(
         hayInternet: hayInternet ?? this.hayInternet,
@@ -75,7 +101,29 @@ class DatosSinInternetBarra {
         sinSubir: sinSubir ?? this.sinSubir,
         pendientes: pendientes ?? this.pendientes,
         operadores: operadores ?? this.operadores,
+        contado: contado ?? this.contado,
+        noSePudoContar: noSePudoContar ?? this.noSePudoContar,
+        avance: sinAvance ? null : (avance ?? this.avance),
+        comprobadoA: comprobadoA ?? this.comprobadoA,
       );
+
+  /// **Lo que dice la subida** (6-dic-2026), con las palabras de [PalabrasDeLaSubida]:
+  /// "Subiendo 12 de 40 · 30 %", "No avanza desde las 23:10", "Sin internet · 40 por
+  /// subir: se suben cuando vuelva", "Todo subido · comprobado con la nube a las 23:41".
+  PalabrasDeLaSubida palabras({required DateTime ahora, bool porLaCentral = false}) {
+    final p = porSubir;
+    return PalabrasDeLaSubida.de(
+      quedan: contado ? p.total : null,
+      avance: avance,
+      conInternet: hayInternet,
+      ahora: ahora,
+      noSePudo: noSePudoContar,
+      rechazadas: p.rechazadasEnPalabras,
+      motivo: p.motivo,
+      porLaCentral: porLaCentral,
+      comprobadoA: comprobadoA,
+    );
+  }
 }
 
 /// Lo que dice la línea.
@@ -111,12 +159,19 @@ class EstadoSinInternetBarra {
           'conectalo un momento a internet.',
         );
       }
+      final palabras = d.palabras(ahora: ahora);
       final partes = [
         'Sin internet',
         d.alDia == null
             ? 'se sigue con lo de este equipo'
             : 'se sigue con lo de este equipo (al día ${EstadoSinInternet.cuandoFue(d.alDia!, ahora)})',
-        porSubir.vacio ? 'nada por subir' : '${porSubir.enPalabras} sin subir: se suben solas al volver',
+        // Las mismas palabras que la línea de VENDER, sin repetir "Sin internet".
+        if (d.noSePudoContar || !d.contado)
+          palabras.texto
+        else if (porSubir.vacio)
+          'nada por subir'
+        else
+          '${porSubir.total} por subir: se suben cuando vuelva',
       ];
       return es(TipoSinInternet.sinInternet, partes.join(' · '));
     }
@@ -146,7 +201,7 @@ class EstadoSinInternetBarra {
       TipoSinInternet.lista,
       [
         'Lista para trabajar sin internet · al día ${EstadoSinInternet.cuandoFue(alDia, ahora, hoy: true)}',
-        porSubir.vacio ? todoSubido : '${porSubir.enPalabras} subiendo',
+        d.palabras(ahora: ahora).texto,
       ].join(' · '),
     );
   }
@@ -164,7 +219,6 @@ class RenglonesSinInternet {
   static List<RenglonesSinInternet> de(DatosSinInternetBarra d, {required DateTime ahora}) {
     final alDia = d.alDia;
     final op = d.operadores;
-    final porSubir = d.porSubir;
     return [
       d.fiestas == 0
           ? const RenglonesSinInternet('Sin los precios de la barra: conectalo un momento a internet', falta: true)
@@ -176,11 +230,18 @@ class RenglonesSinInternet {
       alDia == null
           ? const RenglonesSinInternet('Nunca se puso al día con internet', falta: true)
           : RenglonesSinInternet('Al día ${EstadoSinInternet.cuandoFue(alDia, ahora, hoy: true)}'),
-      porSubir.vacio
-          ? const RenglonesSinInternet('Nada por subir')
-          : RenglonesSinInternet('${porSubir.enPalabras} por subir: se suben solas con internet'),
+      _renglonDeLaSubida(d, ahora),
     ];
   }
+}
+
+/// El renglón de lo que espera subir, con las palabras de la subida (6-dic-2026).
+RenglonesSinInternet _renglonDeLaSubida(DatosSinInternetBarra d, DateTime ahora) {
+  final p = d.palabras(ahora: ahora);
+  if (d.contado && !d.noSePudoContar && d.porSubir.vacio) {
+    return RenglonesSinInternet(d.comprobadoA == null ? 'Nada por subir' : p.texto);
+  }
+  return RenglonesSinInternet(p.texto, falta: p.tono == TonoDeLaSubida.mal);
 }
 
 /// Con qué se pone al día la barra. La app usa el motor de sync y la base
@@ -196,6 +257,10 @@ class AccesosBarra {
 
   /// Cuántas personas tienen su PIN en este equipo (5-dic-2026). Null: no se cuenta.
   final Future<int> Function()? contarOperadores;
+
+  /// **Cuántas filas de la barra confirmó la nube en esta sesión** (6-dic-2026): lo único
+  /// que cuenta como "subido" en "Subiendo 12 de 40". Solo crece.
+  final int Function() confirmadas;
   final Future<DateTime?> Function() leerAlDia;
   final Future<void> Function(DateTime cuando) anotarAlDia;
   final DateTime Function() ahora;
@@ -206,6 +271,7 @@ class AccesosBarra {
     required this.contarSinSubir,
     this.contarPendientes,
     this.contarOperadores,
+    this.confirmadas = _confirmadasDeLaBarra,
     this.leerAlDia = AlDiaDeLaBarra.leer,
     this.anotarAlDia = AlDiaDeLaBarra.anotar,
     this.ahora = DateTime.now,
@@ -214,6 +280,8 @@ class AccesosBarra {
 
 /// Cuándo se puso al día la barra por última vez en este equipo. Se guarda, así se
 /// sabe también al abrir sin internet.
+int _confirmadasDeLaBarra() => SyncQueue.confirmadasDe('barra_');
+
 class AlDiaDeLaBarra {
   AlDiaDeLaBarra._();
 
@@ -292,7 +360,12 @@ class PuestaAlDiaBarra extends ChangeNotifier {
     if (hay == _datos.hayInternet) return;
     _poner(_datos.copyWith(hayInternet: hay));
     if (hay && _arrancada) unawaited(ponerAlDia());
-    if (!hay) _otraCuenta();
+    // Se vuelve a contar: el reloj de "no avanza" cuenta solo con internet (6-dic-2026).
+    if (_arrancada) {
+      unawaited(recontar());
+    } else if (!hay) {
+      _otraCuenta();
+    }
   }
 
   /// Este equipo escribió algo (una venta, un vale, la caja): hay que volver a contar.
@@ -350,15 +423,32 @@ class PuestaAlDiaBarra extends ChangeNotifier {
       final sinSubir = await accesos.contarSinSubir();
       final pendientes = await accesos.contarPendientes?.call();
       final operadores = await accesos.contarOperadores?.call();
-      if (!_cerrada &&
-          (fiestas != _datos.fiestas ||
-              sinSubir != _datos.sinSubir ||
-              pendientes != _datos.pendientes ||
-              operadores != _datos.operadores)) {
-        _poner(_datos.copyWith(fiestas: fiestas, sinSubir: sinSubir, pendientes: pendientes, operadores: operadores));
+      if (!_cerrada) {
+        final quedan = pendientes?.total ?? sinSubir;
+        final avance = AvanceDeLaSubida.siguiente(
+          _datos.avance,
+          quedan: quedan,
+          confirmadas: accesos.confirmadas(),
+          conInternet: _datos.hayInternet,
+          ahora: accesos.ahora(),
+        );
+        // Siempre se pone: lo que dice la subida depende también de la hora ("No avanza
+        // desde las 23:10").
+        _poner(_datos.copyWith(
+          fiestas: fiestas,
+          sinSubir: sinSubir,
+          pendientes: pendientes,
+          operadores: operadores,
+          contado: true,
+          noSePudoContar: false,
+          avance: avance,
+          sinAvance: avance == null,
+        ));
       }
     } catch (e) {
+      // Sin la cuenta no se dice "Todo subido" (6-dic-2026): se dice que no se pudo.
       debugPrint('No se pudo contar lo de la barra: $e');
+      if (!_cerrada) _poner(_datos.copyWith(noSePudoContar: true));
     }
     _otraCuenta();
   }

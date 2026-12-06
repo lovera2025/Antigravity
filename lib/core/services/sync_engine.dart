@@ -2310,6 +2310,7 @@ class SyncEngine {
         final salio = await SyncQueue.markCompleted(
           entry.id!,
           leidaCon: entry.createdAt,
+          confirmadaEn: entry.tabla,
         );
         debugPrint(
           salio

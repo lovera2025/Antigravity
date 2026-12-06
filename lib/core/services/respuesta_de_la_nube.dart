@@ -93,6 +93,18 @@ QueDijoLaNube queDijoLaNube(Object e) {
 /// Lo que dice el motor cuando la nube no acepta lo de esta sesión (vencida o cerrada).
 const kSinPermisoParaSubir = 'La nube no aceptó: hay que volver a entrar';
 
+/// El motivo de un error que quedó anotado en la cola, en palabras para la pantalla
+/// (6-dic-2026): lo que la nube no aceptó se dice, no se esconde.
+String motivoEnPalabras(String? error) {
+  final e = error ?? '';
+  if (e.startsWith('SIN_PERMISO') || e.contains('SIN_SESION')) return 'hay que volver a entrar';
+  if (e.contains('NO_CONFIRMADA')) return 'la nube no la confirmó';
+  if (e.startsWith('ESPERANDO_PADRE') || e.startsWith('ERROR_PERMANENTE')) {
+    return 'falta subir algo que va antes';
+  }
+  return 'la nube la rechazó';
+}
+
 /// La nube contestó sin error pero no devolvió la fila: no se puede decir que subió.
 class NoLaConfirmo implements Exception {
   final String motivo;

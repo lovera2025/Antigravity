@@ -1059,7 +1059,7 @@ void main() {
     testWidgets('lo de la notebook se recuenta solo: al subir, pasa a "Todo subido"', (tester) async {
       await unaNoche();
       await abrir(tester, pestana: PestanaBarraJefe.cajas, centralPrendida: pinaroli.id);
-      expect(texto(tester, 'central_barra_esta_notebook'), contains('subiendo'),
+      expect(texto(tester, 'central_barra_esta_notebook'), contains('Subiendo 0 de'),
           reason: 'la caja y la venta de la noche todavía no subieron');
       prueba.barra.subioTodo();
       await tester.pump(kRecuentoDeLaNotebook);
@@ -1068,7 +1068,7 @@ void main() {
       operadores.conexion.cambiar(AppConnectivity.offline);
       await tester.pump();
       await tester.pump();
-      expect(texto(tester, 'central_barra_esta_notebook'), 'Esta notebook: sin internet · nada por subir');
+      expect(texto(tester, 'central_barra_esta_notebook'), 'Esta notebook: Sin internet · nada por subir');
     });
 
     testWidgets('con la central prendida para otra fiesta, esta dice lo de siempre', (tester) async {

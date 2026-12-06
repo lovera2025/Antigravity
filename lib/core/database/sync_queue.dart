@@ -264,14 +264,20 @@ class SyncQueue {
   ///
   /// Por eso se saca solo si sigue siendo la que se leyó. Si cambió, queda: la
   /// subida siguiente (a los 2 s del cambio) sube lo nuevo.
+  ///
+  /// [confirmadaEn]: la tabla, si la nube confirmó esa fila (6-dic-2026). Suma en
+  /// [confirmadasDe], lo único que cuenta como "subido" en las líneas que dicen cuánto va.
   static Future<bool> markCompleted(
     int entryId, {
     DateTime? leidaCon,
     DatabaseExecutor? executor,
+    String? confirmadaEn,
   }) async {
     final db = executor ?? await LocalDatabase.instance;
     if (leidaCon == null) {
-      await db.delete('_sync_queue', where: 'id = ?', whereArgs: [entryId]);
+      final borradas = await db.delete('_sync_queue', where: 'id = ?', whereArgs: [entryId]);
+      if (borradas == 0) return false;
+      _contarConfirmada(confirmadaEn);
       onChanged?.call();
       return true;
     }
@@ -298,8 +304,27 @@ class SyncQueue {
       whereArgs: [entryId, guardado],
     );
     if (borradas == 0) return false;
+    _contarConfirmada(confirmadaEn);
     onChanged?.call();
     return true;
+  }
+
+  static final _confirmadas = <String, int>{};
+
+  static void _contarConfirmada(String? tabla) {
+    if (tabla == null) return;
+    _confirmadas[tabla] = (_confirmadas[tabla] ?? 0) + 1;
+  }
+
+  /// **Cuántas filas confirmó la nube en esta sesión**, de las tablas que empiezan con
+  /// [prefijo] ("barra_"): sacadas de la cola después de que la nube las devolvió. Solo
+  /// crece. Lo que salió de la cola por otro motivo no está acá (`AvanceDeLaSubida`).
+  static int confirmadasDe(String prefijo) {
+    var n = 0;
+    for (final e in _confirmadas.entries) {
+      if (e.key.startsWith(prefijo)) n += e.value;
+    }
+    return n;
   }
 
   /// Marca un intento fallido con su error.

@@ -95,8 +95,8 @@ class EntradasEntregasRepository {
   /// equipo: un renglón de `entradas_entregas` o la fila de `entradas_retiro`.
   /// Va por familia, no por renglón: una entrega que completó las dos partes
   /// encola el renglón y la fila, y es una sola entrega. Para la línea de VENDER
-  /// (20-nov-2026: decía "Todo subido" con una entrega sin subir). Si no se
-  /// puede contar, 0.
+  /// (20-nov-2026: decía "Todo subido" con una entrega sin subir). Si no se puede
+  /// contar, tira el error: nunca 0 (6-dic-2026).
   Future<int> familiasSinSubir() async {
     try {
       final db = await _abrir();
@@ -113,11 +113,21 @@ class EntradasEntregasRepository {
           SELECT x.contrato_alumno_id AS alumno FROM _sync_queue q
             JOIN entregas_por_excepcion x ON x.id = q.registro_id
             WHERE q.tabla = 'entregas_por_excepcion'
+          UNION
+          -- Lo que está en la cola sin su fila acá (un borrado): cuenta igual
+          -- (6-dic-2026), si no la línea decía "Todo subido" con algo esperando.
+          SELECT 'q:' || q.tabla || q.registro_id AS alumno FROM _sync_queue q
+            WHERE q.tabla IN ('$tabla', 'entradas_retiro', 'entregas_por_excepcion')
+              AND NOT EXISTS (SELECT 1 FROM $tabla e WHERE e.id = q.registro_id)
+              AND NOT EXISTS (SELECT 1 FROM entradas_retiro r WHERE r.id = q.registro_id)
+              AND NOT EXISTS (SELECT 1 FROM entregas_por_excepcion x WHERE x.id = q.registro_id)
         )
       ''');
       return (filas.first['n'] as num?)?.toInt() ?? 0;
-    } catch (_) {
-      return 0;
+    } catch (e) {
+      // Sin la cuenta no se dice 0 (6-dic-2026): eso era "Todo subido".
+      debugPrint('⚠️ Entradas: no se pudieron contar las entregas sin subir: $e');
+      rethrow;
     }
   }
 

@@ -158,7 +158,28 @@ class PendientesDeLaBarra {
   final int ventas;
   final int otros;
 
-  const PendientesDeLaBarra({this.ventas = 0, this.otros = 0});
+  /// **De esas, cuántas la nube no aceptó** (6-dic-2026): tienen un error que no es de la
+  /// red (una regla de la nube, la sesión, o que no la confirmó). Siguen en la cola y se
+  /// reintentan; se dicen, no se esconden.
+  final int rechazadasVentas;
+  final int rechazadasOtros;
+
+  /// El último motivo, en palabras ("hay que volver a entrar", "la nube la rechazó").
+  final String? motivo;
+
+  const PendientesDeLaBarra({
+    this.ventas = 0,
+    this.otros = 0,
+    this.rechazadasVentas = 0,
+    this.rechazadasOtros = 0,
+    this.motivo,
+  });
+
+  int get rechazadas => rechazadasVentas + rechazadasOtros;
+
+  /// "1 venta", "2 ventas y 1 cambio": lo que la nube no aceptó. Vacío: nada.
+  String get rechazadasEnPalabras =>
+      PendientesDeLaBarra(ventas: rechazadasVentas, otros: rechazadasOtros).enPalabras;
 
   static const nada = PendientesDeLaBarra();
 
@@ -176,10 +197,15 @@ class PendientesDeLaBarra {
 
   @override
   bool operator ==(Object other) =>
-      other is PendientesDeLaBarra && other.ventas == ventas && other.otros == otros;
+      other is PendientesDeLaBarra &&
+      other.ventas == ventas &&
+      other.otros == otros &&
+      other.rechazadasVentas == rechazadasVentas &&
+      other.rechazadasOtros == rechazadasOtros &&
+      other.motivo == motivo;
 
   @override
-  int get hashCode => Object.hash(ventas, otros);
+  int get hashCode => Object.hash(ventas, otros, rechazadasVentas, rechazadasOtros, motivo);
 }
 
 /// Si [fila] de [tabla] es de la fiesta [eventoId] y se puede guardar: una tabla de la

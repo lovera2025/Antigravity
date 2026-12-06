@@ -45,10 +45,19 @@ class PendientesDeEntradas {
 /// **Sin internet se vende y se entrega igual**: todo queda en el equipo y sube
 /// solo. "Todo subido" solo cuando no queda **nada** de este equipo en la cola:
 /// ni ventas, ni entregas, ni la caja.
+///
+/// **Sin la cuenta ([pendientes] null) nunca dice "Todo subido"** (6-dic-2026): dice que
+/// está contando o, si no se pudo ([noSePudoContar]), que no se pudo.
 ({String texto, bool atencion}) lineaDeSubidaDeEntradas({
   required bool hayInternet,
-  required PendientesDeEntradas pendientes,
+  required PendientesDeEntradas? pendientes,
+  bool noSePudoContar = false,
 }) {
+  if (pendientes == null) {
+    return noSePudoContar
+        ? (texto: 'No se pudo contar lo que falta subir', atencion: true)
+        : (texto: 'Contando lo que falta subir…', atencion: false);
+  }
   final cuanto = pendientes.enPalabras;
   if (hayInternet) {
     return pendientes.vacio

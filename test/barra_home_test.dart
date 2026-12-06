@@ -240,15 +240,39 @@ void main() {
     // "Todo subido" cuando no queda nada (pedido del 7-nov: "para quedarnos tranquilos").
     test('con internet, al día y sin nada por subir: Todo subido', () {
       expect(
-        texto(DatosSinInternetBarra(hayInternet: true, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 2)),
+        texto(DatosSinInternetBarra(hayInternet: true, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 2, contado: true)),
         'Lista para trabajar sin internet · al día hoy 21:40 · Todo subido',
+      );
+    });
+
+    // Sin la cuenta nunca dice "Todo subido" (6-dic-2026).
+    test('antes de contar, o si no se pudo, no dice "Todo subido"', () {
+      expect(
+        texto(DatosSinInternetBarra(hayInternet: true, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 2)),
+        'Lista para trabajar sin internet · al día hoy 21:40 · Contando lo que falta subir…',
+      );
+      expect(
+        texto(DatosSinInternetBarra(
+          hayInternet: true,
+          alDia: DateTime(2026, 12, 4, 21, 40),
+          fiestas: 2,
+          contado: true,
+          noSePudoContar: true,
+        )),
+        'Lista para trabajar sin internet · al día hoy 21:40 · No se pudo contar lo que falta subir',
       );
     });
 
     test('con internet y ventas subiendo', () {
       expect(
-        texto(DatosSinInternetBarra(hayInternet: true, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 2, sinSubir: 3)),
-        'Lista para trabajar sin internet · al día hoy 21:40 · 3 ventas subiendo',
+        texto(DatosSinInternetBarra(
+          hayInternet: true,
+          alDia: DateTime(2026, 12, 4, 21, 40),
+          fiestas: 2,
+          sinSubir: 3,
+          contado: true,
+        )),
+        'Lista para trabajar sin internet · al día hoy 21:40 · Subiendo 0 de 3 · 0 %',
       );
     });
 
@@ -259,8 +283,9 @@ void main() {
           alDia: DateTime(2026, 12, 4, 21, 40),
           fiestas: 2,
           pendientes: const PendientesDeLaBarra(ventas: 2, otros: 1),
+          contado: true,
         )),
-        'Lista para trabajar sin internet · al día hoy 21:40 · 2 ventas y 1 cambio subiendo',
+        'Lista para trabajar sin internet · al día hoy 21:40 · Subiendo 0 de 3 · 0 %',
       );
       expect(
         texto(DatosSinInternetBarra(
@@ -268,6 +293,7 @@ void main() {
           alDia: DateTime(2026, 12, 4, 21, 40),
           fiestas: 2,
           pendientes: const PendientesDeLaBarra(otros: 1),
+          contado: true,
         )),
         isNot(contains('Todo subido')),
         reason: 'una caja cerrada sin subir no es "todo subido"',
@@ -276,7 +302,7 @@ void main() {
 
     test('sin internet y sin nada por subir lo dice', () {
       expect(
-        texto(DatosSinInternetBarra(hayInternet: false, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 1)),
+        texto(DatosSinInternetBarra(hayInternet: false, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 1, contado: true)),
         'Sin internet · se sigue con lo de este equipo (al día 21:40) · nada por subir',
       );
     });
@@ -290,12 +316,12 @@ void main() {
 
     test('sin internet, sigue con lo de este equipo y cuenta lo que espera subir', () {
       final e = EstadoSinInternetBarra.de(
-        DatosSinInternetBarra(hayInternet: false, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 1, sinSubir: 1),
+        DatosSinInternetBarra(hayInternet: false, alDia: DateTime(2026, 12, 4, 21, 40), fiestas: 1, sinSubir: 1, contado: true),
         ahora: ahora,
       );
       expect(e.tipo, TipoSinInternet.sinInternet);
       expect(e.texto,
-          'Sin internet · se sigue con lo de este equipo (al día 21:40) · 1 venta sin subir: se suben solas al volver');
+          'Sin internet · se sigue con lo de este equipo (al día 21:40) · 1 por subir: se suben cuando vuelva');
     });
 
     test('sin internet y sin precios, pide conectarlo', () {

@@ -43,7 +43,7 @@ void main() {
 
   test('los renglones: lo que tiene, y en rojo lo que falta', () {
     final todo = RenglonesSinInternet.de(
-      DatosSinInternetBarra(hayInternet: false, alDia: alDia, fiestas: 2, operadores: 6),
+      DatosSinInternetBarra(hayInternet: false, alDia: alDia, fiestas: 2, operadores: 6, contado: true),
       ahora: ahora,
     );
     expect(todo.map((r) => r.texto), [
@@ -55,7 +55,7 @@ void main() {
     expect(todo.any((r) => r.falta), isFalse);
 
     final falta = RenglonesSinInternet.de(
-      const DatosSinInternetBarra(hayInternet: false, fiestas: 0, operadores: 0, sinSubir: 3),
+      const DatosSinInternetBarra(hayInternet: false, fiestas: 0, operadores: 0, sinSubir: 3, contado: true),
       ahora: DateTime(2026, 12, 12, 21),
     );
     expect(falta.where((r) => r.falta).map((r) => r.texto), [
@@ -63,7 +63,15 @@ void main() {
       'Sin los PIN de las cajeras: se cargan en OPERADORES',
       'Nunca se puso al día con internet',
     ]);
-    expect(falta.last.texto, '3 ventas por subir: se suben solas con internet');
+    expect(falta.last.texto, 'Sin internet · 3 por subir: se suben cuando vuelva');
+
+    // Sin la cuenta, nunca "Nada por subir" (6-dic-2026).
+    final sinContar = RenglonesSinInternet.de(
+      const DatosSinInternetBarra(hayInternet: true, fiestas: 1, noSePudoContar: true, contado: true),
+      ahora: ahora,
+    );
+    expect(sinContar.last.texto, 'No se pudo contar lo que falta subir');
+    expect(sinContar.last.falta, isTrue);
   });
 
   testWidgets('la puesta al día cuenta los PIN, y tocar la línea muestra qué tiene el equipo', (tester) async {

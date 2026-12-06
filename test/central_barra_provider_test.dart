@@ -180,7 +180,7 @@ void main() {
     await hasta(() => notebook.barra.ventasGuardadas.any((v) => v.id == venta.id), que: 'la venta en la notebook');
     await hasta(() => rehechasEnLaNotebook > 0, que: 'CAJAS de la notebook se rehace');
     await hasta(
-      () => notebook.c.read(centralDeLaBarraProvider).cajas.single.porSubir.ventas == 1,
+      () => notebook.c.read(centralDeLaBarraProvider).cajas.single.porSubir?.ventas == 1,
       que: 'la notebook ve que esa caja tiene 1 venta sin subir',
     );
   });
@@ -528,7 +528,7 @@ void main() {
     final alDia = DateTime(2026, 12, 4, 21, 40);
 
     test('con internet y nada por subir: Todo subido', () {
-      final t = TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: true, alDia: alDia, fiestas: 1));
+      final t = TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: true, alDia: alDia, fiestas: 1, contado: true));
       expect(t.subida, 'Todo subido');
       expect(t.tonoSubida, TonoDeLaLinea.bien);
       expect(t.central, isNull, reason: 'sin central, no se dice nada de ella');
@@ -536,12 +536,18 @@ void main() {
 
     test('lo que falta subir, con internet y sin', () {
       const p = PendientesDeLaBarra(ventas: 2, otros: 1);
-      expect(TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: true, alDia: alDia, pendientes: p)).subida,
-          '2 ventas y 1 cambio subiendo');
-      expect(TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: false, alDia: alDia, pendientes: p)).subida,
-          'Sin internet · 2 ventas y 1 cambio por subir');
-      expect(TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: false, alDia: alDia)).subida,
+      expect(
+          TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: true, alDia: alDia, pendientes: p, contado: true))
+              .subida,
+          'Subiendo 0 de 3 · 0 %');
+      expect(
+          TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: false, alDia: alDia, pendientes: p, contado: true))
+              .subida,
+          'Sin internet · 3 por subir: se suben cuando vuelva');
+      expect(TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: false, alDia: alDia, contado: true)).subida,
           'Sin internet · nada por subir');
+      expect(TextosDeLaCaja.de(DatosSinInternetBarra(hayInternet: true, alDia: alDia)).subida,
+          'Contando lo que falta subir…', reason: 'sin la cuenta, nunca "Todo subido"');
     });
 
     test('la central: buscando, conectada con cuántas cajas, y desde cuándo no', () {

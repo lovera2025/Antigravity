@@ -228,11 +228,19 @@ class InvitadosRepository {
   /// un ingreso marcado sin internet, por ejemplo.
   Future<Set<String>> idsSinSubir(String eventoId) async {
     final db = await LocalDatabase.instance;
+    // Los borrados también (6-dic-2026): su fila ya no está acá, y con el JOIN la línea
+    // decía "Todo subido" con borrados esperando. Un borrado de antes no dice la fiesta:
+    // se cuenta igual (mejor de más que un "Todo subido" falso).
     final filas = await db.rawQuery(
       'SELECT DISTINCT q.registro_id AS id FROM _sync_queue q '
       'JOIN invitados i ON i.id = q.registro_id '
-      "WHERE q.tabla = 'invitados' AND i.evento_id = ?",
-      [eventoId],
+      "WHERE q.tabla = 'invitados' AND i.evento_id = ? "
+      'UNION '
+      'SELECT DISTINCT q.registro_id AS id FROM _sync_queue q '
+      "WHERE q.tabla = 'invitados' AND q.operacion = 'delete' "
+      'AND NOT EXISTS (SELECT 1 FROM invitados i WHERE i.id = q.registro_id) '
+      "AND (q.payload LIKE ? OR q.payload NOT LIKE '%\"evento_id\"%')",
+      [eventoId, '%"evento_id":"$eventoId"%'],
     );
     return {for (final f in filas) f['id'] as String};
   }
@@ -263,7 +271,9 @@ class InvitadosRepository {
           tabla: 'invitados',
           operacion: SyncOperation.delete,
           registroId: sobra.id,
-          payload: {'id': sobra.id},
+          // Con la fiesta: así la línea de la puerta lo cuenta aunque la fila ya no esté
+          // acá (6-dic-2026). La nube borra por el id.
+          payload: {'id': sobra.id, 'evento_id': eventoId},
         );
       }
       for (final f in plan.nuevas) {
@@ -341,7 +351,12 @@ class InvitadosRepository {
     final eventoId = row.isNotEmpty ? row.first['evento_id'] as String : null;
 
     await db.delete('invitados', where: 'id = ?', whereArgs: [id]);
-    await SyncQueue.enqueue(tabla: 'invitados', operacion: SyncOperation.delete, registroId: id, payload: {'id': id});
+    await SyncQueue.enqueue(
+      tabla: 'invitados',
+      operacion: SyncOperation.delete,
+      registroId: id,
+      payload: {'id': id, 'evento_id': ?eventoId},
+    );
 
     // Sacarlo del tótem al instante, igual que se hace con el check-in.
     // Sin esto el nombre queda proyectado en la pantalla del salón hasta que
@@ -615,7 +630,7 @@ class InvitadosRepository {
         payload: datos,
         haySesion: _haySesion,
       );
-      await SyncQueue.markCompleted(entrada.id!, leidaCon: entrada.createdAt);
+      await SyncQueue.markCompleted(entrada.id!, leidaCon: entrada.createdAt, confirmadaEn: 'invitados');
     } catch (e) {
       debugPrint('⚠️ Sync de la puerta fallido: $e');
     }
@@ -680,7 +695,7 @@ class InvitadosRepository {
           tabla: 'invitados',
           operacion: SyncOperation.delete,
           registroId: id,
-          payload: {'id': id},
+          payload: {'id': id, 'evento_id': eventoId},
           executor: txn,
         );
       }

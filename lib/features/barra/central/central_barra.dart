@@ -32,8 +32,9 @@ class CajaConectada {
   final bool conectada;
   final DateTime ultimaVez;
 
-  /// Lo que esa tablet tiene sin subir a la nube, según su último latido.
-  final PendientesDeLaBarra porSubir;
+  /// Lo que esa tablet tiene sin subir a la nube, según su último latido. **Null: no se
+  /// sabe** (todavía no avisó, o no pudo contar): nunca se toma por "nada" (6-dic-2026).
+  final PendientesDeLaBarra? porSubir;
 
   /// "Barra 2", si la caja lo dijo (25-nov-2026).
   final String? barra;
@@ -52,7 +53,7 @@ class CajaConectada {
     required this.nombre,
     required this.conectada,
     required this.ultimaVez,
-    this.porSubir = PendientesDeLaBarra.nada,
+    this.porSubir,
     this.barra,
     this.esCentral = false,
     this.faltan,
@@ -916,7 +917,7 @@ class CentralBarra {
             nombre: c.nombre,
             conectada: conectada,
             ultimaVez: _ahora(),
-            porSubir: porSubir ?? PendientesDeLaBarra.nada,
+            porSubir: porSubir,
             barra: c.barra,
             esCentral: c.esCentral,
           )
@@ -952,10 +953,9 @@ class CentralBarra {
         _anotar(
           conexion,
           conectada: _conexiones.contains(conexion),
-          porSubir: PendientesDeLaBarra(
-            ventas: ventas is int ? ventas : 0,
-            otros: otros is int ? otros : 0,
-          ),
+          // Sin los números (la tablet no pudo contar), queda lo que se sabía: nunca se
+          // toma por "nada" (6-dic-2026).
+          porSubir: ventas is int && otros is int ? PendientesDeLaBarra(ventas: ventas, otros: otros) : null,
         );
         // Con la hora de la notebook: la tablet ve si su reloj está corrido (26-nov-2026).
         conexion.mandar(jsonEncode({

@@ -9,8 +9,17 @@ import 'buscar_central.dart';
 import 'central_barra_provider.dart';
 import 'cliente_de_la_central.dart';
 
-/// Cómo se ve una parte de la línea: bien, para mirar, o apagada.
-enum TonoDeLaLinea { bien, atencion, quieto }
+/// Cómo se ve una parte de la línea: bien, para mirar, apagada, o en rojo (hay que mirar:
+/// no avanza, la nube no aceptó algo, no se pudo contar; 6-dic-2026).
+enum TonoDeLaLinea { bien, atencion, quieto, mal }
+
+/// El tono de la línea para lo que dice la subida.
+TonoDeLaLinea tonoDeLaSubida(TonoDeLaSubida t) => switch (t) {
+      TonoDeLaSubida.bien => TonoDeLaLinea.bien,
+      TonoDeLaSubida.avanza => TonoDeLaLinea.atencion,
+      TonoDeLaSubida.espera => TonoDeLaLinea.quieto,
+      TonoDeLaSubida.mal => TonoDeLaLinea.mal,
+    };
 
 /// Lo que dice la línea de VENDER: **lo que espera subir a la nube** ("Todo subido", pedido
 /// del 7-nov "para quedarnos tranquilos") y **la central de la barra**.
@@ -39,16 +48,14 @@ class TextosDeLaCaja {
     String? problema,
     int rechazadas = 0,
     bool porLaCentral = false,
+    DateTime? ahora,
   }) {
-    final p = d.porSubir;
-    final (subida, tono) = switch ((d.hayInternet, p.vacio)) {
-      (true, true) => (EstadoSinInternetBarra.todoSubido, TonoDeLaLinea.bien),
-      (true, false) => ('${p.enPalabras} subiendo', TonoDeLaLinea.atencion),
-      // Sin internet en este equipo, pero la central lo subió (5-dic-2026).
-      (false, true) when porLaCentral => ('${EstadoSinInternetBarra.todoSubido} · por la central', TonoDeLaLinea.bien),
-      (false, true) => ('Sin internet · nada por subir', TonoDeLaLinea.quieto),
-      (false, false) => ('Sin internet · ${p.enPalabras} por subir', TonoDeLaLinea.atencion),
-    };
+    // **Lo que dice la subida, con las palabras de siempre** (6-dic-2026): "Subiendo 12 de
+    // 40 · 30 %", "No avanza desde las 23:10", "Sin internet · 40 por subir: se suben
+    // cuando vuelva", "Todo subido · por la central" (la central lo subió, 5-dic-2026).
+    final palabras = d.palabras(ahora: ahora ?? DateTime.now(), porLaCentral: porLaCentral);
+    final subida = palabras.texto;
+    final tono = tonoDeLaSubida(palabras.tono);
     final mandar = porMandar == 0 ? '' : ' · $porMandar por mandar';
     // Lo que la central no guardó de este aparato (27-nov-2026): antes no se veía en
     // ninguna pantalla, y quien lo hizo creía que había llegado.
@@ -120,6 +127,7 @@ class LineaDeLaCajaVista extends StatelessWidget {
               TonoDeLaLinea.bien => TemaBarra.of(context).bien,
               TonoDeLaLinea.atencion => TemaBarra.of(context).atencion,
               TonoDeLaLinea.quieto => TemaBarra.of(context).textoSuave,
+              TonoDeLaLinea.mal => TemaBarra.of(context).mal,
             };
         // Las dos partes van en un Wrap: si no entran en un renglón (la tablet en vertical,
         // el celular), la central baja al segundo. Cortadas con "…" no se leía cuánto faltaba

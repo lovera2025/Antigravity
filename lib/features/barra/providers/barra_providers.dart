@@ -211,13 +211,15 @@ final accesosBarraProvider = Provider<AccesosBarra>((ref) {
 /// tiene abierta su pantalla, y sigue a la conexión.
 final puestaAlDiaBarraProvider = Provider.autoDispose<PuestaAlDiaBarra>((ref) {
   final conexion = ref.watch(connectivityServiceProvider);
+  // "Con internet" es que **la nube contesta** (6-dic-2026), no "hay wifi": con el wifi
+  // de la barra sin internet (el campo) se dice "Sin internet", no "subiendo".
   final puesta = PuestaAlDiaBarra(
     accesos: ref.watch(accesosBarraProvider),
-    hayInternet: conexion.currentStatus != AppConnectivity.offline,
+    hayInternet: conexion.currentStatus == AppConnectivity.online,
   );
   unawaited(puesta.arrancar());
   final sub = conexion.stream.listen(
-    (estado) => puesta.conexion(estado != AppConnectivity.offline),
+    (estado) => puesta.conexion(estado == AppConnectivity.online),
   );
   // Lo que escribe este equipo se vuelve a contar enseguida (la cuenta no corre sola).
   final escrituras = ref.watch(avisoALaRedProvider).escrituras;

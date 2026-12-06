@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../core/database/sync_queue.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -430,8 +432,10 @@ class _Caja extends StatelessWidget {
         ('${caja.conectada ? '' : 'desconectada · '}todo está en $esteEquipo', caja.conectada ? tema.bien : tema.textoMedio),
       final f? => ('${caja.conectada ? '' : 'desconectada · '}faltan ${f.enPalabras} por pasar a $esteEquipo', tema.atencion),
       null when !caja.conectada => ('desconectada', tema.textoSuave),
-      null when p.vacio => ('al día', tema.bien),
-      null => ('${p.enPalabras} por subir', tema.atencion),
+      // Todavía no avisó cuánto tiene (o no pudo contar): no se dice "al día" (6-dic-2026).
+      null when p == null => ('esperando su primer aviso', tema.textoSuave),
+      null when p!.vacio => ('al día', tema.bien),
+      null => ('${p!.enPalabras} por subir', tema.atencion),
     };
     return Padding(
       key: Key('central_barra_caja_${caja.equipo}'),
@@ -481,7 +485,10 @@ class _EstaNotebook extends ConsumerStatefulWidget {
 }
 
 class _EstaNotebookState extends ConsumerState<_EstaNotebook> {
-  PendientesDeLaBarra _pendientes = PendientesDeLaBarra.nada;
+  /// Null: todavía no se contó (6-dic-2026: antes arrancaba en "Todo subido").
+  PendientesDeLaBarra? _pendientes;
+  bool _noSePudo = false;
+  AvanceDeLaSubida? _avance;
   bool _hay = true;
   Timer? _otra;
   StreamSubscription<AppConnectivity>? _red;
@@ -491,10 +498,11 @@ class _EstaNotebookState extends ConsumerState<_EstaNotebook> {
   void initState() {
     super.initState();
     final conexion = ref.read(connectivityServiceProvider);
-    _hay = conexion.currentStatus != AppConnectivity.offline;
+    // "Con internet" es que la nube contesta (6-dic-2026), no "hay wifi".
+    _hay = conexion.currentStatus == AppConnectivity.online;
     _red = conexion.stream.listen((estado) {
       if (!mounted) return;
-      setState(() => _hay = estado != AppConnectivity.offline);
+      setState(() => _hay = estado == AppConnectivity.online);
       unawaited(_contar());
     });
     _escrituras = ref.read(avisoALaRedProvider).escrituras..addListener(_alEscribir);
@@ -506,13 +514,28 @@ class _EstaNotebookState extends ConsumerState<_EstaNotebook> {
   Future<void> _contar() async {
     try {
       final p = await ref.read(barraDeLaRedProvider).pendientesDeLaBarra();
-      if (mounted && p != _pendientes) setState(() => _pendientes = p);
+      // La misma cuenta que VENDER (6-dic-2026): subido es solo lo que la nube confirmó.
+      final avance = AvanceDeLaSubida.siguiente(
+        _avance,
+        quedan: p.total,
+        confirmadas: SyncQueue.confirmadasDe('barra_'),
+        conInternet: _hay,
+        ahora: DateTime.now(),
+      );
+      if (mounted) {
+        setState(() {
+          _pendientes = p;
+          _noSePudo = false;
+          _avance = avance;
+        });
+      }
     } catch (e) {
       debugPrint('La notebook no pudo contar lo suyo sin subir: $e');
+      if (mounted) setState(() => _noSePudo = true);
     }
     if (!mounted) return;
     // Solo mientras sube: sin internet o sin nada pendiente, el número no cambia solo.
-    if (_hay && !_pendientes.vacio) {
+    if (_hay && !(_pendientes?.vacio ?? true)) {
       _otra ??= Timer(kRecuentoDeLaNotebook, () {
         _otra = null;
         unawaited(_contar());
@@ -537,18 +560,28 @@ class _EstaNotebookState extends ConsumerState<_EstaNotebook> {
     final p = _pendientes;
     // En un celular (5-dic-2026), "Este celular".
     final quien = ref.watch(esteEquipoEsAndroidProvider) ? 'Este celular' : 'Esta notebook';
-    final texto = switch ((_hay, p.vacio)) {
-      (true, true) => '$quien: ${EstadoSinInternetBarra.todoSubido}',
-      (true, false) => '$quien: ${p.enPalabras} subiendo',
-      (false, true) => '$quien: sin internet · nada por subir',
-      (false, false) => '$quien: sin internet · ${p.enPalabras} por subir',
-    };
+    // Las palabras de la subida, las mismas de VENDER (6-dic-2026).
+    final palabras = PalabrasDeLaSubida.de(
+      quedan: p?.total,
+      avance: _avance,
+      conInternet: _hay,
+      ahora: DateTime.now(),
+      noSePudo: _noSePudo,
+      rechazadas: p?.rechazadasEnPalabras ?? '',
+      motivo: p?.motivo,
+    );
+    final tema = TemaBarra.of(context);
     return Text(
-      texto,
+      '$quien: ${palabras.texto}',
       key: const Key('central_barra_esta_notebook'),
       style: TextStyle(
         fontSize: 13,
-        color: _hay && p.vacio ? TemaBarra.of(context).bien : TemaBarra.of(context).textoMedio,
+        color: switch (palabras.tono) {
+          TonoDeLaSubida.bien => tema.bien,
+          TonoDeLaSubida.mal => tema.mal,
+          TonoDeLaSubida.avanza => tema.atencion,
+          TonoDeLaSubida.espera => tema.textoMedio,
+        },
       ),
     );
   }

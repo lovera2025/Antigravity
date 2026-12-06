@@ -132,7 +132,7 @@ void main() {
         reason: 'las ventas siguen en la tablet: solo salen de la cola');
 
     final linea = TextosDeLaCaja.de(
-      DatosSinInternetBarra(hayInternet: false, pendientes: await t.barra.pendientesDeLaBarra()),
+      DatosSinInternetBarra(hayInternet: false, pendientes: await t.barra.pendientesDeLaBarra(), contado: true),
       central: t.cliente.estado,
       porLaCentral: t.cliente.subioPorLaCentral,
     );

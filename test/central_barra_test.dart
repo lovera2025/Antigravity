@@ -372,12 +372,12 @@ void main() {
     await hasta(() => a.cliente.conectada);
     final caja = await a.abrir(1);
     await a.vender(caja);
-    await hasta(() => central.cajas.single.porSubir.ventas == 1, que: 'la notebook sabe que tiene 1 venta sin subir');
+    await hasta(() => central.cajas.single.porSubir?.ventas == 1, que: 'la notebook sabe que tiene 1 venta sin subir');
     expect(central.cajas.single.nombre, 'Caja 1 · Marta');
-    expect(central.cajas.single.porSubir.otros, greaterThan(0), reason: 'la caja abierta tampoco subió');
+    expect(central.cajas.single.porSubir!.otros, greaterThan(0), reason: 'la caja abierta tampoco subió');
 
     a.barra.subioTodo();
-    await hasta(() => central.cajas.single.porSubir.vacio, que: 'al día');
+    await hasta(() => central.cajas.single.porSubir?.vacio ?? false, que: 'al día');
     await hasta(() => a.cliente.cajas == 1, que: 'la caja sabe cuántas hay conectadas');
   });
 

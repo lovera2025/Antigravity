@@ -5,6 +5,7 @@ import 'package:sqflite_common/sqlite_api.dart';
 
 import '../../../core/database/local_database.dart';
 import '../../../core/database/sync_queue.dart';
+import '../../../core/services/respuesta_de_la_nube.dart';
 import '../../../core/services/instalacion_id.dart';
 import '../../../core/utils/uuid_utils.dart';
 import '../central/filas_de_la_red.dart';
@@ -191,8 +192,9 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
       );
       return (filas.first['n'] as num?)?.toInt() ?? 0;
     } catch (e) {
+      // Sin la cuenta no se dice 0 (6-dic-2026): eso era "Todo subido".
       debugPrint('⚠️ Barra: no se pudieron contar las ventas sin subir: $e');
-      return 0;
+      rethrow;
     }
   }
 
@@ -892,7 +894,14 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
           if (payload is! Map || payload['updated_at']?.toString() != e.actualizada) continue;
           final leida = DateTime.tryParse(f['created_at'] as String? ?? '');
           if (leida == null) continue;
-          if (await SyncQueue.markCompleted(f['id'] as int, leidaCon: leida, executor: db)) sacadas++;
+          if (await SyncQueue.markCompleted(
+            f['id'] as int,
+            leidaCon: leida,
+            executor: db,
+            confirmadaEn: e.tabla,
+          )) {
+            sacadas++;
+          }
         }
       }
     } catch (e) {
@@ -961,10 +970,24 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed {
           otros += n;
         }
       }
-      return PendientesDeLaBarra(ventas: ventas, otros: otros);
+      // Las que la nube no aceptó (6-dic-2026): con un error que no es de la red.
+      final rechazos = await db.rawQuery(
+        "SELECT tabla, ultimo_error FROM _sync_queue WHERE tabla LIKE 'barra_%' "
+        "AND ultimo_error IS NOT NULL AND (intentos > 0 OR ultimo_error LIKE 'SIN_PERMISO%') "
+        'ORDER BY created_at DESC',
+      );
+      final rechazadasVentas = rechazos.where((f) => f['tabla'] == 'barra_ventas').length;
+      return PendientesDeLaBarra(
+        ventas: ventas,
+        otros: otros,
+        rechazadasVentas: rechazadasVentas,
+        rechazadasOtros: rechazos.length - rechazadasVentas,
+        motivo: rechazos.isEmpty ? null : motivoEnPalabras(rechazos.first['ultimo_error'] as String?),
+      );
     } catch (e) {
+      // Sin la cuenta no se dice "nada" (6-dic-2026): eso era "Todo subido".
       debugPrint('⚠️ Barra: no se pudo contar lo que espera subir: $e');
-      return PendientesDeLaBarra.nada;
+      rethrow;
     }
   }
 }

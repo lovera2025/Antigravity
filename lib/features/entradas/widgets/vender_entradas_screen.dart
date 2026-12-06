@@ -171,7 +171,10 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   _Rendida? _ultimaRendicion;
 
   /// Lo de este equipo que espera subir: ventas, entregas y cambios de la caja.
-  PendientesDeEntradas _sinSubir = PendientesDeEntradas.nada;
+  /// Lo que espera subir; null: todavía no se contó, o no se pudo
+  /// ([_noSePudoContar]). Nunca se toma por "nada" (6-dic-2026).
+  PendientesDeEntradas? _sinSubir;
+  bool _noSePudoContar = false;
 
   /// Cada alumno de la lista, con lo que se ve de él ya contado.
   Map<String, AlumnoDeVender> _info = {};
@@ -318,9 +321,22 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
   Future<void> _contarSinSubir() async {
     try {
       final n = await _pendientes();
-      if (mounted && n != _sinSubir) setState(() => _sinSubir = n);
-    } catch (_) {
-      // Si no se puede contar, queda lo último que se contó.
+      if (mounted && (n != _sinSubir || _noSePudoContar)) {
+        setState(() {
+          _sinSubir = n;
+          _noSePudoContar = false;
+        });
+      }
+    } catch (e) {
+      // Si no se puede contar, se dice (6-dic-2026): antes quedaba lo último que se
+      // contó, y al abrir eso era "Todo subido".
+      debugPrint('VENDER no pudo contar lo que falta subir: $e');
+      if (mounted) {
+        setState(() {
+          _sinSubir = null;
+          _noSePudoContar = true;
+        });
+      }
     }
   }
 
@@ -450,7 +466,14 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         eventoId: id,
         operadorId: _quienVende.id,
       );
-      final sinSubir = await _pendientes();
+      PendientesDeEntradas? sinSubir;
+      var noSePudoContar = false;
+      try {
+        sinSubir = await _pendientes();
+      } catch (e) {
+        debugPrint('VENDER no pudo contar lo que falta subir: $e');
+        noSePudoContar = true;
+      }
       // Lo que cada familia tenía al sorteo: el descuento es solo para eso.
       // Solo se lee: la venta no escribe el registro.
       final foto = await ref.read(fotoDeLosLugaresProvider)(id);
@@ -535,6 +558,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         _paraRendir = paraRendir;
         _caja = caja;
         _sinSubir = sinSubir;
+        _noSePudoContar = noSePudoContar;
         _info = info;
         _resumen = resumen;
         _agregaron = agregaron;
@@ -1691,6 +1715,7 @@ class _VenderEntradasScreenState extends ConsumerState<VenderEntradasScreen> {
         final linea = lineaDeSubidaDeEntradas(
           hayInternet: snap.data == AppConnectivity.online,
           pendientes: _sinSubir,
+          noSePudoContar: _noSePudoContar,
         );
         final sinCaja = _caja == null;
         final color = linea.atencion || sinCaja

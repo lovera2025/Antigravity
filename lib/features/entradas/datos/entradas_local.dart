@@ -694,8 +694,10 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
         [tablaVentas],
       );
       return (filas.first['n'] as num?)?.toInt() ?? 0;
-    } catch (_) {
-      return 0;
+    } catch (e) {
+      // Sin la cuenta no se dice 0 (6-dic-2026): eso era "Todo subido".
+      debugPrint('⚠️ Entradas: no se pudieron contar las ventas sin subir: $e');
+      rethrow;
     }
   }
 
@@ -719,8 +721,10 @@ class EntradasLocal implements EntradasDeLaCaja, EntradasDelJefe {
         ],
       );
       return (filas.first['n'] as num?)?.toInt() ?? 0;
-    } catch (_) {
-      return 0;
+    } catch (e) {
+      // Sin la cuenta no se dice 0 (6-dic-2026): eso era "Todo subido".
+      debugPrint('⚠️ Entradas: no se pudieron contar los cambios sin subir: $e');
+      rethrow;
     }
   }
 

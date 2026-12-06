@@ -377,7 +377,16 @@ class ClienteDeLaCentral extends ChangeNotifier {
   }
 
   Future<void> _latir() async {
-    final p = await _barra.pendientesDeLaBarra();
+    final PendientesDeLaBarra p;
+    try {
+      p = await _barra.pendientesDeLaBarra();
+    } catch (e) {
+      // No se pudo contar: el latido va sin números y la central no lo toma por "nada"
+      // (6-dic-2026; antes mandaba ceros y la caja quedaba "al día").
+      debugPrint('La tablet no pudo contar lo que espera subir: $e');
+      _enviar({'t': 'hola'});
+      return;
+    }
     _enviar({'t': 'hola', 'ventas': p.ventas, 'otros': p.otros});
     final ultima = _ultimaPregunta;
     if (!p.vacio && (ultima == null || _ahora().difference(ultima) >= preguntaCada)) {
