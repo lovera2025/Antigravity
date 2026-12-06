@@ -176,6 +176,8 @@ void main() {
         await tocar(tester, find.byKey(Key('producto_${p.id}')));
       }
       await tocar(tester, find.byKey(const Key('pagar_efectivo')));
+      // Antes de tildar: dónde está el tilde (debajo del total).
+      await guardar(tester, clave, 'Consumo_0_el_cobro_$nombre.png');
       await tocar(tester, find.byKey(const Key('cobro_consumo_tilde')));
       await tocar(tester, find.byKey(const Key('consumo_otro')));
       await tester.enterText(find.byKey(const Key('consumo_nombre')), 'Maxi');

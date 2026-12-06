@@ -97,6 +97,24 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
     return true;
   }
 
+  /// Guarda lo que le faltaba a una fiesta ya cargada (`ArranqueConLaAnterior.prepararLoQueFalta`):
+  /// el precio de lista y las recetas, cada fila y su subida. Sin modo jefe, nada.
+  Future<bool> _guardarLoQueFalta(LoQueFalta falta) async {
+    if (_frenaSinModoJefe()) return false;
+    final barra = ref.read(barraDelJefeProvider);
+    final subir = ref.read(subirDeLaBarraProvider);
+    final quien = quienEsElJefe(ref);
+    for (final c in falta.costos) {
+      final g = await barra.guardarCosto(c, quien: quien);
+      unawaited(subir('barra_costos', g.id));
+    }
+    for (final r in falta.recetas) {
+      final g = await barra.guardarReceta(r, quien: quien);
+      unawaited(subir('barra_recetas', g.id));
+    }
+    return true;
+  }
+
   /// **Cada fiesta arranca con lo que quedó de la anterior** (6-dic-2026, el usuario: "vamos
   /// de fiesta en fiesta sabiendo lo que quedó de la anterior"): al entrar en modo jefe a una
   /// fiesta sin nada cargado, trae y guarda lo tildado, los precios, el precio de lista, las
@@ -129,6 +147,23 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
           final nombres = {for (final p in await barra.productos(conBajas: true)) p.id: p.nombre};
           if (!mounted) return;
           setState(() => _arranque = (eventoId: fiesta.id, texto: textoDeLoQueTrajo(r.que, carga, nombres), error: false));
+        } else if (r.que.motivo == MotivoDelArranque.yaTiene) {
+          // Ya cargada (a mano, o antes de la 6.9.15): se le completa el precio de lista y las
+          // recetas que le falten, de la fiesta más nueva que los tenga, sin pisar nada
+          // (6-dic-2026: Rotonda se cargó a mano y quedó sin precio de lista).
+          final falta = await ArranqueConLaAnterior.prepararLoQueFalta(
+            fiesta: fiesta,
+            todas: todas,
+            barra: barra,
+            ahora: ref.read(relojDelJefeProvider)(),
+          );
+          if (falta == null || !mounted) return;
+          if (!await _guardarLoQueFalta(falta)) return;
+          if (!mounted) return;
+          ref.invalidate(preciosDelJefeProvider(fiesta.id));
+          ref.invalidate(listaDelProveedorProvider(fiesta.id));
+          ref.invalidate(stockDeLaFiestaProvider(fiestaDelStock(fiesta)));
+          setState(() => _arranque = (eventoId: fiesta.id, texto: textoDeLoQueFalta(falta), error: false));
         } else if (r.que.porQueNo case final texto?) {
           setState(() => _arranque = (eventoId: fiesta.id, texto: texto, error: false));
         }

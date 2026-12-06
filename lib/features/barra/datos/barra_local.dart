@@ -133,6 +133,12 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
       ];
 
   @override
+  Future<Set<String>> tragosConReceta(String eventoId) async => {
+        for (final f in await _leer('barra_recetas', where: 'evento_id = ?', whereArgs: [eventoId]))
+          '${f['producto_id']}',
+      };
+
+  @override
   Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
     final db = await _abrir();
     final equipo = await _equipo();

@@ -383,6 +383,9 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   Future<List<RecetaBarra>> recetas(String eventoId) => _caja.recetas(eventoId);
 
   @override
+  Future<Set<String>> tragosConReceta(String eventoId) => _jefe.tragosConReceta(eventoId);
+
+  @override
   Future<RecargoBarra?> recargo(String eventoId) => _caja.recargo(eventoId);
 
   @override

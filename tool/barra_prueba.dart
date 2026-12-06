@@ -346,6 +346,9 @@ class _LoQueSubio implements BarraDelJefe {
   Future<List<RecetaBarra>> recetas(String eventoId) => b.recetas(eventoId);
 
   @override
+  Future<Set<String>> tragosConReceta(String eventoId) => b.tragosConReceta(eventoId);
+
+  @override
   Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) =>
       b.guardarReceta(receta, quien: quien);
 

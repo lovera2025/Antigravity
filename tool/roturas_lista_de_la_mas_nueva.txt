@@ -1,0 +1,48 @@
+al arrancar, el precio de lista sale solo de la anterior
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+    for (final lista in [for (final o in orden) o.costos, for (final l in masViejas) l.costos]) {
+    for (final lista in [for (final o in orden) o.costos]) {
+---
+al arrancar no se leen las fiestas más viejas
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+      masViejas: await leerListas(fiesta, todas, barra, sin: {for (final a in que.anteriores) a.id}),
+
+---
+completar pisa el precio de lista que ya tiene
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart test/barra_jefe_pantalla_test.dart
+    }.difference(conLista);
+    };
+---
+completar le vuelve a poner la receta a un trago que se le sacó
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+    final conReceta = {for (final r in recetas) r.productoId, ...tragosConReceta};
+    final conReceta = {for (final r in recetas) r.productoId};
+---
+completar trae lo de un producto dado de baja
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+    final suyos = {for (final p in precios) if (productosActivos.contains(p.productoId)) p.productoId};
+    final suyos = {for (final p in precios) p.productoId};
+---
+BARRA no completa una fiesta ya cargada
+lib/features/barra/jefe/barra_jefe_screen.dart
+test/barra_jefe_pantalla_test.dart
+        } else if (r.que.motivo == MotivoDelArranque.yaTiene) {
+        } else if (false) {
+---
+el aviso no dice que lo que tenía no se tocó
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+  return 'A esta fiesta le faltaba ${partes.join(' y ')}: se completó con lo de $desde. Lo que ya tenía no se tocó. '
+  return 'A esta fiesta le faltaba ${partes.join(' y ')}: se completó con lo de $desde. '
+---
+leer los tragos con receta deja afuera las apagadas
+lib/features/barra/datos/barra_local.dart
+test/precio_de_lista_y_recetas_datos_test.dart
+        for (final f in await _leer('barra_recetas', where: 'evento_id = ?', whereArgs: [eventoId]))
+        for (final f in await _leer('barra_recetas', where: 'evento_id = ? AND activo = 1', whereArgs: [eventoId]))
+---

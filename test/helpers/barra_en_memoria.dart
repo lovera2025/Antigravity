@@ -74,6 +74,10 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
       ];
 
   @override
+  Future<Set<String>> tragosConReceta(String eventoId) async =>
+      {for (final r in recetasGuardadas) if (r.eventoId == eventoId) r.productoId};
+
+  @override
   Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
     final sellado = receta.sellado(hechoPor: quien, deviceId: equipo, ahora: reloj());
     recetasGuardadas

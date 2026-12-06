@@ -222,6 +222,42 @@ void main() {
       expect(find.byKey(const Key('jefe_arranque_aviso')), findsNothing);
     });
 
+    // 6-dic-2026: Rotonda se cargó a mano y quedó sin precio de lista; la que sigue iba a
+    // arrancar sin él. Al entrar, se completa lo que falta, sin tocar lo que ya tiene.
+    testWidgets('cargada a mano sin precio de lista: se completa solo lo que falta, y lo dice arriba', (tester) async {
+      cargarLaDeOctubre();
+      final r = prueba.barra.reloj();
+      prueba.barra.costosGuardados.addAll([
+        CostoBarra.para(eventoId: vieja.id, productoId: cerveza.id, precioLista: 1500, ahora: r),
+        CostoBarra.para(eventoId: vieja.id, productoId: agua.id, precioLista: 400, ahora: r),
+      ]);
+      prueba.barra.precio(pinaroli.id, cerveza, 4000, stock: 5);
+      prueba.barra.precio(pinaroli.id, agua, 2500);
+      prueba.barra.costosGuardados
+          .add(CostoBarra.para(eventoId: pinaroli.id, productoId: agua.id, precioLista: 450, ahora: r));
+      await abrir(tester);
+      final costos = {for (final c in prueba.barra.costosGuardados) if (c.eventoId == pinaroli.id) c.productoId: c};
+      expect(costos[cerveza.id]!.precioLista, 1500, reason: 'le faltaba: de LA DE OCTUBRE');
+      expect(costos[agua.id]!.precioLista, 450, reason: 'ya tenía el suyo: no se toca');
+      expect(prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id), hasLength(2),
+          reason: 'los precios y el stock no se tocan');
+      expect(prueba.subidasDeLaBarra.where((x) => x.startsWith('barra_costos ')), hasLength(1));
+      expect(texto(tester, 'jefe_arranque_texto'),
+          contains('A esta fiesta le faltaba el precio de lista de 1 producto: se completó con lo de LA DE OCTUBRE (30/10)'));
+      await tocar(tester, find.byKey(const Key('jefe_arranque_ok')));
+      expect(find.byKey(const Key('jefe_arranque_aviso')), findsNothing);
+    });
+
+    testWidgets('cargada a mano, sin modo jefe no se completa nada', (tester) async {
+      cargarLaDeOctubre();
+      prueba.barra.costosGuardados
+          .add(CostoBarra.para(eventoId: vieja.id, productoId: cerveza.id, precioLista: 1500, ahora: prueba.barra.reloj()));
+      prueba.barra.precio(pinaroli.id, cerveza, 4000, stock: 5);
+      await abrir(tester, esJefe: false);
+      expect(prueba.barra.costosGuardados.where((c) => c.eventoId == pinaroli.id), isEmpty);
+      expect(find.byKey(const Key('jefe_arranque_aviso')), findsNothing);
+    });
+
     testWidgets('si la anterior todavía no se hizo, no carga nada y dice cuándo', (tester) async {
       prueba.barra.precio(pinaroli.id, fernet, 5500, stock: 100);
       await abrir(tester);

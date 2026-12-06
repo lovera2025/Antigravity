@@ -55,6 +55,11 @@ abstract interface class BarraDelJefe {
   /// Speed de cada vodka baja del stock del Speed.
   Future<List<RecetaBarra>> recetas(String eventoId);
 
+  /// Los tragos de la fiesta con **alguna** fila de receta, **también apagada** (6-dic-2026):
+  /// a un trago que se le sacó la receta a propósito no se le vuelve a poner al completar lo
+  /// que falta (`ArranqueConLaAnterior.completar`).
+  Future<Set<String>> tragosConReceta(String eventoId);
+
   /// Guarda un ingrediente de la receta de un trago (id fijo por fiesta, trago e
   /// ingrediente). **Sacarlo es guardarlo con `activo: false`**: no se borra.
   Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien});

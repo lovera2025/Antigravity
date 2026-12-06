@@ -99,6 +99,10 @@ class BarraDeLaPagina implements BarraDelJefe {
           if (RecetaBarra.fromMap(f) case final r when r.activo) r,
       ];
 
+  @override
+  Future<Set<String>> tragosConReceta(String eventoId) async =>
+      {for (final f in _ordenadas('barra_recetas', eventoId)) '${f['producto_id']}'};
+
   /// **El precio de lista nunca llega a la página.**
   @override
   Future<List<CostoBarra>> costos(String eventoId) async => const [];

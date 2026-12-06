@@ -154,9 +154,55 @@ class CargaDeLaFiesta {
       ];
 }
 
+/// El precio de lista y las recetas de una fiesta anterior (6-dic-2026): de dónde se busca lo
+/// que no tiene la del día anterior. Rotonda se cargó a mano, sin precio de lista, y la
+/// fiesta siguiente iba a arrancar sin él.
+class ListaDeUnaFiesta {
+  final Evento fiesta;
+  final List<CostoBarra> costos;
+  final List<RecetaBarra> recetas;
+
+  const ListaDeUnaFiesta({required this.fiesta, required this.costos, required this.recetas});
+}
+
+/// **Lo que le falta a una fiesta ya cargada** (6-dic-2026): el precio de lista de los
+/// productos que no lo tienen y las recetas de los tragos que no tienen ninguna, de la fiesta
+/// más nueva que los tenga. Nunca pisa nada: lo que la fiesta ya tiene, queda.
+class LoQueFalta {
+  final List<CostoBarra> costos;
+  final List<RecetaBarra> recetas;
+
+  /// De qué fiestas salió, de la más nueva a la más vieja.
+  final List<Evento> deDonde;
+
+  const LoQueFalta({required this.costos, required this.recetas, required this.deDonde});
+
+  bool get vacio => costos.isEmpty && recetas.isEmpty;
+
+  /// Cuántos tragos se completaron.
+  int get tragos => {for (final r in recetas) r.productoId}.length;
+}
+
+/// Lo que dice el aviso de arriba de BARRA cuando se completó una fiesta ya cargada.
+String textoDeLoQueFalta(LoQueFalta f) {
+  final partes = [
+    if (f.costos.isNotEmpty)
+      'el precio de lista de ${f.costos.length == 1 ? '1 producto' : '${f.costos.length} productos'}',
+    if (f.tragos > 0) 'las recetas de ${f.tragos == 1 ? '1 trago' : '${f.tragos} tragos'}',
+  ];
+  final de = [for (final e in f.deDonde) _nombreYDia([e])];
+  final desde = de.length == 1 ? de.single : '${de.sublist(0, de.length - 1).join(', ')} y ${de.last}';
+  return 'A esta fiesta le faltaba ${partes.join(' y ')}: se completó con lo de $desde. Lo que ya tenía no se tocó. '
+      'Se cambia en PRECIOS.';
+}
+
 /// **Cada fiesta arranca con lo que quedó de la anterior** (6-dic-2026, el usuario: "vamos
 /// de fiesta en fiesta sabiendo lo que quedó de la anterior; si estaba tildado, tiene que
 /// quedar así para la próxima fiesta salvo que se haga lo contrario").
+///
+/// **El precio de lista y las recetas no dependen solo de la anterior** (6-dic-2026): lo que
+/// la del día anterior no tiene se busca en la más nueva que lo tenga ([armar] con
+/// `masViejas`), y a una fiesta ya cargada se le completa lo que le falta ([completar]).
 ///
 /// Cuando el jefe entra en BARRA a una fiesta **sin ninguna fila de precios**, la app trae
 /// de la anterior lo tildado, los precios, el precio de lista, las recetas, el recargo y
@@ -270,6 +316,7 @@ abstract final class ArranqueConLaAnterior {
     required List<OrigenDeLaCarga> origenes,
     required Set<String> productosActivos,
     Map<String, int> yaSeLlevaron = const {},
+    List<ListaDeUnaFiesta> masViejas = const [],
     required DateTime ahora,
   }) {
     // De la más nueva a la más vieja: la primera que tiene algo, manda.
@@ -319,18 +366,20 @@ abstract final class ArranqueConLaAnterior {
         ahora: ahora,
       ));
     }
+    // El precio de lista de cada producto, de la más nueva que lo tiene: primero las del día
+    // anterior y después las más viejas (una fiesta cargada a mano no corta la cadena).
     final costos = <String, CostoBarra>{};
-    for (final o in orden) {
-      for (final c in o.costos) {
-        costos.putIfAbsent(c.productoId, () => c);
+    for (final lista in [for (final o in orden) o.costos, for (final l in masViejas) l.costos]) {
+      for (final c in lista) {
+        if (c.precioLista != null || c.contenidoCc != null) costos.putIfAbsent(c.productoId, () => c);
       }
     }
     // Las recetas de cada trago, de la más nueva que lo tiene.
     final recetas = <RecetaBarra>[];
     final tragos = <String>{};
-    for (final o in orden) {
-      final deEsta = {for (final r in o.recetas) if (r.activo) r.productoId};
-      for (final r in o.recetas) {
+    for (final lista in [for (final o in orden) o.recetas, for (final l in masViejas) l.recetas]) {
+      final deEsta = {for (final r in lista) if (r.activo) r.productoId};
+      for (final r in lista) {
         if (r.activo && !tragos.contains(r.productoId)) recetas.add(r);
       }
       tragos.addAll(deEsta);
@@ -364,6 +413,133 @@ abstract final class ArranqueConLaAnterior {
       recargo: recargo == null ? null : RecargoBarra.para(eventoId: destino, pct: recargo.pct, ahora: ahora),
       quedo: quedo,
     );
+  }
+
+  /// **Lo que le falta a [destino], que ya tiene precios** (6-dic-2026): el precio de lista
+  /// de cada producto suyo (y de las botellas de sus recetas) que no tiene **ninguna** fila de
+  /// precio de lista, y las recetas de cada trago suyo que no tiene **ninguna** fila de receta
+  /// (una sacada a propósito queda como fila apagada: no se completa). De [anteriores], de la
+  /// más nueva a la más vieja: la primera que lo tiene, manda. Lo de un producto dado de baja
+  /// no pasa. **Nunca pisa nada.**
+  static LoQueFalta completar({
+    required String destino,
+    required List<PrecioBarra> precios,
+    required List<CostoBarra> costos,
+    required List<RecetaBarra> recetas,
+    Set<String> tragosConReceta = const {},
+    required List<ListaDeUnaFiesta> anteriores,
+    required Set<String> productosActivos,
+    required DateTime ahora,
+  }) {
+    final suyos = {for (final p in precios) if (productosActivos.contains(p.productoId)) p.productoId};
+    final deDonde = <Evento>[];
+    void anotar(Evento e) {
+      if (!deDonde.any((x) => x.id == e.id)) deDonde.add(e);
+    }
+
+    // Las recetas: cada trago suyo sin ninguna fila, de la más nueva que lo tiene.
+    final conReceta = {for (final r in recetas) r.productoId, ...tragosConReceta};
+    final nuevasRecetas = <RecetaBarra>[];
+    for (final trago in suyos.difference(conReceta)) {
+      for (final l in anteriores) {
+        final de = [
+          for (final r in l.recetas)
+            if (r.productoId == trago && r.activo && productosActivos.contains(r.ingredienteId)) r,
+        ];
+        if (de.isEmpty) continue;
+        anotar(l.fiesta);
+        for (final r in de) {
+          nuevasRecetas.add(RecetaBarra.para(
+            eventoId: destino,
+            productoId: r.productoId,
+            ingredienteId: r.ingredienteId,
+            cantidad: r.cantidad,
+            unidad: r.unidad,
+            ahora: ahora,
+          ));
+        }
+        break;
+      }
+    }
+    // El precio de lista: lo suyo y las botellas de sus recetas (las que tenía y las nuevas).
+    final conLista = {for (final c in costos) c.productoId};
+    final necesitan = {
+      ...suyos,
+      for (final r in [...recetas, ...nuevasRecetas])
+        if (r.activo && productosActivos.contains(r.ingredienteId)) r.ingredienteId,
+    }.difference(conLista);
+    final nuevosCostos = <CostoBarra>[];
+    for (final id in necesitan) {
+      for (final l in anteriores) {
+        final c = l.costos.where((c) => c.productoId == id).firstOrNull;
+        if (c == null || (c.precioLista == null && c.contenidoCc == null)) continue;
+        anotar(l.fiesta);
+        nuevosCostos.add(CostoBarra.para(
+          eventoId: destino,
+          productoId: id,
+          precioLista: c.precioLista,
+          contenidoCc: c.contenidoCc,
+          ahora: ahora,
+        ));
+        break;
+      }
+    }
+    deDonde.sort((a, b) => b.fechaEvento.compareTo(a.fechaEvento));
+    return LoQueFalta(costos: nuevosCostos, recetas: nuevasRecetas, deDonde: deDonde);
+  }
+
+  /// El precio de lista y las recetas de las fiestas antes de [fiesta] (y las de su mismo
+  /// día), de la más nueva a la más vieja, salvo [sin]; hasta [hasta] fiestas. Las que no
+  /// tienen nada no se devuelven.
+  static Future<List<ListaDeUnaFiesta>> leerListas(
+    Evento fiesta,
+    Iterable<Evento> todas,
+    BarraDelJefe barra, {
+    Set<String> sin = const {},
+    int hasta = 8,
+  }) async {
+    final r = <ListaDeUnaFiesta>[];
+    for (final e in candidatas(fiesta, todas).where((e) => !sin.contains(e.id)).take(hasta)) {
+      final costos = await barra.costos(e.id);
+      final recetas = await barra.recetas(e.id);
+      if (costos.isEmpty && recetas.isEmpty) continue;
+      r.add(ListaDeUnaFiesta(fiesta: e, costos: costos, recetas: recetas));
+    }
+    return r;
+  }
+
+  /// **Prepara lo que le falta a [fiesta], si ya tiene precios** (6-dic-2026): el precio de
+  /// lista y las recetas ([completar]; un trago con la receta sacada a propósito, fila
+  /// apagada, no se completa: [BarraDelJefe.tragosConReceta]). Null si no tiene precios o no
+  /// le falta nada. **No
+  /// guarda nada:** lo guarda BARRA (`_guardarLoQueFalta`, con la llave del modo jefe). Al
+  /// final lee otra vez la fiesta: lo que otro aparato del jefe completó mientras tanto no
+  /// se vuelve a escribir.
+  static Future<LoQueFalta?> prepararLoQueFalta({
+    required Evento fiesta,
+    required Iterable<Evento> todas,
+    required BarraDelJefe barra,
+    required DateTime ahora,
+  }) async {
+    final precios = await barra.precios(fiesta.id, conBajas: true);
+    if (precios.isEmpty) return null;
+    final productosActivos = {for (final p in await barra.productos()) if (p.activo) p.id};
+    Future<LoQueFalta> calcular(List<ListaDeUnaFiesta> listas) async => completar(
+          destino: fiesta.id,
+          precios: precios,
+          costos: await barra.costos(fiesta.id),
+          recetas: await barra.recetas(fiesta.id),
+          tragosConReceta: await barra.tragosConReceta(fiesta.id),
+          anteriores: listas,
+          productosActivos: productosActivos,
+          ahora: ahora,
+        );
+    final listas = await leerListas(fiesta, todas, barra);
+    if (listas.isEmpty) return null;
+    final primera = await calcular(listas);
+    if (primera.vacio) return null;
+    final otraVez = await calcular(listas);
+    return otraVez.vacio ? null : otraVez;
   }
 
   /// Lo de [e] para [armar], leído de [barra].
@@ -430,6 +606,8 @@ abstract final class ArranqueConLaAnterior {
       yaSeLlevaron: loQueSeLlevaron([
         for (final h in que.hermanas) ...await barra.precios(h.id, conBajas: true),
       ]),
+      // El precio de lista y las recetas que la anterior no tiene, de las más viejas.
+      masViejas: await leerListas(fiesta, todas, barra, sin: {for (final a in que.anteriores) a.id}),
       ahora: ahora,
     );
     if (await tiene(fiesta.id)) return (que: const ArranqueDeLaFiesta(MotivoDelArranque.yaTiene), carga: null);

@@ -379,4 +379,134 @@ void main() {
     expect(r.que.motivo, MotivoDelArranque.yaTiene);
     expect([for (final p in m.barra.preciosGuardados) if (p.eventoId == _rotonda.id) p], hasLength(1));
   });
+
+  // 6-dic-2026: Rotonda se cargó a mano (antes de la 6.9.15) y quedó sin precio de lista ni
+  // recetas; la fiesta siguiente iba a arrancar desde Rotonda, también sin ellos.
+  group('el precio de lista y las recetas, de la fiesta más nueva que los tenga', () {
+    final dos = fiestaDePrueba(BarraEnPrueba.id(2), 'LA DEL 2', DateTime(2026, 12, 2, 21));
+
+    /// Una fiesta del 2 con el precio de lista de la corona (la Técnica no lo tiene) y otro
+    /// del agua (la Técnica sí: manda la Técnica), y una receta del hielo con corona.
+    _Mundo conLaDelDos() {
+      final m = _Mundo();
+      final r = m.barra.reloj();
+      m.barra.precio(dos.id, m.corona, 6000, stock: 10);
+      m.barra.costosGuardados.addAll([
+        CostoBarra.para(eventoId: dos.id, productoId: m.corona.id, precioLista: 4500, ahora: r),
+        CostoBarra.para(eventoId: dos.id, productoId: m.agua.id, precioLista: 600, ahora: r),
+      ]);
+      return m;
+    }
+
+    Map<String, CostoBarra> costosDe(_Mundo m, Evento e) =>
+        {for (final c in m.barra.costosGuardados) if (c.eventoId == e.id) c.productoId: c};
+
+    test('al arrancar, lo que la anterior no tiene sale de una más vieja; lo que tiene, de la anterior', () async {
+      final m = conLaDelDos();
+      final r = await m.arrancar(_rotonda, todas: [dos, _tecnica, _rotonda, _siete]);
+      expect(r.que.motivo, MotivoDelArranque.arranca);
+      expect(r.que.anteriores.single.id, _tecnica.id, reason: 'lo que quedó sale solo de la Técnica');
+      final costos = costosDe(m, _rotonda);
+      expect(costos[m.corona.id]!.precioLista, 4500, reason: 'la Técnica no lo tenía: de la del 2');
+      expect(costos[m.agua.id]!.precioLista, 700, reason: 'la Técnica lo tenía: manda la Técnica');
+      expect(costos[m.fernet.id]!.contenidoCc, 750);
+    });
+
+    test('una fiesta cargada a mano sin precio de lista: se le completa, sin pisar nada', () async {
+      final m = conLaDelDos();
+      final r0 = m.barra.reloj();
+      // Rotonda a mano: agua (con su propio precio de lista), corona y el trago; sin recetas.
+      m.barra.precio(_rotonda.id, m.agua, 2500, stock: 600);
+      m.barra.precio(_rotonda.id, m.corona, 6000, stock: 0);
+      m.barra.precio(_rotonda.id, m.trago, 5000);
+      m.barra.costosGuardados.add(CostoBarra.para(eventoId: _rotonda.id, productoId: m.agua.id, precioLista: 800, ahora: r0));
+      final preciosAntes = [for (final p in m.barra.preciosGuardados) if (p.eventoId == _rotonda.id) p.toMap()];
+
+      final falta = await ArranqueConLaAnterior.prepararLoQueFalta(
+        fiesta: _rotonda,
+        todas: [dos, _tecnica, _rotonda, _siete],
+        barra: m.barra,
+        ahora: _ahora,
+      );
+      expect(falta, isNotNull);
+      expect({for (final c in falta!.costos) c.productoId: c.precioLista}, {
+        m.corona.id: 4500, // de la del 2: la Técnica no lo tiene
+        m.fernet.id: 15000, // la botella de la receta del trago
+      });
+      expect(falta.costos.every((c) => c.eventoId == _rotonda.id), isTrue);
+      expect(falta.recetas.single.ingredienteId, m.fernet.id);
+      expect(falta.recetas.single.eventoId, _rotonda.id);
+      expect(falta.tragos, 1);
+      expect([for (final e in falta.deDonde) e.id], [_tecnica.id, dos.id]);
+      final texto = textoDeLoQueFalta(falta);
+      expect(texto, contains('el precio de lista de 2 productos y las recetas de 1 trago'));
+      expect(texto, contains('TÉCNICA (4/12) y LA DEL 2 (2/12)'));
+      expect(texto, contains('Lo que ya tenía no se tocó'));
+      expect(falta.costos.any((c) => c.productoId == m.agua.id), isFalse, reason: 'el agua ya tenía el suyo');
+      // Preparar no guarda nada.
+      expect([for (final p in m.barra.preciosGuardados) if (p.eventoId == _rotonda.id) p.toMap()], preciosAntes);
+      expect(costosDe(m, _rotonda).keys, [m.agua.id]);
+    });
+
+    test('un trago con la receta sacada a propósito (fila apagada) no se completa', () async {
+      final m = conLaDelDos();
+      m.barra.precio(_rotonda.id, m.trago, 5000);
+      m.barra.recetasGuardadas.add(RecetaBarra.para(
+        eventoId: _rotonda.id,
+        productoId: m.trago.id,
+        ingredienteId: m.fernet.id,
+        cantidad: 150,
+        unidad: UnidadDeReceta.cc,
+        activo: false,
+        ahora: m.barra.reloj(),
+      ));
+      m.barra.costosGuardados.add(
+          CostoBarra.para(eventoId: _rotonda.id, productoId: m.trago.id, precioLista: 1, ahora: m.barra.reloj()));
+      final falta = await ArranqueConLaAnterior.prepararLoQueFalta(
+        fiesta: _rotonda,
+        todas: [dos, _tecnica, _rotonda],
+        barra: m.barra,
+        ahora: _ahora,
+      );
+      expect(falta, isNull, reason: 'no le falta nada: la receta apagada es una decisión');
+    });
+
+    test('sin precios cargados, o sin nada que le falte, no hay nada que completar', () async {
+      final m = conLaDelDos();
+      expect(
+        await ArranqueConLaAnterior.prepararLoQueFalta(
+            fiesta: _rotonda, todas: [dos, _tecnica, _rotonda], barra: m.barra, ahora: _ahora),
+        isNull,
+        reason: 'sin precios: eso lo hace el arranque',
+      );
+      await m.arrancar(_rotonda, todas: [dos, _tecnica, _rotonda]);
+      expect(
+        await ArranqueConLaAnterior.prepararLoQueFalta(
+            fiesta: _rotonda, todas: [dos, _tecnica, _rotonda], barra: m.barra, ahora: _ahora),
+        isNull,
+        reason: 'arrancó con todo',
+      );
+    });
+
+    test('lo de un producto dado de baja no se completa', () {
+      final m = conLaDelDos();
+      final r = m.barra.reloj();
+      final falta = ArranqueConLaAnterior.completar(
+        destino: _rotonda.id,
+        precios: [PrecioBarra.para(eventoId: _rotonda.id, productoId: m.vieja.id, precio: 500, ahora: r)],
+        costos: const [],
+        recetas: const [],
+        anteriores: [
+          ListaDeUnaFiesta(
+            fiesta: _tecnica,
+            costos: [for (final c in m.barra.costosGuardados) if (c.eventoId == _tecnica.id) c],
+            recetas: const [],
+          ),
+        ],
+        productosActivos: {m.agua.id},
+        ahora: r,
+      );
+      expect(falta.vacio, isTrue);
+    });
+  });
 }

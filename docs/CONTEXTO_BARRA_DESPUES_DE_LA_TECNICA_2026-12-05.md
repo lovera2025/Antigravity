@@ -30,9 +30,29 @@ mandó) y **10 recetas** de los 5 tragos. Simulacro en la nube en un bloque que 
 los ids fijos de la app y `on conflict do nothing`. Quedó: 31 precios (17 tildados, los mismos), 25 listas, 10 recetas;
 los 19 de antes sin tocar; 0 ventas de Rotonda. El recargo por transferencia de Rotonda **no se tocó** (la Técnica tenía
 5 %, Rotonda ninguno): preguntarle. ROLLBACK: borrar por los ids de `build/rotonda_desde_la_tecnica/agregar.sql`.
-- **Lo que deja como regla:** una fiesta cargada a mano corta la cadena del precio de lista (el arranque toma la lista
-  solo del último día con barra). Propuesto: que el arranque tome la lista y las recetas de la fiesta más nueva que las
-  tenga, y que complete lo que falta en una fiesta que ya tiene precios (sin pisar nada).
+- **Las 6 que se vendían en la Técnica, tildadas** (él, con una foto de PRECIOS: "acá falta marcar las que se usaron en
+  técnica"): Imperial $5.000, Budweiser $6.000, Heineken $6.000, Corona $10.000 (stock 0: en la Técnica se vendieron
+  125 de 120), Agua $3.000 y Speed $4.000, con el precio de la Técnica. Las botellas de los tragos y la Sidra siguen
+  sin tildar, como allá. Rotonda: 23 tildados. **Lo que le enseña al código:** el arranque ya pasa los tildes; lo que
+  se completa en una fiesta cargada a mano es solo la lista y las recetas (no agrega productos ni tilda).
+- **El recargo del 5 % en Rotonda, también en la nube** (lo eligió él: "Sí, 5 %"; id fijo de la app
+  `d4720f50-…`, calculado igual que `UuidUtils.barraRecargoId` y comprobado contra el de la Técnica).
+- **Lo que deja como regla — la 6.9.17 (él: "Si obviamente"):** una fiesta cargada a mano cortaba la cadena del
+  precio de lista. Programado:
+  - **Al arrancar, el precio de lista y las recetas que la anterior no tiene salen de la fiesta más nueva que los
+    tenga** (`ArranqueConLaAnterior.armar(masViejas:)`, `leerListas`, hasta 8 fiestas atrás; lo que quedó sigue
+    saliendo solo de la del día anterior).
+  - **A una fiesta ya cargada se le completa lo que le falta al entrar el jefe en BARRA** (`completar`,
+    `prepararLoQueFalta`, `_guardarLoQueFalta` con la llave del modo jefe): el precio de lista de cada producto suyo (y
+    de las botellas de sus recetas) **sin ninguna fila de lista**, y las recetas de cada trago **sin ninguna fila de
+    receta**. **Nunca pisa nada**; una receta sacada a propósito (fila apagada) no vuelve: por eso
+    `BarraDelJefe.tragosConReceta` (las seis implementaciones; `recetas()` trae solo las prendidas). El aviso arriba:
+    "A esta fiesta le faltaba el precio de lista de N productos y las recetas de M tragos: se completó con lo de X.
+    Lo que ya tenía no se tocó." (`textoDeLoQueFalta`).
+  - Probado: `test/arranque_con_la_anterior_test.dart` (+5), `test/barra_jefe_pantalla_test.dart` (+2),
+    `test/precio_de_lista_y_recetas_datos_test.dart` (+1, SQLite de verdad), roturas
+    `tool/roturas_lista_de_la_mas_nueva.txt` (8 de 8), capturas `tool/arranque_muestra_test.dart` (la 6, PC y celular;
+    mandadas).
 
 **Lo que falta (de él):**
 1. Instalar la 6.9.16 en todo: las PCs, las notebooks, su celular, las tablets y las teles (la Quint, el APK de 32

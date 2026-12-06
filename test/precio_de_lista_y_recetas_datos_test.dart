@@ -114,6 +114,27 @@ void main() {
       expect((await barra.recetas(_fiesta)).single.ingredienteId, _fernet, reason: 'la coca ya no va');
       expect(await db.query('barra_recetas'), hasLength(2), reason: 'nada se borra');
     });
+
+    // 6-dic-2026: para completar lo que le falta a una fiesta sin volver a ponerle la receta
+    // a un trago que se le sacó a propósito.
+    test('los tragos con receta: también los que tienen todo apagado', () async {
+      expect(await barra.tragosConReceta(_fiesta), isEmpty);
+      await barra.guardarReceta(
+        RecetaBarra.para(
+          eventoId: _fiesta,
+          productoId: _fernetConCoca,
+          ingredienteId: _fernet,
+          cantidad: 200,
+          unidad: UnidadDeReceta.cc,
+          activo: false,
+          ahora: antes,
+        ),
+        quien: 'Jefe',
+      );
+      expect(await barra.recetas(_fiesta), isEmpty);
+      expect(await barra.tragosConReceta(_fiesta), {_fernetConCoca});
+      expect(await barra.tragosConReceta('otra-fiesta'), isEmpty);
+    });
   });
 
   group('la segunda llave (BarraConLaRed): solo el jefe, y no sale a la red del salón', () {

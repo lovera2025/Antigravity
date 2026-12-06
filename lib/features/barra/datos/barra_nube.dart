@@ -110,6 +110,21 @@ class BarraNube implements BarraDelJefe {
   }
 
   @override
+  Future<Set<String>> tragosConReceta(String eventoId) async {
+    try {
+      final filas = await _todas(() => _supabase
+          .from('barra_recetas')
+          .select('producto_id')
+          .eq('evento_id', eventoId)
+          .order('producto_id', ascending: true));
+      return {for (final f in filas) '${f['producto_id']}'};
+    } on PostgrestException catch (e) {
+      if (e.code == '42P01' || e.code == 'PGRST205') return const {};
+      rethrow;
+    }
+  }
+
+  @override
   Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
     final sellado = receta.sellado(hechoPor: quien, deviceId: await _equipo(), ahora: _reloj());
     await _supabase.from('barra_recetas').upsert(sellado.toMap());
