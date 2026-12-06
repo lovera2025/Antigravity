@@ -12,6 +12,14 @@ reales que hoy dan algo por subido sin estarlo; la etapa 4 los arregla primero (
 palabras con el porcentaje (4c), la nube de prueba que guarda (4d) y las pruebas, roturas y la captura (4e). Avance:
 etapa 4 → 90 %, la noche simulada → 95 %, revisión y publicar con él el 10-dic → 100 %.
 
+**6-dic: ETAPA 4 CERRADA (90 %)** (`c800c42`, subido): la suite entera en verde (**7.857**), **32 de 32 roturas**
+(`tool/roturas_subida_de_verdad.txt`), la prueba por la nube de prueba (`test/barra_por_la_nube_test.dart`: el OK del
+cierre, LAS CAJAS y el stock de las dos barras) y **la captura mandada** (`tool/subida_muestra_test.dart`,
+`build/capturas_etapa4/`). La guía tiene el apartado del celular compartiendo wifi. Al cerrarla, una prueba vieja
+(`sync_queue_completar_test`) decía que sacar algo que ya no estaba es "sí": ahora es "no la sacó esta llamada".
+**Sigue la etapa 5, la noche simulada con todo** (ver "Lo que falta, en orden", punto 2), después la 6 (revisión y
+publicar con él el 10-dic).
+
 **6-dic (mañana): etapa 4 casi entera (~88 %), programada y probada por partes, en 5 commits** (`573edbc`,
 `ef2822c`, `e52153d`, `ba26441` y el de este CONTEXTO). Lo hecho:
 - **4a.2-4a.4, 4b (el motor):** `core/services/respuesta_de_la_nube.dart` (`subirConfirmando`: alta y cambio piden

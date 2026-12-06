@@ -1267,8 +1267,23 @@ a las 6. Lo vendido estaba completo.
   `ServicioDeLaCentral.kt` "connectedDevice", `esteEquipoEsAndroidProvider`), para una barra o **"las dos"**; la página
   del iPhone va en el APK (`copiarPaginaDeLaBarra`). Probada en el emulador de celular, también con la pantalla apagada.
 - **"Todo está en este celular" por caja** (etapa 3d, `LoDeCadaCaja`) y "Lista para trabajar sin internet" con los PIN.
-- Falta, en orden: la etapa 4 (que la subida no se trabe con internet, y "Subiendo 12 de 40 · 30 %"), **la noche simulada
-  con todo lo nuevo (las teles y la barra)**, la revisión independiente y publicar con él.
+- **6-dic: la etapa 4 cerrada (~90 %): nada se da por subido sin que la nube lo devuelva** (regla del usuario: "que no
+  invente que subió"). `core/services/respuesta_de_la_nube.dart` (`subirConfirmando`: alta y cambio piden de vuelta el
+  id; un cambio sin la fila en la nube sube la fila entera; borrado y cambio solo con sesión; `queDijoLaNube` por
+  código, **nunca por el texto del error**); la cola no anula alta+borrado ni vuelve cambio un borrado; con la nube
+  caída se prueba **cada 30 s** y `ConnectivityService` lo decide con un ping (reprueba sola en "no contesta", no en
+  la web); **"con internet" para las palabras es que la nube contesta (`online`)**. Las palabras, en un solo lugar
+  (`core/services/avance_de_la_subida.dart`): "Subiendo 12 de 40 · 30 %" (**solo lo confirmado por la nube**), en
+  rojo "No avanza desde las 23:10" y "La nube no aceptó…", "Sin internet · 40 por subir: se suben cuando vuelva",
+  "No se pudo contar lo que falta subir" (una cuenta que falla nunca dice "Todo subido"). **La central confirma a la
+  tablet solo lo que la nube tiene igual en ese momento** (`EnLaNube.fila`, `misma_fila.dart`), relee lo que sube, y
+  separa "las sube su tablet"; "todo está en este celular" va fila por fila. **La comprobación final**
+  (`central/comprobacion_con_la_nube*.dart`, null salvo en la app): al vaciarse la cola, lo de las cajas de este
+  equipo que la nube no tiene vuelve a subir ("Todo subido · comprobado con la nube a las 23:41"). **Un camino nuevo
+  de subida o de "Todo subido" se prueba con la nube contestando "listo" sin guardar** (`NubeDePrueba.sinDevolver`,
+  `guardaLoEscrito`). Entrada: "Para retomar" del CONTEXTO de la barra después de la Técnica.
+- Falta, en orden: **la noche simulada con todo lo nuevo (las teles y la barra)**, la revisión independiente y publicar
+  con él.
 
 **Para la Técnica del 4-dic (plan aprobado el 25-nov; entrada: `docs/CONTEXTO_PLAN_4DIC_2026-11-25.md`, que empieza
 con "Para retomar en otro chat")**: la fiesta es **sin internet** y el usuario quiere todo **sin bugs**; no se publica
