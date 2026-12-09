@@ -173,6 +173,16 @@ Future<bool> Function()? bajarAntesDelArranqueDeLaApp(Ref ref) {
   return () => ref.read(syncEngineProvider).bajarParaElArranque();
 }
 
+/// **Antes de pagarle a un proveedor**, lo vendido y lo pagado se bajan de la nube
+/// (8-dic-2026): que lo que se le debe esté completo. Null salvo en la app (`main.dart` lo
+/// reemplaza con [bajarParaPagarDeLaApp]): ninguna prueba ni ventana le pide nada a la nube.
+final bajarParaPagarProvider = Provider<Future<bool> Function()?>((ref) => null);
+
+Future<bool> Function()? bajarParaPagarDeLaApp(Ref ref) {
+  if (ref.watch(enLaWebProvider)) return null;
+  return () => ref.read(syncEngineProvider).bajarParaPagar();
+}
+
 /// Le pregunta a la nube por los pasos de cierre (`barra_cierres`) y los deja en este
 /// equipo. Lo usa la tablet que espera el OK de la encargada, cada unos segundos y solo
 /// mientras espera (`SyncEngine.bajarCierresDeLaBarra`). Sin internet no hace nada, y en

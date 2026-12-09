@@ -15,6 +15,10 @@ import '../cuentas/reglas_de_la_barra.dart';
 import '../estilos/disenio_barra.dart';
 import '../providers/barra_del_jefe_provider.dart';
 import 'barra_jefe_providers.dart';
+import 'historial_de_pagos_screen.dart';
+import 'los_proveedores_screen.dart';
+import 'pagar_a_proveedor_screen.dart';
+import 'proveedores_providers.dart';
 
 /// **GANANCIA** (audio 77 del jefe; maqueta aprobada el 27-nov-2026, forma A): lo que se le
 /// debe al proveedor, lo que se vendió y lo que se ganó, de las fiestas que rinde juntas.
@@ -212,6 +216,9 @@ class _GananciaDelJefeVistaState extends ConsumerState<GananciaDelJefeVista> {
                 onIrAPrecios: widget.onIrAPrecios,
               ),
             _Arriba(cuenta: c, angosto: angosto),
+            const SizedBox(height: 14),
+            // Lo que se le debe a cada proveedor, lo pagado y lo que falta (8-dic-2026).
+            _PorProveedor(clave: _clave, todas: widget.todas, angosto: angosto),
             const SizedBox(height: 18),
             const Text('LO QUE LE DEBO AL PROVEEDOR, COSA POR COSA',
                 style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .6)),
@@ -311,6 +318,71 @@ class _GananciaDelJefeVistaState extends ConsumerState<GananciaDelJefeVista> {
           ],
         );
       },
+    );
+  }
+}
+
+/// **"Le debo al proveedor", separado por proveedor** (8-dic-2026): de las fiestas elegidas,
+/// lo que se le debe a cada uno, lo ya pagado y lo que falta, y los botones LOS PROVEEDORES,
+/// PAGAR A UN PROVEEDOR (junta todas las fiestas que ya empezaron) e HISTORIAL DE PAGOS.
+class _PorProveedor extends ConsumerWidget {
+  final String clave;
+  final List<Evento> todas;
+  final bool angosto;
+
+  const _PorProveedor({required this.clave, required this.todas, required this.angosto});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final deuda = ref.watch(deudaConProveedoresProvider(clave)).value;
+    void abrir(Widget w) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
+    final botones = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          key: const Key('jefe_ganancia_proveedores'),
+          onPressed: () => abrir(const LosProveedoresScreen()),
+          icon: const Icon(Icons.local_shipping_outlined),
+          label: const Text('LOS PROVEEDORES'),
+        ),
+        OutlinedButton.icon(
+          key: const Key('jefe_ganancia_historial'),
+          onPressed: () => abrir(const HistorialDePagosScreen()),
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: const Text('HISTORIAL DE PAGOS'),
+        ),
+        FilledButton.icon(
+          key: const Key('jefe_ganancia_pagar'),
+          onPressed: () => abrir(PagarAProveedorScreen(
+            fiestas: fiestasParaPagar(todas, ref.read(relojDelJefeProvider)()),
+          )),
+          icon: const Icon(Icons.payments_outlined),
+          label: const Text('PAGAR A UN PROVEEDOR'),
+        ),
+      ],
+    );
+    if (deuda == null || deuda.porProveedor.isEmpty) return botones;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('LE DEBO A CADA PROVEEDOR', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .6)),
+        const SizedBox(height: 6),
+        if (!angosto) const _Fila(celdas: ['PROVEEDOR', 'LE DEBO', 'YA PAGADO', 'FALTA'], encabezado: true),
+        for (final d in deuda.porProveedor)
+          _Fila(
+            key: Key('jefe_ganancia_proveedor_${d.proveedor?.id ?? 'sin'}'),
+            celdas: [
+              d.nombre,
+              _plata(d.debe),
+              _plata(d.pagado),
+              d.proveedor == null ? 'elegí de quién es' : (d.falta == 0 ? 'Pagado' : _plata(d.falta)),
+            ],
+            angosto: angosto,
+          ),
+        const SizedBox(height: 10),
+        botones,
+      ],
     );
   }
 }

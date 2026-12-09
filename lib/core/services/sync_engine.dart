@@ -2610,6 +2610,34 @@ class SyncEngine {
     return (fiesta, producto);
   }
 
+  /// **Antes de pagarle a un proveedor** (8-dic-2026): baja lo vendido, lo perdido, el precio
+  /// de lista y lo ya pagado, para que lo que se le debe esté completo y el número del
+  /// comprobante siga al último. Sin internet, false: no se paga.
+  Future<bool> bajarParaPagar() async {
+    if (_connectivity.currentStatus == AppConnectivity.offline) return false;
+    try {
+      final db = await LocalDatabase.instance;
+      const tablas = [
+        'barra_precios',
+        'barra_cajas',
+        'barra_ventas',
+        'barra_anulaciones',
+        'barra_stock_barras',
+        'barra_stock_movimientos',
+        'barra_costos',
+        'barra_recetas',
+        'barra_proveedores',
+        'barra_proveedor_de_producto',
+        'barra_pagos_proveedor',
+      ];
+      final bien = await Future.wait([for (final t in tablas) _pullTable(db, t, 'updated_at')]);
+      return bien.every((b) => b);
+    } catch (e) {
+      debugPrint('⚠️ No bajó lo de la barra antes de pagar: $e');
+      return false;
+    }
+  }
+
   /// **Antes de que BARRA arme sola una fiesta** (el arranque, lo que le falta): con
   /// internet baja lo de la barra y el precio de lista, para decidir con lo que tiene la nube
   /// y no con lo de este equipo (8-dic-2026). Sin internet, nada: se decide con lo de acá y

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite_common/sqlite_api.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../main.dart';
 import '../../../core/database/local_database.dart';
@@ -217,6 +218,60 @@ class EgresosRepository {
       operacion: SyncOperation.update,
       registroId: id,
       payload: payload,
+    );
+  }
+
+  // ── Con la transacción de quien llama (8-dic-2026) ─────────────────────────
+  //
+  // El pago a un proveedor de la barra guarda **el pago y su egreso juntos**, en una sola
+  // transacción (`PagosAProveedoresDeLaApp`): si uno no se guarda, no se guarda ninguno.
+
+  /// La fila de un egreso sin evento, como la arma [registrarEgresoSinEvento].
+  static Map<String, dynamic> filaSinEvento({
+    required String id,
+    required double monto,
+    required String proveedor,
+    required String categoria,
+    required DateTime fecha,
+    String? medioPago,
+    String? createdBy,
+  }) {
+    final cuando = fecha.toUtc().toIso8601String();
+    return {
+      'id': id,
+      'monto': monto,
+      'proveedor': proveedor.trim(),
+      'categoria': categoria,
+      'fecha': cuando,
+      'created_by': createdBy,
+      'medio_pago': medioPago,
+      'sesion_caja_id': null,
+      'updated_at': cuando,
+    };
+  }
+
+  /// Guarda [fila] y la encola, con [executor] (la transacción de quien llama).
+  static Future<void> guardarEgresoEn(DatabaseExecutor executor, Map<String, dynamic> fila) async {
+    await executor.insert('egresos', fila);
+    await SyncQueue.enqueue(
+      executor: executor,
+      tabla: 'egresos',
+      operacion: SyncOperation.insert,
+      registroId: '${fila['id']}',
+      payload: fila,
+    );
+  }
+
+  /// Borra el egreso [id] y encola el borrado (cruza a las otras PCs), con [executor].
+  static Future<void> eliminarEgresoEn(DatabaseExecutor executor, String id) async {
+    if (id.length != 36) return;
+    await executor.delete('egresos', where: 'id = ?', whereArgs: [id]);
+    await SyncQueue.enqueue(
+      executor: executor,
+      tabla: 'egresos',
+      operacion: SyncOperation.delete,
+      registroId: id,
+      payload: {'id': id},
     );
   }
 

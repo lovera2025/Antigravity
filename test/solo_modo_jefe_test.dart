@@ -177,7 +177,7 @@ void main() {
       'anular y reimprimir preguntan por el modo jefe antes de guardar', () {
     final escribe = RegExp(
       r'\.(guardarProducto|guardarPrecio|guardarRecargo|guardarReparto|guardarStockDelDia|guardarProveedor|'
-      r'guardarProveedorDeProducto|anular)\(|\banotarValeQueSalio\(',
+      r'guardarProveedorDeProducto|anular|pagar)\(|\banotarValeQueSalio\(',
     );
     final funcion = RegExp(r'^  Future<\w+> (\w+)\(', multiLine: true);
     final encontradas = <String>{};
@@ -223,6 +223,10 @@ void main() {
       '_reimprimir',
       '_guardarElArranque',
       '_guardarElStockGeneral',
+      // Los proveedores y el pago (8-dic-2026).
+      '_guardarProveedor',
+      '_elegirProveedor',
+      '_registrarElPago',
     });
   });
 

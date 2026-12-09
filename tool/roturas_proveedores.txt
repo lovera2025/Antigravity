@@ -1,0 +1,84 @@
+la marca se busca como pedazo y no como palabra
+lib/features/barra/cuentas/proveedor_del_producto.dart
+test/proveedores_de_la_barra_test.dart
+      return m.contains(' ') ? t.contains(m) : palabras.contains(m);
+      return t.contains(m);
+---
+lo elegido a mano no gana sobre la marca
+lib/features/barra/cuentas/proveedor_del_producto.dart
+test/proveedores_de_la_barra_test.dart
+    if (elegido != null) return (proveedor: elegido, porQue: PorQueEsDeEse.aMano);
+
+---
+un proveedor de baja sigue tomando productos
+lib/features/barra/cuentas/proveedor_del_producto.dart
+test/proveedores_de_la_barra_test.dart
+      if (p.activo && p.marcas.any(hay)) return p;
+      if (p.marcas.any(hay)) return p;
+---
+lo pagado no se descuenta
+lib/features/barra/cuentas/deuda_con_proveedores.dart
+test/proveedores_de_la_barra_test.dart
+              pagado: pagado[(f.eventoId, u.productoId)] ?? 0,
+              pagado: 0,
+---
+un pago anulado sigue contando como pagado
+lib/features/barra/cuentas/deuda_con_proveedores.dart
+test/proveedores_de_la_barra_test.dart
+      if (p.esAnulacion || anulados.contains(p.id)) continue;
+      if (p.esAnulacion) continue;
+---
+se puede pagar lo que no tiene precio de lista
+lib/features/barra/cuentas/deuda_con_proveedores.dart
+test/proveedores_de_la_barra_test.dart
+  bool get sePuedePagar => falta > 0 && !faltaLaLista;
+  bool get sePuedePagar => falta > 0;
+---
+el pago se guarda sin su egreso
+lib/features/egresos/repositories/egresos_repository.dart
+test/pagos_a_proveedores_en_la_base_test.dart
+    await executor.insert('egresos', fila);
+
+---
+el egreso del pago cae en la caja de cobros
+lib/features/egresos/repositories/egresos_repository.dart
+test/pagos_a_proveedores_en_la_base_test.dart
+      'sesion_caja_id': null,
+      'sesion_caja_id': 'caja-del-dia',
+---
+anular no borra el egreso
+lib/features/barra/jefe/pagos_a_proveedores.dart
+test/pagos_a_proveedores_en_la_base_test.dart
+      if (pago.egresoId != null) await EgresosRepository.eliminarEgresoEn(txn, pago.egresoId!);
+
+---
+el número del comprobante no sigue al último
+lib/features/barra/jefe/pagos_a_proveedores.dart
+test/pagos_a_proveedores_en_la_base_test.dart
+      final numero = ((max.first['n'] as num?)?.toInt() ?? 0) + 1;
+      final numero = 1;
+---
+el comprobante no tiene lugar para firmar
+lib/features/barra/jefe/comprobante_pago_proveedor_pdf.dart
+test/proveedores_de_la_barra_test.dart
+            for (final rotulo in ['Firma del proveedor', 'Aclaración'])
+            for (final rotulo in <String>[])
+---
+pagar no abre el comprobante
+lib/features/barra/jefe/pagar_a_proveedor_screen.dart
+test/proveedores_de_la_barra_test.dart
+    await ref.read(abrirComprobanteDePagoProvider)(pago, notasDelProveedor: proveedor.notas, context: context);
+
+---
+pagar sin la llave del modo jefe
+lib/features/barra/jefe/pagar_a_proveedor_screen.dart
+test/solo_modo_jefe_test.dart
+    if (_frenaSinModoJefe()) return;
+    if (false) return;
+---
+una pantalla de la cajera nombra al proveedor
+lib/features/barra/widgets/vender_screen.dart
+test/proveedores_de_la_barra_test.dart
+import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia;
+import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia; // ProveedorBarra
+---
