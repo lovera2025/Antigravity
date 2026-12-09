@@ -64,15 +64,24 @@ enum QueHacerAlSubir {
 /// La regla, sin red. [aca] es la fila de la cola lista para la nube; [enLaNube], la que
 /// tiene la nube (null si no la tiene). [editadoAca] es cuándo se editó acá, **ya corregido
 /// por la diferencia de relojes**.
+///
+/// **Si lo de la nube lo subió este mismo equipo** ([esteEquipo], su `device_id`), es una
+/// versión anterior de lo que está en la cola: lo de acá es más nuevo aunque la hora de la
+/// nube (la del servidor al guardar) sea posterior. Si no, una corrección rápida del jefe
+/// mientras subía la anterior se perdía (revisión independiente del 9-dic).
 QueHacerAlSubir queHacerAlSubir({
   required Map<String, Object?> aca,
   required Map<String, Object?>? enLaNube,
   required DateTime editadoAca,
   required bool soloSiNoEsta,
+  String? esteEquipo,
 }) {
   if (enLaNube == null) return QueHacerAlSubir.alta;
   if (igualesAlSubir(aca, enLaNube)) return QueHacerAlSubir.igual;
   if (soloSiNoEsta) return QueHacerAlSubir.ganaLaNube;
+  if (esteEquipo != null && esteEquipo.isNotEmpty && enLaNube['device_id']?.toString() == esteEquipo) {
+    return QueHacerAlSubir.escribir;
+  }
   final deLaNube = DateTime.tryParse('${enLaNube['updated_at'] ?? ''}');
   if (deLaNube == null) return QueHacerAlSubir.escribir;
   return editadoAca.isAfter(deLaNube) ? QueHacerAlSubir.escribir : QueHacerAlSubir.ganaLaNube;
@@ -91,7 +100,14 @@ DateTime cuandoSeEditoAca(Map<String, dynamic> payload, DateTime encolada) =>
     DateTime.tryParse('${payload['updated_at'] ?? ''}')?.toUtc() ?? encolada.toUtc();
 
 /// Lo que pasó al subir una fila comparando.
-enum QuePasoAlSubir { subio, yaEstabaIgual, ganoLaNube }
+enum QuePasoAlSubir {
+  subio,
+  yaEstabaIgual,
+  ganoLaNube,
+
+  /// Lo armó la app sola y otra PC ya armó esa fiesta: no se sube y se saca de acá.
+  sobraLoArmado,
+}
 
 class ResultadoSinPisar {
   const ResultadoSinPisar._(this.que, {this.updatedAt, this.fila, this.leida});
@@ -105,6 +121,8 @@ class ResultadoSinPisar {
   /// Ganó la nube: [fila] es lo que tiene allá, y [leida] lo que este equipo quería subir.
   const ResultadoSinPisar.gano(Map<String, dynamic> fila, Map<String, dynamic> leida)
       : this._(QuePasoAlSubir.ganoLaNube, fila: fila, leida: leida);
+
+  const ResultadoSinPisar.sobra(Map<String, dynamic> leida) : this._(QuePasoAlSubir.sobraLoArmado, leida: leida);
 
   final QuePasoAlSubir que;
   final String? updatedAt;
@@ -181,6 +199,8 @@ Future<ResultadoSinPisar> subirSinPisar(
   required Map<String, dynamic> payload,
   required Future<DateTime> Function() editadoAca,
   required bool soloSiNoEsta,
+  String? esteEquipo,
+  bool otraPcLaArmo = false,
   bool sabe = false,
   Map<String, dynamic>? leida,
   int vueltas = 3,
@@ -193,14 +213,19 @@ Future<ResultadoSinPisar> subirSinPisar(
       enLaNube = r.isEmpty ? null : Map<String, dynamic>.from(r.first);
     }
     conocida = false;
-    final hayQueComparar = enLaNube != null && !soloSiNoEsta && !igualesAlSubir(payload, enLaNube);
+    final deEsteEquipo = esteEquipo != null && enLaNube?['device_id']?.toString() == esteEquipo;
+    final hayQueComparar = enLaNube != null && !soloSiNoEsta && !deEsteEquipo && !igualesAlSubir(payload, enLaNube);
     switch (queHacerAlSubir(
       aca: payload,
       enLaNube: enLaNube,
       editadoAca: hayQueComparar ? await editadoAca() : DateTime.utc(1970),
       soloSiNoEsta: soloSiNoEsta,
+      esteEquipo: esteEquipo,
     )) {
       case QueHacerAlSubir.alta:
+        // Lo armó la app sola y otra PC ya armó esa fiesta (revisión del 9-dic): no se mezcla
+        // lo de las dos. Lo que esta PC agregaría de más no se sube.
+        if (soloSiNoEsta && otraPcLaArmo) return ResultadoSinPisar.sobra(payload);
         final r = await nube.from(tabla).upsert(payload, ignoreDuplicates: true).select('id, updated_at');
         final f = _laFila(r, id);
         if (f != null) return ResultadoSinPisar.subio(f['updated_at']?.toString());
@@ -209,7 +234,10 @@ Future<ResultadoSinPisar> subirSinPisar(
       case QueHacerAlSubir.ganaLaNube:
         return ResultadoSinPisar.gano(enLaNube!, payload);
       case QueHacerAlSubir.escribir:
-        final cambio = Map<String, dynamic>.from(payload)..remove('id');
+        // La fecha de alta es de la nube: un cambio no la pisa.
+        final cambio = Map<String, dynamic>.from(payload)
+          ..remove('id')
+          ..remove('created_at');
         final leidoAt = enLaNube!['updated_at'];
         var q = nube.from(tabla).update(cambio).eq('id', id);
         q = leidoAt == null ? q.isFilter('updated_at', null) : q.eq('updated_at', '$leidoAt');

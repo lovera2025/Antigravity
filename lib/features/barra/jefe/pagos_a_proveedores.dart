@@ -5,6 +5,7 @@ import '../../../core/database/local_database.dart';
 import '../../../core/database/sync_queue.dart';
 import '../../../core/services/instalacion_id.dart';
 import '../../../core/utils/uuid_utils.dart';
+import '../../../main.dart' show supabaseProvider;
 import '../../common/services/pdf_service.dart';
 import '../../egresos/repositories/egresos_repository.dart';
 import '../../entradas/pdf/papeles_de_entradas.dart' show isotipoDeLosPapeles;
@@ -95,6 +96,9 @@ class PagosAProveedoresDeLaApp implements PagosAProveedores {
     final equipo = await InstalacionId.inicializar();
     final ahora = DateTime.now();
     return db.transaction((txn) async {
+      // Ya anulado (desde otra pantalla u otra PC): queda como está.
+      final ya = await txn.query('barra_pagos_proveedor', where: 'anula_a = ?', whereArgs: [pago.id], limit: 1);
+      if (ya.isNotEmpty) return PagoAProveedor.fromMap(ya.first);
       final anulacion = PagoAProveedor.anulacion(pago: pago, motivo: motivo, ahora: ahora)
           .sellado(hechoPor: quien, deviceId: equipo, ahora: ahora);
       final fila = anulacion.toMap();
@@ -116,7 +120,8 @@ class PagosAProveedoresDeLaApp implements PagosAProveedores {
 /// tests y las ventanas de prueba lo reemplazan.
 final pagosAProveedoresProvider = Provider<PagosAProveedores?>((ref) {
   if (ref.watch(enLaWebProvider)) return null;
-  return PagosAProveedoresDeLaApp();
+  // El usuario de la nube, como en los demás egresos.
+  return PagosAProveedoresDeLaApp(creadoPor: ref.read(supabaseProvider).auth.currentUser?.id);
 });
 
 /// Abre el comprobante A4 de un pago (al registrarlo y desde HISTORIAL DE PAGOS). Los tests

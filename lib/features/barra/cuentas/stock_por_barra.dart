@@ -416,10 +416,14 @@ class StockPorBarra {
       final propio = totales[p];
       if (propio == null || !propio.controla) continue;
       var entro = 0, vendido = 0, adentro = 0, falto = 0, conteos = 0, sacaron = 0;
+      // **Un solo total para todas**: el más alto que cargó alguna (si quedaron distintos, por
+      // una PC con una versión anterior o sin internet; revisión del 9-dic).
+      var total = propio.inicial!;
       final porBarra = Map<String, int>.of(propio.vendidoPorBarra);
       for (final h in otras) {
         final t = h.totales[p];
         if (t == null || !t.controla) continue;
+        total = math.max(total, t.inicial!);
         entro += t.entro;
         vendido += t.vendido;
         adentro += t.vendidoAdentro;
@@ -431,9 +435,10 @@ class StockPorBarra {
         final d = h._deposito[p];
         if (d != null) sacaron += d.inicial - d.queda;
       }
+      final deMas = total - propio.inicial!;
       totales[p] = StockDeProducto(
         productoId: p,
-        inicial: propio.inicial,
+        inicial: total,
         aviso: propio.aviso,
         vendido: propio.vendido + vendido,
         vendidoAdentro: propio.vendidoAdentro + adentro,
@@ -443,16 +448,16 @@ class StockPorBarra {
         vendidoPorBarra: porBarra,
       );
       final d = deposito[p];
-      if (d != null && sacaron != 0) {
+      if (d != null && (sacaron != 0 || deMas != 0)) {
         deposito[p] = StockDeUnLugar(
           productoId: p,
           lugar: d.lugar,
-          inicial: d.inicial,
+          inicial: d.inicial + deMas,
           entro: d.entro,
           salio: d.salio + sacaron,
           vendido: d.vendido,
           falto: d.falto,
-          queda: d.queda - sacaron,
+          queda: d.queda + deMas - sacaron,
           aviso: d.aviso,
         );
       }

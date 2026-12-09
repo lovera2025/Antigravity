@@ -33,30 +33,56 @@ reales de los proveedores). El usuario: "elegí lo que mejor digas, que sea prof
   - **De paso:** se arreglaron `barra_home_test` y `barra_cerrar_test`, que fallaban desde el 9-dic por usar la fecha
     real contra un reloj fijo.
 
-### Lo que falta, en orden
+- **Etapa 3, proveedores y pagos** (`043d200`):
+  - **De quién es cada producto:** `cuentas/proveedor_del_producto.dart`. Por la marca, como palabra entera, o
+    elegido a mano.
+  - **La deuda:** `cuentas/deuda_con_proveedores.dart`. Por fiesta y producto, menos lo pagado **a ese
+    proveedor**.
+  - **El pago:** `jefe/pagos_a_proveedores.dart`. Guarda el pago y su egreso en una transacción, sin caja de
+    cobros, con `EgresosRepository.guardarEgresoEn` y `eliminarEgresoEn`.
+  - **El comprobante:** `jefe/comprobante_pago_proveedor_pdf.dart`, A4 con firma.
+  - **Las pantallas:**
+    - PAGAR (`pagar_a_proveedor_screen.dart`): baja de la nube, **vuelve a hacer la cuenta** y, si cambió, no
+      paga.
+    - LOS PROVEEDORES (`los_proveedores_screen.dart`) e HISTORIAL (`historial_de_pagos_screen.dart`).
+    - En GANANCIA, `_PorProveedor`.
+  - **Bajar antes de pagar:** `bajarParaPagarProvider`, solo en la app.
+  - **Pruebas:** `test/proveedores_de_la_barra_test.dart` y `test/pagos_a_proveedores_en_la_base_test.dart`
+    (contra SQLite). Roturas: `tool/roturas_proveedores.txt`.
+  - **Capturas** en `build/capturas_6.9.18/` (`tool/stock_general_y_proveedores_muestra_test.dart`), mandadas al
+    usuario.
+- **Revisión independiente del 9-dic.** Encontró 10 cosas; se arreglaron:
+  - la versión anterior de la misma PC ya no le gana a una corrección rápida (`esteEquipo`, por `device_id`);
+  - PAGAR recalcula después de bajar;
+  - lo pagado va atado al proveedor;
+  - una fiesta sin precio de lista ya no bloquea pagar el resto;
+  - las fiestas que comparten usan un solo total (el más alto);
+  - lo compartido del día anterior toma lo menor;
+  - si otra PC ya armó la fiesta, lo armado solo de más no se sube y se saca (`sobraLoArmado`);
+  - anular un pago dos veces no hace dos anulaciones;
+  - el egreso guarda el usuario;
+  - un cambio no pisa la fecha de alta de la nube.
 
-1. **Etapa 3, proveedores y pagos.** Los modelos y las tablas ya están (`datos/proveedores_barra.dart`, v90). Hay
-   borradores en el scratchpad de la sesión del 9-dic; si se perdieron, rehacerlos con el plan:
-   - `cuentas/proveedor_del_producto.dart`: por la marca, o elegido a mano.
-   - `cuentas/deuda_con_proveedores.dart`: por fiesta y producto, menos lo pagado.
-   - `jefe/pagos_a_proveedores.dart`: el pago y el egreso en una transacción. Para el egreso hacen falta
-     `EgresosRepository.filaSinEvento`, `guardarEgresoEn` y `eliminarEgresoEn` con executor, que todavía no
-     existen. Ningún `.delete(` puede ir en `lib/features/barra`.
-   - `jefe/comprobante_pago_proveedor_pdf.dart` (A4 con firma).
-   - Las pantallas: `pagar_a_proveedor_screen.dart`, LOS PROVEEDORES e HISTORIAL DE PAGOS.
-   - En GANANCIA, "Le debo" separado por proveedor.
-   - `bajarParaPagarProvider` (solo en la app) y `SyncEngine.bajarParaPagar`.
-   - En `test/solo_modo_jefe_test.dart`, sumar `.pagar(` a la expresión y las funciones nuevas al conjunto.
-2. **Etapa 4.**
-   - La ventana de prueba con STOCK GENERAL y el pago, y las capturas en celular, tablet, PC y tele.
-   - La suite entera (`bash tool/suite_por_tandas.sh`), las roturas y una revisión independiente.
-3. **Etapa 5, publicar con él.**
-   - La migración v90 sobre una copia de la base real y la foto de la mora "antes de 6.9.18".
-   - El SQL de la v90 y, si lo quiere, el de `barra_historial` (sección 7 de la spec).
-   - Versión `6.9.18+93`, release con el Setup y los dos APK, y la web. **Instalar en todo antes del 12.**
-   - Después, cargar los proveedores en la nube con su OK: el de las gaseosas (coca, sprite, fanta, cepita), Rumbo al
-     Norte (miller, sidra, imperial), Franco (budweiser, corona, heineken, fernet) y Hnos. Pedro (skyy, agua, mumm,
-     chandon, speed). Los Placer quedan sin proveedor.
+  **Quedó como dice la spec, a propósito:** entre dos equipos sin internet gana el que sube último, no el que
+  editó último. Arreglarlo pide una columna nueva en tablas que ya existen.
+- **La suite entera: 8.018 en verde** antes de los arreglos de la revisión. Se vuelve a correr con ellos.
+- `tool/verificar_migracion_v90_test.dart` está listo para correrlo sobre una copia de la base real, con la app
+  cerrada.
+
+### Lo que falta, en orden (publicar, con él)
+
+1. Que cierre la app de esta PC. Copiar la base (`tool/copiar_base_solo_lectura.py`) y correr
+   `tool/verificar_migracion_v90_test.dart --dart-define=base=<copia>`.
+2. Sacar la foto de la mora "antes de 6.9.18" (`supabase/mora_fotos.sql`).
+3. Correr el SQL `supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql`, con su OK, y comparar
+   los conteos.
+4. Versión `6.9.18+93` en `pubspec.yaml` y en `installer/junior_eventos_setup.iss`. Novedades sugeridas: "Barra:
+   stock general entre fiestas del mismo día, proveedores y pagos, y lo de una PC no pisa lo nuevo de la nube".
+5. El instalador, por pasos, y los dos APK (el de 32 bits, a mano), el release y la web.
+6. **Instalar en todo antes del 12.**
+7. Con su OK, cargar los proveedores en la nube. El de las gaseosas es el nombre de una persona: se lo pregunta en
+   ese momento. Los demás: Rumbo al Norte, Franco y Hnos. Pedro, con sus marcas.
+8. Opcional, preguntado en el momento: el SQL de `barra_historial` (sección 7 de la spec).
 
 ### Lo que no se hizo, a propósito
 

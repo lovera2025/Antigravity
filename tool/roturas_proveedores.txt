@@ -19,7 +19,7 @@ test/proveedores_de_la_barra_test.dart
 lo pagado no se descuenta
 lib/features/barra/cuentas/deuda_con_proveedores.dart
 test/proveedores_de_la_barra_test.dart
-              pagado: pagado[(f.eventoId, u.productoId)] ?? 0,
+              pagado: id == null ? 0 : pagado[(id, f.eventoId, u.productoId)] ?? 0,
               pagado: 0,
 ---
 un pago anulado sigue contando como pagado
@@ -28,11 +28,11 @@ test/proveedores_de_la_barra_test.dart
       if (p.esAnulacion || anulados.contains(p.id)) continue;
       if (p.esAnulacion) continue;
 ---
-se puede pagar lo que no tiene precio de lista
+se paga lo de una fiesta sin precio de lista
 lib/features/barra/cuentas/deuda_con_proveedores.dart
 test/proveedores_de_la_barra_test.dart
-  bool get sePuedePagar => falta > 0 && !faltaLaLista;
-  bool get sePuedePagar => falta > 0;
+              if (f.falta > 0 && !f.faltaLaLista)
+              if (f.falta > 0 || f.faltaLaLista)
 ---
 el pago se guarda sin su egreso
 lib/features/egresos/repositories/egresos_repository.dart
@@ -81,4 +81,22 @@ lib/features/barra/widgets/vender_screen.dart
 test/proveedores_de_la_barra_test.dart
 import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia;
 import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia; // ProveedorBarra
+---
+lo pagado a un proveedor cuenta para otro
+lib/features/barra/cuentas/deuda_con_proveedores.dart
+test/proveedores_de_la_barra_test.dart
+              pagado: id == null ? 0 : pagado[(id, f.eventoId, u.productoId)] ?? 0,
+              pagado: [for (final e in pagado.entries) if (e.key.$2 == f.eventoId && e.key.$3 == u.productoId) e.value].fold(0, (a, b) => a + b),
+---
+una fiesta sin precio de lista bloquea pagar el producto
+lib/features/barra/cuentas/deuda_con_proveedores.dart
+test/proveedores_de_la_barra_test.dart
+  bool get sePuedePagar => falta > 0;
+  bool get sePuedePagar => falta > 0 && !faltaLaLista;
+---
+pagar no vuelve a hacer la cuenta después de bajar
+lib/features/barra/jefe/pagar_a_proveedor_screen.dart
+test/proveedores_de_la_barra_test.dart
+    if (total != enPantalla) {
+    if (false) {
 ---

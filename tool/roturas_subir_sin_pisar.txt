@@ -76,3 +76,15 @@ test/barra_jefe_pantalla_test.dart
       final g = await barra.guardarCosto(costo, quien: quien, soloSiNoEsta: true);
       final g = await barra.guardarCosto(costo, quien: quien);
 ---
+la versión anterior de esta misma PC le gana a la corrección rápida
+lib/core/services/subir_sin_pisar.dart
+test/subir_sin_pisar_test.dart
+  if (esteEquipo != null && esteEquipo.isNotEmpty && enLaNube['device_id']?.toString() == esteEquipo) {
+  if (false) {
+---
+lo armado solo se mezcla con lo que armó otra PC
+lib/core/services/subir_sin_pisar.dart
+test/subir_sin_pisar_test.dart
+        if (soloSiNoEsta && otraPcLaArmo) return ResultadoSinPisar.sobra(payload);
+
+---

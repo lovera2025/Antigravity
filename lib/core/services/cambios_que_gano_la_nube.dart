@@ -21,7 +21,11 @@ class CambioQueGanoLaNube {
     this.producto,
     this.editadoAca,
     this.enLaNubeAt,
+    this.nota,
   });
+
+  /// Por qué, si no es "lo cambió otro equipo después".
+  final String? nota;
 
   final String tabla;
 
@@ -57,6 +61,7 @@ class CambioQueGanoLaNube {
     final de = [producto, fiesta].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
     if (de.isNotEmpty) b.write(' · $de');
     final d = diferencias;
+    if (nota != null) b.write(' — $nota');
     if (d.isNotEmpty) b.write(' — este equipo tenía ${d.join(', ')}');
     final cuandos = [
       if (editadoAca != null) 'lo de acá era del ${_fechaHora(editadoAca!)}',

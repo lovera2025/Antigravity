@@ -357,6 +357,9 @@ abstract final class ArranqueConLaAnterior {
       // propio); sin stock, nada que sumar.
       int? suma;
       var aproximado = false;
+      // Compartido entre las del día anterior: cada una ya cuenta lo de todas, así que va
+      // una sola vez; si no dan igual (una no pudo leer a la otra), lo menor: lo que queda
+      // de verdad no puede ser más que lo que dice la que sabe más ventas.
       final unaVez = compartidosEntreLasAnteriores.contains(p.productoId);
       for (final (i, o) in orden.indexed) {
         final fila = o.precios.where((x) => x.productoId == p.productoId).firstOrNull;
@@ -364,9 +367,8 @@ abstract final class ArranqueConLaAnterior {
         final q = quedos[i][p.productoId];
         final parte = q == null ? fila.stockInicial : q.stock;
         if (q?.aproximado ?? false) aproximado = true;
-        if (parte != null) suma = (suma ?? 0) + parte;
-        // Compartido entre las del día anterior: cada una ya cuenta lo de todas.
-        if (unaVez && parte != null) break;
+        if (parte == null) continue;
+        suma = unaVez ? math.min(suma ?? parte, parte) : (suma ?? 0) + parte;
       }
       final r = sinRepartir[p.productoId];
       if (suma != null && r != null) suma += r;

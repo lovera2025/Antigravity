@@ -121,6 +121,14 @@ void main() {
       expect(enG.totales[_heineken]!.queda, 480, reason: 'el total no cambia: sigue en la barra de la otra');
     });
 
+    test('si quedaron con totales distintos (una PC vieja), las dos usan el mismo: el más alto', () {
+      final b400 = cuenta(_buenaVista, [precio(_buenaVista, _heineken, 400)], ventas: ventasB, cajas: [cajaB]);
+      for (final s in [g.compartiendo([b400], {_heineken}), b400.compartiendo([g], {_heineken})]) {
+        expect(s.totales[_heineken]!.inicial, 480);
+        expect(s.totales[_heineken]!.queda, 265);
+      }
+    });
+
     test('lo no compartido (dividido) queda como estaba', () {
       expect(g.compartiendo([b], const {}).totales[_heineken]!.queda, 360);
     });
@@ -238,6 +246,17 @@ void main() {
         ahora: ahora,
       );
       expect(carga.precios.single.stockInicial, 265, reason: 'no 530');
+      // Si una no pudo leer a la otra (dice más de lo que queda), lo menor; va primera en el
+      // orden (la más nueva) para que no alcance con tomar la primera.
+      final mal = origen(_buenaVista, DateTime(2026, 12, 12, 23), 480, 95);
+      final conUnaMal = ArranqueConLaAnterior.armar(
+        destino: 'e0000000-0000-4000-8000-000000000018',
+        origenes: [g, mal],
+        productosActivos: {_heineken},
+        compartidosEntreLasAnteriores: {_heineken},
+        ahora: ahora,
+      );
+      expect(conUnaMal.precios.single.stockInicial, 265);
       final dividido = ArranqueConLaAnterior.armar(
         destino: 'e0000000-0000-4000-8000-000000000018',
         origenes: [origen(_gregoria, DateTime(2026, 12, 12), 120, 43), origen(_buenaVista, DateTime(2026, 12, 12), 80, 30)],

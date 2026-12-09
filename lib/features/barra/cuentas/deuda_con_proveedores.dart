@@ -72,8 +72,9 @@ class DeudaDeUnProducto {
     return l.length == 1 ? l.single : null;
   }
 
-  /// Se puede pagar: falta algo y tiene el precio de lista en todas.
-  bool get sePuedePagar => falta > 0 && !faltaLaLista;
+  /// Se puede pagar: falta algo (de las fiestas con precio de lista; las que no lo tienen,
+  /// no entran hasta que se cargue).
+  bool get sePuedePagar => falta > 0;
 }
 
 /// Un proveedor (o "sin proveedor", con [proveedor] null) y sus productos.
@@ -106,14 +107,16 @@ class DeudaConLosProveedores {
   /// Lo que no tiene proveedor (hay que elegirlo antes de pagarlo).
   DeudaConUnProveedor? get sinProveedor => delProveedor(null);
 
-  /// Lo pagado por cada fiesta y producto: los renglones de los pagos **no anulados**.
-  static Map<(String, String), int> pagadoPor(Iterable<PagoAProveedor> pagos) {
+  /// Lo pagado **a cada proveedor** por cada fiesta y producto: los renglones de los pagos
+  /// **no anulados**. Va atado al proveedor: si después se cambia de quién es un producto, lo
+  /// pagado al anterior no cuenta para el nuevo (revisión del 9-dic).
+  static Map<(String, String, String), int> pagadoPor(Iterable<PagoAProveedor> pagos) {
     final anulados = {for (final p in pagos) if (p.esAnulacion && p.anulaA != null) p.anulaA!};
-    final r = <(String, String), int>{};
+    final r = <(String, String, String), int>{};
     for (final p in pagos) {
       if (p.esAnulacion || anulados.contains(p.id)) continue;
       for (final x in p.renglones) {
-        final k = (x.eventoId, x.productoId);
+        final k = (p.proveedorId, x.eventoId, x.productoId);
         r[k] = (r[k] ?? 0) + x.centavos;
       }
     }
@@ -160,7 +163,7 @@ class DeudaConLosProveedores {
               usadas: u.usadas,
               lista: u.faltaLaLista ? null : u.lista,
               debe: u.faltaLaLista ? 0 : u.leDebo,
-              pagado: pagado[(f.eventoId, u.productoId)] ?? 0,
+              pagado: id == null ? 0 : pagado[(id, f.eventoId, u.productoId)] ?? 0,
             ));
       }
     }

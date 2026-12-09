@@ -2293,6 +2293,7 @@ class SyncEngine {
       if (_vaSinPisar(e)) (idsSinPisar[e.tabla] ??= <String>{}).add(e.registroId);
     }
     final leidoDeLaNube = idsSinPisar.isEmpty ? null : await leerAntesDeSubir(_supabase, idsSinPisar);
+    final armadasPorOtro = await _fiestasArmadasPorOtroEquipo(aProcesar);
     Future<Duration?>? corrimientoDeLaPasada;
     final ganoLaNube = <CambioQueGanoLaNube>[];
 
@@ -2364,7 +2365,15 @@ class SyncEngine {
             entry,
             leidoDeLaNube,
             () => corrimientoDeLaPasada ??= _medirElReloj(entry.tabla),
+            otraPcLaArmo: entry.tabla == 'barra_precios' &&
+                armadasPorOtro.contains('${entry.payload['evento_id']}'),
           );
+          if (r.que == QuePasoAlSubir.sobraLoArmado) {
+            final c = await _sacarLoArmado(entry);
+            if (c != null) ganoLaNube.add(c);
+            anySuccess = true;
+            continue;
+          }
           if (r.que == QuePasoAlSubir.ganoLaNube) {
             // Otro equipo la cambió después: este equipo se queda con lo de allá.
             final c = await _quedaLoDeLaNube(entry, r);
@@ -2478,8 +2487,9 @@ class SyncEngine {
   Future<ResultadoSinPisar> _subirSinPisar(
     SyncQueueEntry entry,
     LoLeidoDeLaNube? leido,
-    Future<Duration?> Function() corrimiento,
-  ) async {
+    Future<Duration?> Function() corrimiento, {
+    bool otraPcLaArmo = false,
+  }) async {
     final (sabe, fila) = leido?.usar(entry.tabla, entry.registroId) ?? (false, null);
     return subirSinPisar(
       _supabase,
@@ -2492,6 +2502,8 @@ class SyncEngine {
         return c == null ? aca : aca.add(c);
       },
       soloSiNoEsta: entry.payload[kSoloSiNoEsta] == true,
+      esteEquipo: InstalacionId.valor,
+      otraPcLaArmo: otraPcLaArmo,
       sabe: sabe,
       leida: fila,
     );
@@ -2528,6 +2540,53 @@ class SyncEngine {
       debugPrint('⚠️ No se pudo medir la hora de la nube: $e');
       return null;
     }
+  }
+
+  /// Las fiestas que **otra PC ya armó en la nube** (alguna fila de `barra_precios` de otro
+  /// equipo), de las que esta pasada tiene precios armados por la app sola: esos no se mezclan
+  /// con lo de la otra (revisión del 9-dic). Sin saber quién es este equipo, o sin poder
+  /// leer, ninguna: se sube como siempre, sin pisar.
+  Future<Set<String>> _fiestasArmadasPorOtroEquipo(List<SyncQueueEntry> entradas) async {
+    final yo = InstalacionId.valor;
+    if (yo == null || yo.isEmpty) return const {};
+    final eventos = {
+      for (final e in entradas)
+        if (e.tabla == 'barra_precios' && e.payload[kSoloSiNoEsta] == true && e.payload['evento_id'] != null)
+          '${e.payload['evento_id']}',
+    };
+    if (eventos.isEmpty) return const {};
+    try {
+      final filas = await _supabase.from('barra_precios').select('evento_id, device_id').inFilter('evento_id', eventos.toList());
+      return {for (final f in filas) if ('${f['device_id']}' != yo) '${f['evento_id']}'};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// **Lo que armó la app sola y sobra**: otra PC ya armó esa fiesta. En una transacción, la
+  /// entrada sale de la cola —si no cambió mientras tanto— y la fila se saca de este equipo
+  /// (nunca la escribió una persona: la marca `_solo_si_no_esta` sigue puesta).
+  Future<CambioQueGanoLaNube?> _sacarLoArmado(SyncQueueEntry entry) async {
+    final db = await LocalDatabase.instance;
+    var saco = false;
+    await db.transaction((txn) async {
+      final salio = await SyncQueue.markCompleted(entry.id!, leidaCon: entry.createdAt, executor: txn);
+      if (!salio) return;
+      await txn.delete(entry.tabla, where: 'id = ?', whereArgs: [entry.registroId]);
+      saco = true;
+    });
+    if (!saco) return null;
+    _anotarCambioBajado(entry.tabla);
+    final (fiesta, producto) = await _nombresParaLaConstancia(db, entry.tabla, entry.payload);
+    return CambioQueGanoLaNube(
+      tabla: entry.tabla,
+      aca: entry.payload,
+      quedo: const {},
+      cuando: DateTime.now().toUtc(),
+      fiesta: fiesta,
+      producto: producto,
+      nota: 'lo había armado este equipo solo y otra PC ya armó esa fiesta: quedó lo de la otra',
+    );
   }
 
   /// Después de subir: la fila de este equipo queda con el `updated_at` que devolvió la

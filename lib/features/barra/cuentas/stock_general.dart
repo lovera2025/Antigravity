@@ -167,7 +167,8 @@ List<FilaDelStockGeneral> stockGeneralDelDia({
       final dep = s?.en(kDeposito, p);
       minimo[f] = dep == null ? 0 : math.max(0, dep.inicial - dep.queda);
       if (fila?.stockInicial != null && t != null && t.controla) {
-        primero ??= fila!.stockInicial;
+        // Un solo total para todas: el más alto (como `StockPorBarra.compartiendo`).
+        primero = math.max(primero ?? 0, fila!.stockInicial!);
         quedaDeCadaUna += t.queda!;
         inicialDeCadaUna += fila!.stockInicial!;
       }

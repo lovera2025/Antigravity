@@ -13,6 +13,7 @@ import '../datos/proveedores_barra.dart';
 import '../estilos/disenio_barra.dart';
 import '../providers/barra_providers.dart';
 import 'barra_jefe_providers.dart';
+import 'ganancia_del_jefe.dart' show gananciaDelJefeProvider;
 import 'pagos_a_proveedores.dart';
 import 'proveedores_providers.dart';
 
@@ -70,18 +71,71 @@ class _PagarAProveedorScreenState extends ConsumerState<PagarAProveedorScreen> {
           if (_tildados.contains(p.productoId) && p.sePuedePagar) p.falta,
       ].fold(0, (s, n) => s + n);
 
+  /// **Registra el pago.** Primero baja de la nube lo vendido y lo ya pagado (solo en la app)
+  /// y **vuelve a hacer la cuenta**: si otra PC ya pagó algo de lo tildado o llegaron ventas,
+  /// lo dice y no paga (revisión del 9-dic: el monto salía de la pantalla, de antes de bajar,
+  /// y se podía pagar dos veces). Recién con la cuenta al día pregunta y guarda.
   Future<void> _registrarElPago(DeudaConUnProveedor deuda) async {
     if (_pagando) return;
     if (_frenaSinModoJefe()) return;
     final proveedor = deuda.proveedor;
     final pagos = ref.read(pagosAProveedoresProvider);
     if (proveedor == null || pagos == null) return;
-    final renglones = DeudaConLosProveedores.renglonesPara(deuda, _tildados);
-    if (renglones.isEmpty) {
+    final enPantalla = DeudaConLosProveedores.renglonesPara(deuda, _tildados).fold(0, (s, r) => s + r.centavos);
+    if (enPantalla == 0) {
       setState(() => _dicho = (texto: 'Tildá lo que pagás.', error: true));
       return;
     }
+    setState(() {
+      _pagando = true;
+      _dicho = null;
+    });
+    if (ref.read(bajarParaPagarProvider) case final bajar?) {
+      final bajo = await bajar().timeout(const Duration(seconds: 30), onTimeout: () => false);
+      if (!bajo) {
+        if (mounted) {
+          setState(() {
+            _pagando = false;
+            _dicho = (
+              texto: 'Sin internet no se paga: hace falta que esté todo lo vendido y lo ya pagado. Probá cuando vuelva.',
+              error: true,
+            );
+          });
+        }
+        return;
+      }
+    }
+    // La cuenta otra vez, con lo que acaba de bajar.
+    ref.invalidate(pagosAProveedoresListaProvider);
+    ref.invalidate(proveedoresDeLaBarraProvider);
+    ref.invalidate(gananciaDelJefeProvider(_clave));
+    final DeudaConLosProveedores fresca;
+    try {
+      fresca = await ref.read(deudaConProveedoresProvider(_clave).future);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _pagando = false;
+          _dicho = (texto: 'No se pudo volver a hacer la cuenta. No se pagó nada: probá de nuevo.', error: true);
+        });
+      }
+      return;
+    }
+    final deudaFresca = fresca.delProveedor(proveedor.id);
+    final renglones = deudaFresca == null ? const <RenglonDelPago>[] : DeudaConLosProveedores.renglonesPara(deudaFresca, _tildados);
     final total = renglones.fold(0, (s, r) => s + r.centavos);
+    if (!mounted) return;
+    if (total != enPantalla) {
+      setState(() {
+        _pagando = false;
+        _dicho = (
+          texto: 'Cambió lo que se le debe (otra PC pagó algo o llegaron ventas): ahora es ${_plata(total)}. '
+              'Revisalo y tocá REGISTRAR EL PAGO de nuevo.',
+          error: true,
+        );
+      });
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -101,26 +155,9 @@ class _PagarAProveedorScreenState extends ConsumerState<PagarAProveedorScreen> {
         ],
       ),
     );
-    if (ok != true || !mounted) return;
-    setState(() {
-      _pagando = true;
-      _dicho = null;
-    });
-    // Que esté todo lo vendido y el último número (solo en la app; las pruebas no).
-    if (ref.read(bajarParaPagarProvider) case final bajar?) {
-      final bajo = await bajar().timeout(const Duration(seconds: 30), onTimeout: () => false);
-      if (!bajo) {
-        if (mounted) {
-          setState(() {
-            _pagando = false;
-            _dicho = (
-              texto: 'Sin internet no se paga: hace falta que esté todo lo vendido. Probá cuando vuelva.',
-              error: true,
-            );
-          });
-        }
-        return;
-      }
+    if (ok != true || !mounted) {
+      if (mounted) setState(() => _pagando = false);
+      return;
     }
     final PagoAProveedor pago;
     try {
@@ -334,21 +371,45 @@ class _PagarAProveedorScreenState extends ConsumerState<PagarAProveedorScreen> {
                 }),
       );
       final lista = p.faltaLaLista ? 'falta' : (p.lista == null ? 'varía' : _plata(p.lista!));
-      final falta = p.faltaLaLista
-          ? Text('Falta el precio de lista', style: TextStyle(color: t.atencion, fontWeight: FontWeight.w700))
-          : (p.falta == 0
-              ? Text('Pagado', style: TextStyle(color: t.bien, fontWeight: FontWeight.w800))
-              : Text(_plata(p.falta), style: const TextStyle(fontWeight: FontWeight.w800)));
+      final sinLista = p.fiestas.where((f) => f.faltaLaLista).length;
+      final Widget falta;
+      if (p.falta > 0) {
+        falta = Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_plata(p.falta), style: const TextStyle(fontWeight: FontWeight.w800)),
+            // Lo de una fiesta sin precio de lista no entra hasta que se cargue.
+            if (sinLista > 0)
+              Text(
+                'sin precio de lista en ${sinLista == 1 ? '1 fiesta' : '$sinLista fiestas'}',
+                style: TextStyle(color: t.atencion, fontSize: 11.5),
+              ),
+          ],
+        );
+      } else if (p.faltaLaLista) {
+        falta = Text('Falta el precio de lista', style: TextStyle(color: t.atencion, fontWeight: FontWeight.w700));
+      } else {
+        falta = Text('Pagado', style: TextStyle(color: t.bien, fontWeight: FontWeight.w800));
+      }
       if (angosto) {
+        // En el celular, lo de la fiesta sin precio de lista va abajo: al costado no entra.
         return ListTile(
           key: Key('pagar_fila_${p.productoId}'),
           contentPadding: EdgeInsets.zero,
           leading: tilde,
           title: Text(p.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(
-            '${_cuantas(p.usadas)} × $lista · Le debo ${_plata(p.debe)} · Ya pagado ${_plata(p.pagado)}',
+            [
+              '${_cuantas(p.usadas)} × $lista · Le debo ${_plata(p.debe)} · Ya pagado ${_plata(p.pagado)}',
+              if (p.falta > 0 && sinLista > 0) 'sin precio de lista en ${sinLista == 1 ? '1 fiesta' : '$sinLista fiestas'}',
+            ].join('\n'),
           ),
-          trailing: falta,
+          trailing: p.falta > 0
+              ? Text(_plata(p.falta), style: const TextStyle(fontWeight: FontWeight.w800))
+              : (p.faltaLaLista
+                  ? Text('Sin lista', style: TextStyle(color: t.atencion, fontWeight: FontWeight.w700))
+                  : Text('Pagado', style: TextStyle(color: t.bien, fontWeight: FontWeight.w800))),
         );
       }
       return Padding(

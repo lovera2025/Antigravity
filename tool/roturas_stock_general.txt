@@ -25,8 +25,8 @@ test/arranque_con_la_anterior_test.dart
 al día siguiente lo compartido se cuenta dos veces
 lib/features/barra/jefe/arranque_con_la_anterior.dart
 test/arranque_con_la_anterior_test.dart
-        if (unaVez && parte != null) break;
-
+        suma = unaVez ? math.min(suma ?? parte, parte) : (suma ?? 0) + parte;
+        suma = (suma ?? 0) + parte;
 ---
 lo que quedó sin repartir se pierde
 lib/features/barra/jefe/arranque_con_la_anterior.dart
@@ -69,4 +69,16 @@ lib/features/barra/jefe/stock_general_screen.dart
 test/solo_modo_jefe_test.dart
     if (ref.read(esRolJefeProvider)) return false;
     return false;
+---
+las fiestas que comparten quedan con totales distintos
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_general_test.dart
+        total = math.max(total, t.inicial!);
+
+---
+lo compartido del día anterior toma la que sabe menos ventas
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/stock_general_test.dart
+        suma = unaVez ? math.min(suma ?? parte, parte) : (suma ?? 0) + parte;
+        suma = unaVez ? (suma ?? parte) : (suma ?? 0) + parte;
 ---

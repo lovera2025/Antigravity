@@ -15,6 +15,7 @@ import 'package:arguello_events/features/barra/jefe/proveedores_providers.dart';
 import 'package:arguello_events/features/barra/jefe/pagar_a_proveedor_screen.dart';
 import 'package:arguello_events/features/barra/jefe/pagos_a_proveedores.dart';
 import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart';
+import 'package:arguello_events/features/barra/providers/barra_providers.dart' show bajarParaPagarProvider;
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
 import 'package:arguello_events/features/barra/cuentas/reglas_de_la_barra.dart';
 
@@ -30,6 +31,7 @@ const _guemes = 'e0000000-0000-4000-8000-000000000007';
 const _coca = 'p0000000-0000-4000-8000-000000000001';
 const _heineken = 'p0000000-0000-4000-8000-000000000002';
 const _placer = 'p0000000-0000-4000-8000-000000000003';
+const _corona = 'p0000000-0000-4000-8000-000000000004';
 
 void main() {
   final ahora = DateTime.utc(2026, 12, 8, 12);
@@ -75,6 +77,7 @@ void main() {
       uso(_coca, 'COCA-COLA 600', 100, 210000),
       uso(_heineken, 'HEINEKEN 330', 80, 258333),
       uso(_placer, 'PLACER MANZANA', 10, 150000),
+      uso(_corona, 'CORONA 710', 5, null),
     ]),
     fiesta(_guemes, 'GÜEMES', [
       uso(_coca, 'COCA-COLA 600', 50, 210000),
@@ -91,8 +94,33 @@ void main() {
       expect(g.debe, 150 * 210000);
       expect(g.falta, 150 * 210000);
       expect(d.sinProveedor!.productos.single.productoId, _placer);
-      // Sin el precio de lista en una fiesta, no se puede pagar.
-      expect(d.delProveedor(cervezas.id)!.productos.single.sePuedePagar, isFalse);
+      // Sin el precio de lista en ninguna fiesta, no se puede pagar; con el de alguna, se paga
+      // lo de esas (revisión del 9-dic: una fiesta sin lista bloqueaba todo).
+      final c = d.delProveedor(cervezas.id)!;
+      expect(c.productos.firstWhere((p) => p.productoId == _corona).sePuedePagar, isFalse);
+      final heineken = c.productos.firstWhere((p) => p.productoId == _heineken);
+      expect(heineken.sePuedePagar, isTrue);
+      expect(DeudaConLosProveedores.renglonesPara(c, {_heineken}).single.fiesta, 'ROTONDA');
+    });
+
+    test('lo pagado va atado al proveedor: cambiar de quién es un producto no lo pasa al otro', () {
+      final d = DeudaConLosProveedores.de(fiestas: fiestas, proveedores: proveedores, pagos: const []);
+      final pago = PagoAProveedor.pago(
+        numero: 1,
+        proveedor: gaseosas,
+        medio: 'Efectivo',
+        renglones: DeudaConLosProveedores.renglonesPara(d.delProveedor(gaseosas.id)!, {_coca}),
+        egresoId: 'a0000000-0000-4000-8000-000000000001',
+        ahora: ahora,
+      );
+      final otro = ProveedoresDeLaBarra(
+        proveedores: [gaseosas, cervezas],
+        elegidos: [ProveedorDeProducto.para(productoId: _coca, proveedorId: cervezas.id, ahora: ahora)],
+      );
+      final despues = DeudaConLosProveedores.de(fiestas: fiestas, proveedores: otro, pagos: [pago]);
+      final coca = despues.delProveedor(cervezas.id)!.productos.firstWhere((p) => p.productoId == _coca);
+      expect(coca.pagado, 0, reason: 'lo pagado fue a otro proveedor');
+      expect(coca.falta, 150 * 210000);
     });
 
     test('lo pagado se descuenta; anular el pago lo devuelve a la deuda', () {
@@ -178,7 +206,12 @@ void main() {
       pagos = _PagosEnMemoria(prueba.barra);
     });
 
-    Future<void> abrir(WidgetTester tester, {bool esJefe = true, Size tamano = const Size(1280, 860)}) async {
+    Future<void> abrir(
+      WidgetTester tester, {
+      bool esJefe = true,
+      Size tamano = const Size(1280, 860),
+      Future<bool> Function()? bajar,
+    }) async {
       tester.view.physicalSize = tamano;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -194,6 +227,7 @@ void main() {
                 pagos: await ref.watch(pagosAProveedoresListaProvider.future),
               )),
           pagosAProveedoresProvider.overrideWithValue(pagos),
+          bajarParaPagarProvider.overrideWithValue(bajar),
           abrirComprobanteDePagoProvider.overrideWithValue((pago, {notasDelProveedor, copia = false, anulado, context}) async {
             pagos.comprobantes.add(pago);
           }),
@@ -231,8 +265,43 @@ void main() {
       await abrir(tester);
       await tester.tap(find.byKey(Key('pagar_proveedor_${cervezas.id}')));
       await tester.pumpAndSettle();
-      expect(tester.widget<Checkbox>(find.byKey(const Key('pagar_tilde_$_heineken'))).onChanged, isNull);
+      expect(tester.widget<Checkbox>(find.byKey(const Key('pagar_tilde_$_corona'))).onChanged, isNull);
       expect(find.text('Falta el precio de lista'), findsOneWidget);
+      expect(find.text('sin precio de lista en 1 fiesta'), findsOneWidget, reason: 'Heineken: se paga lo de ROTONDA');
+    });
+
+    testWidgets('si al bajar aparece que otra PC ya pagó, no paga dos veces: lo dice', (tester) async {
+      await abrir(tester, bajar: () async {
+        // Otra PC le pagó la coca de ROTONDA a GASEOSAS mientras tanto.
+        prueba.barra.pagosGuardados.add(PagoAProveedor.pago(
+          numero: 7,
+          proveedor: gaseosas,
+          medio: 'Efectivo',
+          renglones: const [
+            RenglonDelPago(
+              eventoId: _rotonda,
+              fiesta: 'ROTONDA',
+              productoId: _coca,
+              producto: 'COCA-COLA 600',
+              cantidad: 100,
+              precioLista: 2100,
+              centavos: 21000000,
+            ),
+          ],
+          egresoId: 'a0000000-0000-4000-8000-000000000009',
+          ahora: ahora,
+        ));
+        return true;
+      });
+      await tester.tap(find.byKey(Key('pagar_proveedor_${gaseosas.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pagar_todos')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('pagar_registrar')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('pagar_confirmar')), findsNothing);
+      expect(pagos.hechos, isEmpty);
+      expect(tester.widget<Text>(find.byKey(const Key('pagar_dicho'))).data, contains('Cambió lo que se le debe'));
     });
 
     testWidgets('sin modo jefe no se paga', (tester) async {

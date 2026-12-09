@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:arguello_events/core/database/local_database.dart';
 import 'package:arguello_events/core/database/sync_queue.dart';
 import 'package:arguello_events/core/services/cambios_que_gano_la_nube.dart';
+import 'package:arguello_events/core/services/instalacion_id.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:arguello_events/core/services/subir_sin_pisar.dart';
 import 'package:arguello_events/core/services/sync_engine.dart';
 import 'package:arguello_events/core/utils/uuid_utils.dart';
@@ -348,6 +350,46 @@ void main() {
       expect(cola.single.payload[kSoloSiNoEsta], isFalse, reason: 'la edición borra la marca');
       await motor().flushPending();
       expect(nube.filas['barra_precios']!.single['precio'], 13000);
+    });
+
+    // Revisión independiente del 9-dic: el `updated_at` de la nube es la hora del servidor al
+    // guardar, así que la versión anterior de este mismo equipo parecía "más nueva".
+    test('10 · una corrección rápida en la misma PC no se pierde', () async {
+      SharedPreferences.setMockInitialValues({'caja_device_id': 'pc-b'});
+      expect(await InstalacionId.inicializar(), 'pc-b');
+      final ahora = DateTime.now().toUtc();
+      // Lo que esta misma PC subió recién (la nube le puso su hora, un poco después).
+      nube.filas['barra_precios'] = [
+        _precioEnLaNube(precio: 12000, stock: 120, cuando: ahora.add(const Duration(seconds: 5)), quien: 'pc-b'),
+      ];
+      await barraDeLaPc(() => ahora).guardarPrecio(
+        PrecioBarra.para(eventoId: _rotonda, productoId: _corona, precio: 12500, stockInicial: 120, ahora: ahora),
+        quien: 'Jefe',
+      );
+      await motor().flushPending();
+      expect(nube.filas['barra_precios']!.single['precio'], 12500, reason: 'era su propia versión anterior');
+      expect(CambiosQueGanoLaNube.sinMirar.value, isEmpty);
+    });
+
+    test('11 · si otra PC ya armó la fiesta, lo que esta armó sola de más no se sube y se saca', () async {
+      SharedPreferences.setMockInitialValues({'caja_device_id': 'pc-b'});
+      await InstalacionId.inicializar();
+      final ahora = DateTime.now().toUtc();
+      const otroProducto = 'bbbbbbbb-0000-4000-8000-000000000999';
+      final suyo = {..._precioEnLaNube(precio: 6000, stock: 480, cuando: ahora), 'producto_id': otroProducto};
+      suyo['id'] = UuidUtils.barraPrecioId(_rotonda, otroProducto);
+      nube.filas['barra_precios'] = [suyo];
+      await barraDeLaPc(() => ahora).guardarPrecio(
+        PrecioBarra.para(eventoId: _rotonda, productoId: _corona, precio: 10000, stockInicial: 0, ahora: ahora),
+        quien: 'Jefe',
+        soloSiNoEsta: true,
+      );
+      await motor().flushPending();
+      expect(escrituras(), isEmpty, reason: 'no se mezcla con lo que armó la otra');
+      final db = await LocalDatabase.instance;
+      expect(await db.query('barra_precios', where: 'id = ?', whereArgs: [_idCorona]), isEmpty);
+      expect(await SyncQueue.getPending(limit: null), isEmpty);
+      expect(CambiosQueGanoLaNube.sinMirar.value.single.renglon, contains('otra PC ya armó esa fiesta'));
     });
   });
 }
