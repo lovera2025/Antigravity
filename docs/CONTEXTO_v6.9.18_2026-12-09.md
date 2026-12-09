@@ -65,14 +65,18 @@ reales de los proveedores). El usuario: "elegí lo que mejor digas, que sea prof
 
   **Quedó como dice la spec, a propósito:** entre dos equipos sin internet gana el que sube último, no el que
   editó último. Arreglarlo pide una columna nueva en tablas que ya existen.
-- **La suite entera: 8.018 en verde** antes de los arreglos de la revisión. Se vuelve a correr con ellos.
-- `tool/verificar_migracion_v90_test.dart` está listo para correrlo sobre una copia de la base real, con la app
-  cerrada.
+- **La suite entera: 8.023 en verde** con los arreglos de la revisión (`74a84df`).
+- **La migración v90, probada el 9-dic sobre una copia de la base real** (v89, 6.431 pagos, el último del 7-dic):
+  todas las tablas iguales, las cuatro nuevas vacías, la vuelta a la 89 y otra vez a la 90 con los mismos datos,
+  y la base real con el mismo SHA-256 (`36de7015…`). **Si pasan días antes de publicar, repetirla.**
 
-### Lo que falta, en orden (publicar, con él)
+**9-dic: NO SE PUBLICA TODAVÍA.** El usuario: "se publica cuando diga yo, antes hay que seguir agregando cositas
+y después publicar todo junto". Lo que siga se suma a esta misma versión, y se publica todo junto cuando él lo
+diga. La pregunta del 12-dic (instalar antes) queda en sus manos.
 
-1. Que cierre la app de esta PC. Copiar la base (`tool/copiar_base_solo_lectura.py`) y correr
-   `tool/verificar_migracion_v90_test.dart --dart-define=base=<copia>`.
+### Lo que falta, en orden (publicar, con él, cuando lo diga)
+
+1. Hecho el 9-dic (ver arriba); repetirlo sobre una copia nueva si pasaron días o cambió la base.
 2. Sacar la foto de la mora "antes de 6.9.18" (`supabase/mora_fotos.sql`).
 3. Correr el SQL `supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql`, con su OK, y comparar
    los conteos.
