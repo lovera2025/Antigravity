@@ -1,0 +1,66 @@
+una entrega parcial completa la cuota
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      final hasta = ((acumulado + kToleranciaCuotaPura) / cuota).floor().clamp(0, total);
+      final hasta = ((acumulado + kToleranciaCuotaPura) / cuota).ceil().clamp(0, total);
+---
+la mora se cuenta sobre la cuota con la mesa
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+    final cuota = MoraCuotaCalculator.cuotaBaseDe(alumno);
+    final cuota = alumno.montoTotalPactado / (alumno.totalCuotas > 0 ? alumno.totalCuotas : 1);
+---
+el día de la cuota completa sale en hora de la PC y no de Argentina
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+        completas.putIfAbsent(n, () => _soloElDia(ArTime.toAr(_fecha(p)!)));
+        completas.putIfAbsent(n, () => _soloElDia(_fecha(p)!.toUtc()));
+---
+pagar el día del vencimiento cuenta como atraso
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+  bool get aTiempo => completa != null && !completa!.isAfter(vence);
+  bool get aTiempo => completa != null && completa!.isBefore(vence);
+---
+lo que no da justo igual se explica con días
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+    if ((dias * porDia - monto).abs() > 0.05) return null;
+
+---
+se explica también sin mora
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      cuotas.isNotEmpty && (moraCobrada > 0.01 || moraPendiente > 0.01);
+      cuotas.isNotEmpty;
+---
+no se dice la mora que queda por pagar
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+    if (cobrada && pendiente) {
+    if (false) {
+---
+la mesa y sillas extra no se aclaran
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+        if (tieneExtras) 'Las mesas y sillas extra no generan mora.',
+
+---
+la mora congelada no se aclara
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+        if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se cuentan.',
+
+---
+el papel no dibuja la explicación
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+          if (explicacion.hayQueExplicar)
+          if (false)
+---
+el papel no dice los días de cada mora
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+                  esMoraFila && explicacion.hayQueExplicar
+                  false
+---

@@ -33,6 +33,7 @@ import '../../rentabilidad/services/calculador_rentabilidad_service.dart';
 import '../../eventos/services/cobro_abono_acumulado.dart';
 import '../../eventos/services/cobro_masivo_conceptos_pdf.dart';
 import '../../eventos/services/concepto_pago_display.dart';
+import '../../eventos/services/explicacion_de_la_mora.dart';
 import '../../eventos/services/lugares_al_sorteo.dart';
 import '../../eventos/services/mesas_extra_utils.dart';
 import '../../eventos/services/pago_para_sorteo.dart';
@@ -3993,12 +3994,53 @@ class PdfService {
     double totalCargoCanal = 0,
     List<MoraPendientePreviaDetalle> arrastreMora = const [],
   }) async {
+    final bytes = await construirEstadoCuentaAlumnoPdf(
+      alumno: alumno,
+      evento: evento,
+      pagos: pagos,
+      totalPlanAbonado: totalPlanAbonado,
+      totalMoraCobrada: totalMoraCobrada,
+      moraPendiente: moraPendiente,
+      totalCargoCanal: totalCargoCanal,
+      arrastreMora: arrastreMora,
+    );
+    final safeName = alumno.nombreAlumno
+        .replaceAll(RegExp(r'[^\w\s-]'), '')
+        .trim();
+    final fname =
+        'Estado_de_cuenta_${safeName.isEmpty ? 'alumno' : safeName.replaceAll(' ', '_')}.pdf';
+    if (!kIsWeb && Platform.isWindows) {
+      await _entregarPdfEnWindows(bytes, fname);
+    } else {
+      await Printing.layoutPdf(onLayout: (_) async => bytes, name: fname);
+    }
+  }
+
+  /// El Estado de cuenta armado, sin mostrarlo: lo usan [generarEstadoCuentaAlumno] y las pruebas.
+  ///
+  /// Si la cuenta tuvo mora, debajo del total explica cómo se calcula y por qué la hubo
+  /// ([ExplicacionDeLaMora]), con palabras simples: el papel se presenta ante terceros (9-dic-2026).
+  /// [ahoraUtc] es la fecha del papel (las pruebas la fijan).
+  static Future<Uint8List> construirEstadoCuentaAlumnoPdf({
+    required ContratoAlumno alumno,
+    required Evento evento,
+    required List<Map<String, dynamic>> pagos,
+    required double totalPlanAbonado,
+    required double totalMoraCobrada,
+    required double moraPendiente,
+    double totalCargoCanal = 0,
+    List<MoraPendientePreviaDetalle> arrastreMora = const [],
+    DateTime? ahoraUtc,
+    bool conLetrasDeLaApp = true,
+  }) async {
     pw.Font? fontRegular;
     pw.Font? fontBold;
-    try {
-      fontRegular = await PdfGoogleFonts.outfitRegular();
-      fontBold = await PdfGoogleFonts.outfitBold();
-    } catch (_) {}
+    if (conLetrasDeLaApp) {
+      try {
+        fontRegular = await PdfGoogleFonts.outfitRegular();
+        fontBold = await PdfGoogleFonts.outfitBold();
+      } catch (_) {}
+    }
 
     final pdf = pw.Document(
       theme: fontRegular != null && fontBold != null
@@ -4014,9 +4056,16 @@ class PdfService {
       debugPrint('Error al cargar logo: $e');
     }
 
-    final now = ArTime.nowUtc();
+    final now = ahoraUtc ?? ArTime.nowUtc();
     final fechaStr = ArTime.formatFechaHora(now);
     final saldoPlan = alumno.saldoDeudor.clamp(0.0, double.infinity);
+    final explicacion = ExplicacionDeLaMora.de(
+      alumno: alumno,
+      pagos: pagos,
+      moraCobrada: totalMoraCobrada,
+      moraPendiente: moraPendiente,
+      hoyAr: ArTime.toAr(now),
+    );
     // Valor nominal del plan ya cubierto. Cierra contra el saldo; puede diferir
     // de lo entregado cuando hubo descuento de liquidación.
     final cuotasCubiertas = (alumno.montoTotalPactado - saldoPlan).clamp(
@@ -4288,6 +4337,16 @@ class PdfService {
               final PdfColor colorFila = esMoraFila
                   ? _redAccent
                   : (esCargoFila ? _greyText : _darkText);
+              // Una mora dice a cuántos días de atraso corresponde, solo si da justo.
+              final String? diasDeLaMora =
+                  esMoraFila && explicacion.hayQueExplicar
+                  ? explicacion.lineaDeUnaMora(
+                      monto,
+                      concepto:
+                          (p['concepto_detallado'] as String?) ??
+                          p['concepto']?.toString(),
+                    )
+                  : null;
               return pw.Padding(
                 padding: const pw.EdgeInsets.only(bottom: 4),
                 child: pw.Column(
@@ -4338,6 +4397,14 @@ class PdfService {
                           ),
                         ),
                       ),
+                    if (diasDeLaMora != null)
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(left: 58),
+                        child: pw.Text(
+                          diasDeLaMora,
+                          style: pw.TextStyle(fontSize: 7.5, color: _greyText),
+                        ),
+                      ),
                   ],
                 ),
               );
@@ -4377,6 +4444,8 @@ class PdfService {
               ),
             ],
           ),
+          if (explicacion.hayQueExplicar)
+            ..._explicacionDeLaMoraPdf(explicacion),
           pw.SizedBox(height: 10),
           pw.Text(
             'El "TOTAL ABONADO EN CUOTAS DEL PLAN" cuenta solo lo que se pagó '
@@ -4394,17 +4463,118 @@ class PdfService {
       ),
     );
 
-    final bytes = await pdf.save();
-    final safeName = alumno.nombreAlumno
-        .replaceAll(RegExp(r'[^\w\s-]'), '')
-        .trim();
-    final fname =
-        'Estado_de_cuenta_${safeName.isEmpty ? 'alumno' : safeName.replaceAll(' ', '_')}.pdf';
-    if (!kIsWeb && Platform.isWindows) {
-      await _entregarPdfEnWindows(bytes, fname);
+    return pdf.save();
+  }
+
+  /// Debajo del total del Estado de cuenta: cómo se calcula la mora y por qué la hubo en esta cuenta, con la
+  /// tabla de las cuotas (cuándo vencía cada una y cuándo se terminó de pagar). Cada pieza va suelta en el
+  /// `MultiPage`, así se puede partir entre hojas.
+  static List<pw.Widget> _explicacionDeLaMoraPdf(ExplicacionDeLaMora e) {
+    pw.Widget titulo(String t) => pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 12, bottom: 4),
+      child: pw.Text(
+        t,
+        style: pw.TextStyle(
+          fontSize: 8,
+          fontWeight: pw.FontWeight.bold,
+          color: _darkText,
+          letterSpacing: 0.8,
+        ),
+      ),
+    );
+    pw.Widget parrafo(String t) => pw.Padding(
+      padding: const pw.EdgeInsets.only(bottom: 4),
+      child: pw.Text(
+        t,
+        style: pw.TextStyle(fontSize: 8.5, color: _darkText, lineSpacing: 1.5),
+      ),
+    );
+
+    pw.Widget celda(
+      String t, {
+      bool negrita = false,
+      PdfColor? color,
+      pw.TextAlign align = pw.TextAlign.left,
+    }) => pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 2.5, horizontal: 4),
+      child: pw.Text(
+        t,
+        textAlign: align,
+        style: pw.TextStyle(
+          fontSize: 7.5,
+          fontWeight: negrita ? pw.FontWeight.bold : pw.FontWeight.normal,
+          color: color ?? _darkText,
+        ),
+      ),
+    );
+
+    pw.Widget tabla(List<CuotaDeLaCuenta> cuotas) => pw.Table(
+      border: pw.TableBorder(
+        horizontalInside: pw.BorderSide(color: _greyLight, width: 0.4),
+        bottom: pw.BorderSide(color: _greyLight, width: 0.4),
+      ),
+      columnWidths: const {
+        0: pw.FixedColumnWidth(34),
+        1: pw.FixedColumnWidth(56),
+        2: pw.FlexColumnWidth(),
+        3: pw.FixedColumnWidth(58),
+      },
+      children: [
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: _cardBg),
+          children: [
+            celda('Cuota', negrita: true, color: _greyText),
+            celda('Vencía el', negrita: true, color: _greyText),
+            celda('Se terminó de pagar el', negrita: true, color: _greyText),
+            celda('', negrita: true),
+          ],
+        ),
+        for (final c in cuotas)
+          pw.TableRow(
+            children: [
+              celda('${c.numero}'),
+              celda(ExplicacionDeLaMora.fechaCorta(c.vence)),
+              celda(
+                c.completa == null
+                    ? 'Todavía no'
+                    : ExplicacionDeLaMora.fechaCorta(c.completa!),
+                color: c.completa == null ? _greyText : null,
+              ),
+              celda(
+                c.estado(e.hoy),
+                negrita: c.marcada(e.hoy),
+                color: c.marcada(e.hoy) ? _redAccent : _greyText,
+              ),
+            ],
+          ),
+      ],
+    );
+
+    // Con muchas cuotas, la tabla va en dos mitades lado a lado: entra en menos alto.
+    final cuotas = e.cuotas;
+    final pw.Widget laTabla;
+    if (cuotas.length <= 4) {
+      laTabla = tabla(cuotas);
     } else {
-      await Printing.layoutPdf(onLayout: (_) async => bytes, name: fname);
+      final mitad = (cuotas.length + 1) ~/ 2;
+      laTabla = pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(child: tabla(cuotas.sublist(0, mitad))),
+          pw.SizedBox(width: 14),
+          pw.Expanded(child: tabla(cuotas.sublist(mitad))),
+        ],
+      );
     }
+
+    return [
+      titulo(ExplicacionDeLaMora.tituloComoSeCalcula),
+      ...e.comoSeCalcula.map(parrafo),
+      titulo(ExplicacionDeLaMora.tituloPorQue),
+      parrafo(e.porQue),
+      pw.SizedBox(height: 2),
+      laTabla,
+    ];
   }
 
   /// Planilla del sorteo: arma el PDF y devuelve los bytes, sin mostrarlo. La

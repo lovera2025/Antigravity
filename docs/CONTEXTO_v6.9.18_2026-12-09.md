@@ -74,6 +74,27 @@ reales de los proveedores). El usuario: "elegí lo que mejor digas, que sea prof
 y después publicar todo junto". Lo que siga se suma a esta misma versión, y se publica todo junto cuando él lo
 diga. La pregunta del 12-dic (instalar antes) queda en sus manos.
 
+### Lo que se sumó después (9-dic, noche)
+
+- **El Estado de cuenta explica la mora.** Salió de un reclamo: una familia de la Técnica tenía que mostrarle a
+  la muni cómo funciona la mora.
+  - **Dónde va:** debajo del "TOTAL ABONADO EN CUOTAS DEL PLAN", solo si la cuenta tuvo mora.
+  - **"¿CÓMO SE CALCULA LA MORA?"** El vencimiento a fin de mes, que una entrega parcial no completa la cuota, el
+    1 % diario con los pesos de esa cuenta, el mes que queda saldado al pagar toda la mora, y que la mora va
+    aparte.
+  - **"¿POR QUÉ HUBO MORA EN ESTA CUENTA?"** Qué cuotas se pagaron a tiempo y cuáles con atraso, con una tabla:
+    vencía el / se terminó de pagar el.
+  - **En cada renglón de mora:** "Corresponde a N días de atraso, a $X por día", solo si da justo.
+  - **Cómo está escrito:** con palabras simples, como lo explicaría la empresa ("que no parezca una IA", pidió
+    el usuario).
+  - **Dónde vive:** la cuenta es `ExplicacionDeLaMora` (`eventos/services/explicacion_de_la_mora.dart`): **no
+    calcula la mora, la explica**, y las fechas salen de los pagos. El PDF se arma en
+    `PdfService.construirEstadoCuentaAlumnoPdf`.
+  - **Pruebas:** `test/explicacion_de_la_mora_test.dart` (12) y `tool/roturas_explicacion_de_la_mora.txt` (11
+    de 11).
+  - **El papel de la alumna,** sacado de la copia de la base con `tool/estado_de_cuenta_desde_copia_test.dart`.
+    Está en `build/estado_de_cuenta_muni/`, fuera de git, y se le mandó al usuario.
+
 ### Lo que falta, en orden (publicar, con él, cuando lo diga)
 
 1. Hecho el 9-dic (ver arriba); repetirlo sobre una copia nueva si pasaron días o cambió la base.
