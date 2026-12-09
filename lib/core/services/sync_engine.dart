@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show HttpDate, Platform;
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,7 @@ import '../database/local_database.dart';
 import '../database/sync_queue.dart';
 import '../utils/uuid_utils.dart';
 import 'borrados_de_otra_pc.dart';
+import 'cambios_que_gano_la_nube.dart';
 import 'connectivity_service.dart';
 import 'contrato_al_bajar.dart';
 import 'cuerpo_del_broadcast.dart';
@@ -17,6 +19,7 @@ import 'pulso_entre_equipos.dart';
 import 'instalacion_id.dart';
 import 'reloj_del_motor.dart';
 import 'respuesta_de_la_nube.dart';
+import 'subir_sin_pisar.dart';
 import '../../features/cierre_caja/cierre_caja_sync_config.dart';
 import '../../features/eventos/repositories/contratos_repository.dart';
 import '../../features/eventos/repositories/mora_congelada_repository.dart';
@@ -2262,6 +2265,17 @@ class SyncEngine {
     // cada una se revisa una sola vez ([SeBorroEnLaNube]).
     final tablasBorradasEnLaNube = <String>{};
 
+    // **Subir sin pisar** (8-dic-2026, `subir_sin_pisar.dart`): lo que la nube tiene de esas
+    // filas se lee de a tandas, un pedido por tabla; la hora de la nube se mide una vez por
+    // pasada y solo si hace falta comparar fechas.
+    final idsSinPisar = <String, Set<String>>{};
+    for (final e in aProcesar) {
+      if (_vaSinPisar(e)) (idsSinPisar[e.tabla] ??= <String>{}).add(e.registroId);
+    }
+    final leidoDeLaNube = idsSinPisar.isEmpty ? null : await leerAntesDeSubir(_supabase, idsSinPisar);
+    Future<Duration?>? corrimientoDeLaPasada;
+    final ganoLaNube = <CambioQueGanoLaNube>[];
+
     pasada:
     for (final entry in aProcesar) {
       if (entry.intentos >= intentosParaTrabado) {
@@ -2325,6 +2339,29 @@ class SyncEngine {
       }
 
       try {
+        if (_vaSinPisar(entry)) {
+          final r = await _subirSinPisar(
+            entry,
+            leidoDeLaNube,
+            () => corrimientoDeLaPasada ??= _medirElReloj(entry.tabla),
+          );
+          if (r.que == QuePasoAlSubir.ganoLaNube) {
+            // Otro equipo la cambió después: este equipo se queda con lo de allá.
+            final c = await _quedaLoDeLaNube(entry, r);
+            if (c != null) ganoLaNube.add(c);
+            anySuccess = true;
+            continue;
+          }
+          final salio = await SyncQueue.markCompleted(
+            entry.id!,
+            leidaCon: entry.createdAt,
+            confirmadaEn: entry.tabla,
+          );
+          if (salio) await _quedaConLaHoraDeLaNube(entry, r.updatedAt);
+          anySuccess = true;
+          if (r.que == QuePasoAlSubir.subio) _anotarParaElPulso(entry);
+          continue;
+        }
         await _executeSyncOperation(entry);
         final salio = await SyncQueue.markCompleted(
           entry.id!,
@@ -2403,7 +2440,171 @@ class SyncEngine {
         }
       }
     }
+    if (ganoLaNube.isNotEmpty) {
+      CambiosQueGanoLaNube.sumar(ganoLaNube);
+      await CambiosQueGanoLaNube.anotar(ganoLaNube);
+    }
     return anySuccess;
+  }
+
+  // ── Subir sin pisar (8-dic-2026) ─────────────────────────────────────────────
+
+  /// Si esta entrada sube comparando con la nube ([tablasSinPisar]).
+  bool _vaSinPisar(SyncQueueEntry e) =>
+      tablasSinPisar.contains(e.tabla) &&
+      e.operacion != SyncOperation.delete &&
+      e.registroId.length == 36;
+
+  Future<ResultadoSinPisar> _subirSinPisar(
+    SyncQueueEntry entry,
+    LoLeidoDeLaNube? leido,
+    Future<Duration?> Function() corrimiento,
+  ) async {
+    final (sabe, fila) = leido?.usar(entry.tabla, entry.registroId) ?? (false, null);
+    return subirSinPisar(
+      _supabase,
+      tabla: entry.tabla,
+      id: entry.registroId,
+      payload: _cleanForRemote(entry.tabla, entry.payload),
+      editadoAca: () async {
+        final aca = cuandoSeEditoAca(entry.payload, entry.createdAt);
+        final c = await corrimiento();
+        return c == null ? aca : aca.add(c);
+      },
+      soloSiNoEsta: entry.payload[kSoloSiNoEsta] == true,
+      sabe: sabe,
+      leida: fila,
+    );
+  }
+
+  /// **Cuánto está corrido el reloj de este equipo del de la nube**: la hora del servidor
+  /// (el encabezado `Date` de una respuesta) menos la de acá. El `updated_at` de la nube lo
+  /// pone el servidor y el de acá la PC: antes de compararlos se corrige lo de acá. Menos de
+  /// 2 s es la precisión del encabezado: no se corrige. Más de 2 minutos se anota. Sin poder
+  /// medirla, null: se compara sin corregir.
+  Future<Duration?> _medirElReloj(String tabla) async {
+    if (kIsWeb) return null;
+    try {
+      final rest = _supabase.rest;
+      final cliente = rest.httpClient ?? http.Client();
+      final antes = DateTime.now();
+      final r = await cliente
+          .head(Uri.parse('${rest.url}/$tabla?select=id&limit=1'), headers: rest.headers)
+          .timeout(const Duration(seconds: 5));
+      final despues = DateTime.now();
+      final fecha = r.headers['date'];
+      if (fecha == null) return null;
+      final medio = antes.add(despues.difference(antes) ~/ 2);
+      final c = HttpDate.parse(fecha).difference(medio);
+      if (c.abs() < const Duration(seconds: 2)) return Duration.zero;
+      if (c.abs() > const Duration(minutes: 2)) {
+        await CambiosQueGanoLaNube.anotarLinea(
+          'La hora de esta PC está corrida ${c.inMinutes} minutos de la de la nube: '
+          'se corrige al comparar lo que se sube.',
+        );
+      }
+      return c;
+    } catch (e) {
+      debugPrint('⚠️ No se pudo medir la hora de la nube: $e');
+      return null;
+    }
+  }
+
+  /// Después de subir: la fila de este equipo queda con el `updated_at` que devolvió la
+  /// nube, sin encolar. Solo si sigue siendo la que se subió (no se editó mientras subía).
+  Future<void> _quedaConLaHoraDeLaNube(SyncQueueEntry entry, String? updatedAt) async {
+    if (updatedAt == null || updatedAt.isEmpty) return;
+    try {
+      final db = await LocalDatabase.instance;
+      final local = entry.payload['updated_at'];
+      await db.update(
+        entry.tabla,
+        {'updated_at': updatedAt},
+        where: local == null ? 'id = ?' : 'id = ? AND updated_at = ?',
+        whereArgs: local == null ? [entry.registroId] : [entry.registroId, '$local'],
+      );
+    } catch (e) {
+      debugPrint('⚠️ ${entry.tabla}/${entry.registroId} sin la hora de la nube: $e');
+    }
+  }
+
+  /// **Ganó la nube**: en una transacción, la entrada sale de la cola —si no cambió mientras
+  /// subía— y la fila de la nube se guarda en este equipo sin encolar. Así la bajada deja de
+  /// saltearla y la pantalla muestra lo que vale. Devuelve lo que se anota y se avisa.
+  Future<CambioQueGanoLaNube?> _quedaLoDeLaNube(SyncQueueEntry entry, ResultadoSinPisar r) async {
+    final fila = r.fila;
+    if (fila == null) return null;
+    final db = await LocalDatabase.instance;
+    var guardo = false;
+    await db.transaction((txn) async {
+      final salio = await SyncQueue.markCompleted(entry.id!, leidaCon: entry.createdAt, executor: txn);
+      if (!salio) return; // Se volvió a editar: la próxima pasada compara lo nuevo.
+      final limpia = _cleanForSqlite(entry.tabla, Map<String, dynamic>.from(fila));
+      if (limpia['id'] == null) return;
+      await txn.insert(entry.tabla, limpia, conflictAlgorithm: ConflictAlgorithm.replace);
+      guardo = true;
+    });
+    if (!guardo) return null;
+    _anotarCambioBajado(entry.tabla);
+    final (fiesta, producto) = await _nombresParaLaConstancia(db, entry.tabla, fila);
+    return CambioQueGanoLaNube(
+      tabla: entry.tabla,
+      aca: r.leida ?? const {},
+      quedo: fila,
+      cuando: DateTime.now().toUtc(),
+      fiesta: fiesta,
+      producto: producto,
+      editadoAca: cuandoSeEditoAca(entry.payload, entry.createdAt),
+      enLaNubeAt: DateTime.tryParse('${fila['updated_at'] ?? ''}'),
+    );
+  }
+
+  /// La fiesta y el producto de una fila de la barra, con lo que tiene este equipo.
+  Future<(String?, String?)> _nombresParaLaConstancia(
+    DatabaseExecutor db,
+    String tabla,
+    Map<String, dynamic> fila,
+  ) async {
+    String? fiesta, producto;
+    try {
+      final productoId = tabla == 'barra_productos' ? fila['id'] : fila['producto_id'];
+      if (productoId != null) {
+        final p = await db.query('barra_productos', columns: ['nombre'], where: 'id = ?', whereArgs: ['$productoId'], limit: 1);
+        if (p.isNotEmpty) producto = p.first['nombre'] as String?;
+      }
+      final eventoId = fila['evento_id'];
+      if (eventoId != null) {
+        final e = await db.rawQuery(
+          'SELECT c.nombre_completo AS institucion, e.nombre_festejado AS nombre '
+          'FROM eventos e LEFT JOIN clientes c ON c.id = e.cliente_id WHERE e.id = ? LIMIT 1',
+          ['$eventoId'],
+        );
+        if (e.isNotEmpty) {
+          final i = (e.first['institucion'] as String?)?.trim() ?? '';
+          fiesta = i.isNotEmpty ? i : (e.first['nombre'] as String?);
+        }
+      }
+    } catch (_) {
+      // Sin los nombres, el renglón dice qué es igual.
+    }
+    return (fiesta, producto);
+  }
+
+  /// **Antes de que BARRA arme sola una fiesta** (el arranque, lo que le falta): con
+  /// internet baja lo de la barra y el precio de lista, para decidir con lo que tiene la nube
+  /// y no con lo de este equipo (8-dic-2026). Sin internet, nada: se decide con lo de acá y
+  /// la marca "solo si la nube no la tiene" alcanza para que no pise.
+  Future<bool> bajarParaElArranque() async {
+    if (_connectivity.currentStatus == AppConnectivity.offline) return false;
+    try {
+      final db = await LocalDatabase.instance;
+      final tablas = [...tablasDeLaBarra, if (bajaLoDelJefe) 'barra_costos'];
+      final bien = await Future.wait([for (final t in tablas) _pullTable(db, t, 'updated_at')]);
+      return bien.every((b) => b);
+    } catch (e) {
+      debugPrint('⚠️ No bajó lo de la barra antes del arranque: $e');
+      return false;
+    }
   }
 
   /// Intenta sanar la integridad referencial re-encolando registros padre faltantes.

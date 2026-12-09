@@ -349,25 +349,25 @@ class _LoQueSubio implements BarraDelJefe {
   Future<Set<String>> tragosConReceta(String eventoId) => b.tragosConReceta(eventoId);
 
   @override
-  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) =>
-      b.guardarReceta(receta, quien: quien);
+  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien, bool soloSiNoEsta = false}) =>
+      b.guardarReceta(receta, quien: quien, soloSiNoEsta: soloSiNoEsta);
 
   @override
   Future<List<CostoBarra>> costos(String eventoId) => b.costos(eventoId);
 
   @override
-  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien}) => b.guardarCosto(costo, quien: quien);
+  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien, bool soloSiNoEsta = false}) => b.guardarCosto(costo, quien: quien, soloSiNoEsta: soloSiNoEsta);
 
   @override
-  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien}) =>
-      b.guardarPrecio(precio, quien: quien);
+  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien, bool soloSiNoEsta = false}) =>
+      b.guardarPrecio(precio, quien: quien, soloSiNoEsta: soloSiNoEsta);
 
   @override
   Future<RecargoBarra?> recargo(String eventoId) => b.recargo(eventoId);
 
   @override
-  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien}) =>
-      b.guardarRecargo(recargo, quien: quien);
+  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien, bool soloSiNoEsta = false}) =>
+      b.guardarRecargo(recargo, quien: quien, soloSiNoEsta: soloSiNoEsta);
 
   @override
   Future<List<CajaBarra>> cajas(String eventoId) => b.cajas(eventoId);

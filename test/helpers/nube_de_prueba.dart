@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -48,6 +49,41 @@ class NubeDePrueba {
   /// cambio que no encontró la fila): para probar que eso no se da por subido.
   final sinDevolver = <String>{};
 
+  /// **La hora del servidor** (8-dic-2026, subir sin pisar): con esto, cada respuesta trae el
+  /// encabezado `Date`, como la nube de verdad. Sin esto, no lo trae.
+  DateTime Function()? horaDelServidor;
+
+  /// **Le pone la hora a lo que se escribe**, como el disparador de `updated_at` de la nube
+  /// (BEFORE INSERT y BEFORE UPDATE): la del servidor ([horaDelServidor], o la de ahora), con
+  /// microsegundos. Sin esto, queda la que mandó el equipo.
+  var sellaComoLaNube = false;
+
+  String _selloDeLaNube() {
+    final t = (horaDelServidor?.call() ?? DateTime.now()).toUtc();
+    final iso = t.toIso8601String(); // "...T16:39:32.123456Z" o con milisegundos.
+    return '${iso.substring(0, iso.length - 1)}+00:00';
+  }
+
+  Map<String, String> _conHora(Map<String, String> h) {
+    final hora = horaDelServidor;
+    return hora == null ? h : {...h, 'date': HttpDate.format(hora().toUtc())};
+  }
+
+  /// Si una fila cumple un filtro de PostgREST: `eq.`, `in.(…)` e `is.null`. Los demás no
+  /// filtran (como antes).
+  static bool cumple(Map<String, Object?> f, String columna, String filtro) {
+    if (filtro.startsWith('eq.')) return f[columna]?.toString() == filtro.substring(3);
+    if (filtro.startsWith('in.(') && filtro.endsWith(')')) {
+      final valores = filtro.substring(4, filtro.length - 1).split(',').map((v) {
+        final t = v.trim();
+        return t.length >= 2 && t.startsWith('"') && t.endsWith('"') ? t.substring(1, t.length - 1) : t;
+      }).toSet();
+      return valores.contains(f[columna]?.toString());
+    }
+    if (filtro == 'is.null') return f[columna] == null;
+    return true;
+  }
+
   /// Lo que se pidió, sin las bajadas del arranque: para contar el reposo.
   List<String> desde(int marca) => pedidas.sublist(marca);
 
@@ -56,6 +92,11 @@ class NubeDePrueba {
         final pedido = '${req.method} $tabla';
         pedidas.add(pedido);
         if (caida) throw http.ClientException('sin red (prueba)', req.url);
+        final r = await _contestar(req, tabla, pedido);
+        return http.Response.bytes(r.bodyBytes, r.statusCode, headers: _conHora(r.headers), request: req);
+      });
+
+  Future<http.Response> _contestar(http.Request req, String tabla, String pedido) async {
         final freno = frenadas[tabla];
         if (freno != null) await freno.future;
         final antes = alPedir[tabla];
@@ -109,9 +150,7 @@ class NubeDePrueba {
         final q = req.url.queryParameters;
         var lista = List<Map<String, Object?>>.from(filas[tabla] ?? const []);
         for (final e in q.entries) {
-          if (!e.value.startsWith('eq.')) continue;
-          final v = e.value.substring(3);
-          lista = lista.where((f) => f[e.key]?.toString() == v).toList();
+          lista = lista.where((f) => cumple(f, e.key, e.value)).toList();
         }
         final total = cuentaDe[tabla] ?? lista.length;
         final desde = int.tryParse(q['offset'] ?? '') ?? 0;
@@ -133,14 +172,12 @@ class NubeDePrueba {
           headers: headers,
           request: req,
         );
-      });
+  }
 
   /// Hace la escritura y devuelve las filas que la nube devolvería.
   List<Map<String, Object?>> _escribir(http.Request req, String tabla) {
     final q = req.url.queryParameters;
-    bool coincide(Map<String, Object?> f) => q.entries
-        .where((e) => e.value.startsWith('eq.'))
-        .every((e) => f[e.key]?.toString() == e.value.substring(3));
+    bool coincide(Map<String, Object?> f) => q.entries.every((e) => cumple(f, e.key, e.value));
     final lista = filas[tabla] ??= [];
     switch (req.method) {
       case 'POST':
@@ -155,6 +192,7 @@ class NubeDePrueba {
         for (final n in nuevas) {
           final i = lista.indexWhere((f) => f['id'] == n['id']);
           if (i >= 0 && ignorar) continue; // Ya estaba: la nube no la toca ni la devuelve.
+          if (sellaComoLaNube) n['updated_at'] = _selloDeLaNube();
           if (guardaLoEscrito) {
             if (i >= 0) {
               lista[i] = {...lista[i], ...n};
@@ -177,7 +215,7 @@ class NubeDePrueba {
         final devueltas = <Map<String, Object?>>[];
         for (var i = 0; i < lista.length; i++) {
           if (!coincide(lista[i])) continue;
-          lista[i] = {...lista[i], ...cambio};
+          lista[i] = {...lista[i], ...cambio, if (sellaComoLaNube) 'updated_at': _selloDeLaNube()};
           devueltas.add(lista[i]);
         }
         return devueltas;

@@ -111,16 +111,16 @@ class BarraDeLaPagina implements BarraDelJefe {
   Future<ProductoBarra> guardarProducto(ProductoBarra producto, {required String quien}) => _noEnLaPagina();
 
   @override
-  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien}) => _noEnLaPagina();
+  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien, bool soloSiNoEsta = false}) => _noEnLaPagina();
 
   @override
-  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien}) => _noEnLaPagina();
+  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien, bool soloSiNoEsta = false}) => _noEnLaPagina();
 
   @override
-  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) => _noEnLaPagina();
+  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien, bool soloSiNoEsta = false}) => _noEnLaPagina();
 
   @override
-  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien}) => _noEnLaPagina();
+  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien, bool soloSiNoEsta = false}) => _noEnLaPagina();
 
   @override
   Future<StockEnLaBarra> guardarReparto(StockEnLaBarra reparto, {required String quien}) => _noEnLaPagina();

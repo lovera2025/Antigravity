@@ -77,8 +77,15 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   Future<Set<String>> tragosConReceta(String eventoId) async =>
       {for (final r in recetasGuardadas) if (r.eventoId == eventoId) r.productoId};
 
+  /// Los ids que guardó la app sola (`soloSiNoEsta`, 8-dic-2026: el arranque, lo que le
+  /// faltaba). Una edición de una persona la saca, como la marca de la cola.
+  final armadasSolas = <String>{};
+
+  void _marcarArmada(String id, bool sola) => sola ? armadasSolas.add(id) : armadasSolas.remove(id);
+
   @override
-  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
+  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien, bool soloSiNoEsta = false}) async {
+    _marcarArmada(receta.id, soloSiNoEsta);
     final sellado = receta.sellado(hechoPor: quien, deviceId: equipo, ahora: reloj());
     recetasGuardadas
       ..removeWhere((r) => r.id == receta.id)
@@ -99,7 +106,8 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   }
 
   @override
-  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien}) async {
+  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien, bool soloSiNoEsta = false}) async {
+    _marcarArmada(costo.id, soloSiNoEsta);
     final sellado = costo.sellado(hechoPor: quien, deviceId: equipo, ahora: reloj());
     costosGuardados
       ..removeWhere((c) => c.id == costo.id)
@@ -116,7 +124,8 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
       recargosGuardados.where((r) => r.eventoId == eventoId).firstOrNull;
 
   @override
-  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien}) async {
+  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien, bool soloSiNoEsta = false}) async {
+    _marcarArmada(recargo.id, soloSiNoEsta);
     final sellado = recargo.sellado(hechoPor: quien, deviceId: equipo, ahora: reloj());
     recargosGuardados
       ..removeWhere((r) => r.id == recargo.id)
@@ -312,7 +321,8 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   }
 
   @override
-  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien}) async {
+  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien, bool soloSiNoEsta = false}) async {
+    _marcarArmada(precio.id, soloSiNoEsta);
     preciosGuardados
       ..removeWhere((p) => p.id == precio.id)
       ..add(precio);

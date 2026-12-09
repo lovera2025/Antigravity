@@ -16,6 +16,7 @@ import 'core/services/kiosk_launcher.dart';
 import 'core/services/sync_engine.dart' show syncEngineProvider;
 import 'features/barra/central/subida_de_lo_de_otros_de_la_app.dart';
 import 'features/barra/central/comprobacion_con_la_nube_de_la_app.dart';
+import 'features/barra/providers/barra_providers.dart' show bajarAntesDelArranqueProvider, bajarAntesDelArranqueDeLaApp;
 import 'features/totem/services/totem_sigue_los_nombres.dart';
 import 'features/recepcion/repositories/como_lo_nombran_repository.dart';
 import 'features/auth/login_screen.dart';
@@ -220,6 +221,9 @@ void main(List<String> args) async {
         // La comprobación final con la nube de lo de las cajas de este equipo (6-dic-2026).
         // Solo en la app, por lo mismo.
         comprobacionConLaNubeProvider.overrideWith(comprobacionDeLaApp),
+        // Antes de que BARRA arme sola una fiesta, baja lo de la nube (8-dic-2026, subir sin
+        // pisar). Solo en la app, por lo mismo.
+        bajarAntesDelArranqueProvider.overrideWith(bajarAntesDelArranqueDeLaApp),
       ],
       child: const JuniorEventsApp(),
     ));

@@ -43,12 +43,12 @@ abstract interface class BarraDelJefe {
   /// Los precios de la fiesta, por orden. Con [conBajas] también los sacados.
   Future<List<PrecioBarra>> precios(String eventoId, {bool conBajas = false});
 
-  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien});
+  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien, bool soloSiNoEsta = false});
 
   /// El recargo por transferencia de la fiesta. Null si el jefe todavía no lo puso.
   Future<RecargoBarra?> recargo(String eventoId);
 
-  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien});
+  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien, bool soloSiNoEsta = false});
 
   /// Las recetas activas de los tragos de la fiesta (`barra_recetas`, v84; sin plata).
   /// Las cuentas del stock reciben las ventas por `RecetasDeLaBarra.paraElStock`: el
@@ -62,7 +62,7 @@ abstract interface class BarraDelJefe {
 
   /// Guarda un ingrediente de la receta de un trago (id fijo por fiesta, trago e
   /// ingrediente). **Sacarlo es guardarlo con `activo: false`**: no se borra.
-  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien});
+  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien, bool soloSiNoEsta = false});
 
   /// El precio de lista de cada producto en la fiesta (`barra_costos`, v84): lo que le
   /// cobra el proveedor. **Solo del jefe** (`ReglasDeLaBarra.veElCostoYLaGanancia`):
@@ -70,7 +70,7 @@ abstract interface class BarraDelJefe {
   /// tablet.
   Future<List<CostoBarra>> costos(String eventoId);
 
-  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien});
+  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien, bool soloSiNoEsta = false});
 
   Future<List<CajaBarra>> cajas(String eventoId);
 

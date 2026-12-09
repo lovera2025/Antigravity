@@ -158,6 +158,21 @@ final subirDeLaBarraProvider =
   };
 });
 
+/// **Antes de que BARRA arme sola una fiesta** (el arranque, lo que le falta), lo de la
+/// barra y el precio de lista se bajan de la nube: así se decide con lo que tiene la nube y no
+/// con lo de este equipo (8-dic-2026, `docs/SPEC_subir_sin_pisar_2026-12-08.md`). Devuelve si
+/// bajó todo.
+///
+/// Es null salvo en la app (`main.dart` lo reemplaza con [bajarAntesDelArranqueDeLaApp]):
+/// ninguna prueba ni ventana de prueba le pide nada a la nube.
+final bajarAntesDelArranqueProvider = Provider<Future<bool> Function()?>((ref) => null);
+
+/// El de verdad: el motor de este equipo. En la web no hace falta: `BarraNube` lee la nube.
+Future<bool> Function()? bajarAntesDelArranqueDeLaApp(Ref ref) {
+  if (ref.watch(enLaWebProvider)) return null;
+  return () => ref.read(syncEngineProvider).bajarParaElArranque();
+}
+
 /// Le pregunta a la nube por los pasos de cierre (`barra_cierres`) y los deja en este
 /// equipo. Lo usa la tablet que espera el OK de la encargada, cada unos segundos y solo
 /// mientras espera (`SyncEngine.bajarCierresDeLaBarra`). Sin internet no hace nada, y en

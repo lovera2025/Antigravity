@@ -125,9 +125,9 @@ class BarraNube implements BarraDelJefe {
   }
 
   @override
-  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
+  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien, bool soloSiNoEsta = false}) async {
     final sellado = receta.sellado(hechoPor: quien, deviceId: await _equipo(), ahora: _reloj());
-    await _supabase.from('barra_recetas').upsert(sellado.toMap());
+    await _supabase.from('barra_recetas').upsert(sellado.toMap(), ignoreDuplicates: soloSiNoEsta);
     return sellado;
   }
 
@@ -150,20 +150,20 @@ class BarraNube implements BarraDelJefe {
   }
 
   @override
-  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien}) async {
+  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien, bool soloSiNoEsta = false}) async {
     final sellado = costo.sellado(hechoPor: quien, deviceId: await _equipo(), ahora: _reloj());
-    await _supabase.from('barra_costos').upsert(sellado.toMap());
+    await _supabase.from('barra_costos').upsert(sellado.toMap(), ignoreDuplicates: soloSiNoEsta);
     return sellado;
   }
 
   @override
-  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien}) async {
+  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien, bool soloSiNoEsta = false}) async {
     final sellado = precio.sellado(
       hechoPor: quien,
       deviceId: await _equipo(),
       ahora: _reloj(),
     );
-    await _supabase.from('barra_precios').upsert(sellado.toMap());
+    await _supabase.from('barra_precios').upsert(sellado.toMap(), ignoreDuplicates: soloSiNoEsta);
     return sellado;
   }
 
@@ -178,13 +178,13 @@ class BarraNube implements BarraDelJefe {
   }
 
   @override
-  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien}) async {
+  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien, bool soloSiNoEsta = false}) async {
     final sellado = recargo.sellado(
       hechoPor: quien,
       deviceId: await _equipo(),
       ahora: _reloj(),
     );
-    await _supabase.from('barra_recargos').upsert(sellado.toMap());
+    await _supabase.from('barra_recargos').upsert(sellado.toMap(), ignoreDuplicates: soloSiNoEsta);
     return sellado;
   }
 

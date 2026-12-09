@@ -325,24 +325,24 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   }
 
   @override
-  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien}) async {
+  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien, bool soloSiNoEsta = false}) async {
     _tieneQue(ReglasDeLaBarra.cambiaCatalogoYPrecios, 'Los precios los cambia el jefe');
-    return _cambioElCatalogo(await _jefe.guardarPrecio(precio, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarPrecio(precio, quien: quien, soloSiNoEsta: soloSiNoEsta));
   }
 
   /// La receta de un trago y el precio de lista: **solo el jefe** (audio 77). Van por la
   /// nube; la receta, además, la central se la manda a las cajas con el catálogo
   /// (5-dic-2026). El precio de lista nunca.
   @override
-  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
+  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien, bool soloSiNoEsta = false}) async {
     _tieneQue(ReglasDeLaBarra.veElCostoYLaGanancia, 'Las recetas las pone el jefe');
-    return _cambioElCatalogo(await _jefe.guardarReceta(receta, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarReceta(receta, quien: quien, soloSiNoEsta: soloSiNoEsta));
   }
 
   @override
-  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien}) async {
+  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien, bool soloSiNoEsta = false}) async {
     _tieneQue(ReglasDeLaBarra.veElCostoYLaGanancia, 'El precio de lista lo pone el jefe');
-    return _escribio(await _jefe.guardarCosto(costo, quien: quien));
+    return _escribio(await _jefe.guardarCosto(costo, quien: quien, soloSiNoEsta: soloSiNoEsta));
   }
 
   @override
@@ -356,9 +356,9 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   }
 
   @override
-  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien}) async {
+  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien, bool soloSiNoEsta = false}) async {
     _tieneQue(ReglasDeLaBarra.cambiaCatalogoYPrecios, 'El recargo lo cambia el jefe');
-    return _cambioElCatalogo(await _jefe.guardarRecargo(recargo, quien: quien));
+    return _cambioElCatalogo(await _jefe.guardarRecargo(recargo, quien: quien, soloSiNoEsta: soloSiNoEsta));
   }
 
   @override

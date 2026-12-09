@@ -1,0 +1,78 @@
+la subida vuelve al upsert a ciegas
+lib/core/services/sync_engine.dart
+test/subir_sin_pisar_test.dart
+        if (_vaSinPisar(entry)) {
+        if (false && _vaSinPisar(entry)) {
+---
+lo armado por la app le gana a la nube
+lib/core/services/subir_sin_pisar.dart
+test/subir_sin_pisar_test.dart
+  if (soloSiNoEsta) return QueHacerAlSubir.ganaLaNube;
+
+---
+lo de la nube no gana aunque sea más nuevo
+lib/core/services/subir_sin_pisar.dart
+test/subir_sin_pisar_test.dart
+  return editadoAca.isAfter(deLaNube) ? QueHacerAlSubir.escribir : QueHacerAlSubir.ganaLaNube;
+  return QueHacerAlSubir.escribir;
+---
+la escritura va sin candado
+lib/core/services/subir_sin_pisar.dart
+test/subir_sin_pisar_test.dart
+        q = leidoAt == null ? q.isFilter('updated_at', null) : q.eq('updated_at', '$leidoAt');
+
+---
+el alta pisa lo que otro subió en el medio
+lib/core/services/subir_sin_pisar.dart
+test/subir_sin_pisar_test.dart
+        final r = await nube.from(tabla).upsert(payload, ignoreDuplicates: true).select('id, updated_at');
+        final r = await nube.from(tabla).upsert(payload).select('id, updated_at');
+---
+igual en la nube igual se escribe
+lib/core/services/subir_sin_pisar.dart
+test/subir_sin_pisar_test.dart
+  if (igualesAlSubir(aca, enLaNube)) return QueHacerAlSubir.igual;
+
+---
+sin corregir por los relojes
+lib/core/services/sync_engine.dart
+test/subir_sin_pisar_test.dart
+        return c == null ? aca : aca.add(c);
+        return aca;
+---
+cuando gana la nube, la PC no se queda con lo de allá
+lib/core/services/sync_engine.dart
+test/subir_sin_pisar_test.dart
+      await txn.insert(entry.tabla, limpia, conflictAlgorithm: ConflictAlgorithm.replace);
+
+---
+cuando gana la nube, no se avisa
+lib/core/services/sync_engine.dart
+test/subir_sin_pisar_test.dart
+      CambiosQueGanoLaNube.sumar(ganoLaNube);
+
+---
+después de subir la fila de acá queda con su hora
+lib/core/services/sync_engine.dart
+test/subir_sin_pisar_test.dart
+          if (salio) await _quedaConLaHoraDeLaNube(entry, r.updatedAt);
+
+---
+la edición de una persona no borra la marca de lo armado
+lib/features/barra/datos/barra_local.dart
+test/subir_sin_pisar_test.dart
+      payload: tablasSinPisar.contains(tabla) ? {...fila, kSoloSiNoEsta: soloSiNoEsta} : fila,
+      payload: tablasSinPisar.contains(tabla) && soloSiNoEsta ? {...fila, kSoloSiNoEsta: soloSiNoEsta} : fila,
+---
+el arranque guarda como si lo hubiera cargado una persona
+lib/features/barra/jefe/barra_jefe_screen.dart
+test/barra_jefe_pantalla_test.dart
+      final g = await barra.guardarPrecio(p, quien: quien, soloSiNoEsta: true);
+      final g = await barra.guardarPrecio(p, quien: quien);
+---
+lo que falta se completa como si lo hubiera cargado una persona
+lib/features/barra/jefe/barra_jefe_screen.dart
+test/barra_jefe_pantalla_test.dart
+      final g = await barra.guardarCosto(costo, quien: quien, soloSiNoEsta: true);
+      final g = await barra.guardarCosto(costo, quien: quien);
+---

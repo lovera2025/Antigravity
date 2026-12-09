@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/cambios_que_gano_la_nube.dart';
 import '../../../models/evento.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../../common/utils/cortes_pantalla.dart';
@@ -73,25 +74,29 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
 
   /// Guarda lo que preparó el arranque de la fiesta (`ArranqueConLaAnterior.preparar`), igual
   /// que GUARDAR CAMBIOS de PRECIOS: cada fila y su subida. Sin modo jefe, nada.
+  ///
+  /// **Lo armó la app, no una persona** (8-dic-2026, subir sin pisar): cada fila sube solo si
+  /// la nube no la tiene (`soloSiNoEsta`). Si otra PC ya armó o cargó a mano esa fiesta, gana
+  /// lo de la nube.
   Future<bool> _guardarElArranque(CargaDeLaFiesta carga) async {
     if (_frenaSinModoJefe()) return false;
     final barra = ref.read(barraDelJefeProvider);
     final subir = ref.read(subirDeLaBarraProvider);
     final quien = quienEsElJefe(ref);
     for (final p in carga.precios) {
-      final g = await barra.guardarPrecio(p, quien: quien);
+      final g = await barra.guardarPrecio(p, quien: quien, soloSiNoEsta: true);
       unawaited(subir('barra_precios', g.id));
     }
     for (final c in carga.costos) {
-      final g = await barra.guardarCosto(c, quien: quien);
+      final g = await barra.guardarCosto(c, quien: quien, soloSiNoEsta: true);
       unawaited(subir('barra_costos', g.id));
     }
     for (final r in carga.recetas) {
-      final g = await barra.guardarReceta(r, quien: quien);
+      final g = await barra.guardarReceta(r, quien: quien, soloSiNoEsta: true);
       unawaited(subir('barra_recetas', g.id));
     }
     if (carga.recargo case final r?) {
-      final g = await barra.guardarRecargo(r, quien: quien);
+      final g = await barra.guardarRecargo(r, quien: quien, soloSiNoEsta: true);
       unawaited(subir('barra_recargos', g.id));
     }
     return true;
@@ -104,12 +109,12 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
     final barra = ref.read(barraDelJefeProvider);
     final subir = ref.read(subirDeLaBarraProvider);
     final quien = quienEsElJefe(ref);
-    for (final c in falta.costos) {
-      final g = await barra.guardarCosto(c, quien: quien);
+    for (final costo in falta.costos) {
+      final g = await barra.guardarCosto(costo, quien: quien, soloSiNoEsta: true);
       unawaited(subir('barra_costos', g.id));
     }
     for (final r in falta.recetas) {
-      final g = await barra.guardarReceta(r, quien: quien);
+      final g = await barra.guardarReceta(r, quien: quien, soloSiNoEsta: true);
       unawaited(subir('barra_recetas', g.id));
     }
     return true;
@@ -127,6 +132,17 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
       if (!mounted) return;
       final barra = ref.read(barraDelJefeProvider);
       try {
+        // Con internet, primero lo de la nube: así se decide con lo que tiene la nube (si otra
+        // PC ya la armó o el jefe la cargó a mano), no con lo de este equipo (8-dic-2026).
+        if (ref.read(bajarAntesDelArranqueProvider) case final bajar?) {
+          try {
+            await bajar().timeout(const Duration(seconds: 20));
+          } catch (_) {
+            // Sin poder bajar se decide con lo de acá: la marca "solo si la nube no la tiene"
+            // alcanza para que no pise.
+          }
+          if (!mounted) return;
+        }
         final r = await ArranqueConLaAnterior.preparar(
           fiesta: fiesta,
           todas: todas,
@@ -509,6 +525,16 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
                         onOk: () => setState(() => _arranque = null),
                       ),
                     ],
+                    // Lo que no subió porque otro equipo lo cambió después (8-dic-2026).
+                    ValueListenableBuilder<List<CambioQueGanoLaNube>>(
+                      valueListenable: CambiosQueGanoLaNube.sinMirar,
+                      builder: (context, cambios, _) => cambios.isEmpty
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: _AvisoQueGanoLaNube(cambios: cambios),
+                            ),
+                    ),
                     const SizedBox(height: 12),
                     _Pestanas(
                       elegida: _pestana,
@@ -596,6 +622,74 @@ class _AvisoDelArranque extends StatelessWidget {
               ),
             ),
             TextButton(key: const Key('jefe_arranque_ok'), onPressed: onOk, child: const Text('OK')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// **Lo que no subió porque otro equipo lo cambió después** (8-dic-2026, subir sin pisar):
+/// quedó lo del otro equipo. No es un error ni algo trabado: VER dice qué era, y OK lo da por
+/// visto. Lo mismo queda en `cambios_que_gano_la_nube.txt`.
+class _AvisoQueGanoLaNube extends StatelessWidget {
+  final List<CambioQueGanoLaNube> cambios;
+
+  const _AvisoQueGanoLaNube({required this.cambios});
+
+  Future<void> _ver(BuildContext context) => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Lo que quedó del otro equipo'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                key: const Key('jefe_gano_la_nube_detalle'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final c in cambios)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(c.renglon, style: const TextStyle(height: 1.35)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('CERRAR'))],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = TemaBarra.of(context);
+    return DecoratedBox(
+      key: const Key('jefe_gano_la_nube'),
+      decoration: BoxDecoration(
+        color: tema.alertaFondo,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tema.alertaBorde),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_sync_outlined, color: tema.acentoTexto),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                CambiosQueGanoLaNube.aviso(cambios.length),
+                key: const Key('jefe_gano_la_nube_texto'),
+                style: TextStyle(fontWeight: FontWeight.w600, color: tema.texto, height: 1.35),
+              ),
+            ),
+            TextButton(key: const Key('jefe_gano_la_nube_ver'), onPressed: () => _ver(context), child: const Text('VER')),
+            TextButton(
+              key: const Key('jefe_gano_la_nube_ok'),
+              onPressed: CambiosQueGanoLaNube.vistos,
+              child: const Text('OK'),
+            ),
           ],
         ),
       ),

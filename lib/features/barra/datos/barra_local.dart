@@ -6,6 +6,7 @@ import 'package:sqflite_common/sqlite_api.dart';
 import '../../../core/database/local_database.dart';
 import '../../../core/database/sync_queue.dart';
 import '../../../core/services/respuesta_de_la_nube.dart';
+import '../../../core/services/subir_sin_pisar.dart';
 import '../../../core/services/instalacion_id.dart';
 import '../../../core/utils/uuid_utils.dart';
 import '../central/comprobacion_con_la_nube.dart';
@@ -51,19 +52,25 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
     }
   }
 
+  /// Guarda la fila y la encola. En las tablas que suben comparando con la nube
+  /// ([tablasSinPisar], 8-dic-2026) la entrada lleva siempre la marca [kSoloSiNoEsta]:
+  /// `true` si la armó la app sola (el arranque de una fiesta, lo que le faltaba), que sube
+  /// solo si la nube no la tiene; `false` si la guardó una persona. Va siempre porque la cola
+  /// mezcla el payload nuevo con el que ya estaba: una edición tiene que borrar la marca.
   Future<void> _guardar(
     DatabaseExecutor db,
     String tabla,
     String id,
-    Map<String, dynamic> fila,
-  ) async {
+    Map<String, dynamic> fila, {
+    bool soloSiNoEsta = false,
+  }) async {
     await db.insert(tabla, fila, conflictAlgorithm: ConflictAlgorithm.replace);
     await SyncQueue.enqueue(
       executor: db,
       tabla: tabla,
       operacion: SyncOperation.insert,
       registroId: id,
-      payload: fila,
+      payload: tablasSinPisar.contains(tabla) ? {...fila, kSoloSiNoEsta: soloSiNoEsta} : fila,
     );
   }
 
@@ -139,7 +146,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
       };
 
   @override
-  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien}) async {
+  Future<RecetaBarra> guardarReceta(RecetaBarra receta, {required String quien, bool soloSiNoEsta = false}) async {
     final db = await _abrir();
     final equipo = await _equipo();
     return db.transaction((txn) async {
@@ -149,7 +156,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
         createdAt: await _nacio(txn, 'barra_recetas', receta.id),
         ahora: _reloj(),
       );
-      await _guardar(txn, 'barra_recetas', sellado.id, sellado.toMap());
+      await _guardar(txn, 'barra_recetas', sellado.id, sellado.toMap(), soloSiNoEsta: soloSiNoEsta);
       return sellado;
     });
   }
@@ -166,7 +173,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
       ];
 
   @override
-  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien}) async {
+  Future<CostoBarra> guardarCosto(CostoBarra costo, {required String quien, bool soloSiNoEsta = false}) async {
     final db = await _abrir();
     final equipo = await _equipo();
     return db.transaction((txn) async {
@@ -176,7 +183,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
         createdAt: await _nacio(txn, 'barra_costos', costo.id),
         ahora: _reloj(),
       );
-      await _guardar(txn, 'barra_costos', sellado.id, sellado.toMap());
+      await _guardar(txn, 'barra_costos', sellado.id, sellado.toMap(), soloSiNoEsta: soloSiNoEsta);
       return sellado;
     });
   }
@@ -206,7 +213,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
   }
 
   @override
-  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien}) async {
+  Future<PrecioBarra> guardarPrecio(PrecioBarra precio, {required String quien, bool soloSiNoEsta = false}) async {
     final db = await _abrir();
     final equipo = await _equipo();
     return db.transaction((txn) async {
@@ -216,7 +223,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
         createdAt: await _nacio(txn, 'barra_precios', precio.id),
         ahora: _reloj(),
       );
-      await _guardar(txn, 'barra_precios', sellado.id, sellado.toMap());
+      await _guardar(txn, 'barra_precios', sellado.id, sellado.toMap(), soloSiNoEsta: soloSiNoEsta);
       return sellado;
     });
   }
@@ -232,7 +239,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
   }
 
   @override
-  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien}) async {
+  Future<RecargoBarra> guardarRecargo(RecargoBarra recargo, {required String quien, bool soloSiNoEsta = false}) async {
     final db = await _abrir();
     final equipo = await _equipo();
     return db.transaction((txn) async {
@@ -242,7 +249,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
         createdAt: await _nacio(txn, 'barra_recargos', recargo.id),
         ahora: _reloj(),
       );
-      await _guardar(txn, 'barra_recargos', sellado.id, sellado.toMap());
+      await _guardar(txn, 'barra_recargos', sellado.id, sellado.toMap(), soloSiNoEsta: soloSiNoEsta);
       return sellado;
     });
   }

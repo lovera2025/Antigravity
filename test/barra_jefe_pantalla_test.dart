@@ -195,6 +195,8 @@ void main() {
       expect(texto(tester, 'jefe_arranque_texto'),
           contains('Esta fiesta arrancó con lo que quedó de LA DE OCTUBRE (30/10): 2 productos tildados'));
       expect(prueba.subidasDeLaBarra.where((s) => s.startsWith('barra_precios ')), hasLength(2));
+      // Lo armó la app: sube solo si la nube no lo tiene (8-dic-2026, subir sin pisar).
+      expect(prueba.barra.armadasSolas, containsAll([for (final p in dePinaroli) p.id]));
       // Las cajeras ya la ven.
       expect(await prueba.barra.fiestasConPrecio(), contains(pinaroli.id));
       // En PRECIOS ya está.
@@ -242,6 +244,7 @@ void main() {
       expect(prueba.barra.preciosGuardados.where((p) => p.eventoId == pinaroli.id), hasLength(2),
           reason: 'los precios y el stock no se tocan');
       expect(prueba.subidasDeLaBarra.where((x) => x.startsWith('barra_costos ')), hasLength(1));
+      expect(prueba.barra.armadasSolas, contains(costos[cerveza.id]!.id), reason: 'lo completó la app: no pisa');
       expect(texto(tester, 'jefe_arranque_texto'),
           contains('A esta fiesta le faltaba el precio de lista de 1 producto: se completó con lo de LA DE OCTUBRE (30/10)'));
       await tocar(tester, find.byKey(const Key('jefe_arranque_ok')));
