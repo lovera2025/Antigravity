@@ -5,6 +5,7 @@ import '../../common/utils/dia_de_la_fiesta.dart';
 import '../../eventos/utils/evento_presentacion.dart';
 import '../cuentas/dia_de_operacion.dart';
 import '../cuentas/lo_que_quedo.dart';
+import '../cuentas/stock_general.dart';
 import '../cuentas/stock_de_la_barra.dart';
 import '../datos/barra_repositorio.dart';
 
@@ -89,19 +90,21 @@ class ArranqueDeLaFiesta {
 String textoDeLoQueTrajo(ArranqueDeLaFiesta que, CargaDeLaFiesta carga, Map<String, String> nombres) {
   final n = carga.tildados;
   final productos = n == 1 ? '1 producto tildado' : '$n productos tildados';
-  final menos = que.hermanas.isEmpty
-      ? ''
-      : ', menos lo que se llevó ${[for (final e in que.hermanas) EventoPresentacion.tituloPrincipal(e)].join(' y ')}';
+  final hermanas = [for (final e in que.hermanas) EventoPresentacion.tituloPrincipal(e)];
   final contar = [
     for (final q in carga.paraContar) '${nombres[q.productoId] ?? 'un producto'} ~${q.stock}',
   ];
   final otras = [for (final e in que.otrasDelDia) EventoPresentacion.tituloPrincipal(e)];
   return [
-    'Esta fiesta arrancó con lo que quedó de ${que.deDonde}$menos: $productos, con sus precios y el stock que '
+    'Esta fiesta arrancó con lo que quedó de ${que.deDonde}: $productos, con sus precios y el stock que '
         'quedó. Se cambia en PRECIOS.',
+    // Las fiestas del mismo día comparten el stock mientras el jefe no lo divida (8-dic-2026).
+    if (hermanas.isNotEmpty)
+      'Comparte el stock con ${hermanas.join(' y ')}: las dos muestran el mismo total. Si llevás distinto a '
+          'cada una, dividilo en STOCK GENERAL.',
     if (otras.isNotEmpty)
-      'Ese día también está ${otras.join(' y ')}: acá dejá solo lo que llevás a esta fiesta; la otra arranca '
-          'con el resto.',
+      'Ese día también está ${otras.join(' y ')}: el stock queda compartido entre las dos hasta que lo '
+          'dividas en STOCK GENERAL.',
     if (contar.isNotEmpty) 'Contá las botellas de los tragos (es un cálculo): ${contar.join(', ')}.',
   ].join('\n');
 }
@@ -311,11 +314,22 @@ abstract final class ArranqueConLaAnterior {
   /// Lo tildado, los precios, el precio de lista, las recetas y el recargo son los de la más
   /// nueva; lo que tiene solo otra, con lo suyo. Lo de un producto dado de baja en
   /// CATÁLOGO no pasa.
+  ///
+  /// **Las fiestas del mismo día comparten el stock mientras el jefe no lo divida**
+  /// (8-dic-2026): [compartidoConLasHermanas] es el total que ya cargó otra fiesta de este
+  /// mismo día en cada producto compartido, y esta arranca con ese mismo total (antes, con el
+  /// resto); en uno dividido con lo que había anotado, lo que quedó sin repartir.
+  /// [yaSeLlevaron] queda para lo dividido sin esa cuenta. De las [origenes] del día anterior, lo que
+  /// compartían ([compartidosEntreLasAnteriores]) se cuenta **una sola vez**, y se suma lo que
+  /// ese día quedó [sinRepartir].
   static CargaDeLaFiesta armar({
     required String destino,
     required List<OrigenDeLaCarga> origenes,
     required Set<String> productosActivos,
     Map<String, int> yaSeLlevaron = const {},
+    Map<String, int> compartidoConLasHermanas = const {},
+    Set<String> compartidosEntreLasAnteriores = const {},
+    Map<String, int> sinRepartir = const {},
     List<ListaDeUnaFiesta> masViejas = const [],
     required DateTime ahora,
   }) {
@@ -343,6 +357,7 @@ abstract final class ArranqueConLaAnterior {
       // propio); sin stock, nada que sumar.
       int? suma;
       var aproximado = false;
+      final unaVez = compartidosEntreLasAnteriores.contains(p.productoId);
       for (final (i, o) in orden.indexed) {
         final fila = o.precios.where((x) => x.productoId == p.productoId).firstOrNull;
         if (fila == null || fila.stockInicial == null) continue;
@@ -350,8 +365,14 @@ abstract final class ArranqueConLaAnterior {
         final parte = q == null ? fila.stockInicial : q.stock;
         if (q?.aproximado ?? false) aproximado = true;
         if (parte != null) suma = (suma ?? 0) + parte;
+        // Compartido entre las del día anterior: cada una ya cuenta lo de todas.
+        if (unaVez && parte != null) break;
       }
-      final stock = suma == null ? null : math.max(0, suma - (yaSeLlevaron[p.productoId] ?? 0));
+      final r = sinRepartir[p.productoId];
+      if (suma != null && r != null) suma += r;
+      final compartido = compartidoConLasHermanas[p.productoId];
+      final stock = compartido ??
+          (suma == null ? null : math.max(0, suma - (yaSeLlevaron[p.productoId] ?? 0)));
       // Sin tildar y sin stock no hay nada que pasar.
       if (!p.activo && stock == null) continue;
       quedo[p.productoId] = QuedoDeUnProducto(productoId: p.productoId, stock: stock, aproximado: aproximado);
@@ -599,13 +620,50 @@ abstract final class ArranqueConLaAnterior {
       cajasAbiertas: cajasAbiertas,
     );
     if (!que.arranca) return (que: que, carga: null);
+    // Las fiestas del mismo día comparten el stock mientras el jefe no lo divida (8-dic-2026).
+    final delDiaHoy = await barra.stockDelDia(diaDeLasFiestas(fiesta.fechaEvento));
+    final divididosHoy = {for (final d in delDiaHoy) if (d.dividido) d.productoId};
+    final deLasHermanas = [for (final h in que.hermanas) ...await barra.precios(h.id, conBajas: true)];
+    final compartido = <String, int>{};
+    for (final p in deLasHermanas) {
+      final s = p.stockInicial;
+      if (s == null || divididosHoy.contains(p.productoId)) continue;
+      compartido[p.productoId] = math.max(compartido[p.productoId] ?? 0, s);
+    }
+    // Lo dividido con lo que había anotado: esta se lleva lo que quedó sin repartir.
+    if (que.hermanas.isNotEmpty) {
+      final llevan = loQueSeLlevaron([for (final p in deLasHermanas) if (divididosHoy.contains(p.productoId)) p]);
+      for (final d in delDiaHoy) {
+        if (!d.dividido || d.total == null) continue;
+        compartido[d.productoId] = math.max(0, d.total! - (llevan[d.productoId] ?? 0));
+      }
+    }
+    // Del día anterior: lo compartido se cuenta una vez, y se suma lo que quedó sin repartir.
+    final origenes = [for (final a in que.anteriores) await leerOrigen(a, barra, totalesDe)];
+    final delDiaAnterior = que.anteriores.isEmpty
+        ? const <StockDelDia>[]
+        : await barra.stockDelDia(diaDeLasFiestas(que.anteriores.first.fechaEvento));
+    final divididosAntes = {for (final d in delDiaAnterior) if (d.dividido) d.productoId};
+    final conStock = <String, int>{};
+    for (final o in origenes) {
+      for (final p in o.precios) {
+        if (p.stockInicial != null) conStock[p.productoId] = (conStock[p.productoId] ?? 0) + 1;
+      }
+    }
     final carga = armar(
       destino: fiesta.id,
-      origenes: [for (final a in que.anteriores) await leerOrigen(a, barra, totalesDe)],
+      origenes: origenes,
       productosActivos: {for (final p in await barra.productos()) if (p.activo) p.id},
       yaSeLlevaron: loQueSeLlevaron([
-        for (final h in que.hermanas) ...await barra.precios(h.id, conBajas: true),
+        for (final p in deLasHermanas)
+          if (divididosHoy.contains(p.productoId)) p,
       ]),
+      compartidoConLasHermanas: compartido,
+      compartidosEntreLasAnteriores: {
+        for (final e in conStock.entries)
+          if (e.value > 1 && !divididosAntes.contains(e.key)) e.key,
+      },
+      sinRepartir: sinRepartirDelDia(delDia: delDiaAnterior, precios: [for (final o in origenes) ...o.precios]),
       // El precio de lista y las recetas que la anterior no tiene, de las más viejas.
       masViejas: await leerListas(fiesta, todas, barra, sin: {for (final a in que.anteriores) a.id}),
       ahora: ahora,

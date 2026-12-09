@@ -301,6 +301,51 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   @override
   Future<List<StockEnLaBarra>> repartos(String eventoId) => _jefe.repartos(eventoId);
 
+  // ── El stock del día y los proveedores (v90) ─────────────────────────────
+
+  @override
+  Future<List<({String id, DateTime fecha, bool cancelada})>> fiestasConBarra() => _jefe.fiestasConBarra();
+
+  @override
+  Future<List<StockDelDia>> stockDelDia(String dia) => _jefe.stockDelDia(dia);
+
+  /// Dividir el stock entre las fiestas del día: como los precios, **solo el jefe**.
+  @override
+  Future<StockDelDia> guardarStockDelDia(StockDelDia fila, {required String quien}) async {
+    _tieneQue(ReglasDeLaBarra.cambiaCatalogoYPrecios, 'El stock lo divide el jefe');
+    return _escribio(await _jefe.guardarStockDelDia(fila, quien: quien));
+  }
+
+  /// Los proveedores y lo que se les pagó (v90): **solo del jefe**, como el precio de lista.
+  /// A cualquier otro, ninguno (no tira: Riverpod reintentaría y la pantalla quedaría
+  /// cargando).
+  bool get _veLosProveedores {
+    final quien = rolDeQuienUsa;
+    return quien == null || ReglasDeLaBarra.veElCostoYLaGanancia(quien());
+  }
+
+  @override
+  Future<List<ProveedorBarra>> proveedores() async => _veLosProveedores ? _jefe.proveedores() : const [];
+
+  @override
+  Future<ProveedorBarra> guardarProveedor(ProveedorBarra proveedor, {required String quien}) async {
+    _tieneQue(ReglasDeLaBarra.veElCostoYLaGanancia, 'Los proveedores los pone el jefe');
+    return _escribio(await _jefe.guardarProveedor(proveedor, quien: quien));
+  }
+
+  @override
+  Future<List<ProveedorDeProducto>> proveedoresDeProductos() async =>
+      _veLosProveedores ? _jefe.proveedoresDeProductos() : const [];
+
+  @override
+  Future<ProveedorDeProducto> guardarProveedorDeProducto(ProveedorDeProducto fila, {required String quien}) async {
+    _tieneQue(ReglasDeLaBarra.veElCostoYLaGanancia, 'Los proveedores los pone el jefe');
+    return _escribio(await _jefe.guardarProveedorDeProducto(fila, quien: quien));
+  }
+
+  @override
+  Future<List<PagoAProveedor>> pagosAProveedores() async => _veLosProveedores ? _jefe.pagosAProveedores() : const [];
+
   @override
   Future<List<MovimientoDeStock>> movimientosDeStock(String eventoId) => _jefe.movimientosDeStock(eventoId);
 

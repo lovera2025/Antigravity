@@ -27,6 +27,11 @@ const tablasSinPisar = <String>{
   'barra_recetas',
   'barra_recargos',
   'barra_stock_barras',
+  // La v90: si el stock se dividió entre las fiestas del día, los proveedores y el de
+  // cada producto. (Lo que se le pagó a un proveedor solo agrega filas.)
+  'barra_stock_del_dia',
+  'barra_proveedores',
+  'barra_proveedor_de_producto',
 };
 
 /// La marca, adentro del payload de la cola, de una fila que **armó la app sola** (el

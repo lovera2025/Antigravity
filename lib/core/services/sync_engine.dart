@@ -439,6 +439,10 @@ class SyncEngine {
     'barra_costos': 'updated_at',
     'barra_recetas': 'updated_at',
     'barra_caja_movimientos': 'updated_at',
+    'barra_stock_del_dia': 'updated_at',
+    'barra_proveedores': 'updated_at',
+    'barra_proveedor_de_producto': 'updated_at',
+    'barra_pagos_proveedor': 'updated_at',
     'lugares_vistos': 'updated_at',
     'entradas_config': 'updated_at',
     'entradas_cajas': 'updated_at',
@@ -1716,6 +1720,11 @@ class SyncEngine {
     // Los retiros y el cambio de la encargada (v84): es plata, y entra en lo que tiene
     // que haber al cerrar cada caja.
     'barra_caja_movimientos',
+    // Si el jefe dividió el stock entre las fiestas del día (v90): las dos fiestas lo
+    // miran para saber si comparten el total.
+    'barra_stock_del_dia',
+    // Lo que se le pagó a un proveedor (v90): es plata, va con su egreso. Solo del jefe.
+    'barra_pagos_proveedor',
     // La venta de entradas (v80): es plata, y dos PCs vendiendo la misma fiesta
     // tienen que verse en segundos (los números del talonario, las de los
     // lugares que ya compró una familia) y una anulación tiene que llegar a
@@ -1793,6 +1802,10 @@ class SyncEngine {
     // precios. El precio de lista no baja en una tablet ([_bajaLoDelJefe]).
     'barra_costos',
     'barra_recetas',
+    // Los proveedores y el de cada producto (v90): los pone el jefe con los precios.
+    // Solo del jefe: no bajan a una tablet ([bajaLoDelJefe]).
+    'barra_proveedores',
+    'barra_proveedor_de_producto',
     // "Pago verificado" (v80): lo marca el jefe en la oficina. El precio de la
     // entrada pasó a lo del cobro el 22-nov-2026.
     'entradas_verificaciones',
@@ -2197,6 +2210,13 @@ class SyncEngine {
       if (table == 'barra_costos' || table == 'barra_recetas') return 2;
       // Los retiros y el cambio (v84) cuelgan de la caja.
       if (table == 'barra_caja_movimientos') return 5;
+      // El stock del día (v90) cuelga del producto, como el precio.
+      if (table == 'barra_stock_del_dia') return 2;
+      // Los proveedores (v90) no cuelgan de nada; el de cada producto, del producto; un
+      // pago nombra su egreso: sube después de él.
+      if (table == 'barra_proveedores') return 1;
+      if (table == 'barra_proveedor_de_producto') return 2;
+      if (table == 'barra_pagos_proveedor') return 5;
       // La venta de entradas (v80), de padres a hijas, como la barra.
       if (table == 'entradas_config' || table == 'entradas_cajas') return 2;
       if (table == 'entradas_ventas') return 4;
@@ -2823,6 +2843,10 @@ class SyncEngine {
       _pullTable(db, 'barra_costos', 'updated_at'),
       _pullTable(db, 'barra_recetas', 'updated_at'),
       _pullTable(db, 'barra_caja_movimientos', 'updated_at'),
+      _pullTable(db, 'barra_stock_del_dia', 'updated_at'),
+      _pullTable(db, 'barra_proveedores', 'updated_at'),
+      _pullTable(db, 'barra_proveedor_de_producto', 'updated_at'),
+      _pullTable(db, 'barra_pagos_proveedor', 'updated_at'),
       _pullTable(db, 'lugares_vistos', 'updated_at'),
       _pullTable(db, 'entradas_config', 'updated_at'),
       _pullTable(db, 'entradas_cajas', 'updated_at'),
@@ -2906,6 +2930,8 @@ class SyncEngine {
   }) async {
     // El precio de lista es solo del jefe: una tablet no lo baja (v84).
     if (table == 'barra_costos' && !bajaLoDelJefe) return true;
+    // Los proveedores y lo que se les pagó (v90): solo del jefe, como el precio de lista.
+    if (tablasSoloDelJefe.contains(table) && !bajaLoDelJefe) return true;
     try {
       final String claveMeta = 'last_pull_$table';
       // Consultar última fecha de sincronización exitosa
@@ -3499,7 +3525,17 @@ class SyncEngine {
     'barra_recargos',
     // Las recetas (v84, sin plata): el Speed del vodka baja del stock de la tablet.
     'barra_recetas',
+    // Si el stock de un producto se dividió entre las fiestas del día (v90).
+    'barra_stock_del_dia',
   ];
+
+  /// Las tablas de la barra que son **solo del jefe** (v90), como `barra_costos`: los
+  /// proveedores y lo que se les pagó. No bajan a una tablet ([bajaLoDelJefe]).
+  static const tablasSoloDelJefe = {
+    'barra_proveedores',
+    'barra_proveedor_de_producto',
+    'barra_pagos_proveedor',
+  };
 
   /// En las pruebas: si el motor corre en una tablet Android.
   @visibleForTesting
@@ -4171,6 +4207,59 @@ class SyncEngine {
         'created_at',
         'updated_at',
       ],
+      // La v90: exactamente las del `toMap()` de `StockDelDia`, `ProveedorBarra`,
+      // `ProveedorDeProducto` y `PagoAProveedor`, y las del SQL
+      // (`test/sync_tablas_v90_test.dart` las compara).
+      'barra_stock_del_dia': [
+        'id',
+        'dia',
+        'producto_id',
+        'dividido',
+        'total',
+        'hecho_por',
+        'device_id',
+        'created_at',
+        'updated_at',
+      ],
+      'barra_proveedores': [
+        'id',
+        'nombre',
+        'marcas',
+        'notas',
+        'activo',
+        'hecho_por',
+        'device_id',
+        'created_at',
+        'updated_at',
+      ],
+      'barra_proveedor_de_producto': [
+        'id',
+        'producto_id',
+        'proveedor_id',
+        'hecho_por',
+        'device_id',
+        'created_at',
+        'updated_at',
+      ],
+      'barra_pagos_proveedor': [
+        'id',
+        'tipo',
+        'numero',
+        'proveedor_id',
+        'proveedor_nombre',
+        'fecha',
+        'medio',
+        'referencia',
+        'total',
+        'egreso_id',
+        'renglones',
+        'anula_a',
+        'motivo',
+        'hecho_por',
+        'device_id',
+        'created_at',
+        'updated_at',
+      ],
       'barra_stock_movimientos': [
         'id',
         'evento_id',
@@ -4562,6 +4651,12 @@ class SyncEngine {
         'una fila por fiesta, trago e ingrediente con id fijo: sacarlo le pone activo en 0, no se borra',
     'barra_caja_movimientos':
         'solo se agregan filas: corregir un retiro o un cambio es otro movimiento',
+    'barra_stock_del_dia':
+        'una fila por día y producto con id fijo: volver a compartir le pone dividido en 0, no se borra',
+    'barra_proveedores': 'darlo de baja le pone activo en 0: la fila no se saca',
+    'barra_proveedor_de_producto':
+        'una fila por producto con id fijo: volver a "por la marca" le saca el proveedor, no se borra',
+    'barra_pagos_proveedor': 'solo se agregan filas: anular un pago es otra fila',
     'lugares_vistos':
         'solo se agregan filas: lo que tuvo cargada una familia cuando se le bajó algo',
 

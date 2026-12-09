@@ -20,7 +20,9 @@ import 'helpers/operadores_en_memoria.dart';
 const _marta = 'a0000000-0000-4000-8000-000000000001';
 
 void main() {
-  final hoy = DateTime.now();
+  // La fecha de la barra en memoria (su reloj: 5-dic a las 2, hora de la nube). Con la
+  // fecha real, desde el 9-dic "PASADA" (hace 3 días) quedaba después del reloj de la barra.
+  final hoy = DateTime(2026, 12, 4, 23);
   late OperadoresEnPrueba operadores;
   late BarraEnPrueba barra;
   late Evento puertoViejo;

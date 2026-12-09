@@ -52,7 +52,7 @@ void main() {
     operadores.permisos.poner(_lucas, const PermisosEfectivos(barra: true));
     ahora = DateTime.utc(2026, 12, 5, 8);
     prueba = BarraEnPrueba();
-    fiesta = fiestaDePrueba(BarraEnPrueba.id(1), 'PUERTO VIEJO', DateTime.now().add(const Duration(days: 5)));
+    fiesta = fiestaDePrueba(BarraEnPrueba.id(1), 'PUERTO VIEJO', ahora.add(const Duration(days: 5)));
     prueba.eventos.add(fiesta);
     final b = prueba.barra;
     final cerveza = b.producto('Cerveza lata', categoria: 'Cervezas');
@@ -434,7 +434,7 @@ void main() {
       (tester) async {
     prueba.eventos
       ..clear()
-      ..add(fiestaDePrueba(fiesta.id, 'PUERTO VIEJO', DateTime.now().subtract(const Duration(days: 3))));
+      ..add(fiestaDePrueba(fiesta.id, 'PUERTO VIEJO', ahora.subtract(const Duration(days: 3))));
     await abrir(tester);
     expect(porClave('barra_caja_abierta_${fiesta.id}'), findsOneWidget);
     await irACerrar(tester);

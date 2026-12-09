@@ -14,6 +14,7 @@ import '../../eventos/utils/evento_presentacion.dart';
 import '../central/central_barra_provider.dart';
 import '../central/panel_central_barra.dart';
 import '../cuentas/reglas_de_la_barra.dart';
+import '../cuentas/stock_general.dart' show AvisoDeDividir;
 import '../estilos/disenio_barra.dart';
 import '../providers/barra_del_jefe_provider.dart';
 import '../providers/barra_providers.dart';
@@ -29,6 +30,7 @@ import 'catalogo_del_jefe.dart';
 import 'elegir_fiesta.dart';
 import 'ganancia_del_jefe.dart';
 import 'precios_de_la_fiesta.dart';
+import 'stock_general_screen.dart';
 import 'vista_simple_de_la_notebook.dart';
 import '../widgets/elegir_disenio.dart';
 
@@ -535,6 +537,8 @@ class _BarraJefeScreenState extends ConsumerState<BarraJefeScreen> {
                               child: _AvisoQueGanoLaNube(cambios: cambios),
                             ),
                     ),
+                    // El stock compartido con otra fiesta del mismo día (8-dic-2026): que no se olvide.
+                    _LineaDeCompartido(fiesta: fiesta, todas: datos.todas),
                     const SizedBox(height: 12),
                     _Pestanas(
                       elegida: _pestana,
@@ -691,6 +695,59 @@ class _AvisoQueGanoLaNube extends StatelessWidget {
               child: const Text('OK'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// **"Stock compartido con BUENA VISTA · DIVIDIR"** (8-dic-2026): mientras la fiesta comparta
+/// algún producto con otra del mismo día. DIVIDIR abre STOCK GENERAL.
+class _LineaDeCompartido extends ConsumerWidget {
+  final Evento fiesta;
+  final List<Evento> todas;
+
+  const _LineaDeCompartido({required this.fiesta, required this.todas});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final datos = ref.watch(stockDeLaFiestaProvider(fiestaDelStock(fiesta))).value;
+    if (datos == null || datos.compartidos.isEmpty || datos.hermanas.isEmpty) return const SizedBox.shrink();
+    final nombres = [
+      for (final id in datos.hermanas)
+        todas.where((e) => e.id == id).map(EventoPresentacion.tituloPrincipal).firstOrNull ?? 'otra fiesta',
+    ];
+    final t = TemaBarra.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: DecoratedBox(
+        key: const Key('jefe_stock_compartido'),
+        decoration: BoxDecoration(
+          color: t.alertaFondo,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: t.alertaBorde),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+          child: Row(
+            children: [
+              Icon(Icons.call_split, color: t.acentoTexto),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  AvisoDeDividir.linea(nombres),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: t.texto),
+                ),
+              ),
+              TextButton(
+                key: const Key('jefe_stock_compartido_dividir'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => StockGeneralScreen(fiesta: fiesta, todas: todas),
+                )),
+                child: const Text('DIVIDIR'),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -430,6 +430,33 @@ class _LoQueSubio implements BarraDelJefe {
     required String quien,
   }) =>
       b.avisarQueVa(eventoId: eventoId, productoId: productoId, barra: barra, quien: quien);
+
+  @override
+  Future<List<({String id, DateTime fecha, bool cancelada})>> fiestasConBarra() => b.fiestasConBarra();
+
+  @override
+  Future<List<StockDelDia>> stockDelDia(String dia) => b.stockDelDia(dia);
+
+  @override
+  Future<StockDelDia> guardarStockDelDia(StockDelDia fila, {required String quien}) =>
+      b.guardarStockDelDia(fila, quien: quien);
+
+  @override
+  Future<List<ProveedorBarra>> proveedores() => b.proveedores();
+
+  @override
+  Future<ProveedorBarra> guardarProveedor(ProveedorBarra proveedor, {required String quien}) =>
+      b.guardarProveedor(proveedor, quien: quien);
+
+  @override
+  Future<List<ProveedorDeProducto>> proveedoresDeProductos() => b.proveedoresDeProductos();
+
+  @override
+  Future<ProveedorDeProducto> guardarProveedorDeProducto(ProveedorDeProducto fila, {required String quien}) =>
+      b.guardarProveedorDeProducto(fila, quien: quien);
+
+  @override
+  Future<List<PagoAProveedor>> pagosAProveedores() => b.pagosAProveedores();
 }
 
 /// La ventana: la cajera a la izquierda y el jefe a la derecha. **Cada lado es su propia

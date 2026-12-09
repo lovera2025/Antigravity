@@ -75,6 +75,9 @@ String nombreDeLaTablaSinPisar(String tabla) => switch (tabla) {
       'barra_recargos' => 'Recargo',
       'barra_productos' => 'Producto',
       'barra_stock_barras' => 'Reparto por barra',
+      'barra_stock_del_dia' => 'Stock dividido entre las fiestas',
+      'barra_proveedores' => 'Proveedor',
+      'barra_proveedor_de_producto' => 'Proveedor del producto',
       _ => tabla,
     };
 
@@ -92,6 +95,10 @@ const _nombreDeLaColumna = {
   'aviso': 'aviso',
   'cantidad': 'cantidad',
   'recargo_pct': 'recargo',
+  'dividido': 'dividido',
+  'total': 'total',
+  'marcas': 'marcas',
+  'proveedor_id': 'proveedor',
   'unidad': 'unidad',
 };
 

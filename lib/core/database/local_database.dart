@@ -26,7 +26,7 @@ import 'sync_queue.dart';
 class LocalDatabase {
   static Database? _db;
   static const String _dbName = 'data.db';
-  static const int _version = 89;
+  static const int _version = 90;
 
   /// Las ventanas de prueba (`tool/*_prueba.dart`) la cierran al arrancar
   /// (6.9.0, etapa 7): si algún camino que no se reemplazó en memoria quiere
@@ -200,6 +200,11 @@ class LocalDatabase {
       await crearTablasV89(db);
     } catch (e) {
       debugPrint('⚠️ Tabla v89 sin crear: $e');
+    }
+    try {
+      await crearTablasV90(db);
+    } catch (e) {
+      debugPrint('⚠️ Tablas v90 sin crear: $e');
     }
     return db;
   }
@@ -798,6 +803,7 @@ class LocalDatabase {
     await crearTablasV87(db);
     await crearTablasV88(db);
     await crearTablasV89(db);
+    await crearTablasV90(db);
 
     debugPrint('✅ Esquema SQLite creado exitosamente');
   }
@@ -1721,6 +1727,82 @@ class LocalDatabase {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_devoluciones_acto ON devoluciones(acto)',
+    );
+  }
+
+  /// Las cuatro tablas de la v90 (8/9-dic-2026, 6.9.18). **Solo `CREATE ... IF NOT
+  /// EXISTS`**; una versión anterior no las conoce y no le cambia nada de lo que lee.
+  ///
+  /// - `barra_stock_del_dia`: si el jefe **dividió** el stock de un producto entre las
+  ///   fiestas de un mismo día (`StockDelDia`). Sin fila, compartido.
+  /// - `barra_proveedores`, `barra_proveedor_de_producto` y `barra_pagos_proveedor`: los
+  ///   proveedores con sus marcas, el que se le eligió a mano a un producto y lo que se les
+  ///   pagó (**solo se agregan filas**; anular es otra). **Solo del jefe**, como
+  ///   `barra_costos`: no bajan a una tablet.
+  static Future<void> crearTablasV90(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS barra_stock_del_dia (
+        id TEXT PRIMARY KEY,
+        dia TEXT NOT NULL,
+        producto_id TEXT NOT NULL,
+        dividido INTEGER NOT NULL DEFAULT 0,
+        total INTEGER,
+        hecho_por TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_barra_stock_del_dia_dia ON barra_stock_del_dia(dia)',
+    );
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS barra_proveedores (
+        id TEXT PRIMARY KEY,
+        nombre TEXT NOT NULL,
+        marcas TEXT,
+        notas TEXT,
+        activo INTEGER NOT NULL DEFAULT 1,
+        hecho_por TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS barra_proveedor_de_producto (
+        id TEXT PRIMARY KEY,
+        producto_id TEXT NOT NULL,
+        proveedor_id TEXT,
+        hecho_por TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS barra_pagos_proveedor (
+        id TEXT PRIMARY KEY,
+        tipo TEXT NOT NULL,
+        numero INTEGER,
+        proveedor_id TEXT NOT NULL,
+        proveedor_nombre TEXT,
+        fecha TEXT NOT NULL,
+        medio TEXT,
+        referencia TEXT,
+        total REAL NOT NULL DEFAULT 0,
+        egreso_id TEXT,
+        renglones TEXT,
+        anula_a TEXT,
+        motivo TEXT,
+        hecho_por TEXT,
+        device_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_barra_pagos_proveedor_proveedor ON barra_pagos_proveedor(proveedor_id)',
     );
   }
 
@@ -4118,6 +4200,17 @@ class LocalDatabase {
         debugPrint('✅ Migración v89 completada');
       } catch (e) {
         debugPrint('  ❌ Error migración v89: $e');
+      }
+    }
+
+    // La misma guarda: pidiendo la 89, las tablas de la v90 no aparecen.
+    if (oldVersion < 90 && newVersion >= 90) {
+      debugPrint('  🔧 v90: el stock del día y los proveedores de la barra');
+      try {
+        await crearTablasV90(db);
+        debugPrint('✅ Migración v90 completada');
+      } catch (e) {
+        debugPrint('  ❌ Error migración v90: $e');
       }
     }
 

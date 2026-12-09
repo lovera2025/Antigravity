@@ -1,0 +1,72 @@
+el depósito compartido no resta lo que sacó la otra fiesta
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_general_test.dart
+        if (d != null) sacaron += d.inicial - d.queda;
+
+---
+el total compartido no resta lo vendido en la otra fiesta
+lib/features/barra/cuentas/stock_por_barra.dart
+test/stock_general_test.dart
+        vendido: propio.vendido + vendido,
+        vendido: propio.vendido,
+---
+lo dividido se sigue compartiendo
+lib/features/barra/cuentas/stock_general.dart
+test/stock_general_test.dart
+      if (p.stockInicial != null && enHermanas.contains(p.productoId) && !divididos.contains(p.productoId))
+      if (p.stockInicial != null && enHermanas.contains(p.productoId))
+---
+la segunda fiesta del día vuelve a arrancar con el resto
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+      compartido[p.productoId] = math.max(compartido[p.productoId] ?? 0, s);
+
+---
+al día siguiente lo compartido se cuenta dos veces
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+        if (unaVez && parte != null) break;
+
+---
+lo que quedó sin repartir se pierde
+lib/features/barra/jefe/arranque_con_la_anterior.dart
+test/arranque_con_la_anterior_test.dart
+      if (suma != null && r != null) suma += r;
+
+---
+STOCK de la fiesta no comparte con la otra del día
+lib/features/barra/repositor/stock_de_la_fiesta.dart
+test/stock_general_pantalla_test.dart
+    stock: compartido.stock,
+    stock: propio,
+---
+PRECIOS no le cambia el stock compartido a la otra fiesta
+lib/features/barra/jefe/precios_de_la_fiesta.dart
+test/stock_general_pantalla_test.dart
+            final g = await barra.guardarPrecio(suyo.conCambios(stockInicial: f.stockNum), quien: quien);
+            final g = suyo;
+---
+PRECIOS no pregunta si se divide
+lib/features/barra/jefe/precios_de_la_fiesta.dart
+test/stock_general_pantalla_test.dart
+    if (compartidos.isNotEmpty && hermanas.isNotEmpty) unawaited(_preguntarSiDivide(hermanas));
+
+---
+dividir no deja anotado lo que había
+lib/features/barra/jefe/stock_general_screen.dart
+test/stock_general_pantalla_test.dart
+          StockDelDia.para(dia: datos.dia, productoId: f.productoId, dividido: div, total: f.hay, ahora: ahora),
+          StockDelDia.para(dia: datos.dia, productoId: f.productoId, dividido: div, ahora: ahora),
+---
+se puede dividir por debajo de lo vendido
+lib/features/barra/cuentas/stock_general.dart
+test/stock_general_test.dart
+    if (e.value < min) {
+    if (false && e.value < min) {
+---
+dividir guarda sin la llave del modo jefe
+lib/features/barra/jefe/stock_general_screen.dart
+test/solo_modo_jefe_test.dart
+    if (ref.read(esRolJefeProvider)) return false;
+    return false;
+---

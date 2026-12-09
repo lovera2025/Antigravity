@@ -392,6 +392,85 @@ class StockPorBarra {
           if ((DiaDeOperacion.deIso(m.createdAt) ?? DiaDeOperacion.sinFecha) == dia) m,
       ];
 
+  /// **Las fiestas del mismo día comparten el stock mientras el jefe no lo divida**
+  /// (8-dic-2026, el usuario: "si el jefe no dividió, muestra el total en ambas fiestas").
+  ///
+  /// Cada fiesta del día guarda el mismo `stock_inicial` (el total) y su cuenta se hace como
+  /// siempre ([StockPorBarra.de]). Esto le suma lo que hicieron las otras ([hermanas], sus
+  /// cuentas de la misma noche) en los productos [compartidos]:
+  ///
+  /// - **El total** de un producto compartido = el total + lo que entró en todas − lo vendido
+  ///   en todas − lo que faltó en todas, con los conteos de todas. Es lo mismo en cada fiesta.
+  /// - **El depósito** es uno solo: le resta lo que cada otra fiesta sacó del suyo (su
+  ///   inicial menos lo que le queda en el depósito: lo que repartió en sus barras, lo
+  ///   repuesto, lo vendido sin barra, lo que faltó, menos lo que entró). Así no se reparte
+  ///   dos veces lo mismo. Las barras de cada fiesta no cambian.
+  ///
+  /// Un producto que una hermana no lleva con stock no se toca. Sin [compartidos], la misma.
+  StockPorBarra compartiendo(Iterable<StockPorBarra> hermanas, Set<String> compartidos) {
+    final otras = [for (final h in hermanas) if (h.eventoId != eventoId) h];
+    if (otras.isEmpty || compartidos.isEmpty) return this;
+    final deposito = Map<String, StockDeUnLugar>.of(_deposito);
+    final totales = Map<String, StockDeProducto>.of(this.totales);
+    for (final p in compartidos) {
+      final propio = totales[p];
+      if (propio == null || !propio.controla) continue;
+      var entro = 0, vendido = 0, adentro = 0, falto = 0, conteos = 0, sacaron = 0;
+      final porBarra = Map<String, int>.of(propio.vendidoPorBarra);
+      for (final h in otras) {
+        final t = h.totales[p];
+        if (t == null || !t.controla) continue;
+        entro += t.entro;
+        vendido += t.vendido;
+        adentro += t.vendidoAdentro;
+        falto += t.falto;
+        conteos += t.porConteos;
+        for (final e in t.vendidoPorBarra.entries) {
+          porBarra[e.key] = (porBarra[e.key] ?? 0) + e.value;
+        }
+        final d = h._deposito[p];
+        if (d != null) sacaron += d.inicial - d.queda;
+      }
+      totales[p] = StockDeProducto(
+        productoId: p,
+        inicial: propio.inicial,
+        aviso: propio.aviso,
+        vendido: propio.vendido + vendido,
+        vendidoAdentro: propio.vendidoAdentro + adentro,
+        entro: propio.entro + entro,
+        falto: propio.falto + falto,
+        porConteos: propio.porConteos + conteos,
+        vendidoPorBarra: porBarra,
+      );
+      final d = deposito[p];
+      if (d != null && sacaron != 0) {
+        deposito[p] = StockDeUnLugar(
+          productoId: p,
+          lugar: d.lugar,
+          inicial: d.inicial,
+          entro: d.entro,
+          salio: d.salio + sacaron,
+          vendido: d.vendido,
+          falto: d.falto,
+          queda: d.queda - sacaron,
+          aviso: d.aviso,
+        );
+      }
+    }
+    return StockPorBarra._(
+      eventoId: eventoId,
+      deposito: deposito,
+      barras: _barras,
+      nombres: _nombres,
+      reparto: _reparto,
+      enCamino: _enCamino,
+      datos: _datos,
+      faltaElStockGeneral: faltaElStockGeneral,
+      ventasSinCaja: ventasSinCaja,
+      totales: totales,
+    );
+  }
+
   static String? _clave(String lugar) {
     final t = lugar.trim();
     if (t.isEmpty) return null;

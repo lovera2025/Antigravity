@@ -176,7 +176,8 @@ void main() {
   test('BARRA del jefe (etapa 7): el catálogo, los precios, el recargo, el reparto del stock, '
       'anular y reimprimir preguntan por el modo jefe antes de guardar', () {
     final escribe = RegExp(
-      r'\.(guardarProducto|guardarPrecio|guardarRecargo|guardarReparto|anular)\(|\banotarValeQueSalio\(',
+      r'\.(guardarProducto|guardarPrecio|guardarRecargo|guardarReparto|guardarStockDelDia|guardarProveedor|'
+      r'guardarProveedorDeProducto|anular)\(|\banotarValeQueSalio\(',
     );
     final funcion = RegExp(r'^  Future<\w+> (\w+)\(', multiLine: true);
     final encontradas = <String>{};
@@ -213,7 +214,16 @@ void main() {
     }
     // Si aparece otra función que guarda, que pregunte y se sume acá.
     // _guardarElArranque (6-dic-2026): la fiesta que arranca con lo que quedó de la anterior.
-    expect(encontradas, {'_guardarProducto', '_guardar', '_guardarReparto', '_anular', '_reimprimir', '_guardarElArranque'});
+    // _guardarElStockGeneral (8-dic-2026): dividir el stock entre las fiestas del mismo día.
+    expect(encontradas, {
+      '_guardarProducto',
+      '_guardar',
+      '_guardarReparto',
+      '_anular',
+      '_reimprimir',
+      '_guardarElArranque',
+      '_guardarElStockGeneral',
+    });
   });
 
   test('quien manda en las cajas de la barra es el jefe en modo jefe o la encargada, '

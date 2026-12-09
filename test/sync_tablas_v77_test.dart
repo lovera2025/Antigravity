@@ -184,6 +184,8 @@ void main() {
         // v84: las recetas de los tragos (sin plata: el Speed del vodka baja el stock).
         // El precio de lista (`barra_costos`) no: es solo del jefe.
         'barra_recetas',
+        // v90: si el stock se dividió entre las fiestas del día (sin plata).
+        'barra_stock_del_dia',
       });
     });
   });

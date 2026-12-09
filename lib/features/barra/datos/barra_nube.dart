@@ -403,6 +403,82 @@ class BarraNube implements BarraDelJefe {
     return anotarMovimientoDeStock(aviso, quien: quien);
   }
 
+  // ── El stock del día y los proveedores (v90) ─────────────────────────────
+
+  /// Sin la tabla en la nube (su SQL todavía no se corrió), ninguna fila.
+  Future<List<Map<String, dynamic>>> _sinFallarSiFalta(Future<List<Map<String, dynamic>>> Function() leer) async {
+    try {
+      return await leer();
+    } on PostgrestException catch (e) {
+      if (e.code == '42P01' || e.code == 'PGRST205') return const [];
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<({String id, DateTime fecha, bool cancelada})>> fiestasConBarra() async {
+    final conPrecios = {
+      for (final f in await _todas(() => _supabase.from('barra_precios').select('evento_id').order('id', ascending: true)))
+        '${f['evento_id']}',
+    };
+    return [
+      for (final e in await eventos())
+        if (conPrecios.contains(e.id)) (id: e.id, fecha: e.fechaEvento, cancelada: e.estado == EstadoEvento.cancelado),
+    ];
+  }
+
+  @override
+  Future<List<StockDelDia>> stockDelDia(String dia) async => [
+        for (final f in await _sinFallarSiFalta(() => _todas(() =>
+            _supabase.from('barra_stock_del_dia').select().eq('dia', dia).order('id', ascending: true))))
+          StockDelDia.fromMap(f),
+      ];
+
+  @override
+  Future<StockDelDia> guardarStockDelDia(StockDelDia fila, {required String quien}) async {
+    final equipo = await _equipo();
+    final ya = await _supabase.from('barra_stock_del_dia').select('created_at').eq('id', fila.id).maybeSingle();
+    final sellado = fila.sellado(hechoPor: quien, deviceId: equipo, createdAt: ya?['created_at']?.toString(), ahora: _reloj());
+    await _supabase.from('barra_stock_del_dia').upsert(sellado.toMap()..['dividido'] = sellado.dividido);
+    await _avisar(const ['barra_stock_del_dia'], origen: equipo);
+    return sellado;
+  }
+
+  @override
+  Future<List<ProveedorBarra>> proveedores() async => [
+        for (final f in await _sinFallarSiFalta(() => _todas(() =>
+            _supabase.from('barra_proveedores').select().order('nombre', ascending: true).order('id', ascending: true))))
+          ProveedorBarra.fromMap(f),
+      ];
+
+  @override
+  Future<ProveedorBarra> guardarProveedor(ProveedorBarra proveedor, {required String quien}) async {
+    final sellado = proveedor.sellado(hechoPor: quien, deviceId: await _equipo(), ahora: _reloj());
+    await _supabase.from('barra_proveedores').upsert(sellado.toMap()..['activo'] = sellado.activo);
+    return sellado;
+  }
+
+  @override
+  Future<List<ProveedorDeProducto>> proveedoresDeProductos() async => [
+        for (final f in await _sinFallarSiFalta(() => _todas(() =>
+            _supabase.from('barra_proveedor_de_producto').select().order('id', ascending: true))))
+          ProveedorDeProducto.fromMap(f),
+      ];
+
+  @override
+  Future<ProveedorDeProducto> guardarProveedorDeProducto(ProveedorDeProducto fila, {required String quien}) async {
+    final sellado = fila.sellado(hechoPor: quien, deviceId: await _equipo(), ahora: _reloj());
+    await _supabase.from('barra_proveedor_de_producto').upsert(sellado.toMap());
+    return sellado;
+  }
+
+  @override
+  Future<List<PagoAProveedor>> pagosAProveedores() async => [
+        for (final f in await _sinFallarSiFalta(() => _todas(() =>
+            _supabase.from('barra_pagos_proveedor').select().order('created_at', ascending: true).order('id', ascending: true))))
+          PagoAProveedor.fromMap(f),
+      ];
+
   RealtimeChannel? _canalDelAviso;
 
   /// Les avisa a las PCs y a las tablets que cambiaron [tablas], para que las bajen

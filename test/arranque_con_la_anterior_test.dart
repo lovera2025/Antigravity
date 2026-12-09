@@ -247,18 +247,25 @@ void main() {
           avisoStock: a.avisoStock, ahora: m.barra.reloj());
     }
 
-    test('la primera que se abre arranca con todo y el aviso dice que la otra arranca con el resto', () async {
+    // 8-dic-2026, el usuario: "si el jefe no dividió, muestra el total en ambas fiestas". Las
+    // fiestas del mismo día **comparten el stock mientras el jefe no lo divida** (antes, la
+    // otra arrancaba con el resto).
+    void dividir(_Mundo m, String productoId, int total) => m.barra.stockDelDiaGuardado.add(
+          StockDelDia.para(dia: '2026-12-06', productoId: productoId, dividido: true, total: total, ahora: m.barra.reloj()),
+        );
+
+    test('la primera que se abre arranca con todo y el aviso dice que el stock queda compartido', () async {
       final m = _Mundo();
       final r = await m.arrancar(_rotonda, todas: todas);
       expect(r.que.motivo, MotivoDelArranque.arranca);
       expect(r.que.otrasDelDia.single.id, otra.id);
       expect(m.precioDe(_rotonda.id, m.agua)!.stockInicial, 678);
       expect(textoDeLoQueTrajo(r.que, r.carga!, nombres(m)),
-          contains('Ese día también está OTRA DEL 6: acá dejá solo lo que llevás a esta fiesta; la otra arranca '
-              'con el resto.'));
+          contains('Ese día también está OTRA DEL 6: el stock queda compartido entre las dos hasta que lo '
+              'dividas en STOCK GENERAL.'));
     });
 
-    test('la otra arranca con el resto: lo que quedó menos lo que se llevó la primera, nunca menos de 0', () async {
+    test('sin dividir, la otra arranca con el mismo total que la primera (compartido)', () async {
       final m = _Mundo();
       await m.arrancar(_rotonda, todas: todas);
       dejarEnRotonda(m, 400);
@@ -266,21 +273,33 @@ void main() {
       expect(r.que.motivo, MotivoDelArranque.arranca);
       expect(r.que.hermanas.single.id, _rotonda.id);
       expect(r.que.anteriores.single.id, _tecnica.id);
-      expect(m.precioDe(otra.id, m.agua)!.stockInicial, 278, reason: '678 − 400');
-      expect(m.precioDe(otra.id, m.fernet)!.stockInicial, 0, reason: 'Rotonda se llevó las 31');
-      expect(m.precioDe(otra.id, m.corona)!.stockInicial, 0);
+      expect(m.precioDe(otra.id, m.agua)!.stockInicial, 400, reason: 'el mismo total que Rotonda');
+      expect(m.precioDe(otra.id, m.fernet)!.stockInicial, m.precioDe(_rotonda.id, m.fernet)!.stockInicial);
+      expect(m.precioDe(otra.id, m.corona)!.stockInicial, m.precioDe(_rotonda.id, m.corona)!.stockInicial);
       // Lo tildado y los precios, de la anterior.
       expect(m.precioDe(otra.id, m.agua)!.precio, 2000);
       expect(m.precioDe(otra.id, m.trago)!.activo, isTrue);
       final texto = textoDeLoQueTrajo(r.que, r.carga!, nombres(m));
-      expect(texto, contains('Esta fiesta arrancó con lo que quedó de TÉCNICA (4/12), menos lo que se llevó ROTONDA'));
+      expect(texto, contains('Esta fiesta arrancó con lo que quedó de TÉCNICA (4/12):'));
+      expect(texto, contains('Comparte el stock con ROTONDA: las dos muestran el mismo total.'));
       expect(texto, isNot(contains('Ese día también está')), reason: 'las dos ya arrancaron');
     });
 
-    test('la fiesta que sigue junta lo que quedó en las dos (vuelve al depósito), con lo que entró', () async {
+    test('dividido, la otra arranca con el resto: lo que quedó menos lo que se llevó la primera', () async {
       final m = _Mundo();
       await m.arrancar(_rotonda, todas: todas);
       dejarEnRotonda(m, 400);
+      dividir(m, m.agua.id, 678);
+      final r = await m.arrancar(otra, todas: todas);
+      expect(r.que.motivo, MotivoDelArranque.arranca);
+      expect(m.precioDe(otra.id, m.agua)!.stockInicial, 278, reason: '678 − 400');
+    });
+
+    test('la fiesta que sigue: lo compartido se cuenta una vez; lo dividido se suma, con lo sin repartir', () async {
+      final m = _Mundo();
+      await m.arrancar(_rotonda, todas: todas);
+      dejarEnRotonda(m, 400);
+      dividir(m, m.agua.id, 700);
       await m.arrancar(otra, todas: todas);
       final r = await m.arrancar(
         _siete,
@@ -288,15 +307,47 @@ void main() {
         ahora: DateTime(2026, 12, 7, 13),
         totales: {
           // Rotonda vendió 100 aguas y le entraron 50 (ENTRÓ MERCADERÍA); la otra vendió 78.
-          _rotonda.id: {m.agua.id: StockDeProducto(productoId: m.agua.id, inicial: 400, aviso: null, vendido: 100, entro: 50)},
-          otra.id: {m.agua.id: _t(m.agua.id, 278, 78)},
+          // Corona compartida: las dos dicen lo mismo (el total de las dos).
+          _rotonda.id: {
+            m.agua.id: StockDeProducto(productoId: m.agua.id, inicial: 400, aviso: null, vendido: 100, entro: 50),
+            m.corona.id: _t(m.corona.id, 31, 11),
+          },
+          otra.id: {
+            m.agua.id: _t(m.agua.id, 300, 78),
+            m.corona.id: _t(m.corona.id, 31, 11),
+          },
         },
       );
       expect(r.que.motivo, MotivoDelArranque.arranca);
       expect([for (final e in r.que.anteriores) e.id], [_rotonda.id, otra.id]);
-      expect(m.precioDe(_siete.id, m.agua)!.stockInicial, (400 + 50 - 100) + (278 - 78));
+      expect(m.precioDe(otra.id, m.agua)!.stockInicial, 300, reason: '700 − 400');
+      expect(m.precioDe(_siete.id, m.agua)!.stockInicial, (400 + 50 - 100) + (300 - 78),
+          reason: 'dividido: lo de cada una (no quedó nada sin repartir: 700 − 400 − 300)');
+      expect(m.precioDe(_siete.id, m.corona)!.stockInicial, 20, reason: 'compartido: una sola vez, no 40');
       expect(textoDeLoQueTrajo(r.que, r.carga!, nombres(m)),
           contains('Esta fiesta arrancó con lo que quedó de ROTONDA y OTRA DEL 6 (6/12)'));
+    });
+
+    test('lo que quedó sin repartir no se pierde: pasa a la que sigue', () async {
+      final m = _Mundo();
+      await m.arrancar(_rotonda, todas: todas);
+      dejarEnRotonda(m, 400);
+      dividir(m, m.agua.id, 678);
+      await m.arrancar(otra, todas: todas);
+      // La otra se lleva 200 de las 278: quedan 78 sin repartir.
+      final i = m.barra.preciosGuardados.indexWhere((p) => p.eventoId == otra.id && p.productoId == m.agua.id);
+      m.barra.preciosGuardados[i] = m.barra.preciosGuardados[i].conCambios(stockInicial: 200);
+      final r = await m.arrancar(
+        _siete,
+        todas: todas,
+        ahora: DateTime(2026, 12, 7, 13),
+        totales: {
+          _rotonda.id: {m.agua.id: _t(m.agua.id, 400, 100)},
+          otra.id: {m.agua.id: _t(m.agua.id, 200, 50)},
+        },
+      );
+      expect(r.que.motivo, MotivoDelArranque.arranca);
+      expect(m.precioDe(_siete.id, m.agua)!.stockInicial, 300 + 150 + 78);
     });
 
     test('si una de las dos del día anterior tiene cajas con ventas sin cerrar, no arranca y dice cuál', () async {

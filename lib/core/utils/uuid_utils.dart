@@ -122,6 +122,16 @@ class UuidUtils {
   static String barraStockBarraId(String eventoId, String productoId, String claveBarra) =>
       _uuidDe('barra_stock_barras_v1|$eventoId|$productoId|$claveBarra');
 
+  /// PK estable para `barra_stock_del_dia` (v90, 8-dic-2026): si el jefe **dividió** el
+  /// stock de un producto entre las fiestas de un mismo día. [dia] es "AAAA-MM-DD".
+  static String barraStockDelDiaId(String dia, String productoId) =>
+      _uuidDe('barra_stock_del_dia_v1|$dia|$productoId');
+
+  /// PK estable para `barra_proveedor_de_producto` (v90, 8-dic-2026): el proveedor que el
+  /// jefe le eligió a mano a un producto (vale para todas las fiestas).
+  static String barraProveedorDeProductoId(String productoId) =>
+      _uuidDe('barra_proveedor_de_producto_v1|$productoId');
+
   /// PK estable para `barra_costos` (v84): el precio de lista de un producto en una
   /// fiesta. Si el jefe lo cambia desde dos equipos, escriben la misma fila.
   static String barraCostoId(String eventoId, String productoId) =>

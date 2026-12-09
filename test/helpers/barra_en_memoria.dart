@@ -443,6 +443,60 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
         quien: quien,
       );
 
+  // ── El stock del día y los proveedores (v90) ─────────────────────────────
+
+  /// La fecha de cada fiesta (para saber cuáles son del mismo día). Sin fecha, ninguna.
+  final fechasDeLasFiestas = <String, DateTime>{};
+  final stockDelDiaGuardado = <StockDelDia>[];
+  final proveedoresGuardados = <ProveedorBarra>[];
+  final proveedoresDeProductosGuardados = <ProveedorDeProducto>[];
+  final pagosGuardados = <PagoAProveedor>[];
+
+  @override
+  Future<List<({String id, DateTime fecha, bool cancelada})>> fiestasConBarra() async => [
+        for (final e in fechasDeLasFiestas.entries)
+          if (preciosGuardados.any((p) => p.eventoId == e.key)) (id: e.key, fecha: e.value, cancelada: false),
+      ];
+
+  @override
+  Future<List<StockDelDia>> stockDelDia(String dia) async => [for (final d in stockDelDiaGuardado) if (d.dia == dia) d];
+
+  @override
+  Future<StockDelDia> guardarStockDelDia(StockDelDia fila, {required String quien}) async {
+    final sellado = fila.sellado(hechoPor: quien, deviceId: equipo, ahora: reloj());
+    stockDelDiaGuardado
+      ..removeWhere((d) => d.id == fila.id)
+      ..add(sellado);
+    return sellado;
+  }
+
+  @override
+  Future<List<ProveedorBarra>> proveedores() async => [...proveedoresGuardados];
+
+  @override
+  Future<ProveedorBarra> guardarProveedor(ProveedorBarra proveedor, {required String quien}) async {
+    final sellado = proveedor.sellado(hechoPor: quien, deviceId: equipo, ahora: reloj());
+    proveedoresGuardados
+      ..removeWhere((p) => p.id == proveedor.id)
+      ..add(sellado);
+    return sellado;
+  }
+
+  @override
+  Future<List<ProveedorDeProducto>> proveedoresDeProductos() async => [...proveedoresDeProductosGuardados];
+
+  @override
+  Future<ProveedorDeProducto> guardarProveedorDeProducto(ProveedorDeProducto fila, {required String quien}) async {
+    final sellado = fila.sellado(hechoPor: quien, deviceId: equipo, ahora: reloj());
+    proveedoresDeProductosGuardados
+      ..removeWhere((p) => p.id == fila.id)
+      ..add(sellado);
+    return sellado;
+  }
+
+  @override
+  Future<List<PagoAProveedor>> pagosAProveedores() async => [...pagosGuardados];
+
   // ── La red del salón (`BarraDeLaRed`) ─────────────────────────────────────
 
   /// Cuántas filas llegaron de otro equipo y se guardaron.

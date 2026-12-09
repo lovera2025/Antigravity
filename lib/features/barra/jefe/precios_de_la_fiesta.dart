@@ -13,6 +13,7 @@ import '../cuentas/pesos.dart';
 import '../cuentas/silla_de_la_puerta.dart' show esSillaDeLaPuerta;
 import '../cuentas/reglas_de_la_barra.dart';
 import '../cuentas/stock_de_la_barra.dart';
+import '../cuentas/stock_general.dart' show AvisoDeDividir;
 import '../datos/barra_repositorio.dart';
 import '../estilos/disenio_barra.dart';
 import '../impresion/modelo_ticket.dart';
@@ -31,6 +32,7 @@ import 'catalogo_del_jefe.dart';
 import '../repositor/stock_de_la_fiesta.dart' show fiestaDelStock, stockDeLaFiestaProvider;
 import '../repositor/texto_del_stock.dart' show loQueSeMovio;
 import 'reparto_del_stock.dart';
+import 'stock_general_screen.dart';
 
 /// PRECIOS de una fiesta: qué productos del catálogo van, a cuánto, cuántos hay y desde
 /// cuántos avisar; el recargo por transferencia de la fiesta; COPIAR DE OTRA FIESTA; y
@@ -311,6 +313,10 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
     final barra = ref.read(barraDelJefeProvider);
     final subir = ref.read(subirDeLaBarraProvider);
     final quien = quienEsElJefe(ref);
+    // Lo que esta fiesta comparte con las otras del mismo día (8-dic-2026).
+    final delStock = ref.read(stockDeLaFiestaProvider(fiestaDelStock(widget.fiesta))).value;
+    final compartidos = delStock?.compartidos ?? const <String>{};
+    final hermanas = delStock?.hermanas ?? const <String>[];
     var guardados = 0;
     var costos = 0, ingredientes = 0;
     var conRecargo = false;
@@ -350,6 +356,18 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
         final guardado = await barra.guardarPrecio(listo, quien: quien);
         unawaited(subir('barra_precios', guardado.id));
         guardados++;
+        // **Compartido con otra fiesta del mismo día** (8-dic-2026): el stock es uno solo,
+        // así que cambiarlo acá (entró mercadería) lo cambia en todas las del día.
+        if (b?.stockInicial != f.stockNum && f.stockNum != null && compartidos.contains(f.producto.id)) {
+          for (final h in hermanas) {
+            final suyo = (await barra.precios(h, conBajas: true))
+                .where((x) => x.productoId == f.producto.id)
+                .firstOrNull;
+            if (suyo == null || suyo.stockInicial == f.stockNum) continue;
+            final g = await barra.guardarPrecio(suyo.conCambios(stockInicial: f.stockNum), quien: quien);
+            unawaited(subir('barra_precios', g.id));
+          }
+        }
       }
       // El precio de lista y lo que trae cada botella (solo el jefe; no salen a la red).
       for (final f in _filas) {
@@ -404,8 +422,12 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
     ref.invalidate(preciosDelJefeProvider(widget.fiesta.id));
     ref.invalidate(listaDelProveedorProvider(widget.fiesta.id));
     ref.invalidate(cajasDelJefeProvider(widget.fiesta.id));
+    if (hermanas.isNotEmpty) ref.invalidate(stockDeLaFiestaProvider);
     if (!mounted) return;
     setState(() => _guardando = false);
+    // **El recordatorio para dividir** (8-dic-2026: "necesario, no obligatorio … que el jefe
+    // no se olvide"): ya guardado, si sigue algo compartido, se pregunta. Nunca frena.
+    if (compartidos.isNotEmpty && hermanas.isNotEmpty) unawaited(_preguntarSiDivide(hermanas));
     // Con precios y recargo juntos, se dicen los dos: decía solo los precios (lo encontró
     // el recorrido con el mouse del 7-nov).
     final partes = [
@@ -420,6 +442,92 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
       1 => 'Guardado: ${partes.single}.',
       _ => 'Guardado: ${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}.',
     });
+  }
+
+  /// El nombre de las otras fiestas del mismo día.
+  List<String> _nombresDe(List<String> ids) => [
+        for (final id in ids)
+          widget.otras.where((e) => e.id == id).map(EventoPresentacion.tituloPrincipal).firstOrNull ?? 'otra fiesta',
+      ];
+
+  void _abrirStockGeneral() => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => StockGeneralScreen(fiesta: widget.fiesta, todas: widget.otras),
+      ));
+
+  Future<void> _preguntarSiDivide(List<String> hermanas) async {
+    final dividir = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('jefe_precios_dividir_pregunta'),
+        title: const Text('Precios guardados'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(AvisoDeDividir.pregunta(_nombresDe(hermanas))),
+            const SizedBox(height: 8),
+            Text(
+              'Sin dividir, las fiestas del día muestran el mismo total y lo vendido en cualquiera se '
+              'resta de ahí.',
+              style: TextStyle(color: TemaBarra.of(context).textoSuave, fontSize: 13),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const Key('jefe_precios_dividir_despues'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('MÁS TARDE'),
+          ),
+          FilledButton(
+            key: const Key('jefe_precios_dividir_ahora'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('DIVIDIR AHORA'),
+          ),
+        ],
+      ),
+    );
+    if (dividir == true && mounted) _abrirStockGeneral();
+  }
+
+  /// El recuadro de arriba: esta fiesta comparte el stock con otra del mismo día.
+  Widget? _recuadroDeDividir(bool esJefe) {
+    final delStock = ref.watch(stockDeLaFiestaProvider(fiestaDelStock(widget.fiesta))).value;
+    final texto = AvisoDeDividir.texto(
+      compartidos: delStock?.compartidos ?? const {},
+      conQuien: _nombresDe(delStock?.hermanas ?? const []),
+    );
+    if (texto == null) return null;
+    final t = TemaBarra.of(context);
+    return DecoratedBox(
+      key: const Key('jefe_precios_compartido'),
+      decoration: BoxDecoration(
+        color: t.alertaFondo,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: t.alertaBorde),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: Text(texto, style: TextStyle(color: t.texto, fontWeight: FontWeight.w600, height: 1.35)),
+            ),
+            FilledButton.icon(
+              key: const Key('jefe_precios_dividir'),
+              onPressed: esJefe && !_guardando ? _abrirStockGeneral : null,
+              icon: const Icon(Icons.call_split),
+              label: const Text('DIVIDIR EL STOCK'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _descartar() {
@@ -588,9 +696,11 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
       final angosto = (ancho ? caja.maxWidth - 300 : caja.maxWidth) < 820;
       final botellas = _botellas;
       final aviso = _aviso;
+      final compartido = _recuadroDeDividir(esJefe);
       final arriba = [
         _barraDeArriba(esJefe),
         const SizedBox(height: 12),
+        if (compartido != null) ...[compartido, const SizedBox(height: 12)],
         _tarjetaRecargo(esJefe),
         const SizedBox(height: 12),
         if (aviso != null)
@@ -702,6 +812,14 @@ class _PreciosDeLaFiestaVistaState extends ConsumerState<PreciosDeLaFiestaVista>
                     )),
             icon: const Icon(Icons.inventory_2_outlined),
             label: const Text('STOCK POR BARRA'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+          ),
+          // Lo que se lleva cada fiesta del mismo día (8-dic-2026).
+          OutlinedButton.icon(
+            key: const Key('jefe_stock_general'),
+            onPressed: _guardando ? null : _abrirStockGeneral,
+            icon: const Icon(Icons.warehouse_outlined),
+            label: const Text('STOCK GENERAL'),
             style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
           ),
           OutlinedButton.icon(

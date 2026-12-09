@@ -125,6 +125,34 @@ class BarraDeLaPagina implements BarraDelJefe {
   @override
   Future<StockEnLaBarra> guardarReparto(StockEnLaBarra reparto, {required String quien}) => _noEnLaPagina();
 
+  // ── El stock del día y los proveedores (v90): la página no los tiene ───────
+
+  @override
+  Future<List<({String id, DateTime fecha, bool cancelada})>> fiestasConBarra() async => const [];
+
+  @override
+  Future<List<StockDelDia>> stockDelDia(String dia) async => const [];
+
+  @override
+  Future<StockDelDia> guardarStockDelDia(StockDelDia fila, {required String quien}) => _noEnLaPagina();
+
+  /// **Los proveedores nunca llegan a la página.**
+  @override
+  Future<List<ProveedorBarra>> proveedores() async => const [];
+
+  @override
+  Future<ProveedorBarra> guardarProveedor(ProveedorBarra proveedor, {required String quien}) => _noEnLaPagina();
+
+  @override
+  Future<List<ProveedorDeProducto>> proveedoresDeProductos() async => const [];
+
+  @override
+  Future<ProveedorDeProducto> guardarProveedorDeProducto(ProveedorDeProducto fila, {required String quien}) =>
+      _noEnLaPagina();
+
+  @override
+  Future<List<PagoAProveedor>> pagosAProveedores() async => const [];
+
   // ── Las cajas de la noche ─────────────────────────────────────────────────
 
   @override

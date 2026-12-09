@@ -9,6 +9,7 @@ import '../cuentas/recetas_de_la_barra.dart';
 import '../cuentas/reglas_de_la_barra.dart';
 import '../cuentas/stock_de_la_barra.dart';
 import '../cuentas/stock_por_barra.dart';
+import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia;
 import '../datos/barra_repositorio.dart';
 import '../impresion/impresora_bluetooth.dart';
 import '../providers/barra_del_jefe_provider.dart';
@@ -165,7 +166,11 @@ class CajasDeLaFiesta {
     this.sinOk = const {},
     this.recetas = RecetasDeLaBarra.ninguna,
     this.movimientos = const [],
+    this.hermanas = LasHermanasDelDia.ninguna,
   });
+
+  /// Las otras fiestas del mismo día: lo compartido se cuenta con lo de ellas (8-dic-2026).
+  final LasHermanasDelDia hermanas;
 
   /// Las recetas de los tragos (v84): el Speed de cada vodka baja del stock del Speed.
   final RecetasDeLaBarra recetas;
@@ -184,17 +189,22 @@ class CajasDeLaFiesta {
   NocheDeLaBarra _armar(DiaDeOperacion dia) {
     // **El total** de cada producto (5-dic-2026): lo cargado + lo que entró − todo lo
     // vendido − lo que faltó, aunque nadie haya repartido. El mismo que STOCK y PRECIOS.
-    final stock = StockPorBarra.deLaNoche(
-      eventoId: eventoId,
-      precios: precios,
-      repartos: repartos,
-      movimientos: movimientosDeStock,
-      // Con lo que va entero adentro de los tragos (el Speed del vodka).
-      ventas: recetas.paraElStock(ventas),
-      anulaciones: anulaciones,
-      cajas: porDia,
-      dia: dia,
-    ).totales;
+    final stock = hermanas
+        .compartir(
+          StockPorBarra.deLaNoche(
+            eventoId: eventoId,
+            precios: precios,
+            repartos: repartos,
+            movimientos: movimientosDeStock,
+            // Con lo que va entero adentro de los tragos (el Speed del vodka).
+            ventas: recetas.paraElStock(ventas),
+            anulaciones: anulaciones,
+            cajas: porDia,
+            dia: dia,
+          ),
+          dia,
+        )
+        .totales;
     return NocheDeLaBarra(
       dia: dia,
       resumen: ResumenDeCajas.de(
@@ -256,6 +266,7 @@ final cajasDelJefeProvider =
   } catch (_) {}
   return CajasDeLaFiesta(
     eventoId: eventoId,
+    hermanas: await LasHermanasDelDia.leer(barra, eventoId: eventoId, fecha: null, precios: precios),
     porDia: CajasPorDia.de(cajas),
     ventas: ventas,
     anulaciones: anulaciones,

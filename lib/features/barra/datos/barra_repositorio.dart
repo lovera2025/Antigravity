@@ -7,8 +7,10 @@ import 'movimiento_de_stock.dart';
 import 'paso_del_cierre.dart';
 import 'precio_barra.dart';
 import 'producto_barra.dart';
+import 'proveedores_barra.dart';
 import 'receta_barra.dart';
 import 'recargo_barra.dart';
+import 'stock_del_dia.dart';
 import 'stock_en_la_barra.dart';
 import 'vale_barra.dart';
 import 'venta_barra.dart';
@@ -22,8 +24,10 @@ export 'movimiento_de_stock.dart';
 export 'paso_del_cierre.dart';
 export 'precio_barra.dart';
 export 'producto_barra.dart';
+export 'proveedores_barra.dart';
 export 'receta_barra.dart';
 export 'recargo_barra.dart';
+export 'stock_del_dia.dart';
 export 'stock_en_la_barra.dart';
 export 'vale_barra.dart';
 export 'venta_barra.dart';
@@ -141,6 +145,33 @@ abstract interface class BarraDelJefe {
     required String barra,
     required String quien,
   });
+
+  // ── El stock del día y los proveedores (v90, 8/9-dic-2026) ────────────────
+
+  /// Las fiestas con algo en la barra (alguna fila de precios): su id, su fecha y si se
+  /// canceló. Para saber cuáles son del mismo día (`hermanasDelDia`).
+  Future<List<({String id, DateTime fecha, bool cancelada})>> fiestasConBarra();
+
+  /// Lo que el jefe dividió entre las fiestas del día [dia] ("AAAA-MM-DD").
+  Future<List<StockDelDia>> stockDelDia(String dia);
+
+  /// Guarda si un producto se dividió ese día. Una fila por día y producto (id fijo).
+  /// **Solo el jefe.**
+  Future<StockDelDia> guardarStockDelDia(StockDelDia fila, {required String quien});
+
+  /// Los proveedores, también los dados de baja. **Solo del jefe**: a cualquier otro, ninguno.
+  Future<List<ProveedorBarra>> proveedores();
+
+  Future<ProveedorBarra> guardarProveedor(ProveedorBarra proveedor, {required String quien});
+
+  /// El proveedor elegido a mano de cada producto. **Solo del jefe.**
+  Future<List<ProveedorDeProducto>> proveedoresDeProductos();
+
+  Future<ProveedorDeProducto> guardarProveedorDeProducto(ProveedorDeProducto fila, {required String quien});
+
+  /// Lo que se les pagó a los proveedores, con las anulaciones. **Solo del jefe.** Se paga
+  /// desde la PC (`PagoAProveedorDeLaApp`): guarda el pago y su egreso juntos.
+  Future<List<PagoAProveedor>> pagosAProveedores();
 }
 
 /// Lo que hace la cajera, **solo en su equipo** (la tablet o la PC): abrir su caja,

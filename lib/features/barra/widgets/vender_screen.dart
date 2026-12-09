@@ -19,6 +19,7 @@ import '../cuentas/reglas_de_la_barra.dart';
 import '../cuentas/silla_de_la_puerta.dart' show esSillaDeLaPuerta;
 import '../cuentas/stock_para_vender.dart';
 import '../cuentas/stock_por_barra.dart';
+import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia;
 import '../datos/barra_repositorio.dart';
 import '../estilos/disenio_barra.dart';
 import '../impresion/impresora_bluetooth.dart';
@@ -164,6 +165,17 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
     // movió el repositor.
     final repartos = await barra.repartos(widget.fiesta.id);
     final movimientos = await barra.movimientosDeStock(widget.fiesta.id);
+    // Las fiestas del mismo día comparten el stock mientras el jefe no lo divida
+    // (8-dic-2026): el "Quedan" de lo compartido resta lo vendido en todas. Lo que frena
+    // la venta no cambia (lo repartido en esta barra).
+    final hermanas = barra is BarraDelJefe
+        ? await LasHermanasDelDia.leer(
+            barra as BarraDelJefe,
+            eventoId: widget.fiesta.id,
+            fecha: widget.fiesta.fechaEvento,
+            precios: preciosDelStock,
+          )
+        : LasHermanasDelDia.ninguna;
     if (!mounted) return;
     // La caja de esta pantalla también, por si todavía no está entre las leídas.
     final deLaNoche = CajasPorDia.de([widget.caja, ...cajas.where((c) => c.id != widget.caja.id)]);
@@ -179,16 +191,19 @@ class _VenderState extends ConsumerState<_Vender> with WidgetsBindingObserver {
         for (final m in llegadas)
           if (!vistas.contains(m.id)) m,
       ];
-      final porBarra = StockPorBarra.deLaNoche(
-        eventoId: widget.fiesta.id,
-        precios: preciosDelStock,
-        repartos: repartos,
-        movimientos: movimientos,
-        // Con lo que va entero adentro de los tragos (el Speed del vodka).
-        ventas: recetas.paraElStock(ventas),
-        anulaciones: anulaciones,
-        cajas: deLaNoche,
-        dia: dia,
+      final porBarra = hermanas.compartir(
+        StockPorBarra.deLaNoche(
+          eventoId: widget.fiesta.id,
+          precios: preciosDelStock,
+          repartos: repartos,
+          movimientos: movimientos,
+          // Con lo que va entero adentro de los tragos (el Speed del vodka).
+          ventas: recetas.paraElStock(ventas),
+          anulaciones: anulaciones,
+          cajas: deLaNoche,
+          dia: dia,
+        ),
+        dia,
       );
       _stock = StockParaVender(
         // Lo no repartido en esta barra se cuenta con **el total** (5-dic-2026): lo cargado

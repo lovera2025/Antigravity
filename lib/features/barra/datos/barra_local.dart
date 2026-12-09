@@ -254,6 +254,101 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
     });
   }
 
+  // ── El stock del día y los proveedores (v90) ─────────────────────────────
+
+  @override
+  Future<List<({String id, DateTime fecha, bool cancelada})>> fiestasConBarra() async {
+    try {
+      final db = await _abrir();
+      final filas = await db.rawQuery(
+        'SELECT e.id AS id, e.fecha_evento AS fecha, e.estado AS estado FROM eventos e '
+        'WHERE e.id IN (SELECT DISTINCT evento_id FROM barra_precios)',
+      );
+      return [
+        for (final f in filas)
+          if (DateTime.tryParse('${f['fecha'] ?? ''}') case final fecha?)
+            (
+              id: '${f['id']}',
+              fecha: fecha,
+              cancelada: '${f['estado'] ?? ''}'.toLowerCase().startsWith('cancel'),
+            ),
+      ];
+    } catch (e) {
+      debugPrint('⚠️ Barra: fiestas sin leer: $e');
+      return const [];
+    }
+  }
+
+  @override
+  Future<List<StockDelDia>> stockDelDia(String dia) async => [
+        for (final f in await _leer('barra_stock_del_dia', where: 'dia = ?', whereArgs: [dia]))
+          StockDelDia.fromMap(f),
+      ];
+
+  @override
+  Future<StockDelDia> guardarStockDelDia(StockDelDia fila, {required String quien}) async {
+    final db = await _abrir();
+    final equipo = await _equipo();
+    return db.transaction((txn) async {
+      final sellado = fila.sellado(
+        hechoPor: quien,
+        deviceId: equipo,
+        createdAt: await _nacio(txn, 'barra_stock_del_dia', fila.id),
+        ahora: _reloj(),
+      );
+      await _guardar(txn, 'barra_stock_del_dia', sellado.id, sellado.toMap());
+      return sellado;
+    });
+  }
+
+  @override
+  Future<List<ProveedorBarra>> proveedores() async => [
+        for (final f in await _leer('barra_proveedores', orderBy: 'nombre COLLATE NOCASE'))
+          ProveedorBarra.fromMap(f),
+      ];
+
+  @override
+  Future<ProveedorBarra> guardarProveedor(ProveedorBarra proveedor, {required String quien}) async {
+    final db = await _abrir();
+    final equipo = await _equipo();
+    return db.transaction((txn) async {
+      final sellado = proveedor.sellado(
+        hechoPor: quien,
+        deviceId: equipo,
+        createdAt: await _nacio(txn, 'barra_proveedores', proveedor.id),
+        ahora: _reloj(),
+      );
+      await _guardar(txn, 'barra_proveedores', sellado.id, sellado.toMap());
+      return sellado;
+    });
+  }
+
+  @override
+  Future<List<ProveedorDeProducto>> proveedoresDeProductos() async => [
+        for (final f in await _leer('barra_proveedor_de_producto')) ProveedorDeProducto.fromMap(f),
+      ];
+
+  @override
+  Future<ProveedorDeProducto> guardarProveedorDeProducto(ProveedorDeProducto fila, {required String quien}) async {
+    final db = await _abrir();
+    final equipo = await _equipo();
+    return db.transaction((txn) async {
+      final sellado = fila.sellado(
+        hechoPor: quien,
+        deviceId: equipo,
+        createdAt: await _nacio(txn, 'barra_proveedor_de_producto', fila.id),
+        ahora: _reloj(),
+      );
+      await _guardar(txn, 'barra_proveedor_de_producto', sellado.id, sellado.toMap());
+      return sellado;
+    });
+  }
+
+  @override
+  Future<List<PagoAProveedor>> pagosAProveedores() async => [
+        for (final f in await _leer('barra_pagos_proveedor', orderBy: 'created_at')) PagoAProveedor.fromMap(f),
+      ];
+
   // ── Las cajas ──────────────────────────────────────────────────────────────
 
   @override
