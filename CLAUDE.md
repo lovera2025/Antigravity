@@ -1299,9 +1299,9 @@ mora — PUBLICADA el 10-dic a la mañana, con el usuario** ("Publiquemos"; vers
 release con el Setup y los dos APK, novedades "Barra: stock compartido entre fiestas del mismo día y pagos a
 proveedores; el estado de cuenta explica la mora", y la web 6.9.18 / 93; foto de la mora "antes de 6.9.18"
 `a39bdd6d…`, nada revivió). Base **v90** (4 tablas: `barra_stock_del_dia` y las tres de los proveedores); su SQL
-`supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql` **corrido el 10-dic** con su OK. **Falta:**
-que la instale en todo antes de armar las barras del 12, cargar los proveedores con su OK y la foto "después".
-Entrada: "Para retomar" de `docs/CONTEXTO_v6.9.18_2026-12-09.md`.
+`supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql` **corrido el 10-dic** con su OK.
+**Reemplazada esa misma mañana por la 6.9.19** (abajo): no se instala aparte. Entrada: "Dónde estamos" de
+`docs/CONTEXTO_v6.9.18_2026-12-09.md`.
 - **Lo viejo de una PC no pisa lo nuevo de la nube** en las tablas de la barra (`subir_sin_pisar.dart`): entre dos
   equipos sin internet gana el que sube primero.
 - **Las fiestas del mismo día comparten el stock mientras el jefe no lo divida** (STOCK GENERAL). **Lo
@@ -1321,8 +1321,9 @@ y la web 6.9.19 / 94; sin SQL; foto "antes de 6.9.19" `9330b543…`, 0 sospechos
 (la 6.9.18 no se llegó a instalar). "Cuota" una vez por párrafo, y en "por qué hubo mora" solo la primera vez ("La
 cuota 4…", "La 5…"). **El Estado de cuenta no nombra los perdones de mora** (decidido por el usuario: "que quede como
 quedó"). Si al armar GitHub contesta 504 al bajar `pdfium`, esperar unos minutos (ver "Para retomar" del CONTEXTO de
-la 6.9.18). **Falta:** instalarla en todo antes de armar las barras del 12, los proveedores con su OK y la foto
-"después".
+la 6.9.18). **Falta (en orden, en "Dónde estamos" del CONTEXTO de la 6.9.18):** instalarla en todo antes de armar las
+barras del 12, probar el celular como central y la tele con dos celulares antes del 12 (pendiente de la 6.9.14), los
+proveedores con su OK y la foto "después de 6.9.19".
 
 **5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
 `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).

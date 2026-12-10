@@ -1,6 +1,23 @@
-# CONTEXTO 6.9.18 — Subir sin pisar, stock general y pagos a proveedores (9-dic-2026)
+# CONTEXTO 6.9.18 / 6.9.19 — Subir sin pisar, stock general, pagos a proveedores y la mora explicada (9 y 10-dic-2026)
 
 ## Para retomar en otro chat
+
+**Dónde estamos (10-dic a la tarde):** la **6.9.19 está publicada** (release, Setup, los dos APK y la web) y es la que
+se instala; la 6.9.18 salió a la mañana y quedó reemplazada sin llegar a instalarse. El SQL de la v90 está corrido.
+**Nada programado queda sin publicar.** Lo que sigue depende del usuario (en orden):
+1. **Instalar la 6.9.19 en todo antes de armar las barras del 12** (PCs, notebooks, tablets, teles y el celular
+   central) y que avise. **No entrar a BARRA de las fiestas del 12 y del 19 con una versión anterior.**
+2. **Antes del 12 (de la 6.9.14, todavía sin hacer):** probar su celular como central con el wifi compartido y una
+   tablet, y la tele con dos celulares en el router del salón.
+3. Con su OK, **cargar los proveedores en la nube**: Rumbo al Norte, Franco y Hnos. Pedro, con sus marcas; el de las
+   gaseosas es el nombre de una persona y se le pregunta en ese momento.
+4. Con todo instalado, **la foto de la mora "después de 6.9.19"** (`supabase/mora_fotos.sql`, sección 3 contra
+   `9330b543…`): cubre de la 6.9.13 en adelante.
+5. Opcional, preguntado en el momento: el SQL de `barra_historial` (sección 7 de la spec).
+
+Lo de hoy, en orden: la revisión de los 7 commits (6 arreglos, abajo), la 6.9.18 publicada, el texto de la mora sin
+repetir "cuota" y la 6.9.19 publicada. **Decidido por el usuario el 10-dic:** el Estado de cuenta no nombra los
+perdones de mora ("que quede como quedó").
 
 **LA 6.9.19 ESTÁ PUBLICADA (10-dic, ~13 hs) y reemplaza a la 6.9.18: se instala directo la 6.9.19.** El usuario vio
 que la explicación de la mora repetía "cuota" (en un caso, 16 veces) y pidió "corregilo y publicá". Es lo mismo que la
@@ -20,8 +37,7 @@ que la explicación de la mora repetía "cuota" (en un caso, 16 veces) y pidió 
 - commit `9202014` (`6.9.19+94`), tag `v6.9.19`, release "Junior Eventos 6.9.19" (el último) con las mismas
   novedades que la 6.9.18, y la web 6.9.19 / 94.
 
-**Falta, en orden:** instalar la 6.9.19 en todo antes de armar las barras del 12; cargar los proveedores con su OK; y
-la foto de la mora "después de 6.9.19".
+**Falta:** lo de "Dónde estamos", arriba.
 
 **LA 6.9.18 ESTÁ PUBLICADA (10-dic, ~11:15, con el usuario: "Publiquemos").** Cómo se publicó:
 - la revisión del 10-dic (abajo) con sus 6 arreglos y la suite entera **8.048 en verde**;
@@ -43,9 +59,7 @@ la foto de la mora "después de 6.9.19".
   novedades **"Barra: stock compartido entre fiestas del mismo día y pagos a proveedores; el estado de cuenta explica
   la mora"** (las eligió él), y la web 6.9.18 / 93 en Vercel.
 
-**Falta, en orden:** que la instale en todo **antes de armar las barras del 12** (PCs, notebooks, tablets y teles; la
-del celular central también) y avise; cargar los proveedores en la nube con su OK (punto 7 de abajo); y la foto de
-la mora "después de 6.9.18" (cubre de la 6.9.13 en adelante).
+**Reemplazada esa misma mañana por la 6.9.19** (arriba): no se instala aparte.
 
 **Plan aprobado el 9-dic** (`C:\Users\lover\.claude\plans\c-users-lover-desktop-plan-sp-immutable-widget-of-d865e6ff-a39a-43d1-b768-8bd67184e9ef.md`).
 Las tres partes van juntas en la 6.9.18, **instalada en todo antes del 12-dic** (dos fiestas ese día; Buena Vista tiene
@@ -117,9 +131,8 @@ reales de los proveedores). El usuario: "elegí lo que mejor digas, que sea prof
   todas las tablas iguales, las cuatro nuevas vacías, la vuelta a la 89 y otra vez a la 90 con los mismos datos,
   y la base real con el mismo SHA-256 (`36de7015…`). **Si pasan días antes de publicar, repetirla.**
 
-**9-dic: NO SE PUBLICA TODAVÍA.** El usuario: "se publica cuando diga yo, antes hay que seguir agregando cositas
-y después publicar todo junto". Lo que siga se suma a esta misma versión, y se publica todo junto cuando él lo
-diga. La pregunta del 12-dic (instalar antes) queda en sus manos.
+**9-dic: no se publicaba todavía** ("se publica cuando diga yo"). **El 10-dic dijo "Publiquemos"**: salió como
+6.9.18 y, con el texto de la mora corregido, como 6.9.19 (ver arriba).
 
 ### Lo que se sumó después (9-dic, noche)
 
@@ -144,8 +157,11 @@ diga. La pregunta del 12-dic (instalar antes) queda en sus manos.
     mucho al 92 % para meterlo en una hoja). Si no entra en una, el escalón más suave que entra en dos. Nunca se
     saca la línea de los días de cada mora ni nada de la explicación. Las hojas se cuentan con `_hojasDe`, el
     mismo que usa `_ajustarParaPaginas`.
-  - **Pruebas:** `test/explicacion_de_la_mora_test.dart` (17) y `tool/roturas_explicacion_de_la_mora.txt` (20
-    de 20).
+  - **Pruebas:** `test/explicacion_de_la_mora_test.dart` (17; 24 desde el 10-dic) y
+    `tool/roturas_explicacion_de_la_mora.txt` (20 de 20) más las de `tool/roturas_revision_10dic.txt`.
+  - **10-dic, en la 6.9.19: sin repetir "cuota"** (lo notó el usuario en un papel: 16 veces). Se dice una vez por
+    párrafo, y en "por qué hubo mora" solo la primera frase nombra la cuota ("La cuota 4…", "La 5…", "Las 6 y 7…").
+    Una prueba vigila que ningún párrafo de "cómo se calcula" la diga más de dos veces.
   - **El papel de la alumna,** sacado de la copia de la base con `tool/estado_de_cuenta_desde_copia_test.dart`.
     Está en `build/estado_de_cuenta_muni/`, fuera de git, y se le mandó al usuario.
 
@@ -190,29 +206,22 @@ Quedó **sin tocar**, a propósito:
   equipo (ventana muy chica).
 - **Decidido por el usuario (10-dic): el Estado de cuenta no nombra los perdones de mora** ("que quede como
   quedó"). No volver a proponerlo.
-- Visto en la nube: desde la foto "antes de 6.9.17" a un alumno le subió la mora (80 fichas tocadas por cobros).
-  Se mira con la foto "antes de 6.9.18".
+- Visto en la nube: desde la foto "antes de 6.9.17" a un alumno le subió la mora. **Mirado con la foto "antes de
+  6.9.18": fue un cobro del 9-dic que pagó las cuotas 8 y 9 sin la mora** (la mora que no se cobra queda en la
+  ficha). No revivió nada.
 - Sueltos en la carpeta, sin guardar, del 22-nov: `scripts/descartar_cola.dart` **borra la cola de subida
   entera** (busca la base en una carpeta mal escrita, `JuniorEventos`, así que hoy no la encuentra),
   `scripts_ver_cola.dart`, un `.txt` vacío y `docs/SPEC_locutor_2026-11-18.md`. No se tocaron.
 
-### Lo que falta, en orden (publicar, con él, cuando lo diga)
+### Lo que faltaba para publicar (9-dic): hecho el 10-dic
 
-1. Hecho el 9-dic (ver arriba); repetirlo sobre una copia nueva si pasaron días o cambió la base.
-2. Sacar la foto de la mora "antes de 6.9.18" (`supabase/mora_fotos.sql`).
-3. Correr el SQL `supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql`, con su OK, y comparar
-   los conteos.
-4. Versión `6.9.18+93` en `pubspec.yaml` y en `installer/junior_eventos_setup.iss`. Novedades sugeridas: "Barra:
-   stock general entre fiestas del mismo día, proveedores y pagos, y lo de una PC no pisa lo nuevo de la nube".
-5. El instalador, por pasos, y los dos APK (el de 32 bits, a mano), el release y la web.
-6. **Instalar en todo antes del 12.**
-7. Con su OK, cargar los proveedores en la nube. El de las gaseosas es el nombre de una persona: se lo pregunta en
-   ese momento. Los demás: Rumbo al Norte, Franco y Hnos. Pedro, con sus marcas.
-8. Opcional, preguntado en el momento: el SQL de `barra_historial` (sección 7 de la spec).
+La migración sobre una copia nueva, la foto "antes", el SQL con su OK, la versión, el instalador, los dos APK, el
+release y la web: todo hecho (ver "Cómo se publicó" de la 6.9.18 y de la 6.9.19, arriba). Lo que queda es lo de
+"Dónde estamos".
 
 ### Lo que no se hizo, a propósito
 
-- **No se subió la versión en `pubspec.yaml`**: se sube al publicar.
+- La versión se subió al publicar: `6.9.18+93` y después `6.9.19+94`.
 - **VENDER frena igual que antes** (solo lo repartido en la barra de la caja). Lo compartido cambia solo el
   "Quedan".
 - **El egreso del pago va sin caja de cobros**: no cambia el cierre de COBROS.
