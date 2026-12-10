@@ -498,6 +498,9 @@ class BarraConLaRed implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube) => _red.sacarDeLaCola(enLaNube);
 
   @override
+  Future<int> entregadasALaCentral(Iterable<EnLaNube> entregadas) => _red.entregadasALaCentral(entregadas);
+
+  @override
   Future<Map<String, List<Map<String, Object?>>>> filasDelCatalogo(String eventoId) => _red.filasDelCatalogo(eventoId);
 
   @override

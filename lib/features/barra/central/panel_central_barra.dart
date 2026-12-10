@@ -238,6 +238,7 @@ class _PanelCentralDeLaBarraState extends ConsumerState<PanelCentralDeLaBarra> {
                     );
                   }),
                 ),
+              _RecibeTodo(estado, esteEquipo: enUnCelular ? 'este celular' : 'esta notebook'),
               const SizedBox(height: 10),
               if (estado.soloCajas.isEmpty)
                 Text(
@@ -491,6 +492,53 @@ const kRecuentoDeLaNotebook = Duration(seconds: 10);
 /// Se cuenta al abrir, cuando esta notebook escribe algo, cuando cambia la conexión y cuando
 /// baja o llega algo; y cada [kRecuentoDeLaNotebook] solo mientras está subiendo (lo que
 /// sube no avisa: sin eso la línea se quedaba en "1 cambio subiendo").
+/// **La llave de "las cajas le entregan todo a este equipo"** (10-dic-2026, "las tablets le
+/// pasan todo al celu y el celu sube"). Prendida, cada tablet saca de su cola lo que esta
+/// central ya tiene y lo sube esta central. Apagada, cada tablet guarda lo suyo hasta
+/// subirlo ella, como en la 6.9.20: es la vuelta atrás si algo no anda.
+class _RecibeTodo extends ConsumerWidget {
+  final EstadoCentralBarra estado;
+  final String esteEquipo;
+
+  const _RecibeTodo(this.estado, {required this.esteEquipo});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tema = TemaBarra.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Las tablets le entregan todo a $esteEquipo',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: tema.texto),
+                ),
+                Text(
+                  estado.recibeTodo
+                      ? 'Cada tablet suelta lo que ya está acá, y lo sube $esteEquipo.'
+                      : 'Apagado: cada tablet guarda lo suyo hasta subirlo ella.',
+                  key: const Key('central_barra_recibe_todo_texto'),
+                  style: TextStyle(fontSize: 12, color: tema.textoSuave),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            key: const Key('central_barra_recibe_todo'),
+            value: estado.recibeTodo,
+            onChanged: (v) => unawaited(ref.read(centralDeLaBarraProvider.notifier).ponerRecibeTodo(v)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EstaNotebook extends ConsumerStatefulWidget {
   const _EstaNotebook();
 

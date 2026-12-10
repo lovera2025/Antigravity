@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../../core/services/sync_engine.dart';
+import '../../barra/central/comprobacion_con_la_nube_de_la_app.dart';
 import '../../barra/central/subida_de_lo_de_otros_de_la_app.dart';
 import '../../caja_sesiones/providers/app_role_provider.dart';
 import '../../dashboard/providers/dashboard_provider.dart';
@@ -112,6 +113,9 @@ class _OperationalSyncCoordinatorState
     // La central de la barra de anoche (la notebook o el celular) que recién ahora tiene
     // internet sube lo de todas las cajas (5-dic-2026).
     if (mounted) unawaited(ref.read(subidorDeLoDeOtrosProvider)?.alArrancar());
+    // La tablet que le entregó lo suyo a la central (10-dic-2026): al tener internet, lo
+    // compara con la nube y sube lo que falte (por si el celu se perdió antes de subir).
+    if (mounted) ref.read(comprobacionConLaNubeProvider);
   }
 
   Future<void> _alMirar() async {

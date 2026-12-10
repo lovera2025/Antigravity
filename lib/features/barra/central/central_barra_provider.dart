@@ -23,6 +23,7 @@ import '../services/barras_del_salon.dart';
 import 'barra_con_la_red.dart';
 import 'buscar_central.dart';
 import 'central_en_el_celular.dart';
+import 'comprobacion_con_la_nube_de_la_app.dart' show EntregadoALaCentral;
 import 'central_barra.dart';
 import 'cliente_de_la_central.dart';
 import 'filas_de_la_red.dart';
@@ -194,6 +195,12 @@ final quienUsaLaBarraProvider = Provider<String? Function()>((ref) => () {
 final credencialDeLaCentralProvider = Provider<Future<CredencialDeLaBarra?> Function()>(
     (ref) => () async => CredencialDeLaBarra.maestro(await ref.read(adminAuthProvider.notifier).pinMaestroDeEstaPc()));
 
+/// **Esta tablet le entregó algo a la central** (10-dic-2026): queda anotado en el equipo
+/// para compararlo con la nube cuando vuelva internet ([EntregadoALaCentral]). Los tests lo
+/// reemplazan.
+final alEntregarALaCentralProvider =
+    Provider<void Function()>((ref) => () => unawaited(EntregadoALaCentral.anotar()));
+
 /// El id de este equipo, para que la central reconozca a la tablet cuando vuelve.
 final equipoDeLaBarraProvider = Provider<Future<String> Function()>((ref) => InstalacionId.inicializar);
 
@@ -219,6 +226,7 @@ class GuardadoDeLaCentral {
 
   static const _prendida = 'barra_central_prendida_v1';
   static const _aMano = 'barra_central_a_mano_v1';
+  static const _noRecibe = 'barra_central_no_recibe_v1';
 
   Future<String?> _leer(String clave) async {
     try {
@@ -267,6 +275,13 @@ class GuardadoDeLaCentral {
   }
 
   Future<void> anotarAMano(DondeEstaLaCentral? donde) => _guardar(_aMano, donde?.texto);
+
+  /// **La llave de "las cajas le entregan todo a este equipo"** (10-dic-2026): prendida de
+  /// fábrica. Apagada, la central no le dice "lo tengo" a ninguna caja y cada tablet guarda
+  /// lo suyo hasta subirlo ella (como en la 6.9.20).
+  Future<bool> recibeTodo() async => await _leer(_noRecibe) == null;
+
+  Future<void> anotarRecibeTodo(bool recibe) => _guardar(_noRecibe, recibe ? null : '1');
 }
 
 /// Cómo está la central de la barra en esta notebook.
@@ -315,7 +330,12 @@ class EstadoCentralBarra {
     this.paginas = const [],
     this.hayPagina = false,
     this.subida,
+    this.recibeTodo = true,
   });
+
+  /// **Si las cajas le entregan todo a este equipo** (10-dic-2026): la central les dice
+  /// "lo tengo" y ellas lo sacan de su cola; desde ahí lo sube esta central.
+  final bool recibeTodo;
 
   /// **Cómo va la subida de lo de las cajas a la nube** (5-dic-2026: la central sube lo de
   /// todas). Null: esta central no sube (sin el subidor) o todavía no dio ninguna vuelta.
@@ -353,6 +373,7 @@ class EstadoCentralBarra {
     List<RechazoDeLaCentral>? rechazos,
     List<PaginaConectada>? paginas,
     EstadoDeLaSubida? subida,
+    bool? recibeTodo,
   }) =>
       EstadoCentralBarra(
         eventoId: eventoId,
@@ -368,6 +389,7 @@ class EstadoCentralBarra {
         paginas: paginas ?? this.paginas,
         hayPagina: hayPagina,
         subida: subida ?? this.subida,
+        recibeTodo: recibeTodo ?? this.recibeTodo,
       );
 }
 
@@ -474,6 +496,7 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
     // se anota y, con internet, va a la nube sin pisar. Sin el subidor (las pruebas, las
     // ventanas de prueba), la central anda como antes.
     final subidor = ref.read(subidorDeLoDeOtrosProvider);
+    final recibeTodo = await ref.read(guardadoDeLaCentralProvider).recibeTodo();
     final central = CentralBarra(
       eventoId: eventoId,
       barra: ref.read(barraDeLaRedProvider),
@@ -488,6 +511,10 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
       catalogoParaLasCajas: () => ref.read(barraDeLaRedProvider).filasDelCatalogo(eventoId),
       confirmadasEnLaNube: subidor?.confirmadasDe,
       alPreguntarPorLaNube: subidor == null ? null : () => subidor.pedirSiHayInternet(eventoId),
+      // **Las tablets le entregan todo y esta central sube** (10-dic-2026): antes de decirle
+      // a una caja "lo tengo", queda anotado acá que hay algo por subir.
+      seHaceCargo: subidor == null ? null : () => subidor.hacerseCargo(eventoId),
+      acusarRecibido: recibeTodo,
       // La página del iPhone (28-nov-2026): la sirve esta central, con lo que necesita.
       paginaDeLaBarra: pagina,
       fiestaParaLaPagina: () async {
@@ -615,7 +642,16 @@ class CentralDeLaBarra extends Notifier<EstadoCentralBarra> {
       paginas: central.paginas,
       hayPagina: pagina != null,
       subida: subidor?.estadoDe(eventoId),
+      recibeTodo: recibeTodo,
     );
+  }
+
+  /// **Prende o apaga la llave** de "las cajas le entregan todo a este equipo" (10-dic-2026).
+  /// Queda guardada en el equipo; con la central prendida vale desde ya.
+  Future<void> ponerRecibeTodo(bool recibe) async {
+    await ref.read(guardadoDeLaCentralProvider).anotarRecibeTodo(recibe);
+    _central?.acusarRecibido = recibe;
+    state = state.con(recibeTodo: recibe);
   }
 
   /// Si la central de [eventoId] estaba prendida (la notebook se reinició, se cerró el
@@ -774,6 +810,8 @@ class ClienteDeLaBarra extends Notifier<ClienteDeLaCentral?> {
       alGuardar: () => ref.read(operationalSyncRevisionProvider.notifier).bump(),
       // Lo que subió la central salió de la cola: VENDER vuelve a contar (5-dic-2026).
       alSacarDeLaCola: () => ref.read(avisoALaRedProvider).escribio(),
+      // La central dijo "lo tengo" (10-dic-2026): se anota para compararlo con la nube.
+      alEntregar: ref.read(alEntregarALaCentralProvider),
       buscador: BuscaCentral(
         eventoId: eventoId,
         puertos: ref.read(puertosQuePreguntaBarraProvider),

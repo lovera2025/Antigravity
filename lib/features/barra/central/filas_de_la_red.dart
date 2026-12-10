@@ -94,13 +94,20 @@ abstract interface class BarraDeLaRed {
 
   /// **Lo de [eventoId] que este equipo tiene en su cola, de las tablas de la red**, con
   /// el `updated_at` de cada entrada: lo que la tablet le pregunta a la central si ya está
-  /// en la nube.
+  /// en la nube. **Tira si no puede leer la cola** (10-dic-2026): una lista vacía sería
+  /// "nada por entregar".
   Future<List<EnLaNube>> loQueEsperaSubir(String eventoId);
 
   /// **Saca de la cola lo que la central ya subió** (5-dic-2026): cada entrada, solo si
   /// dice lo mismo que lo confirmado (el mismo `updated_at`) y nadie la reescribió en el
   /// medio. Cuántas sacó.
   Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube);
+
+  /// **Saca de la cola lo que la central ya tiene guardado y se hace cargo de subir**
+  /// (10-dic-2026, "las tablets le pasan todo al celu y el celu sube"): la misma regla que
+  /// [sacarDeLaCola] (solo la entrada con el mismo `updated_at`), pero **no cuenta como
+  /// subido**: la nube todavía no lo confirmó. Cuántas sacó.
+  Future<int> entregadasALaCentral(Iterable<EnLaNube> entregadas);
 
   /// **El catálogo de [eventoId] tal como está en este equipo** (5-dic-2026): los productos
   /// (todos, también los dados de baja), los precios con el stock del jefe, las recetas

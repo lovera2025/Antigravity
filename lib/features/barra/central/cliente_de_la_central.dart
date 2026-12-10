@@ -9,6 +9,7 @@ import '../cuentas/reglas_de_la_barra.dart';
 import 'filas_de_la_red.dart';
 import 'llave_de_la_barra.dart';
 import 'lo_de_cada_caja.dart';
+import 'subida_de_lo_de_otros.dart' show tablasQueSoloAgregan;
 
 /// Desde cuánta diferencia con la hora de la central VENDER avisa que el reloj de la tablet
 /// está corrido (26-nov-2026).
@@ -45,6 +46,13 @@ enum EstadoDeLaCentral {
 ///   subió, y cada [preguntaCada] mientras tenga algo) y lo saca de su cola si dice lo
 ///   mismo ([BarraDeLaRed.sacarDeLaCola]). Así una tablet sin internet en toda la noche
 ///   termina "Todo subido · por la central".
+/// - **La central le dice "lo tengo"** (10-dic-2026, "las tablets le pasan todo al celu y
+///   el celu sube"): con `{t:'recibido'}` la tablet **saca de su cola** las ventas, vales,
+///   anulaciones, cierres y movimientos que la central ya guardó (desde ahí los sube la
+///   central, [BarraDeLaRed.entregadasALaCentral]) y **deja en la cola, marcadas como
+///   entregadas**, la caja y el reparto, que se editan en el lugar: si después cambian (la
+///   nota del cierre, el cambio), igual suben. VENDER dice "Nada por entregar · lo sube la
+///   central" ([porEntregar]); nunca "subido", que es solo lo que confirma la nube.
 /// - **Se engancha a la central de su barra** ([barraDeLaCaja], [EleccionDeCentral],
 ///   25-nov-2026). La misma clase hace de **enganche entre dos centrales** de la misma
 ///   fiesta (`CentralBarra`): entonces [alRecibir] le pasa a su central lo nuevo que llegó
@@ -69,6 +77,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
     this.preguntaCada = const Duration(seconds: 30),
     this.cuentaCada = const Duration(seconds: 15),
     this.alSacarDeLaCola,
+    this.alEntregar,
     Stream<void>? cambiosDeRed,
     required Future<CredencialDeLaBarra?> Function() credencial,
   })  : _barra = barra,
@@ -139,6 +148,29 @@ class ClienteDeLaCentral extends ChangeNotifier {
 
   /// Se sacó de la cola algo que subió la central: VENDER vuelve a contar lo que falta.
   final void Function()? alSacarDeLaCola;
+
+  /// **La central dijo "lo tengo" y se le entregó algo** (10-dic-2026): queda anotado en el
+  /// equipo, así, la próxima vez que esta tablet tenga internet, se compara con la nube y
+  /// sube lo que falte (por si el celu se perdió antes de subir).
+  final void Function()? alEntregar;
+
+  /// Si la central ya le dijo "lo tengo" alguna vez: es una central que se hace cargo.
+  var _entrego = false;
+
+  /// La caja y el reparto que la central ya tiene pero siguen en la cola de esta tablet
+  /// (se editan en el lugar): clave → `updated_at` entregado.
+  final _entregadasEnLaCola = <String, String>{};
+  int? _porEntregar;
+  var _enLaCola = 0;
+  Timer? _cuentaDeEntrega;
+
+  /// **Lo de esta fiesta que esta tablet todavía no le entregó a la central** (10-dic-2026).
+  /// Null: la central nunca dijo "lo tengo" (una central de antes, o con la llave apagada),
+  /// o no se pudo contar.
+  int? get porEntregar => _entrego ? _porEntregar : null;
+
+  /// Cuántas entradas de la cola son de esta fiesta (lo que se mira para [porEntregar]).
+  int get enLaColaDeLaFiesta => _enLaCola;
 
   DateTime? _ultimaPregunta;
   var _subioPorLaCentral = false;
@@ -240,6 +272,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
     if (_cerrado || !tablasDeLaRed.contains(tabla)) return;
     if (!conectada || _canal == null) {
       if (_porMandar.add('$tabla/$id')) _avisar();
+      _contarPorEntregarEnUnRato();
       return;
     }
     final fila = await _barra.filaDeLaRed(tabla, id);
@@ -253,6 +286,57 @@ class ClienteDeLaCentral extends ChangeNotifier {
     // Escribió algo: en el próximo latido le dice a la central cuánto tiene de sus cajas
     // (5-dic-2026), así "Todo está en este celular" no espera a la vuelta de 15 s.
     _contarEnElProximoLatido();
+    _contarPorEntregarEnUnRato();
+  }
+
+  /// Escribió algo: lo que falta entregar cambió (también sin central).
+  void _contarPorEntregarEnUnRato() {
+    if (!_entrego || _cerrado || (_cuentaDeEntrega?.isActive ?? false)) return;
+    _cuentaDeEntrega = Timer(const Duration(seconds: 1), () => unawaited(_contarPorEntregar()));
+  }
+
+  /// Cuenta lo de esta fiesta que está en la cola y la central todavía no dijo que tiene.
+  Future<void> _contarPorEntregar() async {
+    if (!_entrego || _cerrado) return;
+    try {
+      final lista = await _barra.loQueEsperaSubir(eventoId);
+      _enLaCola = lista.length;
+      _porEntregar = lista
+          .where((e) => e.actualizada == null || _entregadasEnLaCola[e.clave] != e.actualizada)
+          .length;
+    } catch (e) {
+      // Sin la cuenta no se dice "nada por entregar".
+      debugPrint('La tablet no pudo contar lo que falta entregar a la central: $e');
+      _porEntregar = null;
+    }
+    _avisar();
+  }
+
+  /// **La central dijo "lo tengo"** (10-dic-2026): lo que solo se agrega sale de la cola
+  /// (lo sube la central); la caja y el reparto quedan, marcados como entregados.
+  Future<void> _recibido(Object? filas) async {
+    final lista = EnLaNube.listaDe(filas);
+    if (lista.isEmpty) return;
+    _entrego = true;
+    final sacar = <EnLaNube>[];
+    for (final e in lista) {
+      final u = e.actualizada;
+      if (u == null) continue;
+      if (tablasQueSoloAgregan.contains(e.tabla)) {
+        sacar.add(e);
+      } else {
+        _entregadasEnLaCola[e.clave] = u;
+      }
+    }
+    if (sacar.isNotEmpty) {
+      try {
+        if (await _barra.entregadasALaCentral(sacar) > 0) alSacarDeLaCola?.call();
+      } catch (e) {
+        debugPrint('La tablet no pudo sacar de su cola lo que tiene la central: $e');
+      }
+    }
+    alEntregar?.call();
+    await _contarPorEntregar();
   }
 
   void _contarEnElProximoLatido() => _ultimaCuenta = null;
@@ -272,6 +356,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
   @override
   void dispose() {
     _cerrado = true;
+    _cuentaDeEntrega?.cancel();
     unawaited(_escuchaDeRed?.cancel());
     _escuchaDeRed = null;
     _cortar();
@@ -388,6 +473,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
       return;
     }
     _enviar({'t': 'hola', 'ventas': p.ventas, 'otros': p.otros});
+    if (_entrego) await _contarPorEntregar();
     // Con algo nuevo esperando, ya no es "Todo subido · por la central" (6-dic-2026: la
     // marca no se apagaba nunca).
     if (!p.vacio && _subioPorLaCentral) {
@@ -427,7 +513,13 @@ class ClienteDeLaCentral extends ChangeNotifier {
   Future<void> _preguntarQueEstaEnLaNube() async {
     if (!conectada || !_verificada) return;
     _ultimaPregunta = _ahora();
-    final lista = await _barra.loQueEsperaSubir(eventoId);
+    final List<EnLaNube> lista;
+    try {
+      lista = await _barra.loQueEsperaSubir(eventoId);
+    } catch (e) {
+      debugPrint('La tablet no pudo leer lo que espera subir: $e');
+      return;
+    }
     if (lista.isEmpty) return;
     _enviar({
       't': 'porSubir',
@@ -540,6 +632,8 @@ class ClienteDeLaCentral extends ChangeNotifier {
         await _preguntarQueEstaEnLaNube();
       case 'enLaNube' when _verificada:
         await _sacarLoQueSubio(json['filas']);
+      case 'recibido' when _verificada:
+        await _recibido(json['filas']);
       case 'filas' when _verificada:
         final volvio = _estado != EstadoDeLaCentral.conectada;
         if (volvio) {

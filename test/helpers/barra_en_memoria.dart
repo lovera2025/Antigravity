@@ -537,9 +537,18 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
     if (!tablasDeLaRed.contains(tabla)) return false;
     final id = fila['id'];
     if (id is! String || id.length != 36) return false;
-    if (sinSubir.contains(id) || otrosSinSubir.contains(id)) return false;
     final vieja = _filaDe(tabla, id);
-    if (vieja != null && !cambiaLaFila(nueva: fila, vieja: vieja)) return false;
+    if (sinSubir.contains(id) || otrosSinSubir.contains(id)) {
+      // Como `BarraLocal` (10-dic-2026): una caja cerrada gana a la abierta de este equipo,
+      // y la abierta sale de la cola.
+      final cierraLaAbierta =
+          tabla == 'barra_cajas' && fila['cerrada_at'] != null && vieja != null && vieja['cerrada_at'] == null;
+      if (!cierraLaAbierta) return false;
+      sinSubir.remove(id);
+      otrosSinSubir.remove(id);
+    } else if (vieja != null && !cambiaLaFila(nueva: fila, vieja: vieja)) {
+      return false;
+    }
     final m = Map<String, dynamic>.from(fila);
     switch (tabla) {
       case 'barra_cajas':
@@ -626,8 +635,12 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
   @override
   Future<Set<String>> idsEnLaCola() async => {...sinSubir, ...otrosSinSubir};
 
+  /// Si leer la cola falla: para probar que eso no se toma por "nada por entregar".
+  bool fallaAlLeerLaCola = false;
+
   @override
   Future<List<EnLaNube>> loQueEsperaSubir(String eventoId) async {
+    if (fallaAlLeerLaCola) throw StateError('la cola sin leer (prueba)');
     final filas = await filasDeLaFiesta(eventoId);
     return [
       for (final tabla in tablasDeLaRed)
@@ -649,6 +662,21 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
       if (sinSubir.remove(e.id) | otrosSinSubir.remove(e.id)) n++;
     }
     sacadasPorLaCentral += n;
+    return n;
+  }
+
+  /// Cuántas entradas sacó de la cola lo que la central dijo que tiene (10-dic-2026).
+  var entregadas = 0;
+
+  @override
+  Future<int> entregadasALaCentral(Iterable<EnLaNube> entregadas) async {
+    var n = 0;
+    for (final e in entregadas) {
+      final fila = _filaDe(e.tabla, e.id);
+      if (fila == null || fila['updated_at']?.toString() != e.actualizada) continue;
+      if (sinSubir.remove(e.id) | otrosSinSubir.remove(e.id)) n++;
+    }
+    this.entregadas += n;
     return n;
   }
 

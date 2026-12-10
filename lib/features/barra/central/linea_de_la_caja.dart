@@ -48,14 +48,32 @@ class TextosDeLaCaja {
     String? problema,
     int rechazadas = 0,
     bool porLaCentral = false,
+    int? porEntregar,
+    int enLaCola = 0,
     DateTime? ahora,
   }) {
     // **Lo que dice la subida, con las palabras de siempre** (6-dic-2026): "Subiendo 12 de
     // 40 · 30 %", "No avanza desde las 23:10", "Sin internet · 40 por subir: se suben
     // cuando vuelva", "Todo subido · por la central" (la central lo subió, 5-dic-2026).
     final palabras = d.palabras(ahora: ahora ?? DateTime.now(), porLaCentral: porLaCentral);
-    final subida = palabras.texto;
-    final tono = tonoDeLaSubida(palabras.tono);
+    var subida = palabras.texto;
+    var tono = tonoDeLaSubida(palabras.tono);
+    // **Lo que se le entregó a la central** (10-dic-2026, "las tablets le pasan todo al
+    // celu y el celu sube"): con una central que dice "lo tengo", la línea dice cuánto
+    // falta entregarle, nunca "subido" (subido es solo lo que confirma la nube, y eso va
+    // primero: "Todo subido · comprobado con la nube").
+    if (porEntregar != null && d.contado && !d.noSePudoContar && d.comprobadoA == null) {
+      // Lo que espera subir y no es de la red de esta fiesta (un precio que cambió acá).
+      final otros = d.porSubir.total - enLaCola;
+      final partes = [
+        porEntregar == 0
+            ? 'Nada por entregar · lo sube la central'
+            : '$porEntregar por entregar a la central',
+        if (otros > 0) '$otros por subir',
+      ];
+      subida = partes.join(' · ');
+      tono = porEntregar == 0 && otros <= 0 ? TonoDeLaLinea.bien : TonoDeLaLinea.quieto;
+    }
     final mandar = porMandar == 0 ? '' : ' · $porMandar por mandar';
     // Lo que la central no guardó de este aparato (27-nov-2026): antes no se veía en
     // ninguna pantalla, y quien lo hizo creía que había llegado.
@@ -103,6 +121,8 @@ class LineaDeLaCaja extends ConsumerWidget {
           problema: cliente?.problema,
           rechazadas: cliente?.rechazadas.length ?? 0,
           porLaCentral: cliente?.subioPorLaCentral ?? false,
+          porEntregar: cliente?.porEntregar,
+          enLaCola: cliente?.enLaColaDeLaFiesta ?? 0,
         );
         return LineaDeLaCajaVista(
           textos: t,

@@ -927,21 +927,36 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
     if (id is! String || id.length != 36) return false;
     final db = await _abrir();
     return db.transaction((txn) async {
-      // Lo de este equipo que todavía no subió manda: es lo último que se hizo acá.
-      final enLaCola = await txn.query(
-        '_sync_queue',
-        columns: ['id'],
-        where: 'tabla = ? AND registro_id = ?',
-        whereArgs: [tabla, id],
-        limit: 1,
-      );
-      if (enLaCola.isNotEmpty) return false;
       final columnas = await _columnasDe(txn, tabla);
       final limpia = {
         for (final e in fila.entries)
           if (columnas.contains(e.key)) e.key: e.value,
       };
       final ya = await txn.query(tabla, where: 'id = ?', whereArgs: [id], limit: 1);
+      // Lo de este equipo que todavía no subió manda: es lo último que se hizo acá.
+      final enLaCola = await txn.query(
+        '_sync_queue',
+        columns: ['id'],
+        where: 'tabla = ? AND registro_id = ?',
+        whereArgs: [tabla, id],
+      );
+      if (enLaCola.isNotEmpty) {
+        // **Salvo una caja cerrada contra la abierta de este equipo** (10-dic-2026, el caso
+        // de Güemes): la cerró otro (el jefe, la encargada) y esta tablet seguía con la
+        // abierta en su cola; al encontrar internet la subía y reabría la caja en la nube.
+        // Una caja cerrada no vuelve a abrirse: se guarda la cerrada y la abierta sale de
+        // la cola.
+        final cierraLaAbierta = tabla == 'barra_cajas' &&
+            limpia['cerrada_at'] != null &&
+            ya.isNotEmpty &&
+            ya.first['cerrada_at'] == null;
+        if (!cierraLaAbierta) return false;
+        for (final e in enLaCola) {
+          await SyncQueue.markCompleted(e['id'] as int, executor: txn);
+        }
+        await txn.insert(tabla, limpia, conflictAlgorithm: ConflictAlgorithm.replace);
+        return true;
+      }
       if (ya.isNotEmpty && !cambiaLaFila(nueva: limpia, vieja: ya.first)) return false;
       await txn.insert(tabla, limpia, conflictAlgorithm: ConflictAlgorithm.replace);
       return true;
@@ -1066,42 +1081,44 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
 
   @override
   Future<List<EnLaNube>> loQueEsperaSubir(String eventoId) async {
-    try {
-      final db = await _abrir();
-      final filas = await db.query(
-        '_sync_queue',
-        columns: ['tabla', 'registro_id', 'payload'],
-        where: "tabla IN (${List.filled(tablasDeLaRed.length, '?').join(',')})",
-        whereArgs: tablasDeLaRed,
-        orderBy: 'id',
-      );
-      final lista = <EnLaNube>[];
-      for (final f in filas) {
-        final Object? payload;
-        try {
-          payload = jsonDecode(f['payload'] as String);
-        } catch (_) {
-          continue;
-        }
-        if (payload is! Map || payload['evento_id'] != eventoId) continue;
-        lista.add(EnLaNube(
-          tabla: f['tabla'] as String,
-          id: f['registro_id'] as String,
-          actualizada: payload['updated_at']?.toString(),
-          // La fila entera (6-dic-2026): la central la compara con la nube antes de
-          // decir que ya está.
-          fila: Map<String, Object?>.from(payload),
-        ));
+    final db = await _abrir();
+    final filas = await db.query(
+      '_sync_queue',
+      columns: ['tabla', 'registro_id', 'payload'],
+      where: "tabla IN (${List.filled(tablasDeLaRed.length, '?').join(',')})",
+      whereArgs: tablasDeLaRed,
+      orderBy: 'id',
+    );
+    final lista = <EnLaNube>[];
+    for (final f in filas) {
+      final Object? payload;
+      try {
+        payload = jsonDecode(f['payload'] as String);
+      } catch (_) {
+        continue;
       }
-      return lista;
-    } catch (e) {
-      debugPrint('⚠️ Barra: no se pudo leer lo que espera subir: $e');
-      return const [];
+      if (payload is! Map || payload['evento_id'] != eventoId) continue;
+      lista.add(EnLaNube(
+        tabla: f['tabla'] as String,
+        id: f['registro_id'] as String,
+        actualizada: payload['updated_at']?.toString(),
+        // La fila entera (6-dic-2026): la central la compara con la nube antes de
+        // decir que ya está.
+        fila: Map<String, Object?>.from(payload),
+      ));
     }
+    return lista;
   }
 
   @override
-  Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube) async {
+  Future<int> sacarDeLaCola(Iterable<EnLaNube> enLaNube) => _sacarDeLaCola(enLaNube, deLaNube: true);
+
+  @override
+  Future<int> entregadasALaCentral(Iterable<EnLaNube> entregadas) => _sacarDeLaCola(entregadas, deLaNube: false);
+
+  /// [deLaNube]: la nube la confirmó (cuenta como subida en "Subiendo 12 de 40"). Si no, la
+  /// tiene la central, que se hace cargo de subirla (10-dic-2026): no cuenta como subida.
+  Future<int> _sacarDeLaCola(Iterable<EnLaNube> enLaNube, {required bool deLaNube}) async {
     var sacadas = 0;
     try {
       final db = await _abrir();
@@ -1131,7 +1148,7 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
             f['id'] as int,
             leidaCon: leida,
             executor: db,
-            confirmadaEn: e.tabla,
+            confirmadaEn: deLaNube ? e.tabla : null,
           )) {
             sacadas++;
           }

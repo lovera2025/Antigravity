@@ -177,8 +177,28 @@ class SubidorDeLoDeOtros {
   void pedir(String eventoId) {
     if (_cerrado) return;
     _pedidos[eventoId] = (_pedidos[eventoId] ?? 0) + 1;
-    unawaited(_marca.poner(eventoId));
+    // Si no se puede anotar (10-dic-2026), se dice y se sigue: la vuelta igual se da.
+    unawaited(_marca.poner(eventoId).catchError((Object e) {
+      debugPrint('Barra: no se pudo anotar lo que hay que subir ($eventoId): $e');
+    }));
     _programar(eventoId, demora);
+  }
+
+  /// **Esta central se hace cargo de subir lo de [eventoId]** (10-dic-2026, "las tablets le
+  /// pasan todo al celu y el celu sube"): la marca queda **guardada en el equipo antes** de
+  /// que la central le diga a una caja "lo tengo" (así, aunque la app se cierre, al abrirla
+  /// o al volver internet se sube) y se pide una vuelta. False si no se pudo guardar: no se
+  /// acusa nada y la caja sigue con todo en su cola.
+  Future<bool> hacerseCargo(String eventoId) async {
+    if (_cerrado) return false;
+    try {
+      await _marca.poner(eventoId);
+    } catch (e) {
+      debugPrint('Barra: no se pudo anotar lo que hay que subir ($eventoId): $e');
+      return false;
+    }
+    pedir(eventoId);
+    return true;
   }
 
   /// Una tablet preguntó por algo que todavía no se confirmó: otra vuelta, **solo si hay

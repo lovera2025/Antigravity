@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../core/red/servir_archivos.dart';
+import '../../../core/services/misma_fila.dart';
 import '../cuentas/reglas_de_la_barra.dart';
 import '../datos/barra_repositorio.dart';
 import 'buscar_central.dart';
@@ -20,6 +21,10 @@ const kPuertoCentralBarra = 8797;
 
 /// El tamaño máximo de un mensaje: una fiesta grande, entera, entra con lugar.
 const kMensajeMaximoBarra = 8 * 1024 * 1024;
+
+/// **Cuántas filas va en cada `recibido`** (10-dic-2026): una tablet que se reconecta manda
+/// la fiesta entera, y el acuse se parte para no mandar un mensaje enorme.
+const kAcusesPorMensaje = 500;
 
 /// Una caja que se conectó a la central esta noche.
 @immutable
@@ -170,6 +175,12 @@ class EngancheConOtra {
 ///   versión anterior ignora los tres.
 /// - **el catálogo** (5-dic-2026): `{t:'catalogo', filas:{tabla:[fila…]}}` al conectarse y
 ///   cuando cambia; la caja guarda solo lo más nuevo. Una versión anterior lo ignora.
+/// - **"lo tengo"** (10-dic-2026, "las tablets le pasan todo al celu y el celu sube"):
+///   después de guardar lo que mandó una caja, la central le contesta `{t:'recibido',
+///   filas:[{tabla, id, u}]}` con cada fila que tiene **igual** a la que llegó ([mismaFila]),
+///   y la caja la saca de su cola: desde ahí **la sube la central** ([seHaceCargo]). Solo si
+///   esta central sube lo de las cajas y la llave ([acusarRecibido]) está prendida. Una caja
+///   de antes lo ignora; una central de antes no lo manda, y la caja hace lo de siempre.
 ///
 /// Solo atiende a su fiesta: una caja de otra fiesta se cierra con 4001.
 ///
@@ -196,6 +207,8 @@ class CentralBarra {
     this.confirmadasEnLaNube,
     this.alPreguntarPorLaNube,
     this.catalogoParaLasCajas,
+    this.seHaceCargo,
+    this.acusarRecibido = true,
   })  : _barra = barra,
         _quienEsQuien = quienEsQuien,
         _ahora = ahora ?? DateTime.now;
@@ -239,6 +252,16 @@ class CentralBarra {
   /// Se les manda al conectarse y cuando cambia ([difundirElCatalogo]); cada tablet guarda
   /// solo lo más nuevo. Null: no se manda (una central de antes).
   final Future<Map<String, List<Map<String, Object?>>>> Function()? catalogoParaLasCajas;
+
+  /// **Esta central se hace cargo de subir lo de la fiesta** (10-dic-2026): deja anotado en
+  /// el equipo que hay algo por subir (así sube aunque se cierre la app) y devuelve true.
+  /// Recién ahí se le dice a la caja "lo tengo". Null o false: no se acusa nada (la web,
+  /// las pruebas de antes, o no se pudo anotar) y la caja sigue con todo en su cola.
+  final Future<bool> Function()? seHaceCargo;
+
+  /// **La llave** (10-dic-2026): apagada, esta central no le dice "lo tengo" a ninguna
+  /// caja, y cada tablet guarda lo suyo hasta subirlo ella, como en la 6.9.20.
+  bool acusarRecibido;
 
   /// El último catálogo que se les mandó a todas, tal cual: si no cambió, no se repite.
   String? _ultimoCatalogo;
@@ -1085,6 +1108,8 @@ class CentralBarra {
   Future<void> _recibir(_Conexion de, Map<dynamic, dynamic> filas) async {
     final rol = de.rol;
     if (rol == null) return;
+    // Lo que esta central tiene igual a lo que mandó la caja: se le acusa (10-dic-2026).
+    final acuses = <EnLaNube>[];
     final nuevas = await _encolar(() async {
       final nuevas = <String, List<Map<String, Object?>>>{};
       // Las cajas que vienen en el mismo envío, para saber de quién es cada venta o paso.
@@ -1111,7 +1136,10 @@ class CentralBarra {
             final id = fila['id'] as String;
             final yaEsta = await _barra.filaDeLaRed(tabla, id);
             // Lo que no cambia nada no se revisa ni se rechaza: es lo que ya estaba.
-            if (yaEsta != null && !cambiaLaFila(nueva: fila, vieja: yaEsta)) continue;
+            if (yaEsta != null && !cambiaLaFila(nueva: fila, vieja: yaEsta)) {
+              _acusarSiEsIgual(de, tabla, fila, yaEsta, acuses);
+              continue;
+            }
             final motivo = await _porQueNo(de, rol, tabla, fila, yaEsta, cajasDelEnvio);
             if (motivo != null) {
               _rechazar(de, tabla, id, motivo);
@@ -1120,6 +1148,8 @@ class CentralBarra {
             if (await _barra.guardarDeOtroEquipo(tabla, fila)) {
               (nuevas[tabla] ??= []).add(fila);
             }
+            // Lo que quedó guardado acá: si es lo mismo que mandó la caja, se le acusa.
+            _acusarSiEsIgual(de, tabla, fila, await _barra.filaDeLaRed(tabla, id), acuses);
           } catch (e) {
             debugPrint('Central de la barra: no se guardó una fila de $tabla: $e');
           }
@@ -1127,11 +1157,55 @@ class CentralBarra {
       }
       return nuevas;
     });
-    if (nuevas.isEmpty) return;
-    alGuardar?.call();
-    _mandarATodas(nuevas, menos: de);
-    // Y a la central de la otra barra, si esta se enganchó con ella.
-    _puente?.enviarFilas(nuevas);
+    if (nuevas.isNotEmpty) {
+      alGuardar?.call();
+      _mandarATodas(nuevas, menos: de);
+      // Y a la central de la otra barra, si esta se enganchó con ella.
+      _puente?.enviarFilas(nuevas);
+    }
+    if (acuses.isNotEmpty) await _acusar(de, acuses);
+  }
+
+  /// Si [guardada] (lo que tiene esta central) dice lo mismo que [fila] (lo que mandó la
+  /// caja [de]), se anota para acusarle "lo tengo". **Solo a una caja** (no a la página, que
+  /// no tiene cola, ni a otra central), **solo lo de ese equipo** (lo de otras cajas que la
+  /// tablet manda al reconectarse no está en su cola) y solo con su `updated_at`: la caja
+  /// saca de su cola la entrada que dice eso, nada más.
+  void _acusarSiEsIgual(
+    _Conexion de,
+    String tabla,
+    Map<String, Object?> fila,
+    Map<String, Object?>? guardada,
+    List<EnLaNube> acuses,
+  ) {
+    if (guardada == null || de.esPagina || de.esCentral || seHaceCargo == null) return;
+    final equipo = fila['device_id'];
+    if (equipo != null && equipo != de.equipo) return;
+    final u = fila['updated_at'];
+    if (u is! String || !mismaFila(fila, guardada)) return;
+    acuses.add(EnLaNube(tabla: tabla, id: fila['id'] as String, actualizada: u));
+  }
+
+  /// Le dice a la caja [a] "lo tengo" ([acuses]), **después de anotar que esta central se
+  /// hace cargo de subirlo** ([seHaceCargo]). Partido de a [kAcusesPorMensaje].
+  Future<void> _acusar(_Conexion a, List<EnLaNube> acuses) async {
+    final hacerse = seHaceCargo;
+    if (hacerse == null || !acusarRecibido) return;
+    bool seHizo;
+    try {
+      seHizo = await hacerse();
+    } catch (e) {
+      debugPrint('Central de la barra: no se pudo anotar lo que hay que subir: $e');
+      seHizo = false;
+    }
+    if (!seHizo || !acusarRecibido || !_conexiones.contains(a)) return;
+    for (var i = 0; i < acuses.length; i += kAcusesPorMensaje) {
+      final parte = acuses.sublist(i, i + kAcusesPorMensaje > acuses.length ? acuses.length : i + kAcusesPorMensaje);
+      a.mandar(jsonEncode({
+        't': 'recibido',
+        'filas': [for (final e in parte) e.toJson()],
+      }));
+    }
   }
 
   Future<String?> _porQueNo(
