@@ -539,7 +539,7 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v90 (el stock del día y los proveedores, 9-dic, para la 6.9.18 sin publicar; las PCs
+- **La base del equipo va por la v90 (el stock del día y los proveedores, 9-dic, salió en la 6.9.18; las PCs
   tienen la 89 hasta instalarla): no correr la app desde esta carpeta contra la base de verdad.** La v89
   (`devoluciones`, 3-dic) salió en la 6.9.13. La v87 (`entradas_correcciones`) y la v88
   (`entregas_por_excepcion`) salieron en la 6.9.11.
@@ -1295,10 +1295,13 @@ para que no vuelva a pasar:
   haya entrado con el PIN de una cajera (el 6-dic el usuario no encontraba el tilde por eso).
 
 **La 6.9.18: subir sin pisar, el stock general del día, los proveedores y el Estado de cuenta que explica la
-mora — PROGRAMADA Y PROBADA, SIN PUBLICAR** (se publica cuando el usuario lo diga, con lo que se sume; entrada:
-"Para retomar" de `docs/CONTEXTO_v6.9.18_2026-12-09.md`). Base **v90** (4 tablas: `barra_stock_del_dia` y las
-tres de los proveedores) y su SQL `supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql`,
-**sin correr**. La versión sigue en `6.9.17+92`.
+mora — PUBLICADA el 10-dic a la mañana, con el usuario** ("Publiquemos"; versión `6.9.18+93`, tag `v6.9.18`,
+release con el Setup y los dos APK, novedades "Barra: stock compartido entre fiestas del mismo día y pagos a
+proveedores; el estado de cuenta explica la mora", y la web 6.9.18 / 93; foto de la mora "antes de 6.9.18"
+`a39bdd6d…`, nada revivió). Base **v90** (4 tablas: `barra_stock_del_dia` y las tres de los proveedores); su SQL
+`supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql` **corrido el 10-dic** con su OK. **Falta:**
+que la instale en todo antes de armar las barras del 12, cargar los proveedores con su OK y la foto "después".
+Entrada: "Para retomar" de `docs/CONTEXTO_v6.9.18_2026-12-09.md`.
 - **Lo viejo de una PC no pisa lo nuevo de la nube** en las tablas de la barra (`subir_sin_pisar.dart`): entre dos
   equipos sin internet gana el que sube primero.
 - **Las fiestas del mismo día comparten el stock mientras el jefe no lo divida** (STOCK GENERAL). **Lo

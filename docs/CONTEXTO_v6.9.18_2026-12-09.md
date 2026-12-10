@@ -2,6 +2,30 @@
 
 ## Para retomar en otro chat
 
+**LA 6.9.18 ESTÁ PUBLICADA (10-dic, ~11:15, con el usuario: "Publiquemos").** Cómo se publicó:
+- la revisión del 10-dic (abajo) con sus 6 arreglos y la suite entera **8.048 en verde**;
+- la migración v90 sobre una copia de la base de **ese día** (v89, 6.502 pagos, el último del 9-dic): todo igual, las
+  cuatro tablas nuevas vacías, la vuelta a la 89 y otra vez a la 90 igual, y la base real con el mismo SHA-256
+  (`618177…`);
+- la foto de la mora "antes de 6.9.18" `a39bdd6d…` (656): contra `ef4f1c8f…`, un solo cambio, un cobro del 9-dic que
+  pagó las cuotas 8 y 9 sin la mora (saldo a 0, mora pendiente 9.600 → 13.200). Nada revivió;
+- **el SQL de la v90 corrido en la nube** con su OK ("Sí, correlo"): conteos iguales antes y después (656 contratos,
+  6.594 pagos, 153 egresos, 110 precios, 75 precios de lista, 1.837 ventas, 34 eventos); las cuatro tablas con RLS,
+  su policy y un disparador de insert y uno de update; fuera de Realtime. **Probado con una escritura que se deshace
+  sola**: un usuario logueado escribe y la nube pone el `updated_at`; sin usuario no se ve ni se escribe nada; las
+  tablas quedaron vacías;
+- versión **`6.9.18+93`**, el armado de cero (borrados `build\windows`, `build\flutter_assets`, `build\puesto`,
+  `build\barra_pagina` y `.dart_tool\flutter_build`; `installer\build_installer.ps1` desde Bash, entero): `ISCC` 431,
+  las dos páginas 146 + 146 con sus letras, sin `kernel_blob`; Setup 43.046.714, los dos APK firmados con
+  "CN=Junior Eventos" (121.547.310 y 121.112.510). Registro en `build/armado_6918/`;
+- commit `f39a2ff`, tag `v6.9.18`, release "Junior Eventos 6.9.18" (el último) con el Setup y los dos APK,
+  novedades **"Barra: stock compartido entre fiestas del mismo día y pagos a proveedores; el estado de cuenta explica
+  la mora"** (las eligió él), y la web 6.9.18 / 93 en Vercel.
+
+**Falta, en orden:** que la instale en todo **antes de armar las barras del 12** (PCs, notebooks, tablets y teles; la
+del celular central también) y avise; cargar los proveedores en la nube con su OK (punto 7 de abajo); y la foto de
+la mora "después de 6.9.18" (cubre de la 6.9.13 en adelante).
+
 **Plan aprobado el 9-dic** (`C:\Users\lover\.claude\plans\c-users-lover-desktop-plan-sp-immutable-widget-of-d865e6ff-a39a-43d1-b768-8bd67184e9ef.md`).
 Las tres partes van juntas en la 6.9.18, **instalada en todo antes del 12-dic** (dos fiestas ese día; Buena Vista tiene
 Starlink). Maqueta aprobada: `build/maqueta_stock_general_y_proveedores_2026-12-09.html` (fuera de git, con los nombres
