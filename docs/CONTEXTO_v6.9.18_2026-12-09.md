@@ -167,8 +167,8 @@ Quedó **sin tocar**, a propósito:
   no). Pagar desde el celular Android no baja antes de pagar (no hay precio de lista ahí). DIVIDIR guarda
   producto por producto: si fallara a la mitad lo dice y se repite. `sobraLoArmado` mira cualquier fila de otro
   equipo (ventana muy chica).
-- **Para preguntarle:** el Estado de cuenta no nombra los perdones de mora. A quien tuvo uno, el papel le
-  explica más mora que la cobrada (le favorece, pero no cierra la cuenta).
+- **Decidido por el usuario (10-dic): el Estado de cuenta no nombra los perdones de mora** ("que quede como
+  quedó"). No volver a proponerlo.
 - Visto en la nube: desde la foto "antes de 6.9.17" a un alumno le subió la mora (80 fichas tocadas por cobros).
   Se mira con la foto "antes de 6.9.18".
 - Sueltos en la carpeta, sin guardar, del 22-nov: `scripts/descartar_cola.dart` **borra la cola de subida
