@@ -82,12 +82,6 @@ test/proveedores_de_la_barra_test.dart
 import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia;
 import '../repositor/stock_de_la_fiesta.dart' show LasHermanasDelDia; // ProveedorBarra
 ---
-lo pagado a un proveedor cuenta para otro
-lib/features/barra/cuentas/deuda_con_proveedores.dart
-test/proveedores_de_la_barra_test.dart
-              pagado: id == null ? 0 : pagado[(id, f.eventoId, u.productoId)] ?? 0,
-              pagado: [for (final e in pagado.entries) if (e.key.$2 == f.eventoId && e.key.$3 == u.productoId) e.value].fold(0, (a, b) => a + b),
----
 una fiesta sin precio de lista bloquea pagar el producto
 lib/features/barra/cuentas/deuda_con_proveedores.dart
 test/proveedores_de_la_barra_test.dart

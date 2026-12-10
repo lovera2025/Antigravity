@@ -46,3 +46,21 @@ test/explicacion_de_la_mora_test.dart
                             fontSize: aj.fs(7.5),
                             fontSize: 7.5 * aj.texto,
 ---
+lo compartido se cuenta en el depósito
+lib/features/barra/repositor/stock_de_la_fiesta.dart
+test/stock_general_pantalla_test.dart
+      compartidos.contains(productoId) && esElDeposito(lugar.trim()) ? kNoSeCuentaLoCompartido : null;
+      null;
+---
+ANOTAR LO QUE HAY no mira si se comparte
+lib/features/barra/repositor/dialogos_del_stock.dart
+test/stock_general_pantalla_test.dart
+        : d.porQueNoSeCuenta(widget.lugar, p) ?? StockPorBarra.errorDelAjuste(ajuste, _motivo);
+        : StockPorBarra.errorDelAjuste(ajuste, _motivo);
+---
+lo ya pagado se va al proveedor nuevo
+lib/features/barra/cuentas/deuda_con_proveedores.dart
+test/proveedores_de_la_barra_test.dart
+            deAntes == null || deAntes.id == actual.proveedor?.id ? actual : (proveedor: deAntes, porQue: null);
+            actual;
+---

@@ -142,19 +142,36 @@ class DeudaConLosProveedores {
     required Iterable<PagoAProveedor> pagos,
   }) {
     final pagado = pagadoPor(pagos);
+    // A quién se le pagó cada fiesta y producto (revisión del 10-dic): **lo de una fiesta que ya se le pagó
+    // a un proveedor sigue siendo de ese proveedor**, aunque después el producto pase a otro (cambió de
+    // distribuidor, o el anterior se dio de baja). Si no, toda la deuda ya pagada aparecía otra vez, a nombre
+    // del nuevo, y PAGAR con "Seleccionar todos" se la pagaba de nuevo.
+    final aQuienSePago = <(String, String), String>{};
+    final cuanto = <(String, String), int>{};
+    for (final e in pagado.entries) {
+      final (prov, evento, producto) = e.key;
+      final k = (evento, producto);
+      if (e.value > (cuanto[k] ?? 0)) {
+        cuanto[k] = e.value;
+        aQuienSePago[k] = prov;
+      }
+    }
     // proveedor (null: sin) → producto → sus fiestas
     final grupos = <String?, Map<String, List<DeudaDeUnaFiesta>>>{};
     final nombres = <String, String>{};
-    final porQue = <String, PorQueEsDeEse?>{};
+    final porQue = <(String?, String), PorQueEsDeEse?>{};
     final deQuien = <String?, ProveedorBarra?>{};
     for (final f in fiestas) {
       for (final u in f.paraElProveedor) {
         if (!u.seUso || u.lista == 0) continue; // Lo que no se le paga a nadie (la silla).
-        final elegido = proveedores.de(u.productoId, u.nombre);
+        final actual = proveedores.de(u.productoId, u.nombre);
+        final deAntes = proveedores.porId(aQuienSePago[(f.eventoId, u.productoId)]);
+        final ProveedorElegido elegido =
+            deAntes == null || deAntes.id == actual.proveedor?.id ? actual : (proveedor: deAntes, porQue: null);
         final id = elegido.proveedor?.id;
         deQuien[id] = elegido.proveedor;
         nombres[u.productoId] = u.nombre;
-        porQue[u.productoId] = elegido.porQue;
+        porQue[(id, u.productoId)] = elegido.porQue;
         (grupos.putIfAbsent(id, () => {}).putIfAbsent(u.productoId, () => [])).add(DeudaDeUnaFiesta(
               eventoId: f.eventoId,
               fiesta: f.nombre,
@@ -173,7 +190,12 @@ class DeudaConLosProveedores {
           proveedor: deQuien[g.key],
           productos: [
             for (final p in g.value.entries)
-              DeudaDeUnProducto(productoId: p.key, nombre: nombres[p.key]!, porQue: porQue[p.key], fiestas: p.value),
+              DeudaDeUnProducto(
+                productoId: p.key,
+                nombre: nombres[p.key]!,
+                porQue: porQue[(g.key, p.key)],
+                fiestas: p.value,
+              ),
           ]..sort((a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase())),
         ),
     ]..sort((a, b) {

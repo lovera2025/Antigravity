@@ -106,6 +106,12 @@ class _StockDeLasBarrasScreenState extends ConsumerState<StockDeLasBarrasScreen>
     final m = await pedir(datos);
     if (m == null || !mounted) return;
     if (_frenaSinPermiso()) return;
+    // Segunda llave: un conteo en el depósito de algo que se comparte no se guarda (revisión del 10-dic).
+    final noSeCuenta = m.esConteo ? datos.porQueNoSeCuenta(m.hacia ?? '', m.productoId) : null;
+    if (noSeCuenta != null) {
+      _decir(noSeCuenta, error: true);
+      return;
+    }
     setState(() => _ocupado = true);
     // Lo de `ref` antes de esperar: la respuesta puede llegar con la pantalla cerrada.
     final subir = ref.read(subirDeLaBarraProvider);

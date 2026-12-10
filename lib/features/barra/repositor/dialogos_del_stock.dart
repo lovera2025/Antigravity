@@ -564,7 +564,9 @@ class _ConteoDialogState extends State<_ConteoDialog> {
     final hay = p == null ? 0 : (d.stock.en(widget.lugar, p)?.queda ?? 0);
     final contadas = _contadas ?? (hay < 0 ? 0 : hay);
     final ajuste = p == null ? 0 : d.stock.ajustePara(widget.lugar, p, contadas);
-    final error = p == null ? 'Acá no se lleva el stock de ningún producto.' : StockPorBarra.errorDelAjuste(ajuste, _motivo);
+    final error = p == null
+        ? 'Acá no se lleva el stock de ningún producto.'
+        : d.porQueNoSeCuenta(widget.lugar, p) ?? StockPorBarra.errorDelAjuste(ajuste, _motivo);
     return _ventana(
       context: context,
       // Sin reparto el depósito es el total: no se nombra.

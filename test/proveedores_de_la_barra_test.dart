@@ -103,7 +103,10 @@ void main() {
       expect(DeudaConLosProveedores.renglonesPara(c, {_heineken}).single.fiesta, 'ROTONDA');
     });
 
-    test('lo pagado va atado al proveedor: cambiar de quién es un producto no lo pasa al otro', () {
+    // Revisión del 10-dic: con lo pagado atado al proveedor, cambiar de quién es un producto (otro
+    // distribuidor, o el anterior dado de baja) mostraba toda su deuda ya pagada otra vez, a nombre del nuevo, y
+    // PAGAR con "Seleccionar todos" se la pagaba de nuevo.
+    test('cambiar de quién es un producto: lo ya pagado queda con quien se le pagó, lo nuevo va al nuevo', () {
       final d = DeudaConLosProveedores.de(fiestas: fiestas, proveedores: proveedores, pagos: const []);
       final pago = PagoAProveedor.pago(
         numero: 1,
@@ -117,10 +120,30 @@ void main() {
         proveedores: [gaseosas, cervezas],
         elegidos: [ProveedorDeProducto.para(productoId: _coca, proveedorId: cervezas.id, ahora: ahora)],
       );
-      final despues = DeudaConLosProveedores.de(fiestas: fiestas, proveedores: otro, pagos: [pago]);
-      final coca = despues.delProveedor(cervezas.id)!.productos.firstWhere((p) => p.productoId == _coca);
-      expect(coca.pagado, 0, reason: 'lo pagado fue a otro proveedor');
-      expect(coca.falta, 150 * 210000);
+      const nueva = 'e0000000-0000-4000-8000-000000000008';
+      final conOtraFiesta = [
+        ...fiestas,
+        fiesta(nueva, 'BUENA VISTA', [uso(_coca, 'COCA-COLA 600', 40, 210000)]),
+      ];
+      final despues = DeudaConLosProveedores.de(fiestas: conOtraFiesta, proveedores: otro, pagos: [pago]);
+      final aGaseosas = despues.delProveedor(gaseosas.id)!.productos.single;
+      expect(aGaseosas.productoId, _coca);
+      expect([for (final f in aGaseosas.fiestas) f.fiesta], ['ROTONDA', 'GÜEMES'], reason: 'ya se le pagaron');
+      expect(aGaseosas.falta, 0);
+      expect(aGaseosas.pagado, 150 * 210000);
+      final aCervezas = despues.delProveedor(cervezas.id)!.productos.firstWhere((p) => p.productoId == _coca);
+      expect([for (final f in aCervezas.fiestas) f.fiesta], ['BUENA VISTA'], reason: 'lo que nadie cobró va al nuevo');
+      expect(aCervezas.falta, 40 * 210000);
+      expect(despues.falta, despues.debe - despues.pagado, reason: 'nada se paga dos veces');
+      // Anulado el pago, esas fiestas no son de nadie en especial: van al proveedor de hoy.
+      final anulado = DeudaConLosProveedores.de(
+        fiestas: conOtraFiesta,
+        proveedores: otro,
+        pagos: [pago, PagoAProveedor.anulacion(pago: pago, motivo: 'era de otro', ahora: ahora)],
+      );
+      expect(anulado.delProveedor(gaseosas.id), isNull);
+      expect(anulado.delProveedor(cervezas.id)!.productos.firstWhere((p) => p.productoId == _coca).falta,
+          190 * 210000);
     });
 
     test('lo pagado se descuenta; anular el pago lo devuelve a la deuda', () {

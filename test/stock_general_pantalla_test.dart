@@ -11,6 +11,9 @@ import 'package:arguello_events/features/barra/jefe/barra_jefe_screen.dart';
 import 'package:arguello_events/features/barra/providers/barra_del_jefe_provider.dart';
 import 'package:arguello_events/features/barra/providers/barra_providers.dart';
 import 'package:arguello_events/features/barra/repositor/stock_de_la_fiesta.dart';
+import 'package:arguello_events/features/barra/repositor/stock_de_las_barras_screen.dart';
+import 'package:arguello_events/features/barra/cuentas/reglas_de_la_barra.dart';
+import 'package:arguello_events/features/caja_sesiones/models/permisos_operador.dart';
 import 'package:arguello_events/features/caja_sesiones/providers/app_role_provider.dart';
 import 'package:arguello_events/models/evento.dart';
 
@@ -202,6 +205,48 @@ void main() {
     await tocar(tester, find.byKey(const Key('jefe_precios_dividir_despues')));
     expect(find.byKey(const Key('jefe_precios_dividir_pregunta')), findsNothing);
     expect(find.byKey(const Key('jefe_precios_compartido')), findsOneWidget, reason: 'MÁS TARDE no lo saca');
+  });
+
+  // Revisión del 10-dic: con 100 compartidas, A vendió 10 y B 20; STOCK de A muestra 70. Contar 70 en el
+  // depósito de A se leía contra la cuenta de A sola (90): un faltante de 20 que no existe, el total de las dos
+  // bajaba a 50 y GANANCIA le sumaba esas 20 al proveedor. Lo compartido se divide antes de contarlo.
+  test('lo compartido no se cuenta en el depósito; en una barra, sí', () async {
+    final c = ProviderContainer(overrides: [
+      ...prueba.reemplazos,
+      barraDelJefeProvider.overrideWithValue(prueba.barra),
+      relojDeLaBarraProvider.overrideWithValue(() => DateTime.utc(2026, 12, 13, 2)),
+    ]);
+    addTearDown(c.dispose);
+    final s = await c.read(stockDeLaFiestaProvider(fiestaDelStock(gregoria)).future);
+    expect(s.porQueNoSeCuenta(kDeposito, heineken.id), kNoSeCuentaLoCompartido);
+    expect(s.porQueNoSeCuenta('Barra 1', heineken.id), isNull, reason: 'las barras no se comparten');
+    expect(s.porQueNoSeCuenta(kDeposito, 'otro'), isNull, reason: 'lo que no se comparte se cuenta');
+  });
+
+  testWidgets('ANOTAR LO QUE HAY de algo compartido no deja guardar y dice que primero se divide', (tester) async {
+    tester.view.physicalSize = const Size(900, 1300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final nico = operadorDePrueba('a0000000-0000-4000-8000-000000000009', 'Nico', '5555');
+    operadores.operadores.lista.add(nico);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        ...operadores.reemplazos,
+        ...prueba.reemplazos,
+        barraDelJefeProvider.overrideWithValue(prueba.barra),
+        rolEnLaBarraProvider.overrideWithValue(RolEnLaBarra.repositor),
+        relojDeLaBarraProvider.overrideWithValue(() => DateTime.utc(2026, 12, 13, 2)),
+        enLaWebProvider.overrideWithValue(false),
+      ],
+      child: MaterialApp(home: StockDeLasBarrasScreen(fiesta: gregoria)),
+    ));
+    final c = ProviderScope.containerOf(tester.element(find.byType(StockDeLasBarrasScreen)));
+    await c.read(appRoleProvider.notifier).entrarComoBarra(nico, const PermisosEfectivos(repositorBarra: true));
+    await tester.pumpAndSettle();
+    await tocar(tester, find.byKey(const Key('stock_contar')));
+    expect(tester.widget<Text>(find.byKey(const Key('conteo_error'))).data, kNoSeCuentaLoCompartido);
+    expect(tester.widget<ButtonStyleButton>(find.byKey(const Key('conteo_guardar'))).onPressed, isNull);
+    expect(prueba.barra.movimientosGuardados, isEmpty);
   });
 
   for (final (nombre, tamano) in [

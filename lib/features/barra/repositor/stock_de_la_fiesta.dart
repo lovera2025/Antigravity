@@ -3,12 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/evento.dart';
 import '../../common/widgets/operational_sync_coordinator.dart';
 import '../cuentas/dia_de_operacion.dart';
+import '../cuentas/nombre_de_barra.dart';
 import '../cuentas/recetas_de_la_barra.dart';
 import '../cuentas/stock_de_la_barra.dart';
 import '../cuentas/stock_general.dart';
 import '../cuentas/stock_por_barra.dart';
 import '../datos/barra_repositorio.dart';
 import '../providers/barra_del_jefe_provider.dart';
+
+/// Lo que dice ANOTAR LO QUE HAY con un producto que todavía se comparte (ver
+/// [StockDeLaFiesta.porQueNoSeCuenta]).
+const kNoSeCuentaLoCompartido = 'Este producto todavía se comparte con la otra fiesta del día: para anotar '
+    'cuánto hay, primero el jefe tiene que dividirlo en STOCK GENERAL.';
 
 /// El stock de una fiesta **en una noche** (la de la fiesta, o la que se eligió), con lo
 /// que hace falta para mostrarlo: la cuenta ([StockPorBarra], la única, con el total de
@@ -62,6 +68,14 @@ class StockDeLaFiesta {
   });
 
   String nombreDe(String productoId) => nombres[productoId] ?? 'Producto';
+
+  /// **En el depósito no se cuenta un producto que se comparte con otra fiesta del día** (revisión del
+  /// 10-dic). El conteo se interpreta contra la cuenta de esta fiesta sola, y lo que se ve es el total de las
+  /// dos: contar lo que se ve inventaba un faltante (lo vendido en la otra se restaba dos veces), bajaba lo
+  /// que pasa a la fiesta siguiente y hacía pagarle de más al proveedor. Primero el jefe lo divide en STOCK
+  /// GENERAL. Las barras no se comparten: ahí se cuenta siempre. Null: se puede contar.
+  String? porQueNoSeCuenta(String lugar, String productoId) =>
+      compartidos.contains(productoId) && esElDeposito(lugar.trim()) ? kNoSeCuentaLoCompartido : null;
 
   /// Las barras con reparto, por nombre.
   List<String> get barras => stock.nombresDeBarras;
