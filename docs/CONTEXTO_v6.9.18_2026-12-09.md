@@ -1,25 +1,49 @@
-# CONTEXTO 6.9.18 / 6.9.19 — Subir sin pisar, stock general, pagos a proveedores y la mora explicada (9 y 10-dic-2026)
+# CONTEXTO 6.9.18 a 6.9.20 — Subir sin pisar, stock general, pagos a proveedores y la mora explicada (9 y 10-dic-2026)
 
 ## Para retomar en otro chat
 
-**Dónde estamos (10-dic a la tarde):** la **6.9.19 está publicada** (release, Setup, los dos APK y la web) y es la que
-se instala; la 6.9.18 salió a la mañana y quedó reemplazada sin llegar a instalarse. El SQL de la v90 está corrido.
-**Nada programado queda sin publicar.** Lo que sigue depende del usuario (en orden):
-1. **Instalar la 6.9.19 en todo antes de armar las barras del 12** (PCs, notebooks, tablets, teles y el celular
+**Dónde estamos (10-dic a la tarde):** la **6.9.20 está publicada** (release, Setup, los dos APK y la web) y es la que
+se instala; la 6.9.18 y la 6.9.19 salieron el mismo día y quedaron reemplazadas sin llegar a instalarse. El SQL de la
+v90 está corrido. **Nada programado queda sin publicar.** Lo que sigue depende del usuario (en orden):
+1. **Instalar la 6.9.20 en todo antes de armar las barras del 12** (PCs, notebooks, tablets, teles y el celular
    central) y que avise. **No entrar a BARRA de las fiestas del 12 y del 19 con una versión anterior.**
 2. **Antes del 12 (de la 6.9.14, todavía sin hacer):** probar su celular como central con el wifi compartido y una
    tablet, y la tele con dos celulares en el router del salón.
 3. Con su OK, **cargar los proveedores en la nube**: Rumbo al Norte, Franco y Hnos. Pedro, con sus marcas; el de las
    gaseosas es el nombre de una persona y se le pregunta en ese momento.
-4. Con todo instalado, **la foto de la mora "después de 6.9.19"** (`supabase/mora_fotos.sql`, sección 3 contra
-   `9330b543…`): cubre de la 6.9.13 en adelante.
+4. Con todo instalado, **la foto de la mora "después de 6.9.20"** (`supabase/mora_fotos.sql`, sección 3 contra
+   `ed922b0f…`): cubre de la 6.9.13 en adelante.
 5. Opcional, preguntado en el momento: el SQL de `barra_historial` (sección 7 de la spec).
+6. **Una prueba que falla a veces:** `test/pagina_de_la_barra_pantalla_test.dart`, "la encargada pone su PIN, ve LAS
+   CAJAS…", falló una vez en la suite del 10-dic (8.050, 1 falla) y 1 de 3 corriendo el archivo; sola, 6 de 6. Espera
+   unos 5 s con la red de verdad de la PC y, con otras pruebas corriendo a la vez, a veces no llega. Ese código no
+   cambió ese día. Mirar si es solo el tope de la espera o algo de la página.
 
 Lo de hoy, en orden: la revisión de los 7 commits (6 arreglos, abajo), la 6.9.18 publicada, el texto de la mora sin
-repetir "cuota" y la 6.9.19 publicada. **Decidido por el usuario el 10-dic:** el Estado de cuenta no nombra los
-perdones de mora ("que quede como quedó").
+repetir "cuota" y la 6.9.19 publicada, y el texto formal con todas las letras y la 6.9.20 publicada. **Decidido por
+el usuario el 10-dic:** el Estado de cuenta no nombra los perdones de mora ("que quede como quedó"), y **los papeles
+para familias o terceros van como escritos por una persona de la empresa, con el cuidado de un contrato**: los
+montos con todas las letras y en números, y sinónimos donde algo se repite.
 
-**LA 6.9.19 ESTÁ PUBLICADA (10-dic, ~13 hs) y reemplaza a la 6.9.18: se instala directo la 6.9.19.** El usuario vio
+**LA 6.9.20 ESTÁ PUBLICADA (10-dic, ~14:20) y reemplaza a la 6.9.19: se instala directo la 6.9.20.** El usuario pidió
+sinónimos donde algo se repite y "con todas las letras como se debe, pero que parezca hecho por una persona y no una
+IA" ("estamos hablando de derecho al nivel de un contrato"). La explicación de la mora (`7cdc1b8`)
+ahora:
+- dice los montos con todas las letras y en números (`ExplicacionDeLaMora.conLetras`, con `numeroALetras` de los
+  recibos; corrige el espacio doble y "veintiun" solo para el párrafo, los recibos no se tocaron);
+- alterna cuota, mensualidad e interés por mora, "se abonaron en término", "se completó el";
+- nombra las cuotas después de la primera frase con el ordinal (`ordinal`, `laQueSigue`: de la primera a la décima;
+  de la 11 en adelante el número; hasta tres con ordinal y cuatro o más con números).
+Cómo se publicó: 26 pruebas de la explicación, 4 roturas nuevas y las 33 de antes atrapadas (4 roturas viejas se
+pusieron al día con el texto nuevo); la suite entera 8.050 con la falla de arriba (sola pasa); el papel de la alumna
+(`build/estado_de_cuenta_6920/`) mandado y aprobado ("Sí, publicá"); foto de la mora "antes de 6.9.20" `ed922b0f…`
+(656, 0 sospechosos, ninguna ficha tocada); sin SQL; versión `6.9.20+95`, el armado de cero (`ISCC` 431, 146 + 146 con
+sus letras, sin `kernel_blob`; Setup 43.048.622, los dos APK firmados; `build/armado_6920/`); tag `v6.9.20`; release
+"Junior Eventos 6.9.20" con las mismas novedades (**GitHub contestó 500 al crearlo y lo dejó como borrador sin
+archivos: se subieron con `gh release upload` y se publicó con `gh release edit --draft=false --latest`**; comprobado
+con `releases/latest`), y la web 6.9.20 / 95.
+
+**LA 6.9.19 SE PUBLICÓ (10-dic, ~13 hs) y reemplazó a la 6.9.18; la reemplazó a su vez la 6.9.20.** El usuario vio
 que la explicación de la mora repetía "cuota" (en un caso, 16 veces) y pidió "corregilo y publicá". Es lo mismo que la
 6.9.18 más ese texto (`a809e8b`): "cuota" se dice una vez por párrafo, y en "por qué hubo mora" solo la primera vez
 ("La cuota 4…", después "La 5…", "Las 6 y 7…"); no cambia ningún número ni regla. Cómo se publicó:
