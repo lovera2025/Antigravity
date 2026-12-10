@@ -4571,7 +4571,7 @@ class PdfService {
       titulo(ExplicacionDeLaMora.tituloComoSeCalcula),
       ...e.comoSeCalcula.map(parrafo),
       titulo(ExplicacionDeLaMora.tituloPorQue),
-      parrafo(e.porQue),
+      ...e.porQue.map(parrafo),
       pw.SizedBox(height: 2),
       laTabla,
     ];

@@ -82,16 +82,18 @@ diga. La pregunta del 12-dic (instalar antes) queda en sus manos.
   - **"¿CÓMO SE CALCULA LA MORA?"** El vencimiento a fin de mes, que una entrega parcial no completa la cuota, el
     1 % diario con los pesos de esa cuenta, el mes que queda saldado al pagar toda la mora, y que la mora va
     aparte.
-  - **"¿POR QUÉ HUBO MORA EN ESTA CUENTA?"** Qué cuotas se pagaron a tiempo y cuáles con atraso, con una tabla:
-    vencía el / se terminó de pagar el.
+  - **"¿POR QUÉ HUBO MORA EN ESTA CUENTA?"** Cuota por cuota, qué pasó con cada una que se pagó tarde (cuándo
+    vencía, las entregas parciales y cuándo se terminó de pagar), con una tabla de resumen.
+  - **Se adapta a cada alumno** (pedido del usuario, 9-dic): las reglas de la entrega parcial y del mes saldado
+    salen solo si le tocaron (`leTocoLaEntregaParcial`, `leTocoElMesSaldado`).
   - **En cada renglón de mora:** "Corresponde a N días de atraso, a $X por día", solo si da justo.
   - **Cómo está escrito:** con palabras simples, como lo explicaría la empresa ("que no parezca una IA", pidió
     el usuario).
   - **Dónde vive:** la cuenta es `ExplicacionDeLaMora` (`eventos/services/explicacion_de_la_mora.dart`): **no
     calcula la mora, la explica**, y las fechas salen de los pagos. El PDF se arma en
     `PdfService.construirEstadoCuentaAlumnoPdf`.
-  - **Pruebas:** `test/explicacion_de_la_mora_test.dart` (12) y `tool/roturas_explicacion_de_la_mora.txt` (11
-    de 11).
+  - **Pruebas:** `test/explicacion_de_la_mora_test.dart` (16) y `tool/roturas_explicacion_de_la_mora.txt` (17
+    de 17).
   - **El papel de la alumna,** sacado de la copia de la base con `tool/estado_de_cuenta_desde_copia_test.dart`.
     Está en `build/estado_de_cuenta_muni/`, fuera de git, y se le mandó al usuario.
 

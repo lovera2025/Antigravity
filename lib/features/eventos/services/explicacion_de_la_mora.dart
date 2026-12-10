@@ -1,6 +1,7 @@
 import '../../../core/utils/ar_time.dart';
 import '../../../models/contrato_alumno.dart';
 import 'cobro_abono_acumulado.dart';
+import 'concepto_pago_display.dart';
 import 'mora_congelada.dart';
 import 'mora_cuota_calculator.dart';
 
@@ -35,6 +36,9 @@ class ExplicacionDeLaMora {
   /// La mora estuvo congelada alguna vez.
   final bool tuvoCongelada;
 
+  /// Los días (de Argentina) en que se pagó mora.
+  final List<DateTime> diasConMoraPagada;
+
   /// El día desde el que se mira (hoy, en Argentina).
   final DateTime hoy;
 
@@ -46,8 +50,20 @@ class ExplicacionDeLaMora {
     required this.moraPendiente,
     required this.tieneExtras,
     required this.tuvoCongelada,
+    required this.diasConMoraPagada,
     required this.hoy,
   });
+
+  /// La regla de la entrega parcial le tocó: una cuota que se pagó tarde, o que está vencida, recibió una parte
+  /// antes de completarse.
+  bool get leTocoLaEntregaParcial => cuotas.any(
+        (c) => (c.conAtraso || c.vencidaSinCompletar(hoy)) && c.entregas.isNotEmpty,
+      );
+
+  /// La regla del mes saldado le tocó: alguna vez pagó mora mientras una cuota vencida seguía sin completar.
+  bool get leTocoElMesSaldado => diasConMoraPagada.any(
+        (d) => cuotas.any((c) => c.vence.isBefore(d) && (c.completa == null || c.completa!.isAfter(d))),
+      );
 
   /// Solo se explica la mora de una cuenta que la tuvo: sin mora, el papel sale como siempre.
   bool get hayQueExplicar =>
@@ -73,15 +89,27 @@ class ExplicacionDeLaMora {
     final total = alumno.totalCuotas > 0 ? alumno.totalCuotas : 1;
     final inscripcion = alumno.createdAt != null ? ArTime.toAr(alumno.createdAt!) : hoy;
 
-    final completas = _diasEnQueSeCompleto(pagos, cuota, total);
+    final recorrido = _recorrerLoPagado(pagos, cuota, total);
     final cuotas = [
       for (var n = 1; n <= total; n++)
         CuotaDeLaCuenta(
           numero: n,
           vence: _soloElDia(MoraCuotaCalculator.vencimientoCuotaDesdeRegAr(inscripcion, n)),
-          completa: completas[n],
+          completa: recorrido.completas[n],
+          entregas: [
+            // Lo entregado el mismo día en que se completó no es "una parte": ese día se terminó de pagar.
+            for (final d in recorrido.entregas[n] ?? const <DateTime>[])
+              if (recorrido.completas[n] == null || d.isBefore(recorrido.completas[n]!)) d,
+          ],
         ),
     ];
+
+    final diasDeMora = <DateTime>{
+      for (final p in pagos)
+        if (((p['anulado'] as num?)?.toInt() ?? 0) == 0 && ConceptoPagoDisplay.esMora(p) && _fecha(p) != null)
+          _soloElDia(ArTime.toAr(_fecha(p)!)),
+    }.toList()
+      ..sort();
 
     return ExplicacionDeLaMora._(
       cuota: cuota,
@@ -91,12 +119,14 @@ class ExplicacionDeLaMora {
       moraPendiente: moraPendiente,
       tieneExtras: alumno.mesaExtraPrecio > 0.01 || alumno.sillasExtraPrecioTotal > 0.01,
       tuvoCongelada: !MoraCongelada.de(alumno.id).vacia,
+      diasConMoraPagada: diasDeMora,
       hoy: hoy,
     );
   }
 
-  /// El día (de Argentina) en que se completó cada cuota, según lo pagado del plan en orden.
-  static Map<int, DateTime> _diasEnQueSeCompleto(
+  /// Lo pagado del plan, en orden: el día (de Argentina) en que se completó cada cuota y los días en que
+  /// recibió una parte sin completarse.
+  static ({Map<int, DateTime> completas, Map<int, List<DateTime>> entregas}) _recorrerLoPagado(
     Iterable<Map<String, dynamic>> pagos,
     double cuota,
     int total,
@@ -110,16 +140,30 @@ class ExplicacionDeLaMora {
         return (a['created_at']?.toString() ?? '').compareTo(b['created_at']?.toString() ?? '');
       });
     final completas = <int, DateTime>{};
-    if (cuota <= 0.01) return completas;
+    final entregas = <int, List<DateTime>>{};
+    if (cuota <= 0.01) return (completas: completas, entregas: entregas);
+    const tol = kToleranciaCuotaPura;
     var acumulado = 0.0;
     for (final p in delPlan) {
-      acumulado += (p['monto_gross'] as num?)?.toDouble() ?? (p['monto'] as num?)?.toDouble() ?? 0;
-      final hasta = ((acumulado + kToleranciaCuotaPura) / cuota).floor().clamp(0, total);
+      final antes = acumulado;
+      final monto = (p['monto_gross'] as num?)?.toDouble() ?? (p['monto'] as num?)?.toDouble() ?? 0;
+      acumulado += monto;
+      final dia = _soloElDia(ArTime.toAr(_fecha(p)!));
+      final hasta = ((acumulado + tol) / cuota).floor().clamp(0, total);
       for (var n = 1; n <= hasta; n++) {
-        completas.putIfAbsent(n, () => _soloElDia(ArTime.toAr(_fecha(p)!)));
+        completas.putIfAbsent(n, () => dia);
+      }
+      // La cuota que este pago tocó sin completarla recibió una parte.
+      if (monto > tol && hasta < total) {
+        final n = hasta + 1;
+        final empiezaEn = (n - 1) * cuota;
+        if (acumulado > empiezaEn + tol && antes + tol < n * cuota) {
+          final dias = entregas.putIfAbsent(n, () => []);
+          if (!dias.contains(dia)) dias.add(dia);
+        }
       }
     }
-    return completas;
+    return (completas: completas, entregas: entregas);
   }
 
   static DateTime? _fecha(Map<String, dynamic> p) {
@@ -134,7 +178,7 @@ class ExplicacionDeLaMora {
   static const tituloComoSeCalcula = '¿CÓMO SE CALCULA LA MORA?';
   static const tituloPorQue = '¿POR QUÉ HUBO MORA EN ESTA CUENTA?';
 
-  /// Los párrafos de "cómo se calcula", con los números de esta cuenta.
+  /// Los párrafos de "cómo se calcula", con los números de esta cuenta y solo las reglas que le tocaron.
   List<String> get comoSeCalcula {
     final primera = cuotas.first;
     final ultima = cuotas.last;
@@ -147,8 +191,9 @@ class ExplicacionDeLaMora {
     }
     return [
       'Cada cuota vence el último día del mes que le corresponde. $fechas',
-      'Una cuota se considera paga recién cuando se abona completa. Si se entrega una parte, ese dinero se '
-          'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar.',
+      if (leTocoLaEntregaParcial)
+        'Una cuota se considera paga recién cuando se abona completa. Si se entrega una parte, ese dinero se '
+            'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar.',
       [
         'La mora es del 1 % del valor de la cuota por cada día de atraso. Como la cuota es de ${pesos(cuota)}, '
             'son ${pesos(porDia)} por día. Se cuenta desde el día siguiente al vencimiento hasta el día en que '
@@ -156,17 +201,17 @@ class ExplicacionDeLaMora {
         if (tieneExtras) 'Las mesas y sillas extra no generan mora.',
         if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se cuentan.',
       ].join(' '),
-      'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma. Si la cuota '
-          'todavía no está completa, la mora vuelve a contar desde el primer día del mes siguiente.',
+      if (leTocoElMesSaldado)
+        'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma. Si la cuota '
+            'todavía no está completa, la mora vuelve a contar desde el primer día del mes siguiente.',
       'La mora se cobra aparte de las cuotas: por eso no forma parte del total abonado del plan.',
     ];
   }
 
-  /// El párrafo de "por qué hubo mora": qué cuotas se pagaron a tiempo, cuáles con atraso y cuánta mora hubo.
-  String get porQue {
+  /// "Por qué hubo mora", un renglón por historia: las cuotas pagadas a tiempo, después qué pasó con cada una
+  /// que se pagó tarde o está vencida (con sus entregas), las que todavía no vencieron y cuánta mora hubo.
+  List<String> get porQue {
     final aTiempo = [for (final c in cuotas) if (c.aTiempo) c.numero];
-    final conAtraso = [for (final c in cuotas) if (c.conAtraso) c.numero];
-    final vencidas = [for (final c in cuotas) if (c.vencidaSinCompletar(hoy)) c.numero];
     final porVencer = [for (final c in cuotas) if (c.porVencer(hoy)) c.numero];
 
     final frases = <String>[
@@ -174,14 +219,7 @@ class ExplicacionDeLaMora {
         aTiempo.length == 1
             ? 'La cuota ${aTiempo.first} se pagó a tiempo.'
             : 'Las cuotas ${_lista(aTiempo)} se pagaron a tiempo.',
-      if (conAtraso.isNotEmpty)
-        conAtraso.length == 1
-            ? 'La cuota ${conAtraso.first} se terminó de pagar después de su vencimiento.'
-            : 'Las cuotas ${_lista(conAtraso)} se terminaron de pagar después de su vencimiento.',
-      if (vencidas.isNotEmpty)
-        vencidas.length == 1
-            ? 'La cuota ${vencidas.first} está vencida y todavía no se completó.'
-            : 'Las cuotas ${_lista(vencidas)} están vencidas y todavía no se completaron.',
+      ..._historias(),
       if (porVencer.isNotEmpty)
         porVencer.length == 1
             ? 'La cuota ${porVencer.first} todavía no venció.'
@@ -197,7 +235,71 @@ class ExplicacionDeLaMora {
     } else if (pendiente) {
       frases.add('Por esos días de atraso quedan ${pesos(moraPendiente)} de mora por abonar.');
     }
-    return frases.join(' ');
+    return frases;
+  }
+
+  /// Qué pasó con cada cuota que se pagó tarde o está vencida. Las que se pagaron enteras el mismo día (o las
+  /// vencidas sin nada pagado) van juntas en un renglón.
+  List<String> _historias() {
+    final grupos = <List<CuotaDeLaCuenta>>[];
+    for (final c in cuotas) {
+      final atrasada = c.conAtraso || c.vencidaSinCompletar(hoy);
+      if (!atrasada) continue;
+      final previo = grupos.isEmpty ? null : grupos.last;
+      final seJunta = previo != null &&
+          c.entregas.isEmpty &&
+          previo.last.entregas.isEmpty &&
+          previo.last.numero == c.numero - 1 &&
+          previo.last.completa == c.completa;
+      if (seJunta) {
+        previo.add(c);
+      } else {
+        grupos.add([c]);
+      }
+    }
+    return [for (final g in grupos) _historia(g)];
+  }
+
+  String _historia(List<CuotaDeLaCuenta> g) {
+    final c = g.first;
+    if (g.length > 1) {
+      final vencian = _listaDeFechas([for (final x in g) x.vence]);
+      final numeros = _lista([for (final x in g) x.numero]);
+      return c.completa == null
+          ? 'Las cuotas $numeros vencían $vencian, y todavía no se pagaron.'
+          : 'Las cuotas $numeros vencían $vencian, y se pagaron el ${_dia(c.completa!)}.';
+    }
+    final vencia = 'La cuota ${c.numero} vencía el ${_dia(c.vence)}';
+    if (c.entregas.isEmpty) {
+      return c.completa == null
+          ? '$vencia y todavía no se pagó.'
+          : '$vencia y se pagó el ${_dia(c.completa!)}.';
+    }
+    final cuando = _listaDeFechas(c.entregas);
+    final partes = c.entregas.length == 1 ? 'se entregó una parte' : 'se entregaron partes';
+    final inicio = '${cuando[0].toUpperCase()}${cuando.substring(1)}';
+    return c.completa == null
+        ? '$vencia. $inicio $partes, y todavía no está completa.'
+        : '$vencia. $inicio $partes y se terminó de pagar el ${_dia(c.completa!)}.';
+  }
+
+  /// Todas las fechas que nombra la explicación caen en el mismo año: entonces el año no se repite.
+  bool get _todoEnUnAnio => {
+        for (final c in cuotas) ...[
+          c.vence.year,
+          if (c.completa != null) c.completa!.year,
+          for (final d in c.entregas) d.year,
+        ],
+      }.length <= 1;
+
+  /// "31 de julio", o "31 de julio de 2026" si la cuenta cruza de año.
+  String _dia(DateTime d) => _todoEnUnAnio ? '${d.day} de ${_meses[d.month - 1]}' : _fechaLarga(d);
+
+  /// "el 30 de septiembre y el 31 de octubre".
+  String _listaDeFechas(List<DateTime> ds) {
+    final partes = [for (final d in ds) 'el ${_dia(d)}'];
+    if (partes.length == 1) return partes.first;
+    return '${partes.sublist(0, partes.length - 1).join(', ')} y ${partes.last}';
   }
 
   /// La línea chica de un renglón de mora: a cuántos días de atraso corresponde, solo si el monto da justo.
@@ -263,13 +365,21 @@ class ExplicacionDeLaMora {
   }
 }
 
-/// Una cuota del plan: cuándo vencía y, si ya se completó, qué día.
+/// Una cuota del plan: cuándo vencía, si ya se completó qué día, y los días en que recibió una parte antes.
 class CuotaDeLaCuenta {
   final int numero;
   final DateTime vence;
   final DateTime? completa;
 
-  const CuotaDeLaCuenta({required this.numero, required this.vence, this.completa});
+  /// Los días (de Argentina) en que se entregó una parte, antes del día en que se completó.
+  final List<DateTime> entregas;
+
+  const CuotaDeLaCuenta({
+    required this.numero,
+    required this.vence,
+    this.completa,
+    this.entregas = const [],
+  });
 
   bool get aTiempo => completa != null && !completa!.isAfter(vence);
   bool get conAtraso => completa != null && completa!.isAfter(vence);

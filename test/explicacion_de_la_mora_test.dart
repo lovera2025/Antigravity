@@ -144,12 +144,119 @@ void main() {
     ]);
   });
 
-  test('por qué hubo mora', () {
-    expect(
-      _delCaso().porQue,
-      'Las cuotas 1, 2, 3, 8 y 9 se pagaron a tiempo. Las cuotas 4, 5, 6 y 7 se terminaron de pagar después de '
-      'su vencimiento. Por esos días de atraso se cobraron \$72.100 de mora.',
+  test('por qué hubo mora: cuota por cuota, con sus entregas', () {
+    final e = _delCaso();
+    expect(e.porQue, [
+      'Las cuotas 1, 2, 3, 8 y 9 se pagaron a tiempo.',
+      'La cuota 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
+          'septiembre.',
+      'La cuota 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte y se terminó de pagar el 28 de '
+          'noviembre.',
+      'Las cuotas 6 y 7 vencían el 30 de septiembre y el 31 de octubre, y se pagaron el 28 de noviembre.',
+      'Por esos días de atraso se cobraron \$72.100 de mora.',
+    ]);
+    // La cuota 8 recibió una parte el 28/11, pero se completó a tiempo: no se cuenta como historia.
+    expect(e.cuotas[7].entregas, hasLength(1));
+    expect(e.leTocoLaEntregaParcial, isTrue);
+    expect(e.leTocoElMesSaldado, isTrue);
+  });
+
+  test('a quien pagó tarde pero entero, solo le tocan las reglas de siempre', () {
+    // Pagó las cuotas 4 y 5 enteras y tarde, el mismo día, junto con la mora: nunca quedó una cuota abierta.
+    final pagos = [
+      ..._pagosDelCaso().take(3),
+      _pago('2026-09-10T15:00:00Z', 35000, 'Cuota Base (4/9)'),
+      _pago('2026-09-10T15:00:01Z', 35000, 'Cuota Base (5/9)'),
+      _pago('2026-09-10T15:00:02Z', 17150, 'Interés mora cuotas 4, 5 (vto Jul, Ago)'),
+    ];
+    final e = _delCaso(
+      alumno: _ceibo(saldo: 140000, pagadas: 5),
+      pagos: pagos,
+      cobrada: 17150,
+      hoy: DateTime(2026, 9, 20),
     );
+    expect(e.leTocoLaEntregaParcial, isFalse);
+    expect(e.leTocoElMesSaldado, isFalse);
+    final reglas = e.comoSeCalcula.join(' ');
+    expect(reglas, isNot(contains('Si se entrega una parte')));
+    expect(reglas, isNot(contains('el resto de ese mes ya no suma')));
+    expect(reglas, contains('son \$350 por día'));
+    expect(e.porQue, [
+      'Las cuotas 1, 2 y 3 se pagaron a tiempo.',
+      'Las cuotas 4 y 5 vencían el 31 de julio y el 31 de agosto, y se pagaron el 10 de septiembre.',
+      'Las cuotas 6, 7, 8 y 9 todavía no vencieron.',
+      'Por esos días de atraso se cobraron \$17.150 de mora.',
+    ]);
+  });
+
+  test('lo pagado en dos veces el mismo día no es una entrega parcial', () {
+    final pagos = [
+      ..._pagosDelCaso().take(3),
+      _pago('2026-08-15T15:00:00Z', 20000, 'Entrega parcial — Cuota Base (4/9)'),
+      _pago('2026-08-15T15:00:01Z', 15000, 'Cuota Base (4/9) — Completada'),
+    ];
+    final e = _delCaso(
+      alumno: _ceibo(saldo: 175000, pagadas: 4),
+      pagos: pagos,
+      cobrada: 0,
+      pendiente: 5250,
+      hoy: DateTime(2026, 8, 20),
+    );
+    expect(e.cuotas[3].entregas, isEmpty);
+    expect(e.leTocoLaEntregaParcial, isFalse);
+    expect(e.porQue[1], 'La cuota 4 vencía el 31 de julio y se pagó el 15 de agosto.');
+  });
+
+  test('una cuota pagada entera pero tarde, sola, y otra con dos entregas', () {
+    final pagos = [
+      ..._pagosDelCaso().take(3),
+      _pago('2026-08-15T15:00:00Z', 35000, 'Cuota Base (4/9)'),
+      _pago('2026-09-05T15:00:00Z', 10000, 'Entrega parcial — Cuota Base (5/9)'),
+      _pago('2026-09-20T15:00:00Z', 10000, 'Entrega parcial — Cuota Base (5/9)'),
+      _pago('2026-10-02T15:00:00Z', 15000, 'Cuota Base (5/9) — Completada'),
+    ];
+    final e = _delCaso(
+      alumno: _ceibo(saldo: 140000, pagadas: 5),
+      pagos: pagos,
+      cobrada: 0,
+      pendiente: 5250,
+      hoy: DateTime(2026, 10, 3),
+    );
+    expect(e.porQue.sublist(1, 3), [
+      'La cuota 4 vencía el 31 de julio y se pagó el 15 de agosto.',
+      'La cuota 5 vencía el 31 de agosto. El 5 de septiembre y el 20 de septiembre se entregaron partes y se '
+          'terminó de pagar el 2 de octubre.',
+    ]);
+    expect(e.porQue.last, 'Por esos días de atraso quedan \$5.250 de mora por abonar.');
+    expect(e.leTocoLaEntregaParcial, isTrue);
+    expect(e.leTocoElMesSaldado, isFalse, reason: 'nunca pagó mora');
+  });
+
+  test('si la cuenta cruza de año, las fechas llevan el año', () {
+    final alumno = ContratoAlumno(
+      id: _id,
+      eventoId: 'e0000000-0000-4000-8000-000000000001',
+      nombreAlumno: 'CEIBO, ANA',
+      cantidadAcompanantes: 0,
+      montoTotalPactado: 90000,
+      saldoDeudor: 30000,
+      cuotasPagadas: 2,
+      totalCuotas: 3,
+      createdAt: DateTime.utc(2026, 9, 15, 3),
+    );
+    // Vencen el 31/10, el 30/11 y el 31/12; la 2 se pagó tarde, en enero.
+    final e = ExplicacionDeLaMora.de(
+      alumno: alumno,
+      pagos: [
+        _pago('2026-10-20T15:00:00Z', 30000, 'Cuota Base (1/3)'),
+        _pago('2027-01-05T15:00:00Z', 30000, 'Cuota Base (2/3)'),
+      ],
+      moraCobrada: 0,
+      moraPendiente: 100,
+      hoyAr: DateTime(2027, 1, 10),
+    );
+    expect(e.porQue, contains('La cuota 2 vencía el 30 de noviembre de 2026 y se pagó el 5 de enero de 2027.'));
+    expect(e.porQue, contains('La cuota 3 vencía el 31 de diciembre de 2026 y todavía no se pagó.'));
   });
 
   test('con cuotas vencidas sin completar y mora por pagar', () {
@@ -165,12 +272,15 @@ void main() {
       pendiente: 14350,
       hoy: DateTime(2026, 10, 20),
     );
-    expect(
-      e.porQue,
-      'Las cuotas 1, 2 y 3 se pagaron a tiempo. La cuota 4 se terminó de pagar después de su vencimiento. '
-      'Las cuotas 5 y 6 están vencidas y todavía no se completaron. Las cuotas 7, 8 y 9 todavía no vencieron. '
+    expect(e.porQue, [
+      'Las cuotas 1, 2 y 3 se pagaron a tiempo.',
+      'La cuota 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
+          'septiembre.',
+      'La cuota 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte, y todavía no está completa.',
+      'La cuota 6 vencía el 30 de septiembre y todavía no se pagó.',
+      'Las cuotas 7, 8 y 9 todavía no vencieron.',
       'Por esos días de atraso se cobraron \$21.000 de mora, y quedan \$14.350 por abonar.',
-    );
+    ]);
     expect(e.cuotas[4].estado(e.hoy), 'Vencida');
     expect(e.cuotas[6].estado(e.hoy), 'Pendiente');
     expect(e.comoSeCalcula.first, contains('la última vence el 31 de diciembre de 2026'));
@@ -265,7 +375,9 @@ void main() {
         'HUBO',
         'completa.',
         'atraso.',
-        'vencimiento.',
+        'vencía',
+        'entregó',
+        'pagaron',
         'Corresponde',
         '146',
         'Vencía',

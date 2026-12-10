@@ -1,8 +1,8 @@
 una entrega parcial completa la cuota
 lib/features/eventos/services/explicacion_de_la_mora.dart
 test/explicacion_de_la_mora_test.dart
-      final hasta = ((acumulado + kToleranciaCuotaPura) / cuota).floor().clamp(0, total);
-      final hasta = ((acumulado + kToleranciaCuotaPura) / cuota).ceil().clamp(0, total);
+      final hasta = ((acumulado + tol) / cuota).floor().clamp(0, total);
+      final hasta = ((acumulado + tol) / cuota).ceil().clamp(0, total);
 ---
 la mora se cuenta sobre la cuota con la mesa
 lib/features/eventos/services/explicacion_de_la_mora.dart
@@ -13,8 +13,8 @@ test/explicacion_de_la_mora_test.dart
 el día de la cuota completa sale en hora de la PC y no de Argentina
 lib/features/eventos/services/explicacion_de_la_mora.dart
 test/explicacion_de_la_mora_test.dart
-        completas.putIfAbsent(n, () => _soloElDia(ArTime.toAr(_fecha(p)!)));
-        completas.putIfAbsent(n, () => _soloElDia(_fecha(p)!.toUtc()));
+      final dia = _soloElDia(ArTime.toAr(_fecha(p)!));
+      final dia = _soloElDia(_fecha(p)!.toUtc());
 ---
 pagar el día del vencimiento cuenta como atraso
 lib/features/eventos/services/explicacion_de_la_mora.dart
@@ -63,4 +63,40 @@ lib/features/common/services/pdf_service.dart
 test/explicacion_de_la_mora_test.dart
                   esMoraFila && explicacion.hayQueExplicar
                   false
+---
+la regla de la entrega parcial sale siempre
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      if (leTocoLaEntregaParcial)
+      if (true)
+---
+la regla del mes saldado sale siempre
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      if (leTocoElMesSaldado)
+      if (true)
+---
+las entregas parciales no se anotan
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+          if (!dias.contains(dia)) dias.add(dia);
+
+---
+lo entregado el día en que se completó cuenta como una parte
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+              if (recorrido.completas[n] == null || d.isBefore(recorrido.completas[n]!)) d,
+              d,
+---
+las cuotas pagadas juntas no se agrupan
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+          previo.last.completa == c.completa;
+          previo.last.completa == c.completa && false;
+---
+el año se omite aunque la cuenta cruce de año
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      }.length <= 1;
+      }.length <= 9;
 ---
