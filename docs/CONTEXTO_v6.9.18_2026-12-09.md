@@ -63,8 +63,10 @@ reales de los proveedores). El usuario: "elegí lo que mejor digas, que sea prof
   - el egreso guarda el usuario;
   - un cambio no pisa la fecha de alta de la nube.
 
-  **Quedó como dice la spec, a propósito:** entre dos equipos sin internet gana el que sube último, no el que
-  editó último. Arreglarlo pide una columna nueva en tablas que ya existen.
+  **Quedó como dice la spec, a propósito:** entre dos equipos sin internet gana el que **sube primero**, no el
+  que editó último (la nube guarda la hora de la subida, y la edición del segundo es anterior a esa hora;
+  corregido el 10-dic, antes decía "el que sube último"). Arreglarlo pide una columna nueva en tablas que ya
+  existen.
 - **La suite entera: 8.023 en verde** con los arreglos de la revisión (`74a84df`).
 - **La migración v90, probada el 9-dic sobre una copia de la base real** (v89, 6.431 pagos, el último del 7-dic):
   todas las tablas iguales, las cuatro nuevas vacías, la vuelta a la 89 y otra vez a la 90 con los mismos datos,
@@ -101,6 +103,53 @@ diga. La pregunta del 12-dic (instalar antes) queda en sus manos.
     de 20).
   - **El papel de la alumna,** sacado de la copia de la base con `tool/estado_de_cuenta_desde_copia_test.dart`.
     Está en `build/estado_de_cuenta_muni/`, fuera de git, y se le mandó al usuario.
+
+### La revisión del 10-dic (pedido del usuario: "que todo lo que se aplicó haya quedado bien")
+
+Los 7 commits de arriba, revisados con la suite entera (8.040 en verde antes de arreglar), `flutter analyze` (sin
+errores) y dos revisores independientes. Todo conectado donde va: las 4 tablas de la v90 en la base, la bajada,
+la subida y `_tablasSinRevisarBorrados`; el SQL con sus disparadores, RLS y sin CHECK; los proveedores sin
+llegar a la cajera; el pago y su egreso en una transacción. Se encontraron y **arreglaron** (`a2826ad`, `2b12761`;
+`tool/roturas_revision_10dic.txt`, 11 de 11; después, la suite entera **8.048 en verde**):
+
+- **El Estado de cuenta decía una regla falsa.** Cuando se paga toda la mora sin completar ninguna cuota, la
+  cuenta deja de sumar mora a las cuotas que ya estaban vencidas (la eximición "permanente", `reinicia` en
+  falso); el papel decía que "vuelve a contar desde el mes siguiente". En el caso del reclamo, quien sumaba los
+  días con esas reglas llegaba a $82.250 y no a los $72.100 cobrados. Ahora lo dice como es
+  (`leTocoDejarDeContar`, `leTocoVolverAContar`) y las reglas dan exactamente lo cobrado (una prueba lo suma).
+- **"Corresponde a N días"** salía en una mora cobrada en parte (con "(parcial)") y en cada mitad de un cobro
+  mixto, con días que no eran. Ahora: la parcial no lo dice, y la del mixto lo dice una vez, debajo de la
+  segunda, con lo que suman (`lineasDeLasMoras`).
+- **Al pasar a dos hojas la letra bajaba a 5,7 puntos**: el Estado de cuenta usa `aj.fs` (piso de 7).
+- **Al compactar se perdía "devuelto el dd/mm"** de una devolución y el medio de cada mitad de un cobro mixto
+  (dos renglones iguales parecían un pago doble). Esos renglones conservan la línea chica
+  (`PdfService.renglonesQueSeRepiten`).
+- **ANOTAR LO QUE HAY en el depósito de algo que se comparte** se leía contra la cuenta de esa fiesta sola:
+  inventaba un faltante (lo vendido en la otra se restaba dos veces), bajaba lo que pasa a la fiesta siguiente y
+  GANANCIA le sumaba esas unidades al proveedor. Ahora no deja contarlo hasta que el jefe lo divida
+  (`StockDeLaFiesta.porQueNoSeCuenta`, con segunda llave al guardar). Las barras se cuentan siempre.
+- **Cambiar el proveedor de un producto** mostraba otra vez como deuda del nuevo todo lo ya pagado al
+  anterior (PAGAR con "Seleccionar todos" lo pagaba de nuevo). Ahora lo de una fiesta ya pagada queda con
+  quien cobró; lo que nadie cobró va al de hoy. La rotura vieja "lo pagado a un proveedor cuenta para otro"
+  se sacó: con esta regla ese caso no se puede dar.
+
+Quedó **sin tocar**, a propósito:
+
+- **No entrar a BARRA de las fiestas del 12 y del 19 con una versión anterior a la 6.9.18.** Hasta la 6.9.17 la
+  segunda del día arrancaba "con el resto"; la 6.9.18 vería esas dos con totales distintos como compartidas y
+  tomaría el más alto. El 10-dic ninguna de esas fiestas tiene precios en la nube (comprobado): alcanza con
+  instalar antes de armarlas.
+- El número del comprobante de pago puede repetirse si dos PCs pagan casi a la vez (solo el papel; la plata
+  no). Pagar desde el celular Android no baja antes de pagar (no hay precio de lista ahí). DIVIDIR guarda
+  producto por producto: si fallara a la mitad lo dice y se repite. `sobraLoArmado` mira cualquier fila de otro
+  equipo (ventana muy chica).
+- **Para preguntarle:** el Estado de cuenta no nombra los perdones de mora. A quien tuvo uno, el papel le
+  explica más mora que la cobrada (le favorece, pero no cierra la cuenta).
+- Visto en la nube: desde la foto "antes de 6.9.17" a un alumno le subió la mora (80 fichas tocadas por cobros).
+  Se mira con la foto "antes de 6.9.18".
+- Sueltos en la carpeta, sin guardar, del 22-nov: `scripts/descartar_cola.dart` **borra la cola de subida
+  entera** (busca la base en una carpeta mal escrita, `JuniorEventos`, así que hoy no la encuentra),
+  `scripts_ver_cola.dart`, un `.txt` vacío y `docs/SPEC_locutor_2026-11-18.md`. No se tocaron.
 
 ### Lo que falta, en orden (publicar, con él, cuando lo diga)
 

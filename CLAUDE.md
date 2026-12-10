@@ -539,8 +539,9 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v89 (`devoluciones`, 3-dic, salió en la 6.9.13; las PCs tienen la 88 hasta
-  instalarla): no correr la app desde esta carpeta contra la base de verdad.** La v87 (`entradas_correcciones`) y la v88
+- **La base del equipo va por la v90 (el stock del día y los proveedores, 9-dic, para la 6.9.18 sin publicar; las PCs
+  tienen la 89 hasta instalarla): no correr la app desde esta carpeta contra la base de verdad.** La v89
+  (`devoluciones`, 3-dic) salió en la 6.9.13. La v87 (`entradas_correcciones`) y la v88
   (`entregas_por_excepcion`) salieron en la 6.9.11.
   La v86 es del 30-nov (`lugares_vistos`, salió en la 6.9.8).
 - **La v85 (28-nov: `como_lo_nombran`, el locutor; la v84 es el precio de lista, las
@@ -1293,6 +1294,24 @@ para que no vuelva a pasar:
 - **Con el modo jefe prendido, VENDER toma al jefe** (`rolEnLaBarraProvider`): no vende ni anota consumo, aunque se
   haya entrado con el PIN de una cajera (el 6-dic el usuario no encontraba el tilde por eso).
 
+**La 6.9.18: subir sin pisar, el stock general del día, los proveedores y el Estado de cuenta que explica la
+mora — PROGRAMADA Y PROBADA, SIN PUBLICAR** (se publica cuando el usuario lo diga, con lo que se sume; entrada:
+"Para retomar" de `docs/CONTEXTO_v6.9.18_2026-12-09.md`). Base **v90** (4 tablas: `barra_stock_del_dia` y las
+tres de los proveedores) y su SQL `supabase/migrations/20261209120000_barra_stock_del_dia_y_proveedores.sql`,
+**sin correr**. La versión sigue en `6.9.17+92`.
+- **Lo viejo de una PC no pisa lo nuevo de la nube** en las tablas de la barra (`subir_sin_pisar.dart`): entre dos
+  equipos sin internet gana el que sube primero.
+- **Las fiestas del mismo día comparten el stock mientras el jefe no lo divida** (STOCK GENERAL). **Lo
+  compartido no se cuenta en el depósito** (`StockDeLaFiesta.porQueNoSeCuenta`): primero se divide.
+- **Proveedores y pagos** (solo el jefe; nunca en un vale ni ante la cajera). **Lo de una fiesta ya pagada queda
+  con el proveedor que cobró**, aunque después el producto pase a otro.
+- **El Estado de cuenta explica la mora** (`ExplicacionDeLaMora`: no la calcula, la explica). Sus reglas tienen
+  que dar exactamente lo que cobró la cuenta: cuando se paga toda la mora sin completar ninguna cuota, las
+  vencidas **dejan de sumar** (eximición permanente). La letra con `aj.fs` (piso de 7).
+- Revisada el 10-dic (dos revisores independientes; 6 arreglos con sus roturas, `tool/roturas_revision_10dic.txt`).
+  **No entrar a BARRA de las fiestas del 12 y del 19 con una versión anterior**: la 6.9.17 arma la segunda "con
+  el resto" y la 6.9.18 las vería compartidas.
+
 **5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
 `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
 
@@ -1607,7 +1626,7 @@ En la historia de git y en las ramas viejas siguen los reales. Un caso nuevo va 
 ## Arquitectura
 
 **Offline-first.** SQLite local (`lib/core/database/local_database.dart`, va por
-la versión 89 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo, de las correcciones de los números de una venta, de la entrega por excepción y de las devoluciones; las PCs tienen la 88 hasta instalar la 6.9.13) es la fuente de verdad del escritorio; los cambios se encolan en
+la versión 90 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo, de las correcciones de los números de una venta, de la entrega por excepción, de las devoluciones y del stock del día y los proveedores; las PCs tienen la 89 hasta instalar la 6.9.18) es la fuente de verdad del escritorio; los cambios se encolan en
 `_sync_queue` y suben a Supabase cuando hay red. La web va directo a Supabase.
 
 - Escritorio/móvil: `InvitadosRepository` (SQLite + cola de sync).
