@@ -3,6 +3,7 @@
 // originó: inscripción el 30/03, 9 cuotas de $35.000, las cuotas 4 a 7 terminadas de pagar tarde y
 // $72.100 de mora cobrada.
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -137,13 +138,99 @@ void main() {
       'Cada cuota vence el último día del mes que le corresponde. En esta cuenta, la primera cuota venció el '
           '30 de abril de 2026 y la última vence el 31 de diciembre de 2026.',
       'Una cuota se considera paga recién cuando se abona completa. Si se entrega una parte, ese dinero se '
-          'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar.',
+          'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar, '
+          'salvo en el caso que se explica más abajo.',
       'La mora es del 1 % del valor de la cuota por cada día de atraso. Como la cuota es de \$35.000, son \$350 '
           'por día. Se cuenta desde el día siguiente al vencimiento hasta el día en que la cuota queda completa.',
-      'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma. Si la cuota '
-          'todavía no está completa, la mora vuelve a contar desde el primer día del mes siguiente.',
+      'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma. Si en ese mismo '
+          'pago se completa una cuota, la mora de las cuotas que siguen sin completar vuelve a contar desde el '
+          'primer día del mes siguiente. Si en ese pago no se completa ninguna cuota, las cuotas que ya estaban '
+          'vencidas dejan de sumar mora.',
       'La mora se cobra aparte de las cuotas: por eso no forma parte del total abonado del plan.',
     ]);
+  });
+
+  // Revisión del 10-dic: el 31/08 se pagó toda la mora de la cuota 4 con una entrega parcial, sin completarla.
+  // Para la cuenta ([MoraCuotaCalculator], la eximición "permanente") la cuota 4 dejó de sumar: en septiembre
+  // no generó mora, y los $10.150 del 29/09 son los 29 días de la cuota 5. Con "vuelve a contar" quien lo leía
+  // sumaba 235 días ($82.250) y no le cerraba con los $72.100 cobrados.
+  test('las reglas del papel dan exactamente la mora cobrada, día por día', () {
+    final e = _delCaso();
+    expect(e.leTocoDejarDeContar, isTrue, reason: 'el 31/08 se pagó la mora sin completar ninguna cuota');
+    expect(e.leTocoVolverAContar, isTrue, reason: 'el 29/09 se completó la cuota 4 y se pagó la mora');
+    // Las reglas, aplicadas a mano: la 4, agosto (31); la 5, septiembre hasta el 29 (29), y desde el 1/10 hasta
+    // el 28/11 (59); la 6, del 1/10 al 28/11 (59); la 7, noviembre hasta el 28 (28).
+    const dias = 31 + 29 + 59 + 59 + 28;
+    expect(dias * e.porDia, 72100);
+  });
+
+  test('a quien pagó la mora completando una cuota no se le habla de dejar de sumar', () {
+    final e = _delCaso(
+      pagos: [
+        _pago('2026-04-21T13:33:26Z', 35000, 'Cuota Base (1/9)'),
+        _pago('2026-05-28T21:03:20Z', 35000, 'Cuota Base (2/9)'),
+        _pago('2026-06-26T19:15:00Z', 35000, 'Cuota Base (3/9)'),
+        _pago('2026-08-31T14:37:47Z', 35000, 'Cuota Base (4/9)'),
+        _pago('2026-08-31T14:37:48Z', 10850, 'Interés mora cuota 4 (vto Jul 2026)'),
+      ],
+      cobrada: 10850,
+    );
+    expect(e.leTocoDejarDeContar, isFalse);
+    expect(e.comoSeCalcula.join(' '), isNot(contains('dejan de sumar')));
+    expect(e.comoSeCalcula.join(' '), isNot(contains('salvo en el caso')));
+  });
+
+  test('una mora cobrada con dos medios se explica una vez, con lo que suman', () {
+    final e = _delCaso();
+    Map<String, dynamic> conMedio(Map<String, dynamic> p, String medio) => {...p, 'medio_pago': medio};
+    final pagos = [
+      _pago('2026-08-31T14:37:47Z', 35000, 'Cuota Base (4/9)'),
+      conMedio(_pago('2026-08-31T14:37:48Z', 7000, 'Interés mora cuota 4 (vto Jul 2026)'), 'Efectivo'),
+      conMedio(_pago('2026-08-31T14:37:48Z', 3850, 'Interés mora cuota 4 (vto Jul 2026)'), 'Transferencia'),
+    ];
+    expect(e.lineasDeLasMoras(pagos), [
+      null,
+      null,
+      'Entre los dos pagos, corresponde a 31 días de atraso, a \$350 por día.',
+    ]);
+  });
+
+  test('una mora cobrada en parte no dice días, aunque el monto dé justo', () {
+    final e = _delCaso();
+    expect(e.lineaDeUnaMora(7000, concepto: 'Interés mora cuota 4 (vto Jul 2026) (parcial)'), isNull);
+    expect(
+      e.lineasDeLasMoras([_pago('2026-08-31T14:37:48Z', 7000, 'Interés mora cuota 4 (vto Jul 2026) (parcial)')]),
+      [null],
+    );
+    // El rótulo que se muestra puede no decir "(parcial)": manda el concepto guardado.
+    expect(
+      e.lineasDeLasMoras([
+        {
+          ..._pago('2026-08-31T14:37:48Z', 7000, 'Interés mora cuota 4 (vto Jul 2026) (parcial)'),
+          'concepto_detallado': 'Interés mora cuota 4 (vto Jul 2026)',
+        },
+      ]),
+      [null],
+    );
+  });
+
+  test('las dos mitades de un cobro mixto se marcan: no se les saca la línea del medio', () {
+    final pagos = [
+      _pago('2026-08-31T14:37:47Z', 35000, 'Cuota Base (4/9)'),
+      {..._pago('2026-08-31T14:37:48Z', 7000, 'Interés mora cuota 4 (vto Jul 2026)'), 'medio_pago': 'Efectivo'},
+      {..._pago('2026-08-31T14:37:48Z', 3850, 'Interés mora cuota 4 (vto Jul 2026)'), 'medio_pago': 'Transferencia'},
+    ];
+    expect(PdfService.renglonesQueSeRepiten(pagos), {1, 2});
+  });
+
+  test('el Estado de cuenta achica la letra con su piso: nunca menos de 7 puntos', () {
+    // `aj.fs` tiene el piso; `X * aj.texto` no. Al pasar a dos hojas la letra llegaba a 5,7 puntos.
+    final codigo = File('lib/features/common/services/pdf_service.dart').readAsStringSync();
+    final desde = codigo.indexOf('static Future<Uint8List> construirEstadoCuentaAlumnoPdf(');
+    final hasta = codigo.indexOf('static Future<Uint8List> construirPlanillaSorteoPdf(');
+    expect(desde, greaterThan(0));
+    expect(hasta, greaterThan(desde));
+    expect(codigo.substring(desde, hasta), isNot(contains('aj.texto')));
   });
 
   test('por qué hubo mora: cuota por cuota, con sus entregas', () {
@@ -434,12 +521,28 @@ void main() {
         pagos.add(_pago(dia.toIso8601String(), 3500, 'Interés mora cuota ${i + 4} (vto)'));
         dia = dia.add(const Duration(days: 1));
       }
-      final bytes = await armarBytes(cobrada: 14000, pagos: pagos);
+      // Una mora cobrada con dos medios (las dos mitades de un cobro mixto) y una devolución (revisión del
+      // 10-dic): al compactar, a esos renglones no se les saca la línea chica.
+      final mixto = dia.toIso8601String();
+      pagos.add({..._pago(mixto, 3500, 'Interés mora cuota 8 (vto)'), 'medio_pago': 'Transferencia'});
+      pagos.add(_pago(mixto, 3500, 'Interés mora cuota 8 (vto)')); // la mitad en efectivo
+      pagos.add({
+        ..._pago('2026-05-02T15:00:00Z', -7000, 'Devolución Mesa Extra 1'),
+        'created_at': '2026-12-05T15:00:00Z',
+        'medio_pago': 'Transferencia',
+      });
+      final bytes = await armarBytes(cobrada: 21000, pagos: pagos);
       expect(paginasDelPdf(bytes), lessThanOrEqualTo(2));
       final palabras = palabrasDelPdf(bytes);
       final texto = [for (final p in palabras) p.texto];
-      for (final w in ['¿CÓMO', '¿POR', 'Vencía', 'Corresponde', 'Documento']) {
+      for (final w in ['¿CÓMO', '¿POR', 'Vencía', 'Corresponde', 'Documento', 'Transferencia', 'devuelto', 'Entre']) {
         expect(texto, contains(w), reason: w);
+      }
+      // Compactado: la línea chica de los pagos comunes ya no está, la de la mitad en efectivo sí.
+      expect(texto.where((w) => w == 'Efectivo'), hasLength(1));
+      // Ninguna letra por debajo del piso legible.
+      for (final p in palabras) {
+        expect(p.cuerpo, greaterThanOrEqualTo(6.99), reason: p.texto);
       }
       nadaAfuera(palabras);
     });

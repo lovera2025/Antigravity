@@ -61,8 +61,8 @@ test/explicacion_de_la_mora_test.dart
 el papel no dice los días de cada mora
 lib/features/common/services/pdf_service.dart
 test/explicacion_de_la_mora_test.dart
-                  esMoraFila && explicacion.hayQueExplicar
-                  false
+              final String? diasDeLaMora = esMoraFila ? lineasDeLasMoras[i] : null;
+              final String? diasDeLaMora = null;
 ---
 la regla de la entrega parcial sale siempre
 lib/features/eventos/services/explicacion_de_la_mora.dart

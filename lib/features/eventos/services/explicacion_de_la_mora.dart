@@ -3,6 +3,7 @@ import '../../../models/contrato_alumno.dart';
 import 'cobro_abono_acumulado.dart';
 import 'concepto_pago_display.dart';
 import 'mora_congelada.dart';
+import 'mora_concepto_rotulo.dart';
 import 'mora_cuota_calculator.dart';
 
 /// Lo que el Estado de cuenta dice de la mora, debajo del total (9-dic-2026).
@@ -61,9 +62,24 @@ class ExplicacionDeLaMora {
       );
 
   /// La regla del mes saldado le tocó: alguna vez pagó mora mientras una cuota vencida seguía sin completar.
-  bool get leTocoElMesSaldado => diasConMoraPagada.any(
-        (d) => cuotas.any((c) => c.vence.isBefore(d) && (c.completa == null || c.completa!.isAfter(d))),
-      );
+  bool get leTocoElMesSaldado => _diasDelMesSaldado.isNotEmpty;
+
+  /// Los días en que se pagó mora con una cuota vencida que seguía sin completar después.
+  List<DateTime> get _diasDelMesSaldado => [
+        for (final d in diasConMoraPagada)
+          if (cuotas.any((c) => c.vence.isBefore(d) && (c.completa == null || c.completa!.isAfter(d)))) d,
+      ];
+
+  /// De esos días, alguno completó una cuota: la cuenta ([MoraCuotaCalculator.postCobroTrackedOffset]) deja
+  /// que la mora de las que siguen vencidas vuelva a contar desde el mes siguiente (`reinicia`).
+  bool get leTocoVolverAContar =>
+      _diasDelMesSaldado.any((d) => cuotas.any((c) => c.completa == d));
+
+  /// De esos días, alguno no completó ninguna cuota: para la cuenta, las cuotas que ya estaban vencidas dejan
+  /// de sumar mora (la eximición "permanente", `reinicia` en falso). El papel lo tiene que decir: si no, quien
+  /// lo lea cuenta más días de los que se cobraron (revisión del 10-dic).
+  bool get leTocoDejarDeContar =>
+      _diasDelMesSaldado.any((d) => !cuotas.any((c) => c.completa == d));
 
   /// Solo se explica la mora de una cuenta que la tuvo: sin mora, el papel sale como siempre.
   bool get hayQueExplicar =>
@@ -193,7 +209,8 @@ class ExplicacionDeLaMora {
       'Cada cuota vence el último día del mes que le corresponde. $fechas',
       if (leTocoLaEntregaParcial)
         'Una cuota se considera paga recién cuando se abona completa. Si se entrega una parte, ese dinero se '
-            'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar.',
+            'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar'
+            '${leTocoDejarDeContar ? ', salvo en el caso que se explica más abajo' : ''}.',
       [
         'La mora es del 1 % del valor de la cuota por cada día de atraso. Como la cuota es de ${pesos(cuota)}, '
             'son ${pesos(porDia)} por día. Se cuenta desde el día siguiente al vencimiento hasta el día en que '
@@ -202,8 +219,14 @@ class ExplicacionDeLaMora {
         if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se cuentan.',
       ].join(' '),
       if (leTocoElMesSaldado)
-        'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma. Si la cuota '
-            'todavía no está completa, la mora vuelve a contar desde el primer día del mes siguiente.',
+        [
+          'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma.',
+          if (leTocoVolverAContar)
+            'Si en ese mismo pago se completa una cuota, la mora de las cuotas que siguen sin completar vuelve a '
+                'contar desde el primer día del mes siguiente.',
+          if (leTocoDejarDeContar)
+            'Si en ese pago no se completa ninguna cuota, las cuotas que ya estaban vencidas dejan de sumar mora.',
+        ].join(' '),
       'La mora se cobra aparte de las cuotas: por eso no forma parte del total abonado del plan.',
     ];
   }
@@ -303,15 +326,48 @@ class ExplicacionDeLaMora {
   }
 
   /// La línea chica de un renglón de mora: a cuántos días de atraso corresponde, solo si el monto da justo.
-  /// Si no da justo (un pago parcial de la mora, por ejemplo), null: no se explica lo que no se puede mostrar
-  /// exacto.
-  String? lineaDeUnaMora(double monto, {String? concepto}) {
+  /// Si no da justo, null: no se explica lo que no se puede mostrar exacto.
+  ///
+  /// **Una mora cobrada en parte no lleva la línea**, aunque el monto dé un número justo de días: su concepto
+  /// lleva "(parcial)" ([MoraConceptoRotulo.sufijoParcial]) y los días serían los de lo cobrado, no los del
+  /// atraso (revisión del 10-dic). [partes]: los renglones en que se cobró la misma mora (un cobro mixto la
+  /// parte en dos, uno por medio de pago); [monto] es lo que suman.
+  String? lineaDeUnaMora(double monto, {String? concepto, int partes = 1}) {
+    if (concepto != null && concepto.contains(MoraConceptoRotulo.sufijoParcial.trim())) return null;
     final dias = diasDeUnaMora(monto);
     if (dias == null) return null;
     final cuantas = concepto == null ? 0 : cuotasNombradas(concepto);
     final atraso = dias == 1 ? '1 día de atraso' : '$dias días de atraso';
     final sumando = cuantas >= 2 ? ' sumando las ${_cantidad(cuantas)} cuotas' : '';
-    return 'Corresponde a $atraso$sumando, a ${pesos(porDia)} por día.';
+    final inicio = partes >= 2 ? 'Entre los ${_cantidad(partes)} pagos, corresponde' : 'Corresponde';
+    return '$inicio a $atraso$sumando, a ${pesos(porDia)} por día.';
+  }
+
+  /// La línea de cada renglón de [pagos] (por su posición; null en los que no la llevan).
+  ///
+  /// Una mora cobrada con dos medios de pago (un cobro mixto) queda en dos renglones con el mismo concepto y
+  /// la misma hora: cada uno solo es una parte, y sus días no serían los del atraso (revisión del 10-dic). Se
+  /// explica una sola vez, debajo del último, con lo que suman.
+  List<String?> lineasDeLasMoras(List<Map<String, dynamic>> pagos) {
+    final r = List<String?>.filled(pagos.length, null);
+    if (!hayQueExplicar) return r;
+    String concepto(Map<String, dynamic> p) =>
+        (p['concepto_detallado'] as String?) ?? p['concepto']?.toString() ?? '';
+    final grupos = <String, List<int>>{};
+    for (var i = 0; i < pagos.length; i++) {
+      final p = pagos[i];
+      if (!ConceptoPagoDisplay.esMora(p) || ConceptoPagoDisplay.esAnulado(p)) continue;
+      final cuando = p['fecha_pago']?.toString() ?? p['created_at']?.toString() ?? '';
+      grupos.putIfAbsent('$cuando|${concepto(p)}', () => []).add(i);
+    }
+    for (final g in grupos.values) {
+      final suma = g.fold(0.0, (s, i) => s + ((pagos[i]['monto'] as num?)?.toDouble() ?? 0));
+      // "(parcial)" puede estar en el concepto guardado aunque el que se muestra no lo diga.
+      final parcial = g.any((i) => (pagos[i]['concepto']?.toString() ?? '').contains(MoraConceptoRotulo.sufijoParcial.trim()));
+      if (parcial) continue;
+      r[g.last] = lineaDeUnaMora(suma, concepto: concepto(pagos[g.last]), partes: g.length);
+    }
+    return r;
   }
 
   /// Los días de atraso que da [monto], o null si no es un número justo de días.

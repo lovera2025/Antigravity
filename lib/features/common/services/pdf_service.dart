@@ -4064,6 +4064,31 @@ class PdfService {
   /// Si la cuenta tuvo mora, debajo del total explica cómo se calcula y por qué la hubo
   /// ([ExplicacionDeLaMora]), con palabras simples: el papel se presenta ante terceros (9-dic-2026).
   /// [ahoraUtc] es la fecha del papel (las pruebas la fijan).
+  /// Los renglones del Estado de cuenta que se leerían igual que otro (el mismo día y el mismo concepto): las
+  /// dos mitades de un cobro mixto. A esos no se les saca la línea chica al compactar, porque es la que dice
+  /// con qué medio se pagó cada una (revisión del 10-dic).
+  static Set<int> renglonesQueSeRepiten(List<Map<String, dynamic>> pagos) {
+    String clave(Map<String, dynamic> p) {
+      final f = DateTime.tryParse(p['fecha_pago']?.toString() ?? '');
+      final dia = f == null ? (p['fecha_pago']?.toString() ?? '') : ArTime.formatFechaCorta(f);
+      final concepto = (p['concepto_ficha'] as String?)?.trim().isNotEmpty == true
+          ? p['concepto_ficha'] as String
+          : ((p['concepto_detallado'] as String?)?.trim().isNotEmpty == true
+              ? p['concepto_detallado'] as String
+              : (p['concepto']?.toString() ?? ''));
+      return '$dia|$concepto';
+    }
+
+    final porClave = <String, List<int>>{};
+    for (var i = 0; i < pagos.length; i++) {
+      porClave.putIfAbsent(clave(pagos[i]), () => []).add(i);
+    }
+    return {
+      for (final g in porClave.values)
+        if (g.length >= 2) ...g,
+    };
+  }
+
   static Future<Uint8List> construirEstadoCuentaAlumnoPdf({
     required ContratoAlumno alumno,
     required Evento evento,
@@ -4108,6 +4133,8 @@ class PdfService {
       moraPendiente: moraPendiente,
       hoyAr: ArTime.toAr(now),
     );
+    final lineasDeLasMoras = explicacion.lineasDeLasMoras(pagos);
+    final renglonesRepetidos = renglonesQueSeRepiten(pagos);
     // Valor nominal del plan ya cubierto. Cierra contra el saldo; puede diferir
     // de lo entregado cuando hubo descuento de liquidación.
     final cuotasCubiertas = (alumno.montoTotalPactado - saldoPlan).clamp(
@@ -4128,12 +4155,12 @@ class PdfService {
             children: [
               pw.Text(
                 label,
-                style: pw.TextStyle(fontSize: 9 * aj.texto, color: color ?? _darkText),
+                style: pw.TextStyle(fontSize: aj.fs(9), color: color ?? _darkText),
               ),
               pw.Text(
                 valor,
                 style: pw.TextStyle(
-                  fontSize: 10 * aj.texto,
+                  fontSize: aj.fs(10),
                   fontWeight: pw.FontWeight.bold,
                   color: color ?? _darkText,
                 ),
@@ -4163,17 +4190,17 @@ class PdfService {
                         'Victor Adrián Argüello',
                         style: pw.TextStyle(
                           fontWeight: pw.FontWeight.bold,
-                          fontSize: 10 * aj.texto,
+                          fontSize: aj.fs(10),
                           color: _darkText,
                         ),
                       ),
                       pw.Text(
                         'Dueño, Junior Eventos',
-                        style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
+                        style: pw.TextStyle(fontSize: aj.fs(8), color: _greyText),
                       ),
                       pw.Text(
                         'CUIT 23-32837670-9',
-                        style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
+                        style: pw.TextStyle(fontSize: aj.fs(8), color: _greyText),
                       ),
                     ],
                   ),
@@ -4185,18 +4212,18 @@ class PdfService {
                   pw.Text(
                     'ESTADO DE CUENTA',
                     style: pw.TextStyle(
-                      fontSize: 13 * aj.texto,
+                      fontSize: aj.fs(13),
                       fontWeight: pw.FontWeight.bold,
                       color: _darkText,
                     ),
                   ),
                   pw.Text(
                     'N° ${alumno.id.substring(0, 8).toUpperCase()}',
-                    style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
+                    style: pw.TextStyle(fontSize: aj.fs(8), color: _greyText),
                   ),
                   pw.Text(
                     'Al $fechaStr',
-                    style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
+                    style: pw.TextStyle(fontSize: aj.fs(8), color: _greyText),
                   ),
                 ],
               ),
@@ -4206,7 +4233,7 @@ class PdfService {
           pw.Text(
             alumno.nombreAlumno.toUpperCase(),
             style: pw.TextStyle(
-              fontSize: 12 * aj.texto,
+              fontSize: aj.fs(12),
               fontWeight: pw.FontWeight.bold,
               color: _darkText,
             ),
@@ -4216,13 +4243,13 @@ class PdfService {
               evento: evento,
               institucionAlumno: alumno.institucion,
             ),
-            style: pw.TextStyle(fontSize: 9 * aj.texto, color: _greyText),
+            style: pw.TextStyle(fontSize: aj.fs(9), color: _greyText),
           ),
           if (alumno.cursoDivision != null &&
               alumno.cursoDivision!.trim().isNotEmpty)
             pw.Text(
               alumno.cursoDivision!,
-              style: pw.TextStyle(fontSize: 9 * aj.texto, color: _greyText),
+              style: pw.TextStyle(fontSize: aj.fs(9), color: _greyText),
             ),
           pw.SizedBox(height: 12 * aj.aire),
           pw.Container(
@@ -4274,7 +4301,7 @@ class PdfService {
             pw.Text(
               'DE DÓNDE VIENE LA MORA',
               style: pw.TextStyle(
-                fontSize: 8 * aj.texto,
+                fontSize: aj.fs(8),
                 fontWeight: pw.FontWeight.bold,
                 color: _greyText,
                 letterSpacing: 0.8,
@@ -4294,13 +4321,13 @@ class PdfService {
                           child: pw.Text(
                             '· Cuota ${d.numeroCuota}'
                             '${d.mesLabel.isEmpty ? '' : ' (${d.mesLabel})'}',
-                            style: pw.TextStyle(fontSize: 9 * aj.texto, color: _darkText),
+                            style: pw.TextStyle(fontSize: aj.fs(9), color: _darkText),
                           ),
                         ),
                         pw.Text(
                           d.montoAtribuido.toCurrency(),
                           style: pw.TextStyle(
-                            fontSize: 9 * aj.texto,
+                            fontSize: aj.fs(9),
                             fontWeight: pw.FontWeight.bold,
                             color: _darkText,
                           ),
@@ -4312,7 +4339,7 @@ class PdfService {
                       child: pw.Text(
                         d.subtextoDetalle,
                         style: pw.TextStyle(
-                          fontSize: 7.5 * aj.texto,
+                          fontSize: aj.fs(7.5),
                           fontStyle: pw.FontStyle.italic,
                           color: _greyText,
                         ),
@@ -4327,7 +4354,7 @@ class PdfService {
           pw.Text(
             'PAGOS REGISTRADOS',
             style: pw.TextStyle(
-              fontSize: 8 * aj.texto,
+              fontSize: aj.fs(8),
               fontWeight: pw.FontWeight.bold,
               color: _greyText,
               letterSpacing: 0.8,
@@ -4338,13 +4365,14 @@ class PdfService {
             pw.Text(
               'Todavía no hay pagos registrados.',
               style: pw.TextStyle(
-                fontSize: 9 * aj.texto,
+                fontSize: aj.fs(9),
                 fontStyle: pw.FontStyle.italic,
                 color: _greyText,
               ),
             )
           else
-            ...pagos.map((p) {
+            ...pagos.indexed.map((e) {
+              final (i, p) = e;
               final fechaRaw = p['fecha_pago']?.toString();
               final fecha = fechaRaw != null
                   ? DateTime.tryParse(fechaRaw)
@@ -4378,16 +4406,14 @@ class PdfService {
               final PdfColor colorFila = esMoraFila
                   ? _redAccent
                   : (esCargoFila ? _greyText : _darkText);
-              // Una mora dice a cuántos días de atraso corresponde, solo si da justo.
-              final String? diasDeLaMora =
-                  esMoraFila && explicacion.hayQueExplicar
-                  ? explicacion.lineaDeUnaMora(
-                      monto,
-                      concepto:
-                          (p['concepto_detallado'] as String?) ??
-                          p['concepto']?.toString(),
-                    )
-                  : null;
+              // Una mora dice a cuántos días de atraso corresponde, solo si da justo (la de un cobro mixto,
+              // una vez, con lo que suman sus dos renglones).
+              final String? diasDeLaMora = esMoraFila ? lineasDeLasMoras[i] : null;
+              // La línea chica se esconde al compactar, salvo cuando es lo único que dice algo que importa:
+              // cuándo se devolvió (el renglón lleva la fecha del cobro) o con qué medio se pagó cada mitad
+              // de un cobro mixto (sin ella, dos renglones iguales parecen un pago doble). Revisión del 10-dic.
+              final bool lineaChica =
+                  aj.subtextos || p['es_devolucion'] == true || renglonesRepetidos.contains(i);
               return pw.Padding(
                 padding: pw.EdgeInsets.only(bottom: 4 * aj.aire),
                 child: pw.Column(
@@ -4401,7 +4427,7 @@ class PdfService {
                           child: pw.Text(
                             fechaTxt,
                             style: pw.TextStyle(
-                              fontSize: 8.5 * aj.texto,
+                              fontSize: aj.fs(8.5),
                               color: _greyText,
                             ),
                           ),
@@ -4409,20 +4435,20 @@ class PdfService {
                         pw.Expanded(
                           child: pw.Text(
                             '$prefijo$concepto',
-                            style: pw.TextStyle(fontSize: 9 * aj.texto, color: colorFila),
+                            style: pw.TextStyle(fontSize: aj.fs(9), color: colorFila),
                           ),
                         ),
                         pw.Text(
                           monto.toCurrency(),
                           style: pw.TextStyle(
-                            fontSize: 9 * aj.texto,
+                            fontSize: aj.fs(9),
                             fontWeight: pw.FontWeight.bold,
                             color: colorFila,
                           ),
                         ),
                       ],
                     ),
-                    if (aj.subtextos &&
+                    if (lineaChica &&
                         ((sub != null && sub.isNotEmpty) ||
                             (medio != null && medio.isNotEmpty)))
                       pw.Padding(
@@ -4433,7 +4459,7 @@ class PdfService {
                             if (medio != null && medio.isNotEmpty) medio,
                           ].join(' · '),
                           style: pw.TextStyle(
-                            fontSize: 7.5 * aj.texto,
+                            fontSize: aj.fs(7.5),
                             fontStyle: pw.FontStyle.italic,
                             color: _greyText,
                           ),
@@ -4444,7 +4470,7 @@ class PdfService {
                         padding: const pw.EdgeInsets.only(left: 58),
                         child: pw.Text(
                           diasDeLaMora,
-                          style: pw.TextStyle(fontSize: 7.5 * aj.texto, color: _greyText),
+                          style: pw.TextStyle(fontSize: aj.fs(7.5), color: _greyText),
                         ),
                       ),
                   ],
@@ -4470,7 +4496,7 @@ class PdfService {
               pw.Text(
                 'TOTAL ABONADO EN CUOTAS DEL PLAN',
                 style: pw.TextStyle(
-                  fontSize: 10 * aj.texto,
+                  fontSize: aj.fs(10),
                   fontWeight: pw.FontWeight.bold,
                   color: _darkText,
                   letterSpacing: 0.5,
@@ -4479,7 +4505,7 @@ class PdfService {
               pw.Text(
                 totalPlanAbonado.toCurrency(),
                 style: pw.TextStyle(
-                  fontSize: 14 * aj.texto,
+                  fontSize: aj.fs(14),
                   fontWeight: pw.FontWeight.bold,
                   color: _darkText,
                 ),
@@ -4496,7 +4522,7 @@ class PdfService {
             'aparte y se listan por separado. Documento informativo: no '
             'reemplaza al recibo de pago.',
             style: pw.TextStyle(
-              fontSize: 7.5 * aj.texto,
+              fontSize: aj.fs(7.5),
               fontStyle: pw.FontStyle.italic,
               color: _greyText,
             ),
@@ -4530,7 +4556,7 @@ class PdfService {
       child: pw.Text(
         t,
         style: pw.TextStyle(
-          fontSize: 8 * aj.texto,
+          fontSize: aj.fs(8),
           fontWeight: pw.FontWeight.bold,
           color: _darkText,
           letterSpacing: 0.8,
@@ -4541,7 +4567,7 @@ class PdfService {
       padding: pw.EdgeInsets.only(bottom: 4 * aj.aire),
       child: pw.Text(
         t,
-        style: pw.TextStyle(fontSize: 8.5 * aj.texto, color: _darkText, lineSpacing: 1.5 * aj.aire),
+        style: pw.TextStyle(fontSize: aj.fs(8.5), color: _darkText, lineSpacing: 1.5 * aj.aire),
       ),
     );
 
@@ -4556,7 +4582,7 @@ class PdfService {
         t,
         textAlign: align,
         style: pw.TextStyle(
-          fontSize: 7.5 * aj.texto,
+          fontSize: aj.fs(7.5),
           fontWeight: negrita ? pw.FontWeight.bold : pw.FontWeight.normal,
           color: color ?? _darkText,
         ),

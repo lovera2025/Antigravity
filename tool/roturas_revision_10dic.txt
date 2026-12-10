@@ -1,0 +1,48 @@
+el papel nunca dice que las vencidas dejan de sumar
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      _diasDelMesSaldado.any((d) => !cuotas.any((c) => c.completa == d));
+      false;
+---
+el papel nunca dice que la mora vuelve a contar
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      _diasDelMesSaldado.any((d) => cuotas.any((c) => c.completa == d));
+      false;
+---
+una mora cobrada en parte dice días
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+    if (concepto != null && concepto.contains(MoraConceptoRotulo.sufijoParcial.trim())) return null;
+
+---
+una mora cobrada en parte, con el rótulo sin "(parcial)", dice días
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      if (parcial) continue;
+
+---
+cada mitad de un cobro mixto dice sus propios días
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      r[g.last] = lineaDeUnaMora(suma, concepto: concepto(pagos[g.last]), partes: g.length);
+      for (final i in g) { r[i] = lineaDeUnaMora((pagos[i]['monto'] as num).toDouble(), concepto: concepto(pagos[i])); }
+---
+al compactar se saca la línea chica también de la devolución y del mixto
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+                  aj.subtextos || p['es_devolucion'] == true || renglonesRepetidos.contains(i);
+                  aj.subtextos;
+---
+los renglones repetidos no se marcan
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+        if (g.length >= 2) ...g,
+        if (g.length >= 99) ...g,
+---
+la letra del Estado de cuenta se achica sin piso
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+                            fontSize: aj.fs(7.5),
+                            fontSize: 7.5 * aj.texto,
+---
