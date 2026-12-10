@@ -64,3 +64,15 @@ test/proveedores_de_la_barra_test.dart
             deAntes == null || deAntes.id == actual.proveedor?.id ? actual : (proveedor: deAntes, porQue: null);
             actual;
 ---
+el por qué repite "cuota" en cada renglón
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+      final corto = nombrada;
+      final corto = false;
+---
+sin la frase de volver a contar, "ninguna" queda sin decir de qué
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+            leTocoVolverAContar
+            true
+---

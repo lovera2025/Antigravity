@@ -202,19 +202,20 @@ class ExplicacionDeLaMora {
     if (cuotas.length == 1) {
       fechas = 'En esta cuenta, la cuota ${_venceOVencio(primera)} el ${_fechaLarga(primera.vence)}.';
     } else {
-      fechas = 'En esta cuenta, la primera cuota ${_venceOVencio(primera)} el '
+      fechas = 'En esta cuenta, la primera ${_venceOVencio(primera)} el '
           '${_fechaLarga(primera.vence)} y la última ${_venceOVencio(ultima)} el ${_fechaLarga(ultima.vence)}.';
     }
+    // Sin repetir "cuota" en cada frase (pedido del usuario, 10-dic): se nombra una vez por párrafo y después
+    // se sobreentiende.
     return [
-      'Cada cuota vence el último día del mes que le corresponde. $fechas',
+      'Cada cuota vence el último día de su mes. $fechas',
       if (leTocoLaEntregaParcial)
-        'Una cuota se considera paga recién cuando se abona completa. Si se entrega una parte, ese dinero se '
-            'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar'
+        'Una cuota recién se considera paga cuando se completa. Si se entrega una parte, ese dinero se descuenta '
+            'del saldo, pero sigue vencida y generando mora hasta que se termina de pagar'
             '${leTocoDejarDeContar ? ', salvo en el caso que se explica más abajo' : ''}.',
       [
-        'La mora es del 1 % del valor de la cuota por cada día de atraso. Como la cuota es de ${pesos(cuota)}, '
-            'son ${pesos(porDia)} por día. Se cuenta desde el día siguiente al vencimiento hasta el día en que '
-            'la cuota queda completa.',
+        'La mora es del 1 % del valor de la cuota por cada día de atraso: sobre ${pesos(cuota)}, son '
+            '${pesos(porDia)} por día. Se cuenta desde el día siguiente al vencimiento hasta que se completa.',
         if (tieneExtras) 'Las mesas y sillas extra no generan mora.',
         if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se cuentan.',
       ].join(' '),
@@ -222,12 +223,14 @@ class ExplicacionDeLaMora {
         [
           'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma.',
           if (leTocoVolverAContar)
-            'Si en ese mismo pago se completa una cuota, la mora de las cuotas que siguen sin completar vuelve a '
-                'contar desde el primer día del mes siguiente.',
+            'Si en ese mismo pago se completa una cuota, la mora de las que siguen pendientes vuelve a contar '
+                'desde el primer día del mes siguiente.',
           if (leTocoDejarDeContar)
-            'Si en ese pago no se completa ninguna cuota, las cuotas que ya estaban vencidas dejan de sumar mora.',
+            leTocoVolverAContar
+                ? 'Si no se completa ninguna, las que ya estaban vencidas dejan de sumar mora.'
+                : 'Si en ese pago no se completa ninguna cuota, las que ya estaban vencidas dejan de sumar mora.',
         ].join(' '),
-      'La mora se cobra aparte de las cuotas: por eso no forma parte del total abonado del plan.',
+      'La mora se cobra aparte: por eso no forma parte del total abonado del plan.',
     ];
   }
 
@@ -237,16 +240,22 @@ class ExplicacionDeLaMora {
     final aTiempo = [for (final c in cuotas) if (c.aTiempo) c.numero];
     final porVencer = [for (final c in cuotas) if (c.porVencer(hoy)) c.numero];
 
+    // La primera frase nombra la cuota ("La cuota 4", "Las cuotas 1, 2 y 3"); las que siguen, solo el número
+    // ("La 5", "Las 6 y 7"): repetir "cuota" en cada renglón cansaba (pedido del usuario, 10-dic).
+    var nombrada = false;
+    String las(List<int> ns) {
+      final corto = nombrada;
+      nombrada = true;
+      if (ns.length == 1) return corto ? 'La ${ns.first}' : 'La cuota ${ns.first}';
+      return corto ? 'Las ${_lista(ns)}' : 'Las cuotas ${_lista(ns)}';
+    }
+
     final frases = <String>[
       if (aTiempo.isNotEmpty)
-        aTiempo.length == 1
-            ? 'La cuota ${aTiempo.first} se pagó a tiempo.'
-            : 'Las cuotas ${_lista(aTiempo)} se pagaron a tiempo.',
-      ..._historias(),
+        '${las(aTiempo)} ${aTiempo.length == 1 ? 'se pagó' : 'se pagaron'} a tiempo.',
+      for (final g in _grupos()) _historia(g, las([for (final x in g) x.numero])),
       if (porVencer.isNotEmpty)
-        porVencer.length == 1
-            ? 'La cuota ${porVencer.first} todavía no venció.'
-            : 'Las cuotas ${_lista(porVencer)} todavía no vencieron.',
+        '${las(porVencer)} todavía no ${porVencer.length == 1 ? 'venció' : 'vencieron'}.',
     ];
     final cobrada = moraCobrada > 0.01;
     final pendiente = moraPendiente > 0.01;
@@ -263,7 +272,7 @@ class ExplicacionDeLaMora {
 
   /// Qué pasó con cada cuota que se pagó tarde o está vencida. Las que se pagaron enteras el mismo día (o las
   /// vencidas sin nada pagado) van juntas en un renglón.
-  List<String> _historias() {
+  List<List<CuotaDeLaCuenta>> _grupos() {
     final grupos = <List<CuotaDeLaCuenta>>[];
     for (final c in cuotas) {
       final atrasada = c.conAtraso || c.vencidaSinCompletar(hoy);
@@ -280,19 +289,19 @@ class ExplicacionDeLaMora {
         grupos.add([c]);
       }
     }
-    return [for (final g in grupos) _historia(g)];
+    return grupos;
   }
 
-  String _historia(List<CuotaDeLaCuenta> g) {
+  /// [quien]: "La cuota 4" o "La 4" (ver [porQue]).
+  String _historia(List<CuotaDeLaCuenta> g, String quien) {
     final c = g.first;
     if (g.length > 1) {
       final vencian = _listaDeFechas([for (final x in g) x.vence]);
-      final numeros = _lista([for (final x in g) x.numero]);
       return c.completa == null
-          ? 'Las cuotas $numeros vencían $vencian, y todavía no se pagaron.'
-          : 'Las cuotas $numeros vencían $vencian, y se pagaron el ${_dia(c.completa!)}.';
+          ? '$quien vencían $vencian, y todavía no se pagaron.'
+          : '$quien vencían $vencian, y se pagaron el ${_dia(c.completa!)}.';
     }
-    final vencia = 'La cuota ${c.numero} vencía el ${_dia(c.vence)}';
+    final vencia = '$quien vencía el ${_dia(c.vence)}';
     if (c.entregas.isEmpty) {
       return c.completa == null
           ? '$vencia y todavía no se pagó.'

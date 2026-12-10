@@ -135,19 +135,39 @@ void main() {
   test('cómo se calcula, con los números de la cuenta y en palabras simples', () {
     final p = _delCaso().comoSeCalcula;
     expect(p, [
-      'Cada cuota vence el último día del mes que le corresponde. En esta cuenta, la primera cuota venció el '
-          '30 de abril de 2026 y la última vence el 31 de diciembre de 2026.',
-      'Una cuota se considera paga recién cuando se abona completa. Si se entrega una parte, ese dinero se '
-          'descuenta del saldo, pero la cuota sigue vencida y sigue generando mora hasta que se termina de pagar, '
-          'salvo en el caso que se explica más abajo.',
-      'La mora es del 1 % del valor de la cuota por cada día de atraso. Como la cuota es de \$35.000, son \$350 '
-          'por día. Se cuenta desde el día siguiente al vencimiento hasta el día en que la cuota queda completa.',
+      'Cada cuota vence el último día de su mes. En esta cuenta, la primera venció el 30 de abril de 2026 y la '
+          'última vence el 31 de diciembre de 2026.',
+      'Una cuota recién se considera paga cuando se completa. Si se entrega una parte, ese dinero se descuenta del '
+          'saldo, pero sigue vencida y generando mora hasta que se termina de pagar, salvo en el caso que se '
+          'explica más abajo.',
+      'La mora es del 1 % del valor de la cuota por cada día de atraso: sobre \$35.000, son \$350 por día. Se '
+          'cuenta desde el día siguiente al vencimiento hasta que se completa.',
       'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma. Si en ese mismo '
-          'pago se completa una cuota, la mora de las cuotas que siguen sin completar vuelve a contar desde el '
-          'primer día del mes siguiente. Si en ese pago no se completa ninguna cuota, las cuotas que ya estaban '
-          'vencidas dejan de sumar mora.',
-      'La mora se cobra aparte de las cuotas: por eso no forma parte del total abonado del plan.',
+          'pago se completa una cuota, la mora de las que siguen pendientes vuelve a contar desde el primer día '
+          'del mes siguiente. Si no se completa ninguna, las que ya estaban vencidas dejan de sumar mora.',
+      'La mora se cobra aparte: por eso no forma parte del total abonado del plan.',
     ]);
+    // Sin repetir "cuota" en cada frase (pedido del usuario, 10-dic): una vez por párrafo, como mucho.
+    for (final parrafo in p) {
+      expect(RegExp(r'\bcuotas?\b').allMatches(parrafo).length, lessThanOrEqualTo(2), reason: parrafo);
+    }
+  });
+
+  test('si solo le tocó dejar de sumar, la frase dice de qué se habla', () {
+    final e = _delCaso(
+      pagos: [
+        _pago('2026-04-21T13:33:26Z', 35000, 'Cuota Base (1/9)'),
+        _pago('2026-05-28T21:03:20Z', 35000, 'Cuota Base (2/9)'),
+        _pago('2026-06-26T19:15:00Z', 35000, 'Cuota Base (3/9)'),
+        _pago('2026-08-31T14:37:47Z', 24150, 'Entrega parcial — Cuota Base (4/9)'),
+        _pago('2026-08-31T14:37:48Z', 10850, 'Interés mora cuota 4 (vto Jul 2026)'),
+      ],
+      cobrada: 10850,
+      hoy: DateTime(2026, 9, 10),
+    );
+    expect(e.leTocoVolverAContar, isFalse);
+    expect(e.comoSeCalcula.join(' '),
+        contains('Si en ese pago no se completa ninguna cuota, las que ya estaban vencidas dejan de sumar mora.'));
   });
 
   // Revisión del 10-dic: el 31/08 se pagó toda la mora de la cuota 4 con una entrega parcial, sin completarla.
@@ -237,11 +257,11 @@ void main() {
     final e = _delCaso();
     expect(e.porQue, [
       'Las cuotas 1, 2, 3, 8 y 9 se pagaron a tiempo.',
-      'La cuota 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
+      'La 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
           'septiembre.',
-      'La cuota 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte y se terminó de pagar el 28 de '
+      'La 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte y se terminó de pagar el 28 de '
           'noviembre.',
-      'Las cuotas 6 y 7 vencían el 30 de septiembre y el 31 de octubre, y se pagaron el 28 de noviembre.',
+      'Las 6 y 7 vencían el 30 de septiembre y el 31 de octubre, y se pagaron el 28 de noviembre.',
       'Por esos días de atraso se cobraron \$72.100 de mora.',
     ]);
     // La cuota 8 recibió una parte el 28/11, pero se completó a tiempo: no se cuenta como historia.
@@ -272,8 +292,8 @@ void main() {
     expect(reglas, contains('son \$350 por día'));
     expect(e.porQue, [
       'Las cuotas 1, 2 y 3 se pagaron a tiempo.',
-      'Las cuotas 4 y 5 vencían el 31 de julio y el 31 de agosto, y se pagaron el 10 de septiembre.',
-      'Las cuotas 6, 7, 8 y 9 todavía no vencieron.',
+      'Las 4 y 5 vencían el 31 de julio y el 31 de agosto, y se pagaron el 10 de septiembre.',
+      'Las 6, 7, 8 y 9 todavía no vencieron.',
       'Por esos días de atraso se cobraron \$17.150 de mora.',
     ]);
   });
@@ -293,7 +313,7 @@ void main() {
     );
     expect(e.cuotas[3].entregas, isEmpty);
     expect(e.leTocoLaEntregaParcial, isFalse);
-    expect(e.porQue[1], 'La cuota 4 vencía el 31 de julio y se pagó el 15 de agosto.');
+    expect(e.porQue[1], 'La 4 vencía el 31 de julio y se pagó el 15 de agosto.');
   });
 
   test('una cuota pagada entera pero tarde, sola, y otra con dos entregas', () {
@@ -312,8 +332,8 @@ void main() {
       hoy: DateTime(2026, 10, 3),
     );
     expect(e.porQue.sublist(1, 3), [
-      'La cuota 4 vencía el 31 de julio y se pagó el 15 de agosto.',
-      'La cuota 5 vencía el 31 de agosto. El 5 de septiembre y el 20 de septiembre se entregaron partes y se '
+      'La 4 vencía el 31 de julio y se pagó el 15 de agosto.',
+      'La 5 vencía el 31 de agosto. El 5 de septiembre y el 20 de septiembre se entregaron partes y se '
           'terminó de pagar el 2 de octubre.',
     ]);
     expect(e.porQue.last, 'Por esos días de atraso quedan \$5.250 de mora por abonar.');
@@ -344,8 +364,8 @@ void main() {
       moraPendiente: 100,
       hoyAr: DateTime(2027, 1, 10),
     );
-    expect(e.porQue, contains('La cuota 2 vencía el 30 de noviembre de 2026 y se pagó el 5 de enero de 2027.'));
-    expect(e.porQue, contains('La cuota 3 vencía el 31 de diciembre de 2026 y todavía no se pagó.'));
+    expect(e.porQue, contains('La 2 vencía el 30 de noviembre de 2026 y se pagó el 5 de enero de 2027.'));
+    expect(e.porQue, contains('La 3 vencía el 31 de diciembre de 2026 y todavía no se pagó.'));
   });
 
   test('con cuotas vencidas sin completar y mora por pagar', () {
@@ -363,11 +383,11 @@ void main() {
     );
     expect(e.porQue, [
       'Las cuotas 1, 2 y 3 se pagaron a tiempo.',
-      'La cuota 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
+      'La 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
           'septiembre.',
-      'La cuota 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte, y todavía no está completa.',
-      'La cuota 6 vencía el 30 de septiembre y todavía no se pagó.',
-      'Las cuotas 7, 8 y 9 todavía no vencieron.',
+      'La 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte, y todavía no está completa.',
+      'La 6 vencía el 30 de septiembre y todavía no se pagó.',
+      'Las 7, 8 y 9 todavía no vencieron.',
       'Por esos días de atraso se cobraron \$21.000 de mora, y quedan \$14.350 por abonar.',
     ]);
     expect(e.cuotas[4].estado(e.hoy), 'Vencida');
@@ -478,7 +498,7 @@ void main() {
         'QUÉ',
         'HUBO',
         'completa.',
-        'atraso.',
+        'atraso:',
         'vencía',
         'entregó',
         'pagaron',
