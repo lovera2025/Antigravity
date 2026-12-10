@@ -1182,6 +1182,9 @@ class CentralBarra {
     final equipo = fila['device_id'];
     if (equipo != null && equipo != de.equipo) return;
     final u = fila['updated_at'];
+    // Una columna que esta central no tiene (la tablet tiene una versión más nueva) no se
+    // guardó acá: si se acusara, la tablet la soltaría y ese dato no llegaría a la nube.
+    if (fila.keys.any((k) => !guardada.containsKey(k))) return;
     if (u is! String || !mismaFila(fila, guardada)) return;
     acuses.add(EnLaNube(tabla: tabla, id: fila['id'] as String, actualizada: u));
   }

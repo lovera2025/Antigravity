@@ -152,7 +152,7 @@ class ClienteDeLaCentral extends ChangeNotifier {
   /// **La central dijo "lo tengo" y se le entregó algo** (10-dic-2026): queda anotado en el
   /// equipo, así, la próxima vez que esta tablet tenga internet, se compara con la nube y
   /// sube lo que falte (por si el celu se perdió antes de subir).
-  final void Function()? alEntregar;
+  final Future<void> Function()? alEntregar;
 
   /// Si la central ya le dijo "lo tengo" alguna vez: es una central que se hace cargo.
   var _entrego = false;
@@ -328,6 +328,14 @@ class ClienteDeLaCentral extends ChangeNotifier {
         _entregadasEnLaCola[e.clave] = u;
       }
     }
+    // La marca va **antes** de sacar nada de la cola: si la app muere en el medio, la red
+    // por si el celu se pierde igual sabe que hay algo entregado.
+    try {
+      await alEntregar?.call();
+    } catch (e) {
+      debugPrint('La tablet no pudo anotar que entregó: $e');
+      return;
+    }
     if (sacar.isNotEmpty) {
       try {
         if (await _barra.entregadasALaCentral(sacar) > 0) alSacarDeLaCola?.call();
@@ -335,7 +343,6 @@ class ClienteDeLaCentral extends ChangeNotifier {
         debugPrint('La tablet no pudo sacar de su cola lo que tiene la central: $e');
       }
     }
-    alEntregar?.call();
     await _contarPorEntregar();
   }
 

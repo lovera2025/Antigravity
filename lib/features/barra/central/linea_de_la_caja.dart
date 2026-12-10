@@ -62,13 +62,16 @@ class TextosDeLaCaja {
     // celu y el celu sube"): con una central que dice "lo tengo", la línea dice cuánto
     // falta entregarle, nunca "subido" (subido es solo lo que confirma la nube, y eso va
     // primero: "Todo subido · comprobado con la nube").
-    if (porEntregar != null && d.contado && !d.noSePudoContar && d.comprobadoA == null) {
+    // Un error (la nube no aceptó algo, no avanza) no se tapa.
+    if (porEntregar != null &&
+        d.contado &&
+        !d.noSePudoContar &&
+        d.comprobadoA == null &&
+        palabras.tono != TonoDeLaSubida.mal) {
       // Lo que espera subir y no es de la red de esta fiesta (un precio que cambió acá).
       final otros = d.porSubir.total - enLaCola;
       final partes = [
-        porEntregar == 0
-            ? 'Nada por entregar · lo sube la central'
-            : '$porEntregar por entregar a la central',
+        porEntregar == 0 ? PalabrasDeLaSubida.nadaPorEntregar : '$porEntregar por entregar a la central',
         if (otros > 0) '$otros por subir',
       ];
       subida = partes.join(' · ');

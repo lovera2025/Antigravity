@@ -13,6 +13,7 @@ import 'package:arguello_events/features/barra/central/comprobacion_con_la_nube.
 import 'package:arguello_events/features/barra/central/comprobacion_con_la_nube_de_la_app.dart';
 import 'package:arguello_events/features/barra/central/filas_de_la_red.dart';
 import 'package:arguello_events/features/barra/central/linea_de_la_caja.dart';
+import 'package:arguello_events/core/services/avance_de_la_subida.dart';
 import 'package:arguello_events/features/barra/central/subidor_de_lo_de_otros.dart';
 import 'package:arguello_events/features/barra/cuentas/reglas_de_la_barra.dart';
 import 'package:arguello_events/features/barra/datos/barra_repositorio.dart';
@@ -177,7 +178,7 @@ void main() {
       silencioMaximo: const Duration(seconds: 2),
       pausa: const Duration(milliseconds: 50),
       preguntaCada: const Duration(milliseconds: 300),
-      alEntregar: () => t.entregas++,
+      alEntregar: () async => t.entregas++,
     );
     aCerrar.add(cliente);
     final aviso = AvisoALaRed()..salida = cliente.mandar;
@@ -524,6 +525,121 @@ void main() {
     await hasta(() => marta.cliente.porEntregar == null, que: 'no se sabe: no dice "nada"');
   });
 
+  test('una tablet más nueva: lo que trae una columna que el celu no tiene, no se da por entregado', () async {
+    await prender();
+    final barra = _BarraMasNueva()..equipo = 'tablet-nueva';
+    barra.reloj = () => DateTime.now().toUtc();
+    final cred = personas.persona('op-nueva', 'Marta', rol: RolEnLaBarra.cajera);
+    final cliente = ClienteDeLaCentral(
+      credencial: () async => cred,
+      eventoId: _fiesta,
+      equipo: 'tablet-nueva',
+      nombreCaja: 'Marta',
+      barra: barra,
+      aMano: donde,
+      latido: const Duration(milliseconds: 100),
+      pausa: const Duration(milliseconds: 50),
+    );
+    aCerrar.add(cliente);
+    final caja = BarraConLaRed(
+      caja: barra,
+      jefe: barra,
+      red: barra,
+      aviso: AvisoALaRed()..salida = cliente.mandar,
+      rolDeQuienUsa: () => RolEnLaBarra.cajera,
+    );
+    cliente.arrancar();
+    await hasta(() => cliente.conectada);
+    final c = await caja.abrirCaja(eventoId: _fiesta, operadorId: 'op-nueva', operadorNombre: 'Marta', numeroCaja: 1);
+    final v = await caja.vender(
+      caja: c,
+      renglones: [RenglonVenta(productoId: _cerveza, nombre: 'Cerveza lata', precio: 3500, cantidad: 1)],
+      medio: MedioBarra.efectivo,
+      efectivo: 3500,
+      quien: 'Marta',
+    );
+    await hasta(() => celular.ventasGuardadas.any((x) => x.id == v.id), que: 'la venta llega al celu');
+    await hasta(() => cliente.porEntregar == 1, que: 'la caja entregada, la venta no');
+    expect(barra.sinSubir, {v.id}, reason: 'la sube la tablet, con su columna');
+  });
+
+  test('VENDER no tapa un error de la nube con "Nada por entregar"', () {
+    final t = TextosDeLaCaja.de(
+      const DatosSinInternetBarra(
+        hayInternet: true,
+        contado: true,
+        pendientes: PendientesDeLaBarra(otros: 1, rechazadasOtros: 1, motivo: 'hay que volver a entrar'),
+      ),
+      central: EstadoDeLaCentral.conectada,
+      porEntregar: 0,
+      enLaCola: 1,
+    );
+    expect(t.subida, startsWith('La nube no aceptó'));
+    expect(t.tonoSubida, TonoDeLaLinea.mal);
+  });
+
+  test('con lo entregado sin comparar, la cola vacía nunca dice "Todo subido" (también después de reabrir la app)', () {
+    expect(
+      PalabrasDeLaSubida.de(quedan: 0, avance: null, conInternet: true, ahora: DateTime(2026, 12, 12), entregado: true)
+          .texto,
+      PalabrasDeLaSubida.nadaPorEntregar,
+    );
+    final lista = EstadoSinInternetBarra.de(
+      DatosSinInternetBarra(hayInternet: true, contado: true, alDia: DateTime(2026, 12, 12, 20), fiestas: 1, entregado: true),
+      ahora: DateTime(2026, 12, 12, 23),
+    );
+    expect(lista.texto, contains(PalabrasDeLaSubida.nadaPorEntregar));
+    expect(lista.texto, isNot(contains('Todo subido')));
+    // Comparado con la nube, sí.
+    expect(
+      PalabrasDeLaSubida.de(
+        quedan: 0,
+        avance: null,
+        conInternet: true,
+        ahora: DateTime(2026, 12, 12),
+        entregado: true,
+        comprobadoA: DateTime(2026, 12, 12, 23, 41),
+      ).texto,
+      startsWith('Todo subido · comprobado'),
+    );
+  });
+
+  test('escribir algo borra el "comprobado con la nube" de antes', () async {
+    var quedan = 1;
+    final puesta = PuestaAlDiaBarra(
+      accesos: AccesosBarra(
+        bajar: () async => true,
+        contarFiestas: () async => 1,
+        contarSinSubir: () async => quedan,
+        comprobar: () async => ResultadoDeLaComprobacion(a: DateTime(2026, 12, 12, 23, 41), volvieronASubir: 0),
+        leerAlDia: () async => null,
+        anotarAlDia: (_) async {},
+      ),
+      hayInternet: true,
+    );
+    addTearDown(puesta.dispose);
+    await puesta.arrancar();
+    quedan = 0;
+    await puesta.recontar();
+    await hasta(() => puesta.datos.comprobadoA != null, que: 'comprobado con la nube');
+    puesta.escribio();
+    expect(puesta.datos.comprobadoA, isNull, reason: 'lo nuevo todavía no se comprobó');
+  });
+
+  test('la caja cerrada no reemplaza a la abierta si perdería algo (el jefe corrigió el cambio)', () {
+    final abierta = {'id': _caja, 'cambio_inicial': 5000, 'cerrada_at': null, 'operador_nombre': 'Tino'};
+    final cerradaConOtroCambio = {
+      'id': _caja,
+      'cambio_inicial': 0,
+      'cerrada_at': '2026-12-12T05:00:00Z',
+      'efectivo_contado': 1000,
+      'operador_nombre': 'Tino',
+    };
+    expect(cerradaContieneLaAbierta(abierta: abierta, cerrada: cerradaConOtroCambio), isFalse);
+    expect(cerradaContieneLaAbierta(abierta: abierta, cerrada: {...cerradaConOtroCambio, 'cambio_inicial': 5000.0}),
+        isTrue);
+  });
+
   group('la red por si el celu se pierde antes de subir', () {
     test('con la marca, la tablet compara con la nube una vez y la saca; sin la nube, la marca queda', () async {
       final aca = _LoDeMisCajas();
@@ -540,6 +656,40 @@ void main() {
       aca.volvieron.clear();
       await comprobarLoEntregado(ComprobacionConLaNube(aca: aca, nube: nube));
       expect(aca.volvieron, isEmpty, reason: 'sin la marca no se compara de nuevo');
+    });
+
+    test('mira desde la primera entrega, aunque haya sido hace más de 3 días', () async {
+      final hace10 = DateTime.now().toUtc().subtract(const Duration(days: 10));
+      await EntregadoALaCentral.anotar(ahora: hace10);
+      final aca = _LoDeMisCajas();
+      await comprobarLoEntregado(ComprobacionConLaNube(aca: aca, nube: _NubeParaComprobar()));
+      expect(aca.pidioDesde!.toUtc(), hace10);
+    });
+
+    test('si hubo otra entrega mientras comparaba, la marca queda', () async {
+      await EntregadoALaCentral.anotar();
+      final aca = _LoDeMisCajas()..mientras = () => EntregadoALaCentral.anotar();
+      await comprobarLoEntregado(ComprobacionConLaNube(aca: aca, nube: _NubeParaComprobar()));
+      expect(await EntregadoALaCentral.pendiente(), isTrue);
+    });
+
+    test('compara también lo que hizo fuera de sus cajas (la encargada, el repositor)', () async {
+      await EntregadoALaCentral.anotar();
+      const anulacion = 'a0000000-0000-4000-8000-000000000001';
+      const repuso = 'a0000000-0000-4000-8000-000000000002';
+      final aca = _LoDeMisCajas()
+        ..fuera = {
+          'barra_anulaciones': [
+            {'id': anulacion, 'caja_barra_id': 'c0000000-0000-4000-8000-000000000099', 'evento_id': _fiesta},
+          ],
+          'barra_stock_movimientos': [
+            {'id': repuso, 'evento_id': _fiesta},
+          ],
+        };
+      final nube = _NubeParaComprobar()..tiene.add(repuso);
+      await comprobarLoEntregado(ComprobacionConLaNube(aca: aca, nube: nube));
+      expect(aca.volvieron, ['barra_cajas', 'barra_ventas', 'barra_anulaciones'],
+          reason: 'la anulación en la caja de otro no estaba; lo del repositor, sí');
     });
 
     test('la app lo prende: al arrancar y al volver internet', () {
@@ -560,9 +710,20 @@ const _venta = 'b0000000-0000-4000-8000-000000000001';
 
 class _LoDeMisCajas implements LoDeMisCajas {
   final volvieron = <String>[];
+  DateTime? pidioDesde;
+  Map<String, List<Map<String, Object?>>> fuera = const {};
+
+  /// Algo que pasa mientras se compara (otra entrega).
+  Future<void> Function()? mientras;
 
   @override
-  Future<Map<String, List<Map<String, Object?>>>> loDeMisCajas({required DateTime desde}) async => {
+  Future<Map<String, List<Map<String, Object?>>>> loQueHizoFueraDeSusCajas({required DateTime desde}) async => fuera;
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> loDeMisCajas({required DateTime desde}) async {
+    pidioDesde = desde;
+    await mientras?.call();
+    return {
         'barra_cajas': [
           {'id': _caja, 'evento_id': _fiesta, 'cerrada_at': '2026-12-12T05:00:00Z', 'efectivo_contado': 0},
         ],
@@ -570,6 +731,7 @@ class _LoDeMisCajas implements LoDeMisCajas {
           {'id': _venta, 'caja_barra_id': _caja, 'evento_id': _fiesta},
         ],
       };
+  }
 
   @override
   Future<bool> volverASubir(String tabla, Map<String, Object?> fila) async {
@@ -589,4 +751,20 @@ class _NubeParaComprobar implements NubeParaComprobar {
 
   @override
   Future<Set<String>> idsDeLasCajas(String tabla, Iterable<String> cajas) async => {};
+
+  final tiene = <String>{};
+
+  @override
+  Future<Set<String>> idsQueTiene(String tabla, Iterable<String> ids) async =>
+      {for (final id in ids) if (tiene.contains(id)) id};
+}
+
+/// Una tablet con una versión más nueva: sus ventas traen una columna que el celu no tiene.
+class _BarraMasNueva extends BarraEnMemoria {
+  @override
+  Future<Map<String, Object?>?> filaDeLaRed(String tabla, String id) async {
+    final f = await super.filaDeLaRed(tabla, id);
+    if (f == null || tabla != 'barra_ventas') return f;
+    return {...f, 'columna_nueva': 'algo'};
+  }
 }

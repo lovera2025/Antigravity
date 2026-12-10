@@ -132,6 +132,9 @@ class PalabrasDeLaSubida {
   static const contando = 'Contando lo que falta subir…';
   static const noSePudoContar = 'No se pudo contar lo que falta subir';
 
+  /// Lo que dice una tablet que le entregó todo a la central (10-dic-2026).
+  static const nadaPorEntregar = 'Nada por entregar · lo sube la central';
+
   /// [quedan]: lo que espera subir (null: no se sabe). [rechazadas]: de eso, lo que la
   /// nube no aceptó, en palabras ("1 venta"), con su [motivo]. [porLaCentral]: lo subió
   /// la central. [comprobadoA]: la última vez que se comprobó con la nube que estaba todo.
@@ -145,6 +148,7 @@ class PalabrasDeLaSubida {
     String? motivo,
     bool porLaCentral = false,
     DateTime? comprobadoA,
+    bool entregado = false,
   }) {
     if (noSePudo) return const PalabrasDeLaSubida(noSePudoContar, TonoDeLaSubida.mal);
     if (quedan == null) return const PalabrasDeLaSubida(contando, TonoDeLaSubida.espera);
@@ -155,6 +159,9 @@ class PalabrasDeLaSubida {
           TonoDeLaSubida.bien,
         );
       }
+      // **Lo entregó a la central y la nube todavía no lo confirmó** (10-dic-2026): nunca
+      // "Todo subido". Lo sube la central; queda la marca hasta compararlo con la nube.
+      if (entregado) return const PalabrasDeLaSubida(nadaPorEntregar, TonoDeLaSubida.bien);
       if (porLaCentral) return const PalabrasDeLaSubida('$todoSubido · por la central', TonoDeLaSubida.bien);
       // Sin internet y sin nada esperando: lo de siempre (7-nov).
       if (!conInternet) return const PalabrasDeLaSubida('Sin internet · nada por subir', TonoDeLaSubida.espera);

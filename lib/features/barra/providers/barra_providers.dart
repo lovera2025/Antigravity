@@ -231,7 +231,12 @@ final accesosBarraProvider = Provider<AccesosBarra>((ref) {
     // Los PIN en este equipo (5-dic-2026): sin ellos, sin internet nadie entra.
     contarOperadores: () async => (await ref.read(operadoresCajaRepositoryProvider).listar(soloActivos: true)).length,
     // La comprobación final con la nube (6-dic-2026): solo en la app.
-    comprobar: ref.watch(comprobacionConLaNubeProvider)?.comprobar,
+    // Con la marca de lo entregado a la central (10-dic-2026): desde la primera entrega.
+    comprobar: switch (ref.watch(comprobacionConLaNubeProvider)) {
+      null => null,
+      final c => () => comprobarConLaMarca(c),
+    },
+    entregoSinComprobar: EntregadoALaCentral.pendiente,
   );
 });
 

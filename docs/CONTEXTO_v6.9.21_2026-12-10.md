@@ -43,6 +43,27 @@ subo esos pendientes". Lo quiere **antes de las fiestas del 12** (dijo "la idea 
    `before update` en `barra_cajas`: si a una caja cerrada le llega una versión abierta, queda la de la nube.
    Protege a los equipos viejos. Trae su prueba en un bloque que se deshace solo. Se corre con su OK.
 
+**La revisión independiente (10-dic, noche):** mientras el celu conserve su base, ningún camino pierde una fila (el
+acuse sale después de guardar y de anotar la marca; la marca del celu no se saca antes de subir; la tablet suelta
+solo la entrada con el mismo `updated_at`; al reconectarse manda la fiesta entera desde su base, así cualquier
+central nueva la recibe). Lo que encontró y se arregló:
+- **La red del celu perdido:** miraba solo 3 días y solo las cajas propias, podía sacar la marca con una entrega
+  en el medio, y la marca se anotaba después de soltar. Ahora `EntregadoALaCentral` guarda **desde cuándo** y
+  **cuántas veces**; `comprobarConLaMarca` mira desde la primera entrega, saca la marca solo si no hubo otra
+  entrega, y lo usan las dos vueltas (VENDER y la red); `loQueHizoFueraDeSusCajas` suma lo de la encargada en cajas
+  de otros y lo del repositor (`idsQueTiene`); la marca se anota **antes** de sacar nada de la cola.
+- **Textos:** con lo entregado sin comparar, la cola vacía ya no dice "Todo subido" en ningún lado
+  (`PalabrasDeLaSubida.de(entregado:)`, `DatosSinInternetBarra.entregado`, `AccesosBarra.entregoSinComprobar`;
+  vale también después de reabrir la app); escribir algo borra el "comprobado" de antes (`escribio`); VENDER no tapa
+  un error en rojo.
+- **Versiones distintas:** el celu no acusa una fila que trae una columna que él no tiene.
+- **La caja cerrada gana a la abierta solo si no pierde nada de ella** (`cerradaContieneLaAbierta`): si el jefe
+  corrigió el cambio en ese equipo, manda lo de ese equipo y la nube no deja reabrir.
+- Quedan anotados, sin arreglar (no pierden nada): la tablet dice "lo sube la central" de una caja cerrada a la
+  que después se le cambió la nota (la sube la tablet al tener internet); lo que la central rechazó queda "por
+  entregar"; ahora sube uno solo (el celu), y un error que no es de la red en una tanda corta esa vuelta entera
+  (se reintenta).
+
 **Compatibilidad:** una tablet vieja ignora `recibido`; una central vieja no lo manda y la tablet nueva hace lo de
 siempre (`porEntregar` null). No hay migración en las PCs (la base sigue en la v90).
 

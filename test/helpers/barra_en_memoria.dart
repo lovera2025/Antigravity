@@ -541,8 +541,11 @@ class BarraEnMemoria implements BarraDeLaCaja, BarraDelJefe, BarraDeLaRed {
     if (sinSubir.contains(id) || otrosSinSubir.contains(id)) {
       // Como `BarraLocal` (10-dic-2026): una caja cerrada gana a la abierta de este equipo,
       // y la abierta sale de la cola.
-      final cierraLaAbierta =
-          tabla == 'barra_cajas' && fila['cerrada_at'] != null && vieja != null && vieja['cerrada_at'] == null;
+      final cierraLaAbierta = tabla == 'barra_cajas' &&
+          fila['cerrada_at'] != null &&
+          vieja != null &&
+          vieja['cerrada_at'] == null &&
+          cerradaContieneLaAbierta(abierta: vieja, cerrada: fila);
       if (!cierraLaAbierta) return false;
       sinSubir.remove(id);
       otrosSinSubir.remove(id);

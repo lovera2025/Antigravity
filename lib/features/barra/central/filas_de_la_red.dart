@@ -10,6 +10,8 @@
 
 import 'package:flutter/foundation.dart' show immutable;
 
+import '../../../core/services/misma_fila.dart' show mismoValor;
+
 /// Las tablas que se reparten por la red del salón: lo que escribe cada caja. El catálogo,
 /// los precios y el recargo no: los pone el jefe con internet, antes de la fiesta.
 ///
@@ -239,6 +241,30 @@ bool filaDeLaFiesta(String tabla, Object? fila, String eventoId) {
   if (!tablasDeLaRed.contains(tabla) || fila is! Map) return false;
   final id = fila['id'];
   return id is String && id.length == 36 && fila['evento_id'] == eventoId;
+}
+
+/// Las columnas de una caja que cambian al cerrarla (o que pone quien la escribe).
+const _alCerrarLaCaja = {
+  'cerrada_at',
+  'efectivo_contado',
+  'diferencia',
+  'nota_cierre',
+  'updated_at',
+  'hecho_por',
+  'device_id',
+};
+
+/// **Si la caja [cerrada] que llega no pierde nada de la [abierta] que este equipo tiene
+/// sin subir** (10-dic-2026): todo lo demás (el cambio, la cajera, la barra) dice lo mismo.
+/// Solo entonces la cerrada reemplaza a la abierta de la cola; si no (el jefe corrigió el
+/// cambio acá y la caja llega cerrada con el de antes), manda lo de este equipo y la nube
+/// no deja reabrir la caja (`barra_cajas_no_reabrir`).
+bool cerradaContieneLaAbierta({required Map<String, Object?> abierta, required Map<String, Object?> cerrada}) {
+  for (final e in abierta.entries) {
+    if (_alCerrarLaCaja.contains(e.key) || !cerrada.containsKey(e.key)) continue;
+    if (!mismoValor(e.value, cerrada[e.key])) return false;
+  }
+  return true;
 }
 
 /// Si [nueva] tiene que reemplazar a [vieja], la que ya está en el equipo: la de

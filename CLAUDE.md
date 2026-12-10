@@ -1341,6 +1341,32 @@ parezca hecho por una persona y no una IA", porque el papel tiene peso de contra
   12, probar el celular como central y la tele con dos celulares antes del 12, los proveedores con su OK y la foto
   "después de 6.9.20".
 
+**La 6.9.21: las tablets le entregan todo al celu y el celu sube — PROGRAMADA y probada el 10-dic a la noche, SIN
+PUBLICAR** (el usuario lo quiere para el 12: "la idea es hacerlo ya"; versión a poner `6.9.21+96`). Entrada: "Para
+retomar en otro chat" de `docs/CONTEXTO_v6.9.21_2026-12-10.md`. Sin migración en las PCs; **un SQL en la nube, sin
+correr**: `supabase/migrations/20261210120000_barra_cajas_no_reabrir.sql` (una caja cerrada no se reabre; trae su
+prueba en un bloque que se deshace solo).
+- **La central dice "lo tengo"** (`{t:'recibido'}`, `CentralBarra._acusarSiEsIgual`/`_acusar`) con cada fila de esa
+  caja que guardó igual, **después de anotar en el celu que hay algo por subir** (`SubidorDeLoDeOtros.hacerseCargo`,
+  `seHaceCargo`). **La tablet suelta** lo que solo se agrega (`entregadasALaCentral`: no cuenta como subido) y deja la
+  caja y el reparto en su cola, marcados como entregados. **Desde ahí lo sube el celu** (`SubidorDeLoDeOtros`, el de
+  la 6.9.14).
+- **Entregar no es subir:** VENDER dice "Nada por entregar · lo sube la central" (`PalabrasDeLaSubida.nadaPorEntregar`)
+  o "N por entregar a la central"; con lo entregado sin comparar con la nube (`EntregadoALaCentral`), nada dice
+  "Todo subido".
+- **Si el celu se pierde antes de subir:** la tablet compara con la nube al tener internet, desde la primera
+  entrega, también lo que hizo fuera de sus cajas, y vuelve a encolar lo que falte (`comprobarConLaMarca`).
+- **Una caja cerrada que llega de la central gana a la abierta de la cola** solo si no pierde nada de ella
+  (`cerradaContieneLaAbierta`).
+- **La llave** en el panel de la central ("Las tablets le entregan todo a este celular", prendida de fábrica):
+  apagada, todo como la 6.9.20. **Si la prueba del 11 con su celu no sale bien, se apaga.**
+- **Una tabla nueva que la barra escriba de noche va en `tablasDeLaRed`** (la Prueba 0 de
+  `test/tablets_entregan_al_celu_test.dart` falla si no está ahí ni entre las del jefe).
+- Probada: `test/tablets_entregan_al_celu_test.dart`, `test/entregar_al_celu_en_la_base_test.dart` (SQLite en las dos
+  puntas), roturas `tool/roturas_entregar_al_celu.txt`, la suite entera, una revisión independiente (sus arreglos,
+  en el CONTEXTO) y capturas (`tool/entregar_al_celu_muestra_test.dart`). **No se corrió en el emulador**: el cambio
+  es Dart común; lo prueba su celu de verdad.
+
 **5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
 `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
 

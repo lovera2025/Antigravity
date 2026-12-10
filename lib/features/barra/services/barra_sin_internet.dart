@@ -60,6 +60,10 @@ class DatosSinInternetBarra {
   /// La última vez que se comprobó con la nube que estaba todo lo de este equipo.
   final DateTime? comprobadoA;
 
+  /// **Le entregó algo a la central y todavía no se comparó con la nube** (10-dic-2026,
+  /// `EntregadoALaCentral`): con la cola vacía no dice "Todo subido".
+  final bool entregado;
+
   const DatosSinInternetBarra({
     required this.hayInternet,
     this.alDia,
@@ -73,6 +77,7 @@ class DatosSinInternetBarra {
     this.noSePudoContar = false,
     this.avance,
     this.comprobadoA,
+    this.entregado = false,
   });
 
   /// Lo que espera subir, con lo que se haya contado.
@@ -93,6 +98,7 @@ class DatosSinInternetBarra {
     bool sinAvance = false,
     DateTime? comprobadoA,
     bool sinComprobado = false,
+    bool? entregado,
   }) =>
       DatosSinInternetBarra(
         hayInternet: hayInternet ?? this.hayInternet,
@@ -107,6 +113,7 @@ class DatosSinInternetBarra {
         noSePudoContar: noSePudoContar ?? this.noSePudoContar,
         avance: sinAvance ? null : (avance ?? this.avance),
         comprobadoA: sinComprobado ? null : (comprobadoA ?? this.comprobadoA),
+        entregado: entregado ?? this.entregado,
       );
 
   /// **Lo que dice la subida** (6-dic-2026), con las palabras de [PalabrasDeLaSubida]:
@@ -124,6 +131,7 @@ class DatosSinInternetBarra {
       motivo: p.motivo,
       porLaCentral: porLaCentral,
       comprobadoA: comprobadoA,
+      entregado: entregado,
     );
   }
 }
@@ -241,7 +249,7 @@ class RenglonesSinInternet {
 RenglonesSinInternet _renglonDeLaSubida(DatosSinInternetBarra d, DateTime ahora) {
   final p = d.palabras(ahora: ahora);
   if (d.contado && !d.noSePudoContar && d.porSubir.vacio) {
-    return RenglonesSinInternet(d.comprobadoA == null ? 'Nada por subir' : p.texto);
+    return RenglonesSinInternet(d.comprobadoA == null && !d.entregado ? 'Nada por subir' : p.texto);
   }
   return RenglonesSinInternet(p.texto, falta: p.tono == TonoDeLaSubida.mal);
 }
@@ -268,6 +276,10 @@ class AccesosBarra {
   /// de subir, se mira en la nube que esté todo lo de las cajas de este equipo y lo que no
   /// está vuelve a subir. Null: no se comprueba (las pruebas, la web).
   final Future<ResultadoDeLaComprobacion> Function()? comprobar;
+
+  /// **Si este equipo le entregó algo a la central y todavía no se comparó con la nube**
+  /// (10-dic-2026). Null: nunca (las pruebas de antes, la web).
+  final Future<bool> Function()? entregoSinComprobar;
   final Future<DateTime?> Function() leerAlDia;
   final Future<void> Function(DateTime cuando) anotarAlDia;
   final DateTime Function() ahora;
@@ -280,6 +292,7 @@ class AccesosBarra {
     this.contarOperadores,
     this.confirmadas = _confirmadasDeLaBarra,
     this.comprobar,
+    this.entregoSinComprobar,
     this.leerAlDia = AlDiaDeLaBarra.leer,
     this.anotarAlDia = AlDiaDeLaBarra.anotar,
     this.ahora = DateTime.now,
@@ -376,8 +389,11 @@ class PuestaAlDiaBarra extends ChangeNotifier {
     }
   }
 
-  /// Este equipo escribió algo (una venta, un vale, la caja): hay que volver a contar.
+  /// Este equipo escribió algo (una venta, un vale, la caja): hay que volver a contar. Lo
+  /// "comprobado con la nube" de antes ya no vale (10-dic-2026: con la central que dice "lo
+  /// tengo", la cola puede quedar en cero antes de contar, y quedaba "comprobado").
   void escribio() {
+    if (_datos.comprobadoA != null) _poner(_datos.copyWith(sinComprobado: true));
     if (_arrancada) unawaited(recontar());
   }
 
@@ -431,6 +447,7 @@ class PuestaAlDiaBarra extends ChangeNotifier {
       final sinSubir = await accesos.contarSinSubir();
       final pendientes = await accesos.contarPendientes?.call();
       final operadores = await accesos.contarOperadores?.call();
+      final entregado = await accesos.entregoSinComprobar?.call() ?? false;
       if (!_cerrada) {
         final quedan = pendientes?.total ?? sinSubir;
         final quedabaAntes = _datos.contado ? _datos.porSubir.total : 0;
@@ -448,6 +465,7 @@ class PuestaAlDiaBarra extends ChangeNotifier {
           sinSubir: sinSubir,
           pendientes: pendientes,
           operadores: operadores,
+          entregado: entregado,
           contado: true,
           noSePudoContar: false,
           avance: avance,

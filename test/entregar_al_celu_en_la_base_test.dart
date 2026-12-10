@@ -162,6 +162,17 @@ void main() {
       expect((await db.query('barra_cajas')).single['cerrada_at'], isNotNull);
     });
 
+    test('la cerrada no le gana a la abierta si perdería algo (acá se corrigió el cambio)', () async {
+      final abierta = await barra.abrirCaja(eventoId: _fiesta, operadorId: 'op-1', operadorNombre: 'Tino', numeroCaja: 6);
+      await barra.ponerCambio(abierta, 5000, quien: 'Jefe');
+      final cerradaSinElCambio = abierta
+          .cerrada(efectivoContado: 0, diferencia: 0, ahora: DateTime.now().toUtc())
+          .sellada(hechoPor: 'Tino', deviceId: 'tablet', ahora: DateTime.now().toUtc());
+      expect(await barra.guardarDeOtroEquipo('barra_cajas', cerradaSinElCambio.toMap()), isFalse);
+      expect(await db.query('_sync_queue'), hasLength(1), reason: 'la corrección del cambio sigue para subir');
+      expect((await db.query('barra_cajas')).single['cambio_inicial'], 5000);
+    });
+
     test('lo de este equipo en la cola sigue mandando para todo lo demás', () async {
       final abierta = await barra.abrirCaja(eventoId: _fiesta, operadorId: 'op-1', operadorNombre: 'Tino', numeroCaja: 6);
       final otra = abierta.sellada(hechoPor: 'Otro', deviceId: 'otro', ahora: DateTime.now().toUtc().add(const Duration(hours: 1)));

@@ -38,46 +38,77 @@ ComprobacionConLaNube? comprobacionDeLaApp(Ref ref) {
 /// (10-dic-2026, "las tablets le pasan todo al celu y el celu sube"). Lo que la central
 /// tiene sale de la cola de la tablet: si el celu se pierde o se rompe antes de subir, la
 /// próxima vez que la tablet tenga internet se compara con la nube y sube ella lo que falte.
+///
+/// Guarda **desde cuándo** (la primera entrega sin comparar: se mira desde ahí, aunque
+/// pasen días) y **cuántas veces** se entregó (si hubo una entrega mientras se comparaba,
+/// la marca queda). Se anota **antes** de sacar nada de la cola.
 class EntregadoALaCentral {
   EntregadoALaCentral._();
 
-  static const _clave = 'barra_entregado_sin_comprobar_v1';
+  static const _desde = 'barra_entregado_desde_v1';
+  static const _veces = 'barra_entregado_veces_v1';
 
-  static Future<void> anotar() async {
+  static Future<void> anotar({DateTime? ahora}) async {
     try {
       final p = await SharedPreferences.getInstance();
-      if (p.getBool(_clave) != true) await p.setBool(_clave, true);
+      if (p.getString(_desde) == null) {
+        await p.setString(_desde, (ahora ?? DateTime.now()).toUtc().toIso8601String());
+      }
+      await p.setInt(_veces, (p.getInt(_veces) ?? 0) + 1);
     } catch (e) {
       debugPrint('No se pudo anotar que se entregó algo a la central: $e');
     }
   }
 
-  static Future<bool> pendiente() async {
+  /// La marca: desde cuándo y cuántas veces. Null: nada entregado sin comparar.
+  static Future<({DateTime desde, int veces})?> leer() async {
     try {
-      return (await SharedPreferences.getInstance()).getBool(_clave) ?? false;
+      final p = await SharedPreferences.getInstance();
+      final desde = DateTime.tryParse(p.getString(_desde) ?? '');
+      if (desde == null) return null;
+      return (desde: desde, veces: p.getInt(_veces) ?? 0);
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
-  static Future<void> sacar() async {
+  static Future<bool> pendiente() async => await leer() != null;
+
+  /// Saca la marca **solo si no hubo otra entrega** desde que se leyó ([veces]).
+  static Future<void> sacarSiNoCambio(int veces) async {
     try {
-      await (await SharedPreferences.getInstance()).remove(_clave);
+      final p = await SharedPreferences.getInstance();
+      if ((p.getInt(_veces) ?? 0) != veces) return;
+      await p.remove(_desde);
+      await p.remove(_veces);
     } catch (_) {}
   }
 }
 
+/// **Compara con la nube lo de este equipo, con la marca de [EntregadoALaCentral]**: desde
+/// la primera entrega sin comparar (o los últimos 3 días, lo que sea antes) y, si salió
+/// bien, saca la marca (si no hubo otra entrega mientras tanto). Lo usan la vuelta de
+/// VENDER (la cola quedó en cero) y la red por si el celu se pierde. Tira como
+/// [ComprobacionConLaNube.comprobar].
+Future<ResultadoDeLaComprobacion> comprobarConLaMarca(ComprobacionConLaNube comprobacion, {DateTime? ahora}) async {
+  final marca = await EntregadoALaCentral.leer();
+  final tresDias = (ahora ?? DateTime.now()).subtract(ComprobacionConLaNube.cuantoAtras);
+  final desde = marca == null || marca.desde.isAfter(tresDias) ? tresDias : marca.desde;
+  final r = await comprobacion.comprobar(desde: desde);
+  if (marca != null) await EntregadoALaCentral.sacarSiNoCambio(marca.veces);
+  return r;
+}
+
 var _comprobandoLoEntregado = false;
 
-/// Si quedó la marca de [EntregadoALaCentral]: compara lo de las cajas de este equipo con
-/// la nube y vuelve a encolar lo que falte (sube solo). Solo con internet; si la nube no
-/// contesta, la marca queda para la próxima.
+/// Si quedó la marca de [EntregadoALaCentral]: compara con la nube y vuelve a encolar lo
+/// que falte (sube solo). Solo con internet; si la nube no contesta, la marca queda para
+/// la próxima.
 Future<void> comprobarLoEntregado(ComprobacionConLaNube comprobacion) async {
   if (_comprobandoLoEntregado || !await EntregadoALaCentral.pendiente()) return;
   _comprobandoLoEntregado = true;
   try {
-    final r = await comprobacion.comprobar();
-    await EntregadoALaCentral.sacar();
+    final r = await comprobarConLaMarca(comprobacion);
     if (r.volvieronASubir > 0) {
       debugPrint('Barra: ${r.volvieronASubir} filas entregadas a la central no estaban en la nube; vuelven a subir');
     }
@@ -107,6 +138,20 @@ class NubeParaComprobarSupabase implements NubeParaComprobar {
       final filas = await _supabase.from('barra_cajas').select(columnasDeLaCaja.join(',')).inFilter('id', tanda);
       for (final f in filas) {
         if (f['id'] case final String id) r[id] = Map<String, Object?>.from(f);
+      }
+    }
+    return r;
+  }
+
+  @override
+  Future<Set<String>> idsQueTiene(String tabla, Iterable<String> ids) async {
+    final r = <String>{};
+    final lista = ids.toList();
+    for (var i = 0; i < lista.length; i += _ids) {
+      final tanda = lista.sublist(i, i + _ids > lista.length ? lista.length : i + _ids);
+      final filas = await _supabase.from(tabla).select('id').inFilter('id', tanda);
+      for (final f in filas) {
+        if (f['id'] case final String id) r.add(id);
       }
     }
     return r;

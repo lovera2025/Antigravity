@@ -949,7 +949,8 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
         final cierraLaAbierta = tabla == 'barra_cajas' &&
             limpia['cerrada_at'] != null &&
             ya.isNotEmpty &&
-            ya.first['cerrada_at'] == null;
+            ya.first['cerrada_at'] == null &&
+            cerradaContieneLaAbierta(abierta: ya.first, cerrada: limpia);
         if (!cierraLaAbierta) return false;
         for (final e in enLaCola) {
           await SyncQueue.markCompleted(e['id'] as int, executor: txn);
@@ -1019,6 +1020,24 @@ class BarraLocal implements BarraDelJefe, BarraDeLaCaja, BarraDeLaRed, LoDeMisCa
       ];
     }
     return r;
+  }
+
+  @override
+  Future<Map<String, List<Map<String, Object?>>>> loQueHizoFueraDeSusCajas({required DateTime desde}) async {
+    final equipo = await _equipo();
+    if (equipo == null) return const {};
+    final db = await _abrir();
+    return {
+      for (final tabla in ComprobacionConLaNube.tablasFueraDeSusCajas)
+        tabla: [
+          for (final f in await db.query(
+            tabla,
+            where: 'device_id = ? AND created_at >= ?',
+            whereArgs: [equipo, desde.toUtc().toIso8601String()],
+          ))
+            Map<String, Object?>.from(f),
+        ],
+    };
   }
 
   @override

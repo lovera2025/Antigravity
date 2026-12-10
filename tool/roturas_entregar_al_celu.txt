@@ -37,7 +37,7 @@ test/tablets_entregan_al_celu_test.dart
 la tablet no anota que entregó (la red por si el celu se pierde)
 lib/features/barra/central/cliente_de_la_central.dart
 test/tablets_entregan_al_celu_test.dart
-    alEntregar?.call();
+      await alEntregar?.call();
 
 ---
 sin poder leer la cola, la tablet diría "nada por entregar"
@@ -71,10 +71,10 @@ test/entregar_al_celu_en_la_base_test.dart
         return false;
 ---
 VENDER dice "Todo subido" por una entrega
-lib/features/barra/central/linea_de_la_caja.dart
+lib/core/services/avance_de_la_subida.dart
 test/tablets_entregan_al_celu_test.dart
-            ? 'Nada por entregar · lo sube la central'
-            ? 'Todo subido · por la central'
+  static const nadaPorEntregar = 'Nada por entregar · lo sube la central';
+  static const nadaPorEntregar = 'Todo subido · por la central';
 ---
 la red del celu perdido compara aunque no haya marca
 lib/features/barra/central/comprobacion_con_la_nube_de_la_app.dart
@@ -98,5 +98,59 @@ el subidor no guarda la marca antes del acuse
 lib/features/barra/central/subidor_de_lo_de_otros.dart
 test/tablets_entregan_al_celu_test.dart
       await _marca.poner(eventoId);
+
+---
+la red mira solo 3 días aunque la primera entrega sea de antes
+lib/features/barra/central/comprobacion_con_la_nube.dart
+test/tablets_entregan_al_celu_test.dart
+    final inicio = desde ?? _ahora().subtract(cuantoAtras);
+    final inicio = _ahora().subtract(cuantoAtras);
+---
+la red no mira lo que hizo fuera de sus cajas
+lib/features/barra/central/comprobacion_con_la_nube.dart
+test/tablets_entregan_al_celu_test.dart
+    final fuera = await aca.loQueHizoFueraDeSusCajas(desde: inicio);
+    final fuera = <String, List<Map<String, Object?>>>{};
+---
+la marca se saca aunque hubo otra entrega mientras comparaba
+lib/features/barra/central/comprobacion_con_la_nube_de_la_app.dart
+test/tablets_entregan_al_celu_test.dart
+      if ((p.getInt(_veces) ?? 0) != veces) return;
+
+---
+con lo entregado sin comparar, la cola vacía dice "Todo subido"
+lib/core/services/avance_de_la_subida.dart
+test/tablets_entregan_al_celu_test.dart
+      if (entregado) return const PalabrasDeLaSubida(nadaPorEntregar, TonoDeLaSubida.bien);
+
+---
+escribir no borra el "comprobado" de antes
+lib/features/barra/services/barra_sin_internet.dart
+test/tablets_entregan_al_celu_test.dart
+    if (_datos.comprobadoA != null) _poner(_datos.copyWith(sinComprobado: true));
+
+---
+VENDER tapa un error de la nube
+lib/features/barra/central/linea_de_la_caja.dart
+test/tablets_entregan_al_celu_test.dart
+        palabras.tono != TonoDeLaSubida.mal) {
+        true) {
+---
+el celu acusa una fila con una columna que no tiene
+lib/features/barra/central/central_barra.dart
+test/tablets_entregan_al_celu_test.dart
+    if (fila.keys.any((k) => !guardada.containsKey(k))) return;
+
+---
+la cerrada le gana a la abierta aunque pierda el cambio corregido
+lib/features/barra/datos/barra_local.dart
+test/entregar_al_celu_en_la_base_test.dart
+            cerradaContieneLaAbierta(abierta: ya.first, cerrada: limpia);
+            true;
+---
+la cerrada contiene a la abierta aunque el cambio sea otro
+lib/features/barra/central/filas_de_la_red.dart
+test/tablets_entregan_al_celu_test.dart test/entregar_al_celu_en_la_base_test.dart
+    if (!mismoValor(e.value, cerrada[e.key])) return false;
 
 ---

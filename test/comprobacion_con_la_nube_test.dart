@@ -51,6 +51,9 @@ class _Aca implements LoDeMisCajas {
   Future<Map<String, List<Map<String, Object?>>>> loDeMisCajas({required DateTime desde}) async => lo;
 
   @override
+  Future<Map<String, List<Map<String, Object?>>>> loQueHizoFueraDeSusCajas({required DateTime desde}) async => {};
+
+  @override
   Future<bool> volverASubir(String tabla, Map<String, Object?> fila) async {
     encoladas.add('$tabla/${fila['id']}');
     return true;
@@ -72,6 +75,12 @@ class _Nube implements NubeParaComprobar {
   Future<Set<String>> idsDeLasCajas(String tabla, Iterable<String> cajas) async {
     if (falla) throw StateError('la nube no contesta (prueba)');
     return ids[tabla] ?? {};
+  }
+
+  @override
+  Future<Set<String>> idsQueTiene(String tabla, Iterable<String> pedidos) async {
+    if (falla) throw StateError('la nube no contesta (prueba)');
+    return {for (final id in pedidos) if (ids[tabla]?.contains(id) ?? false) id};
   }
 }
 

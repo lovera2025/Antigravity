@@ -198,8 +198,7 @@ final credencialDeLaCentralProvider = Provider<Future<CredencialDeLaBarra?> Func
 /// **Esta tablet le entregó algo a la central** (10-dic-2026): queda anotado en el equipo
 /// para compararlo con la nube cuando vuelva internet ([EntregadoALaCentral]). Los tests lo
 /// reemplazan.
-final alEntregarALaCentralProvider =
-    Provider<void Function()>((ref) => () => unawaited(EntregadoALaCentral.anotar()));
+final alEntregarALaCentralProvider = Provider<Future<void> Function()>((ref) => EntregadoALaCentral.anotar);
 
 /// El id de este equipo, para que la central reconozca a la tablet cuando vuelve.
 final equipoDeLaBarraProvider = Provider<Future<String> Function()>((ref) => InstalacionId.inicializar);
