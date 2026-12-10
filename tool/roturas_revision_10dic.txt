@@ -76,3 +76,27 @@ test/explicacion_de_la_mora_test.dart
             leTocoVolverAContar
             true
 ---
+las cuotas que siguen van con el número y no con el ordinal
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+    final nombres = [for (final n in ns) ordinal(n)];
+    final nombres = [for (final n in ns) 'la $n'];
+---
+los montos del párrafo van solo en números
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+    return '$letras (${pesos(monto)})';
+    return pesos(monto);
+---
+el monto en letras queda con el espacio doble de los recibos
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(RegExp(r'\s{3,}'), ' ')
+---
+"veintiún" queda sin tilde
+lib/features/eventos/services/explicacion_de_la_mora.dart
+test/explicacion_de_la_mora_test.dart
+        .replaceAll(RegExp(r'\bveintiun\b'), 'veintiún')
+        .replaceAll(RegExp(r'\bveintiunx\b'), 'veintiún')
+---

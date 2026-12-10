@@ -135,17 +135,20 @@ void main() {
   test('cómo se calcula, con los números de la cuenta y en palabras simples', () {
     final p = _delCaso().comoSeCalcula;
     expect(p, [
-      'Cada cuota vence el último día de su mes. En esta cuenta, la primera venció el 30 de abril de 2026 y la '
-          'última vence el 31 de diciembre de 2026.',
-      'Una cuota recién se considera paga cuando se completa. Si se entrega una parte, ese dinero se descuenta del '
-          'saldo, pero sigue vencida y generando mora hasta que se termina de pagar, salvo en el caso que se '
-          'explica más abajo.',
-      'La mora es del 1 % del valor de la cuota por cada día de atraso: sobre \$35.000, son \$350 por día. Se '
-          'cuenta desde el día siguiente al vencimiento hasta que se completa.',
-      'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma. Si en ese mismo '
-          'pago se completa una cuota, la mora de las que siguen pendientes vuelve a contar desde el primer día '
-          'del mes siguiente. Si no se completa ninguna, las que ya estaban vencidas dejan de sumar mora.',
-      'La mora se cobra aparte: por eso no forma parte del total abonado del plan.',
+      'Cada cuota del plan vence el último día del mes que le corresponde. En el caso de esta cuenta, la primera '
+          'venció el 30 de abril de 2026 y la última vence el 31 de diciembre de 2026.',
+      'Una mensualidad se considera cancelada únicamente cuando se abona en su totalidad. Si se entrega solo una '
+          'parte, ese importe se descuenta del saldo, pero la cuota continúa vencida y sigue generando interés '
+          'hasta que se completa, salvo en el caso que se explica más adelante.',
+      'El interés por mora es del uno por ciento (1 %) del valor de la cuota por cada día de atraso. Como en este '
+          'plan la cuota es de treinta y cinco mil pesos (\$35.000), corresponden trescientos cincuenta pesos '
+          '(\$350) por cada día, contados desde el día siguiente al vencimiento hasta la fecha en que se completa '
+          'el pago.',
+      'Cuando se abona la totalidad de la mora acumulada hasta ese momento, el resto de ese mes ya no genera '
+          'interés. Si en ese mismo pago se completa una mensualidad, el interés de las que siguen pendientes '
+          'vuelve a correr desde el primer día del mes siguiente. Si no se completa ninguna, las que ya estaban '
+          'vencidas dejan de generar interés.',
+      'La mora se cobra por separado, por lo que no forma parte del total abonado del plan.',
     ]);
     // Sin repetir "cuota" en cada frase (pedido del usuario, 10-dic): una vez por párrafo, como mucho.
     for (final parrafo in p) {
@@ -167,7 +170,8 @@ void main() {
     );
     expect(e.leTocoVolverAContar, isFalse);
     expect(e.comoSeCalcula.join(' '),
-        contains('Si en ese pago no se completa ninguna cuota, las que ya estaban vencidas dejan de sumar mora.'));
+        contains('Si en ese pago no se completa ninguna cuota, las que ya estaban vencidas dejan de generar '
+            'interés.'));
   });
 
   // Revisión del 10-dic: el 31/08 se pagó toda la mora de la cuota 4 con una entrega parcial, sin completarla.
@@ -196,7 +200,7 @@ void main() {
       cobrada: 10850,
     );
     expect(e.leTocoDejarDeContar, isFalse);
-    expect(e.comoSeCalcula.join(' '), isNot(contains('dejan de sumar')));
+    expect(e.comoSeCalcula.join(' '), isNot(contains('dejan de generar')));
     expect(e.comoSeCalcula.join(' '), isNot(contains('salvo en el caso')));
   });
 
@@ -256,13 +260,12 @@ void main() {
   test('por qué hubo mora: cuota por cuota, con sus entregas', () {
     final e = _delCaso();
     expect(e.porQue, [
-      'Las cuotas 1, 2, 3, 8 y 9 se pagaron a tiempo.',
-      'La 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
-          'septiembre.',
-      'La 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte y se terminó de pagar el 28 de '
+      'Las cuotas 1, 2, 3, 8 y 9 se abonaron en término.',
+      'La cuarta vencía el 31 de julio. El 31 de agosto se entregó una parte y se completó el 29 de septiembre.',
+      'La quinta vencía el 31 de agosto. El 29 de septiembre se entregó una parte y se completó el 28 de '
           'noviembre.',
-      'Las 6 y 7 vencían el 30 de septiembre y el 31 de octubre, y se pagaron el 28 de noviembre.',
-      'Por esos días de atraso se cobraron \$72.100 de mora.',
+      'La sexta y la séptima vencían el 30 de septiembre y el 31 de octubre, y se abonaron el 28 de noviembre.',
+      'Por esos días de atraso se cobraron setenta y dos mil cien pesos (\$72.100) en concepto de mora.',
     ]);
     // La cuota 8 recibió una parte el 28/11, pero se completó a tiempo: no se cuenta como historia.
     expect(e.cuotas[7].entregas, hasLength(1));
@@ -287,14 +290,14 @@ void main() {
     expect(e.leTocoLaEntregaParcial, isFalse);
     expect(e.leTocoElMesSaldado, isFalse);
     final reglas = e.comoSeCalcula.join(' ');
-    expect(reglas, isNot(contains('Si se entrega una parte')));
-    expect(reglas, isNot(contains('el resto de ese mes ya no suma')));
-    expect(reglas, contains('son \$350 por día'));
+    expect(reglas, isNot(contains('Si se entrega solo una parte')));
+    expect(reglas, isNot(contains('el resto de ese mes ya no genera')));
+    expect(reglas, contains('trescientos cincuenta pesos (\$350) por cada día'));
     expect(e.porQue, [
-      'Las cuotas 1, 2 y 3 se pagaron a tiempo.',
-      'Las 4 y 5 vencían el 31 de julio y el 31 de agosto, y se pagaron el 10 de septiembre.',
+      'Las cuotas 1, 2 y 3 se abonaron en término.',
+      'La cuarta y la quinta vencían el 31 de julio y el 31 de agosto, y se abonaron el 10 de septiembre.',
       'Las 6, 7, 8 y 9 todavía no vencieron.',
-      'Por esos días de atraso se cobraron \$17.150 de mora.',
+      'Por esos días de atraso se cobraron diecisiete mil ciento cincuenta pesos (\$17.150) en concepto de mora.',
     ]);
   });
 
@@ -313,7 +316,7 @@ void main() {
     );
     expect(e.cuotas[3].entregas, isEmpty);
     expect(e.leTocoLaEntregaParcial, isFalse);
-    expect(e.porQue[1], 'La 4 vencía el 31 de julio y se pagó el 15 de agosto.');
+    expect(e.porQue[1], 'La cuarta vencía el 31 de julio y se abonó el 15 de agosto.');
   });
 
   test('una cuota pagada entera pero tarde, sola, y otra con dos entregas', () {
@@ -332,11 +335,12 @@ void main() {
       hoy: DateTime(2026, 10, 3),
     );
     expect(e.porQue.sublist(1, 3), [
-      'La 4 vencía el 31 de julio y se pagó el 15 de agosto.',
-      'La 5 vencía el 31 de agosto. El 5 de septiembre y el 20 de septiembre se entregaron partes y se '
-          'terminó de pagar el 2 de octubre.',
+      'La cuarta vencía el 31 de julio y se abonó el 15 de agosto.',
+      'La quinta vencía el 31 de agosto. El 5 de septiembre y el 20 de septiembre se entregaron partes y se '
+          'completó el 2 de octubre.',
     ]);
-    expect(e.porQue.last, 'Por esos días de atraso quedan \$5.250 de mora por abonar.');
+    expect(e.porQue.last,
+        'Por esos días de atraso quedan pendientes cinco mil doscientos cincuenta pesos (\$5.250) en concepto de mora.');
     expect(e.leTocoLaEntregaParcial, isTrue);
     expect(e.leTocoElMesSaldado, isFalse, reason: 'nunca pagó mora');
   });
@@ -364,8 +368,8 @@ void main() {
       moraPendiente: 100,
       hoyAr: DateTime(2027, 1, 10),
     );
-    expect(e.porQue, contains('La 2 vencía el 30 de noviembre de 2026 y se pagó el 5 de enero de 2027.'));
-    expect(e.porQue, contains('La 3 vencía el 31 de diciembre de 2026 y todavía no se pagó.'));
+    expect(e.porQue, contains('La segunda vencía el 30 de noviembre de 2026 y se abonó el 5 de enero de 2027.'));
+    expect(e.porQue, contains('La tercera vencía el 31 de diciembre de 2026 y todavía no se abonó.'));
   });
 
   test('con cuotas vencidas sin completar y mora por pagar', () {
@@ -382,13 +386,13 @@ void main() {
       hoy: DateTime(2026, 10, 20),
     );
     expect(e.porQue, [
-      'Las cuotas 1, 2 y 3 se pagaron a tiempo.',
-      'La 4 vencía el 31 de julio. El 31 de agosto se entregó una parte y se terminó de pagar el 29 de '
-          'septiembre.',
-      'La 5 vencía el 31 de agosto. El 29 de septiembre se entregó una parte, y todavía no está completa.',
-      'La 6 vencía el 30 de septiembre y todavía no se pagó.',
-      'Las 7, 8 y 9 todavía no vencieron.',
-      'Por esos días de atraso se cobraron \$21.000 de mora, y quedan \$14.350 por abonar.',
+      'Las cuotas 1, 2 y 3 se abonaron en término.',
+      'La cuarta vencía el 31 de julio. El 31 de agosto se entregó una parte y se completó el 29 de septiembre.',
+      'La quinta vencía el 31 de agosto. El 29 de septiembre se entregó una parte, y todavía no está completa.',
+      'La sexta vencía el 30 de septiembre y todavía no se abonó.',
+      'La séptima, la octava y la novena todavía no vencieron.',
+      'Por esos días de atraso se cobraron veintiún mil pesos (\$21.000) en concepto de mora, y quedan pendientes '
+          'catorce mil trescientos cincuenta pesos (\$14.350).',
     ]);
     expect(e.cuotas[4].estado(e.hoy), 'Vencida');
     expect(e.cuotas[6].estado(e.hoy), 'Pendiente');
@@ -418,19 +422,38 @@ void main() {
     expect(e.diasDeUnaMora(desglose.first.interesBruto), 31);
   });
 
+  test('después de la primera frase, las cuotas se nombran con el ordinal', () {
+    expect(ExplicacionDeLaMora.ordinal(1), 'la primera');
+    expect(ExplicacionDeLaMora.ordinal(4), 'la cuarta');
+    expect(ExplicacionDeLaMora.ordinal(10), 'la décima');
+    expect(ExplicacionDeLaMora.ordinal(11), 'la 11', reason: 'de la 11 en adelante, el número');
+    expect(ExplicacionDeLaMora.laQueSigue([5]), 'La quinta');
+    expect(ExplicacionDeLaMora.laQueSigue([6, 7]), 'La sexta y la séptima');
+    expect(ExplicacionDeLaMora.laQueSigue([7, 8, 9]), 'La séptima, la octava y la novena');
+    expect(ExplicacionDeLaMora.laQueSigue([6, 7, 8, 9]), 'Las 6, 7, 8 y 9', reason: 'cuatro o más, con números');
+    expect(ExplicacionDeLaMora.laQueSigue([10, 11]), 'La décima y la 11');
+  });
+
+  test('los montos van con todas las letras y en números, como en un contrato', () {
+    expect(ExplicacionDeLaMora.conLetras(35000), 'treinta y cinco mil pesos (\$35.000)');
+    expect(ExplicacionDeLaMora.conLetras(350), 'trescientos cincuenta pesos (\$350)');
+    expect(ExplicacionDeLaMora.conLetras(72100), 'setenta y dos mil cien pesos (\$72.100)');
+    expect(ExplicacionDeLaMora.conLetras(333.33), 'trescientos treinta y tres pesos con 33/100 (\$333,33)');
+  });
+
   test('las mesas y sillas extra y la mora congelada se aclaran solo si corresponden', () {
     expect(_delCaso().comoSeCalcula.join(), isNot(contains('mesas y sillas')));
     expect(_delCaso().comoSeCalcula.join(), isNot(contains('congelada')));
 
     final conExtras = _delCaso(alumno: _ceibo(mesa: 90000));
     expect(conExtras.cuota, 35000, reason: 'la mora corre sobre la cuota del plan, sin la mesa');
-    expect(conExtras.comoSeCalcula[2], endsWith('Las mesas y sillas extra no generan mora.'));
+    expect(conExtras.comoSeCalcula[2], endsWith('Las mesas y sillas adicionales no generan interés.'));
 
     MoraCongelada.poner(
       _id,
       MoraCongelada([PausaMora(cuota: null, desde: DateTime(2026, 9, 1), hasta: DateTime(2026, 9, 10))]),
     );
-    expect(_delCaso().comoSeCalcula[2], endsWith('Los días en que la mora estuvo congelada no se cuentan.'));
+    expect(_delCaso().comoSeCalcula[2], endsWith('Los días en que la mora estuvo congelada no se computan.'));
   });
 
   test('sin mora no hay nada que explicar', () {
@@ -497,11 +520,11 @@ void main() {
         '¿CÓMO',
         'QUÉ',
         'HUBO',
-        'completa.',
-        'atraso:',
+        'pago.',
+        'atraso.',
         'vencía',
         'entregó',
-        'pagaron',
+        'abonaron',
         'Corresponde',
         '146',
         'Vencía',
@@ -509,7 +532,7 @@ void main() {
         'Con',
         'atraso',
         'tiempo',
-        r'$72.100',
+        r'($72.100)',
         'Documento',
       ]) {
         expect(texto, contains(w), reason: w);

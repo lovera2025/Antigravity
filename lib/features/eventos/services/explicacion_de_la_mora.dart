@@ -1,4 +1,5 @@
 import '../../../core/utils/ar_time.dart';
+import '../../common/utils/currency_extensions.dart' show numeroALetras;
 import '../../../models/contrato_alumno.dart';
 import 'cobro_abono_acumulado.dart';
 import 'concepto_pago_display.dart';
@@ -200,37 +201,41 @@ class ExplicacionDeLaMora {
     final ultima = cuotas.last;
     final String fechas;
     if (cuotas.length == 1) {
-      fechas = 'En esta cuenta, la cuota ${_venceOVencio(primera)} el ${_fechaLarga(primera.vence)}.';
+      fechas = 'En el caso de esta cuenta, la cuota ${_venceOVencio(primera)} el ${_fechaLarga(primera.vence)}.';
     } else {
-      fechas = 'En esta cuenta, la primera ${_venceOVencio(primera)} el '
+      fechas = 'En el caso de esta cuenta, la primera ${_venceOVencio(primera)} el '
           '${_fechaLarga(primera.vence)} y la última ${_venceOVencio(ultima)} el ${_fechaLarga(ultima.vence)}.';
     }
-    // Sin repetir "cuota" en cada frase (pedido del usuario, 10-dic): se nombra una vez por párrafo y después
-    // se sobreentiende.
+    // Escrito como lo escribiría una persona de la empresa, con el cuidado de un contrato (pedido del usuario,
+    // 10-dic): los montos con todas las letras y en números, y sinónimos donde una palabra se repetía (la cuota,
+    // la mensualidad; el interés por mora).
     return [
-      'Cada cuota vence el último día de su mes. $fechas',
+      'Cada cuota del plan vence el último día del mes que le corresponde. $fechas',
       if (leTocoLaEntregaParcial)
-        'Una cuota recién se considera paga cuando se completa. Si se entrega una parte, ese dinero se descuenta '
-            'del saldo, pero sigue vencida y generando mora hasta que se termina de pagar'
-            '${leTocoDejarDeContar ? ', salvo en el caso que se explica más abajo' : ''}.',
+        'Una mensualidad se considera cancelada únicamente cuando se abona en su totalidad. Si se entrega solo una '
+            'parte, ese importe se descuenta del saldo, pero la cuota continúa vencida y sigue generando interés '
+            'hasta que se completa${leTocoDejarDeContar ? ', salvo en el caso que se explica más adelante' : ''}.',
       [
-        'La mora es del 1 % del valor de la cuota por cada día de atraso: sobre ${pesos(cuota)}, son '
-            '${pesos(porDia)} por día. Se cuenta desde el día siguiente al vencimiento hasta que se completa.',
-        if (tieneExtras) 'Las mesas y sillas extra no generan mora.',
-        if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se cuentan.',
+        'El interés por mora es del uno por ciento (1 %) del valor de la cuota por cada día de atraso. Como en '
+            'este plan la cuota es de ${conLetras(cuota)}, corresponden ${conLetras(porDia)} por cada día, '
+            'contados desde el día siguiente al vencimiento hasta la fecha en que se completa el pago.',
+        if (tieneExtras) 'Las mesas y sillas adicionales no generan interés.',
+        if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se computan.',
       ].join(' '),
       if (leTocoElMesSaldado)
         [
-          'Cuando se paga toda la mora que había hasta ese momento, el resto de ese mes ya no suma.',
+          'Cuando se abona la totalidad de la mora acumulada hasta ese momento, el resto de ese mes ya no genera '
+              'interés.',
           if (leTocoVolverAContar)
-            'Si en ese mismo pago se completa una cuota, la mora de las que siguen pendientes vuelve a contar '
-                'desde el primer día del mes siguiente.',
+            'Si en ese mismo pago se completa una mensualidad, el interés de las que siguen pendientes vuelve a '
+                'correr desde el primer día del mes siguiente.',
           if (leTocoDejarDeContar)
             leTocoVolverAContar
-                ? 'Si no se completa ninguna, las que ya estaban vencidas dejan de sumar mora.'
-                : 'Si en ese pago no se completa ninguna cuota, las que ya estaban vencidas dejan de sumar mora.',
+                ? 'Si no se completa ninguna, las que ya estaban vencidas dejan de generar interés.'
+                : 'Si en ese pago no se completa ninguna cuota, las que ya estaban vencidas dejan de generar '
+                    'interés.',
         ].join(' '),
-      'La mora se cobra aparte: por eso no forma parte del total abonado del plan.',
+      'La mora se cobra por separado, por lo que no forma parte del total abonado del plan.',
     ];
   }
 
@@ -240,19 +245,20 @@ class ExplicacionDeLaMora {
     final aTiempo = [for (final c in cuotas) if (c.aTiempo) c.numero];
     final porVencer = [for (final c in cuotas) if (c.porVencer(hoy)) c.numero];
 
-    // La primera frase nombra la cuota ("La cuota 4", "Las cuotas 1, 2 y 3"); las que siguen, solo el número
-    // ("La 5", "Las 6 y 7"): repetir "cuota" en cada renglón cansaba (pedido del usuario, 10-dic).
+    // La primera frase nombra la cuota ("La cuota 4", "Las cuotas 1, 2 y 3"); las que siguen van con el
+    // ordinal ("La cuarta", "La sexta y la séptima"): repetir "cuota" en cada renglón cansaba (pedido del
+    // usuario, 10-dic).
     var nombrada = false;
     String las(List<int> ns) {
       final corto = nombrada;
       nombrada = true;
-      if (ns.length == 1) return corto ? 'La ${ns.first}' : 'La cuota ${ns.first}';
-      return corto ? 'Las ${_lista(ns)}' : 'Las cuotas ${_lista(ns)}';
+      if (!corto) return ns.length == 1 ? 'La cuota ${ns.first}' : 'Las cuotas ${_lista(ns)}';
+      return laQueSigue(ns);
     }
 
     final frases = <String>[
       if (aTiempo.isNotEmpty)
-        '${las(aTiempo)} ${aTiempo.length == 1 ? 'se pagó' : 'se pagaron'} a tiempo.',
+        '${las(aTiempo)} ${aTiempo.length == 1 ? 'se abonó' : 'se abonaron'} en término.',
       for (final g in _grupos()) _historia(g, las([for (final x in g) x.numero])),
       if (porVencer.isNotEmpty)
         '${las(porVencer)} todavía no ${porVencer.length == 1 ? 'venció' : 'vencieron'}.',
@@ -260,12 +266,12 @@ class ExplicacionDeLaMora {
     final cobrada = moraCobrada > 0.01;
     final pendiente = moraPendiente > 0.01;
     if (cobrada && pendiente) {
-      frases.add('Por esos días de atraso se cobraron ${pesos(moraCobrada)} de mora, y quedan '
-          '${pesos(moraPendiente)} por abonar.');
+      frases.add('Por esos días de atraso se cobraron ${conLetras(moraCobrada)} en concepto de mora, y quedan '
+          'pendientes ${conLetras(moraPendiente)}.');
     } else if (cobrada) {
-      frases.add('Por esos días de atraso se cobraron ${pesos(moraCobrada)} de mora.');
+      frases.add('Por esos días de atraso se cobraron ${conLetras(moraCobrada)} en concepto de mora.');
     } else if (pendiente) {
-      frases.add('Por esos días de atraso quedan ${pesos(moraPendiente)} de mora por abonar.');
+      frases.add('Por esos días de atraso quedan pendientes ${conLetras(moraPendiente)} en concepto de mora.');
     }
     return frases;
   }
@@ -298,21 +304,52 @@ class ExplicacionDeLaMora {
     if (g.length > 1) {
       final vencian = _listaDeFechas([for (final x in g) x.vence]);
       return c.completa == null
-          ? '$quien vencían $vencian, y todavía no se pagaron.'
-          : '$quien vencían $vencian, y se pagaron el ${_dia(c.completa!)}.';
+          ? '$quien vencían $vencian, y todavía no se abonaron.'
+          : '$quien vencían $vencian, y se abonaron el ${_dia(c.completa!)}.';
     }
     final vencia = '$quien vencía el ${_dia(c.vence)}';
     if (c.entregas.isEmpty) {
       return c.completa == null
-          ? '$vencia y todavía no se pagó.'
-          : '$vencia y se pagó el ${_dia(c.completa!)}.';
+          ? '$vencia y todavía no se abonó.'
+          : '$vencia y se abonó el ${_dia(c.completa!)}.';
     }
     final cuando = _listaDeFechas(c.entregas);
     final partes = c.entregas.length == 1 ? 'se entregó una parte' : 'se entregaron partes';
     final inicio = '${cuando[0].toUpperCase()}${cuando.substring(1)}';
     return c.completa == null
         ? '$vencia. $inicio $partes, y todavía no está completa.'
-        : '$vencia. $inicio $partes y se terminó de pagar el ${_dia(c.completa!)}.';
+        : '$vencia. $inicio $partes y se completó el ${_dia(c.completa!)}.';
+  }
+
+  static const _ordinales = [
+    'primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta', 'séptima', 'octava', 'novena', 'décima',
+  ];
+
+  /// "la cuarta" (de la primera a la décima) o "la 11": más allá, el ordinal suena forzado.
+  static String ordinal(int n) => n >= 1 && n <= _ordinales.length ? 'la ${_ordinales[n - 1]}' : 'la $n';
+
+  /// Cómo se nombran las cuotas después de la primera frase: con el ordinal hasta tres ("La cuarta", "La sexta y
+  /// la séptima"), con los números si son cuatro o más ("Las 6, 7, 8 y 9").
+  static String laQueSigue(List<int> ns) {
+    if (ns.length > 3) return 'Las ${_lista(ns)}';
+    final nombres = [for (final n in ns) ordinal(n)];
+    final dicho = nombres.length == 1
+        ? nombres.single
+        : '${nombres.sublist(0, nombres.length - 1).join(', ')} y ${nombres.last}';
+    return '${dicho[0].toUpperCase()}${dicho.substring(1)}';
+  }
+
+  /// Un monto con todas las letras y en números, como en un contrato: "treinta y cinco mil pesos ($35.000)".
+  ///
+  /// Sale de [numeroALetras], la de los recibos, que deja un espacio doble y escribe "veintiun": acá se
+  /// corrige solo para el párrafo (los recibos no se tocan).
+  static String conLetras(double monto) {
+    final letras = numeroALetras(monto)
+        .toLowerCase()
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(RegExp(r'\bveintiun\b'), 'veintiún')
+        .trim();
+    return '$letras (${pesos(monto)})';
   }
 
   /// Todas las fechas que nombra la explicación caen en el mismo año: entonces el año no se repite.

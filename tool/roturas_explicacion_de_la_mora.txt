@@ -43,13 +43,13 @@ test/explicacion_de_la_mora_test.dart
 la mesa y sillas extra no se aclaran
 lib/features/eventos/services/explicacion_de_la_mora.dart
 test/explicacion_de_la_mora_test.dart
-        if (tieneExtras) 'Las mesas y sillas extra no generan mora.',
+        if (tieneExtras) 'Las mesas y sillas adicionales no generan interés.',
 
 ---
 la mora congelada no se aclara
 lib/features/eventos/services/explicacion_de_la_mora.dart
 test/explicacion_de_la_mora_test.dart
-        if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se cuentan.',
+        if (tuvoCongelada) 'Los días en que la mora estuvo congelada no se computan.',
 
 ---
 el papel no dibuja la explicación
