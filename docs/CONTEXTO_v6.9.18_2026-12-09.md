@@ -2,6 +2,27 @@
 
 ## Para retomar en otro chat
 
+**LA 6.9.19 ESTÁ PUBLICADA (10-dic, ~13 hs) y reemplaza a la 6.9.18: se instala directo la 6.9.19.** El usuario vio
+que la explicación de la mora repetía "cuota" (en un caso, 16 veces) y pidió "corregilo y publicá". Es lo mismo que la
+6.9.18 más ese texto (`a809e8b`): "cuota" se dice una vez por párrafo, y en "por qué hubo mora" solo la primera vez
+("La cuota 4…", después "La 5…", "Las 6 y 7…"); no cambia ningún número ni regla. Cómo se publicó:
+- 24 pruebas de la explicación, 2 roturas nuevas y las 31 de antes atrapadas; la suite entera **8.049 en verde**;
+- el papel de una alumna real, sacado de la copia (`build/estado_de_cuenta_6919/`, fuera de git), mandado al
+  usuario: una hoja;
+- foto de la mora "antes de 6.9.19" `9330b543…` (656): 0 sospechosos contra la de la mañana. Sin SQL (el de la v90
+  ya está corrido) ni migración nueva;
+- el primer armado se cortó porque GitHub contestaba 504 al bajar `pdfium` (lo baja el plugin `printing` al compilar
+  con `build\windows` borrado); a los pocos minutos volvió y se armó de cero: `ISCC` 431, 146 + 146 con sus letras,
+  sin `kernel_blob`; Setup 43.047.440, los dos APK firmados (121.547.306 y 121.112.506). Registro en
+  `build/armado_6919/`. **Si vuelve a pasar:** esperar (se comprueba con `curl -I` a
+  `github.com/bblanchon/pdfium-binaries/releases/download/chromium/5200/pdfium-win-x64.tgz`); hay copias de
+  `pdfium-src` en `..\arguello_events_6.9.x\build\windows\x64`;
+- commit `9202014` (`6.9.19+94`), tag `v6.9.19`, release "Junior Eventos 6.9.19" (el último) con las mismas
+  novedades que la 6.9.18, y la web 6.9.19 / 94.
+
+**Falta, en orden:** instalar la 6.9.19 en todo antes de armar las barras del 12; cargar los proveedores con su OK; y
+la foto de la mora "después de 6.9.19".
+
 **LA 6.9.18 ESTÁ PUBLICADA (10-dic, ~11:15, con el usuario: "Publiquemos").** Cómo se publicó:
 - la revisión del 10-dic (abajo) con sus 6 arreglos y la suite entera **8.048 en verde**;
 - la migración v90 sobre una copia de la base de **ese día** (v89, 6.502 pagos, el último del 9-dic): todo igual, las

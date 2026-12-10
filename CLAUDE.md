@@ -539,7 +539,7 @@ de la mora "después de 6.9.0"**, que cubre de la 6.6.1 en adelante.
 - **Una venta de entradas no es un pago de cuota:** no toca saldo, mora, el cierre de COBROS, el contrato ni el
   salón. `test/venta_entradas_no_toca_test.dart` lee `lib/features/entradas/{datos,cuentas,widgets,pdf}` y falla si
   aparece algo de eso. Una venta nunca se edita: anular es otra fila.
-- **La base del equipo va por la v90 (el stock del día y los proveedores, 9-dic, salió en la 6.9.18; las PCs
+- **La base del equipo va por la v90 (el stock del día y los proveedores, 9-dic, salió en la 6.9.18 y la 6.9.19; las PCs
   tienen la 89 hasta instalarla): no correr la app desde esta carpeta contra la base de verdad.** La v89
   (`devoluciones`, 3-dic) salió en la 6.9.13. La v87 (`entradas_correcciones`) y la v88
   (`entregas_por_excepcion`) salieron en la 6.9.11.
@@ -1315,6 +1315,15 @@ Entrada: "Para retomar" de `docs/CONTEXTO_v6.9.18_2026-12-09.md`.
   **No entrar a BARRA de las fiestas del 12 y del 19 con una versión anterior**: la 6.9.17 arma la segunda "con
   el resto" y la 6.9.18 las vería compartidas.
 
+**La 6.9.19: la 6.9.18 con la explicación de la mora más fácil de leer — PUBLICADA el 10-dic (~13 hs), con el
+usuario** ("corregilo y publicá"; `6.9.19+94`, tag `v6.9.19`, release con el Setup y los dos APK, las mismas novedades
+y la web 6.9.19 / 94; sin SQL; foto "antes de 6.9.19" `9330b543…`, 0 sospechosos). **Se instala directo la 6.9.19**
+(la 6.9.18 no se llegó a instalar). "Cuota" una vez por párrafo, y en "por qué hubo mora" solo la primera vez ("La
+cuota 4…", "La 5…"). **El Estado de cuenta no nombra los perdones de mora** (decidido por el usuario: "que quede como
+quedó"). Si al armar GitHub contesta 504 al bajar `pdfium`, esperar unos minutos (ver "Para retomar" del CONTEXTO de
+la 6.9.18). **Falta:** instalarla en todo antes de armar las barras del 12, los proveedores con su OK y la foto
+"después".
+
 **5-dic: la central de la puerta que no se corta — salió en la 6.9.14** (commit `374419d`; entrada:
 `docs/CONTEXTO_CENTRAL_SIN_CORTES_2026-12-05.md`).
 
@@ -1629,7 +1638,7 @@ En la historia de git y en las ramas viejas siguen los reales. Un caso nuevo va 
 ## Arquitectura
 
 **Offline-first.** SQLite local (`lib/core/database/local_database.dart`, va por
-la versión 90 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo, de las correcciones de los números de una venta, de la entrega por excepción, de las devoluciones y del stock del día y los proveedores; las PCs tienen la 89 hasta instalar la 6.9.18) es la fuente de verdad del escritorio; los cambios se encolan en
+la versión 90 en la rama, con las tablas de la entrega en dos partes, de las entradas para rendir, del stock por barra, del precio de lista, las recetas y los retiros, del locutor, de lo sacado después del sorteo, de las correcciones de los números de una venta, de la entrega por excepción, de las devoluciones y del stock del día y los proveedores; las PCs tienen la 89 hasta instalar la 6.9.19) es la fuente de verdad del escritorio; los cambios se encolan en
 `_sync_queue` y suben a Supabase cuando hay red. La web va directo a Supabase.
 
 - Escritorio/móvil: `InvitadosRepository` (SQLite + cola de sync).
