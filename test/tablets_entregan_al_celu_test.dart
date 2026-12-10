@@ -368,6 +368,23 @@ void main() {
     expect((await linea(marta)).subida, startsWith('Sin internet · 2 por subir'));
   });
 
+  test('si la llave se prende a mitad de la noche, al reconectarse la tablet entrega lo de antes', () async {
+    await prender();
+    central.acusarRecibido = false;
+    final marta = await tablet('tablet-1a', 'Marta', RolEnLaBarra.cajera);
+    await abrir(marta, 1);
+    await vender(marta, _cerveza);
+    await vender(marta, _fernet);
+    await hasta(() => celular.ventasGuardadas.length == 2, que: 'las dos ventas en el celu');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(marta.cola, hasLength(3));
+    central.acusarRecibido = true;
+    // Se corta y vuelve (el wifi): manda todo lo suyo, que el celu ya tenía.
+    marta.cliente.ponerAMano(donde);
+    await hasta(() => sinSoltar(marta).isEmpty, que: 'lo que el celu ya tenía, entregado');
+    await hasta(() => marta.cliente.porEntregar == 0);
+  });
+
   test('una central de antes (sin "lo tengo"): la tablet nueva hace lo de siempre', () async {
     await prender(deAntes: true);
     final marta = await tablet('tablet-1a', 'Marta', RolEnLaBarra.cajera);

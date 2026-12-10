@@ -1,0 +1,102 @@
+la central no espera la marca del celu antes de decir "lo tengo"
+lib/features/barra/central/central_barra.dart
+test/tablets_entregan_al_celu_test.dart
+      seHizo = await hacerse();
+      seHizo = true;
+---
+la central ignora la llave apagada
+lib/features/barra/central/central_barra.dart
+test/tablets_entregan_al_celu_test.dart
+    if (!seHizo || !acusarRecibido || !_conexiones.contains(a)) return;
+    if (!seHizo || !_conexiones.contains(a)) return;
+---
+la central no acusa lo que guardó
+lib/features/barra/central/central_barra.dart
+test/tablets_entregan_al_celu_test.dart
+            _acusarSiEsIgual(de, tabla, fila, await _barra.filaDeLaRed(tabla, id), acuses);
+
+---
+la central no acusa lo que ya tenía (la tablet que se reconecta)
+lib/features/barra/central/central_barra.dart
+test/tablets_entregan_al_celu_test.dart
+              _acusarSiEsIgual(de, tabla, fila, yaEsta, acuses);
+
+---
+la tablet suelta también la caja (se edita en el lugar)
+lib/features/barra/central/cliente_de_la_central.dart
+test/tablets_entregan_al_celu_test.dart
+      if (tablasQueSoloAgregan.contains(e.tabla)) {
+      if (true) {
+---
+la tablet no se entera de que la central dice "lo tengo"
+lib/features/barra/central/cliente_de_la_central.dart
+test/tablets_entregan_al_celu_test.dart
+    _entrego = true;
+
+---
+la tablet no anota que entregó (la red por si el celu se pierde)
+lib/features/barra/central/cliente_de_la_central.dart
+test/tablets_entregan_al_celu_test.dart
+    alEntregar?.call();
+
+---
+sin poder leer la cola, la tablet diría "nada por entregar"
+lib/features/barra/central/cliente_de_la_central.dart
+test/tablets_entregan_al_celu_test.dart
+      _porEntregar = null;
+
+---
+la tablet no atiende "recibido"
+lib/features/barra/central/cliente_de_la_central.dart
+test/tablets_entregan_al_celu_test.dart test/entregar_al_celu_en_la_base_test.dart
+        await _recibido(json['filas']);
+
+---
+entregar a la central cuenta como subido
+lib/features/barra/datos/barra_local.dart
+test/entregar_al_celu_en_la_base_test.dart
+            confirmadaEn: deLaNube ? e.tabla : null,
+            confirmadaEn: e.tabla,
+---
+sale de la cola aunque no diga lo mismo
+lib/features/barra/datos/barra_local.dart
+test/entregar_al_celu_en_la_base_test.dart
+          if (payload['updated_at']?.toString() != e.actualizada) continue;
+
+---
+la caja abierta de la cola le gana a la cerrada (caso Tino)
+lib/features/barra/datos/barra_local.dart
+test/entregar_al_celu_en_la_base_test.dart
+        if (!cierraLaAbierta) return false;
+        return false;
+---
+VENDER dice "Todo subido" por una entrega
+lib/features/barra/central/linea_de_la_caja.dart
+test/tablets_entregan_al_celu_test.dart
+            ? 'Nada por entregar · lo sube la central'
+            ? 'Todo subido · por la central'
+---
+la red del celu perdido compara aunque no haya marca
+lib/features/barra/central/comprobacion_con_la_nube_de_la_app.dart
+test/tablets_entregan_al_celu_test.dart
+  if (_comprobandoLoEntregado || !await EntregadoALaCentral.pendiente()) return;
+  if (_comprobandoLoEntregado) return;
+---
+la app no arma la central que se hace cargo
+lib/features/barra/central/central_barra_provider.dart
+test/tablets_entregan_al_celu_test.dart
+      seHaceCargo: subidor == null ? null : () => subidor.hacerseCargo(eventoId),
+
+---
+la app no prende la red del celu perdido al arrancar
+lib/features/common/widgets/operational_sync_coordinator.dart
+test/tablets_entregan_al_celu_test.dart
+    if (mounted) ref.read(comprobacionConLaNubeProvider);
+
+---
+el subidor no guarda la marca antes del acuse
+lib/features/barra/central/subidor_de_lo_de_otros.dart
+test/tablets_entregan_al_celu_test.dart
+      await _marca.poner(eventoId);
+
+---

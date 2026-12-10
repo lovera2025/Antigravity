@@ -1190,7 +1190,7 @@ class CentralBarra {
   /// hace cargo de subirlo** ([seHaceCargo]). Partido de a [kAcusesPorMensaje].
   Future<void> _acusar(_Conexion a, List<EnLaNube> acuses) async {
     final hacerse = seHaceCargo;
-    if (hacerse == null || !acusarRecibido) return;
+    if (hacerse == null) return;
     bool seHizo;
     try {
       seHizo = await hacerse();
@@ -1198,6 +1198,7 @@ class CentralBarra {
       debugPrint('Central de la barra: no se pudo anotar lo que hay que subir: $e');
       seHizo = false;
     }
+    // La llave se mira después de anotar: así vale también si se apagó mientras tanto.
     if (!seHizo || !acusarRecibido || !_conexiones.contains(a)) return;
     for (var i = 0; i < acuses.length; i += kAcusesPorMensaje) {
       final parte = acuses.sublist(i, i + kAcusesPorMensaje > acuses.length ? acuses.length : i + kAcusesPorMensaje);
