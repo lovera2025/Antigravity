@@ -3,6 +3,8 @@
 // originó: inscripción el 30/03, 9 cuotas de $35.000, las cuotas 4 a 7 terminadas de pagar tarde y
 // $72.100 de mora cobrada.
 
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:arguello_events/features/common/services/pdf_service.dart';
@@ -343,15 +345,19 @@ void main() {
       encabezadoEvento: 'ESCUELA TÉCNICA',
     );
 
-    Future<List<PalabraDelPdf>> armar({double cobrada = 72100}) async {
-      final alumno = _ceibo();
-      final enriquecidos = ConceptoPagoDisplay.enriquecerPagosHistorial(alumno, _pagosDelCaso());
+    Future<Uint8List> armarBytes({
+      double cobrada = 72100,
+      List<Map<String, dynamic>>? pagos,
+      ContratoAlumno? alumno,
+    }) async {
+      final a = alumno ?? _ceibo();
+      final enriquecidos = ConceptoPagoDisplay.enriquecerPagosHistorial(a, pagos ?? _pagosDelCaso());
       var plan = 0.0;
       for (final p in enriquecidos) {
         if (!ConceptoPagoDisplay.esMora(p)) plan += (p['monto'] as num).toDouble();
       }
-      final bytes = await PdfService.construirEstadoCuentaAlumnoPdf(
-        alumno: alumno,
+      return PdfService.construirEstadoCuentaAlumnoPdf(
+        alumno: a,
         evento: evento,
         pagos: cobrada > 0 ? enriquecidos : [for (final p in enriquecidos) if (!ConceptoPagoDisplay.esMora(p)) p],
         totalPlanAbonado: plan,
@@ -360,11 +366,22 @@ void main() {
         ahoraUtc: DateTime.utc(2026, 12, 9, 16, 5),
         conLetrasDeLaApp: false,
       );
-      return palabrasDelPdf(bytes);
     }
 
-    test('dice cómo se calcula y por qué, y nada se sale de la hoja', () async {
-      final palabras = await armar();
+    Future<List<PalabraDelPdf>> armar({double cobrada = 72100}) async =>
+        palabrasDelPdf(await armarBytes(cobrada: cobrada));
+
+    void nadaAfuera(List<PalabraDelPdf> palabras) {
+      for (final p in palabras) {
+        expect(p.x, greaterThanOrEqualTo(0), reason: p.texto);
+        expect(p.x + p.ancho, lessThanOrEqualTo(595.3), reason: p.texto);
+      }
+    }
+
+    test('dice cómo se calcula y por qué, en una sola hoja, y nada se sale', () async {
+      final bytes = await armarBytes();
+      expect(paginasDelPdf(bytes), 1, reason: 'si entra en una hoja, va en una');
+      final palabras = palabrasDelPdf(bytes);
       final texto = [for (final p in palabras) p.texto];
       for (final w in [
         'CALCULA',
@@ -386,19 +403,45 @@ void main() {
         'atraso',
         'tiempo',
         r'$72.100',
+        'Documento',
       ]) {
         expect(texto, contains(w), reason: w);
       }
-      for (final p in palabras) {
-        expect(p.x, greaterThanOrEqualTo(0), reason: p.texto);
-        expect(p.x + p.ancho, lessThanOrEqualTo(595.3), reason: p.texto);
-      }
+      nadaAfuera(palabras);
     });
 
-    test('sin mora, el papel no la explica', () async {
-      final texto = [for (final p in await armar(cobrada: 0)) p.texto];
+    test('sin mora y con pocos pagos sale como siempre: una hoja, sin compactar', () async {
+      final bytes = await armarBytes(cobrada: 0);
+      expect(paginasDelPdf(bytes), 1);
+      final palabras = palabrasDelPdf(bytes);
+      final texto = [for (final p in palabras) p.texto];
       expect(texto, isNot(contains('CALCULA')));
       expect(texto, isNot(contains('Corresponde')));
+      // La letra del total y la línea chica de cada pago, como siempre.
+      expect(palabras.firstWhere((p) => p.texto == 'ABONADO').cuerpo, 10);
+      expect(texto, contains('Efectivo'));
+    });
+
+    test('con muchísimos pagos y mora: dos hojas como mucho, con toda la explicación', () async {
+      // 45 pagos chicos de $7.000 (cada cuota en cinco partes) y su mora: sin compactar, pasaría de dos hojas.
+      final pagos = <Map<String, dynamic>>[];
+      var dia = DateTime.utc(2026, 4, 2, 15);
+      for (var i = 0; i < 45; i++) {
+        pagos.add(_pago(dia.toIso8601String(), 7000, 'Entrega parcial — Cuota Base'));
+        dia = dia.add(const Duration(days: 5));
+      }
+      for (var i = 0; i < 4; i++) {
+        pagos.add(_pago(dia.toIso8601String(), 3500, 'Interés mora cuota ${i + 4} (vto)'));
+        dia = dia.add(const Duration(days: 1));
+      }
+      final bytes = await armarBytes(cobrada: 14000, pagos: pagos);
+      expect(paginasDelPdf(bytes), lessThanOrEqualTo(2));
+      final palabras = palabrasDelPdf(bytes);
+      final texto = [for (final p in palabras) p.texto];
+      for (final w in ['¿CÓMO', '¿POR', 'Vencía', 'Corresponde', 'Documento']) {
+        expect(texto, contains(w), reason: w);
+      }
+      nadaAfuera(palabras);
     });
   });
 }

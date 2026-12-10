@@ -100,3 +100,21 @@ test/explicacion_de_la_mora_test.dart
       }.length <= 1;
       }.length <= 9;
 ---
+el estado de cuenta no se compacta para entrar en una hoja
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+        if (await _hojasDe(theme: theme, margin: margin, piezas: construir(a)) <= 1) return a;
+        return AjustePdf.intacto;
+---
+el estado de cuenta acepta tres hojas
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+        if (await _hojasDe(theme: theme, margin: margin, piezas: construir(a)) <= 2) return a;
+        if (await _hojasDe(theme: theme, margin: margin, piezas: construir(a)) <= 3) return a;
+---
+al compactar se pierde la línea de los días de cada mora
+lib/features/common/services/pdf_service.dart
+test/explicacion_de_la_mora_test.dart
+                    if (diasDeLaMora != null)
+                    if (aj.subtextos && diasDeLaMora != null)
+---

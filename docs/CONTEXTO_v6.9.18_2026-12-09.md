@@ -92,8 +92,13 @@ diga. La pregunta del 12-dic (instalar antes) queda en sus manos.
   - **Dónde vive:** la cuenta es `ExplicacionDeLaMora` (`eventos/services/explicacion_de_la_mora.dart`): **no
     calcula la mora, la explica**, y las fechas salen de los pagos. El PDF se arma en
     `PdfService.construirEstadoCuentaAlumnoPdf`.
-  - **Pruebas:** `test/explicacion_de_la_mora_test.dart` (16) y `tool/roturas_explicacion_de_la_mora.txt` (17
-    de 17).
+  - **Una hoja si entra, dos como mucho** (pedido del usuario, 9-dic): `_ajusteDelEstadoDeCuenta` prueba los
+    escalones de `AjustePdf` (primero junta el aire, después saca la línea chica de cada pago, y la letra baja como
+    mucho al 92 % para meterlo en una hoja). Si no entra en una, el escalón más suave que entra en dos. Nunca se
+    saca la línea de los días de cada mora ni nada de la explicación. Las hojas se cuentan con `_hojasDe`, el
+    mismo que usa `_ajustarParaPaginas`.
+  - **Pruebas:** `test/explicacion_de_la_mora_test.dart` (17) y `tool/roturas_explicacion_de_la_mora.txt` (20
+    de 20).
   - **El papel de la alumna,** sacado de la copia de la base con `tool/estado_de_cuenta_desde_copia_test.dart`.
     Está en `build/estado_de_cuenta_muni/`, fuera de git, y se le mandó al usuario.
 

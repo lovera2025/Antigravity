@@ -235,17 +235,11 @@ class PdfService {
     var mejorPaginas = 1 << 30;
     for (final a in AjustePdf.escalera) {
       try {
-        final doc = pw.Document(theme: theme);
-        doc.addPage(
-          pw.MultiPage(
-            maxPages: 10000,
-            pageFormat: PdfPageFormat.a4,
-            margin: margin,
-            build: (_) => construir(a),
-          ),
+        final paginas = await _hojasDe(
+          theme: theme,
+          margin: margin,
+          piezas: construir(a),
         );
-        await doc.save();
-        final paginas = doc.document.pdfPageList.pages.length;
         if (paginas <= maxPaginas) return a;
         // No entra, pero si mejoró respecto del nivel anterior vale la pena
         // seguir. Si dejó de mejorar, compactar más solo empeora la lectura.
@@ -258,6 +252,55 @@ class PdfService {
       }
     }
     return mejor;
+  }
+
+  /// Cuántas hojas A4 ocupan [piezas] en un `MultiPage` con [margin]: la única cuenta de hojas de los
+  /// papeles que se ajustan para entrar.
+  static Future<int> _hojasDe({
+    required pw.ThemeData? theme,
+    required pw.EdgeInsets margin,
+    required List<pw.Widget> piezas,
+  }) async {
+    final doc = pw.Document(theme: theme);
+    doc.addPage(
+      pw.MultiPage(
+        maxPages: 10000,
+        pageFormat: PdfPageFormat.a4,
+        margin: margin,
+        build: (_) => piezas,
+      ),
+    );
+    await doc.save();
+    return doc.document.pdfPageList.pages.length;
+  }
+
+  /// El escalón más alto con el que el Estado de cuenta se mete en una sola hoja: hasta acá la letra baja al
+  /// 92 %, nunca más chica para ahorrar una hoja.
+  static const kNivelMaximoParaUnaHoja = 4;
+
+  /// El ajuste del Estado de cuenta (9-dic-2026, pedido del usuario): **una hoja si entra, dos como mucho**.
+  ///
+  /// Primero el escalón más suave que lo deja en una hoja, sin pasar de [kNivelMaximoParaUnaHoja]. Si no
+  /// entra, el más suave que lo deja en dos, desde el papel intacto. Si ni el más compacto entra en dos (un
+  /// alumno con muchísimos pagos), sale con el más compacto: nunca se corta un dato.
+  static Future<AjustePdf> _ajusteDelEstadoDeCuenta({
+    required pw.ThemeData? theme,
+    required pw.EdgeInsets margin,
+    required List<pw.Widget> Function(AjustePdf) construir,
+  }) async {
+    try {
+      for (final a in AjustePdf.escalera) {
+        if (a.nivel > kNivelMaximoParaUnaHoja) break;
+        if (await _hojasDe(theme: theme, margin: margin, piezas: construir(a)) <= 1) return a;
+      }
+      for (final a in AjustePdf.escalera) {
+        if (await _hojasDe(theme: theme, margin: margin, piezas: construir(a)) <= 2) return a;
+      }
+      return AjustePdf.escalera.last;
+    } catch (_) {
+      // Si contar falla por lo que sea, el papel sale como siempre.
+      return AjustePdf.intacto;
+    }
   }
 
   static String? _ultimaRutaPdfGuardado;
@@ -4042,11 +4085,10 @@ class PdfService {
       } catch (_) {}
     }
 
-    final pdf = pw.Document(
-      theme: fontRegular != null && fontBold != null
-          ? pw.ThemeData.withFont(base: fontRegular, bold: fontBold)
-          : null,
-    );
+    final tema = fontRegular != null && fontBold != null
+        ? pw.ThemeData.withFont(base: fontRegular, bold: fontBold)
+        : null;
+    final pdf = pw.Document(theme: tema);
 
     pw.ImageProvider? logoImage;
     try {
@@ -4075,20 +4117,23 @@ class PdfService {
     final bool hayDescuentoEstado =
         (cuotasCubiertas - totalPlanAbonado).abs() > 1;
 
+    // El cuerpo se arma con un ajuste: letra y aire. Con el ajuste que sale de contar hojas, el papel entra
+    // en una hoja si se puede y en dos como mucho (`_ajusteDelEstadoDeCuenta`).
+    List<pw.Widget> cuerpo(AjustePdf aj) {
     pw.Widget filaResumen(String label, String valor, {PdfColor? color}) =>
         pw.Padding(
-          padding: const pw.EdgeInsets.only(bottom: 3),
+          padding: pw.EdgeInsets.only(bottom: 3 * aj.aire),
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
                 label,
-                style: pw.TextStyle(fontSize: 9, color: color ?? _darkText),
+                style: pw.TextStyle(fontSize: 9 * aj.texto, color: color ?? _darkText),
               ),
               pw.Text(
                 valor,
                 style: pw.TextStyle(
-                  fontSize: 10,
+                  fontSize: 10 * aj.texto,
                   fontWeight: pw.FontWeight.bold,
                   color: color ?? _darkText,
                 ),
@@ -4097,11 +4142,7 @@ class PdfService {
           ),
         );
 
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.fromLTRB(24, 22, 24, 22),
-        build: (context) => [
+    return [
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -4122,17 +4163,17 @@ class PdfService {
                         'Victor Adrián Argüello',
                         style: pw.TextStyle(
                           fontWeight: pw.FontWeight.bold,
-                          fontSize: 10,
+                          fontSize: 10 * aj.texto,
                           color: _darkText,
                         ),
                       ),
                       pw.Text(
                         'Dueño, Junior Eventos',
-                        style: pw.TextStyle(fontSize: 8, color: _greyText),
+                        style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
                       ),
                       pw.Text(
                         'CUIT 23-32837670-9',
-                        style: pw.TextStyle(fontSize: 8, color: _greyText),
+                        style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
                       ),
                     ],
                   ),
@@ -4144,28 +4185,28 @@ class PdfService {
                   pw.Text(
                     'ESTADO DE CUENTA',
                     style: pw.TextStyle(
-                      fontSize: 13,
+                      fontSize: 13 * aj.texto,
                       fontWeight: pw.FontWeight.bold,
                       color: _darkText,
                     ),
                   ),
                   pw.Text(
                     'N° ${alumno.id.substring(0, 8).toUpperCase()}',
-                    style: pw.TextStyle(fontSize: 8, color: _greyText),
+                    style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
                   ),
                   pw.Text(
                     'Al $fechaStr',
-                    style: pw.TextStyle(fontSize: 8, color: _greyText),
+                    style: pw.TextStyle(fontSize: 8 * aj.texto, color: _greyText),
                   ),
                 ],
               ),
             ],
           ),
-          pw.Divider(color: _greyLight, height: 16),
+          pw.Divider(color: _greyLight, height: 16 * aj.aire),
           pw.Text(
             alumno.nombreAlumno.toUpperCase(),
             style: pw.TextStyle(
-              fontSize: 12,
+              fontSize: 12 * aj.texto,
               fontWeight: pw.FontWeight.bold,
               color: _darkText,
             ),
@@ -4175,18 +4216,18 @@ class PdfService {
               evento: evento,
               institucionAlumno: alumno.institucion,
             ),
-            style: pw.TextStyle(fontSize: 9, color: _greyText),
+            style: pw.TextStyle(fontSize: 9 * aj.texto, color: _greyText),
           ),
           if (alumno.cursoDivision != null &&
               alumno.cursoDivision!.trim().isNotEmpty)
             pw.Text(
               alumno.cursoDivision!,
-              style: pw.TextStyle(fontSize: 9, color: _greyText),
+              style: pw.TextStyle(fontSize: 9 * aj.texto, color: _greyText),
             ),
-          pw.SizedBox(height: 12),
+          pw.SizedBox(height: 12 * aj.aire),
           pw.Container(
             width: double.infinity,
-            padding: const pw.EdgeInsets.all(12),
+            padding: pw.EdgeInsets.all(12 * aj.aire),
             decoration: pw.BoxDecoration(
               color: _cardBg,
               borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
@@ -4229,20 +4270,20 @@ class PdfService {
             ),
           ),
           if (arrastreMora.isNotEmpty) ...[
-            pw.SizedBox(height: 12),
+            pw.SizedBox(height: 12 * aj.aire),
             pw.Text(
               'DE DÓNDE VIENE LA MORA',
               style: pw.TextStyle(
-                fontSize: 8,
+                fontSize: 8 * aj.texto,
                 fontWeight: pw.FontWeight.bold,
                 color: _greyText,
                 letterSpacing: 0.8,
               ),
             ),
-            pw.SizedBox(height: 4),
+            pw.SizedBox(height: 4 * aj.aire),
             ...arrastreMora.map(
               (d) => pw.Padding(
-                padding: const pw.EdgeInsets.only(bottom: 5),
+                padding: pw.EdgeInsets.only(bottom: 5 * aj.aire),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
@@ -4253,13 +4294,13 @@ class PdfService {
                           child: pw.Text(
                             '· Cuota ${d.numeroCuota}'
                             '${d.mesLabel.isEmpty ? '' : ' (${d.mesLabel})'}',
-                            style: pw.TextStyle(fontSize: 9, color: _darkText),
+                            style: pw.TextStyle(fontSize: 9 * aj.texto, color: _darkText),
                           ),
                         ),
                         pw.Text(
                           d.montoAtribuido.toCurrency(),
                           style: pw.TextStyle(
-                            fontSize: 9,
+                            fontSize: 9 * aj.texto,
                             fontWeight: pw.FontWeight.bold,
                             color: _darkText,
                           ),
@@ -4271,7 +4312,7 @@ class PdfService {
                       child: pw.Text(
                         d.subtextoDetalle,
                         style: pw.TextStyle(
-                          fontSize: 7.5,
+                          fontSize: 7.5 * aj.texto,
                           fontStyle: pw.FontStyle.italic,
                           color: _greyText,
                         ),
@@ -4282,22 +4323,22 @@ class PdfService {
               ),
             ),
           ],
-          pw.SizedBox(height: 14),
+          pw.SizedBox(height: 14 * aj.aire),
           pw.Text(
             'PAGOS REGISTRADOS',
             style: pw.TextStyle(
-              fontSize: 8,
+              fontSize: 8 * aj.texto,
               fontWeight: pw.FontWeight.bold,
               color: _greyText,
               letterSpacing: 0.8,
             ),
           ),
-          pw.SizedBox(height: 4),
+          pw.SizedBox(height: 4 * aj.aire),
           if (pagos.isEmpty)
             pw.Text(
               'Todavía no hay pagos registrados.',
               style: pw.TextStyle(
-                fontSize: 9,
+                fontSize: 9 * aj.texto,
                 fontStyle: pw.FontStyle.italic,
                 color: _greyText,
               ),
@@ -4348,7 +4389,7 @@ class PdfService {
                     )
                   : null;
               return pw.Padding(
-                padding: const pw.EdgeInsets.only(bottom: 4),
+                padding: pw.EdgeInsets.only(bottom: 4 * aj.aire),
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
@@ -4360,7 +4401,7 @@ class PdfService {
                           child: pw.Text(
                             fechaTxt,
                             style: pw.TextStyle(
-                              fontSize: 8.5,
+                              fontSize: 8.5 * aj.texto,
                               color: _greyText,
                             ),
                           ),
@@ -4368,21 +4409,22 @@ class PdfService {
                         pw.Expanded(
                           child: pw.Text(
                             '$prefijo$concepto',
-                            style: pw.TextStyle(fontSize: 9, color: colorFila),
+                            style: pw.TextStyle(fontSize: 9 * aj.texto, color: colorFila),
                           ),
                         ),
                         pw.Text(
                           monto.toCurrency(),
                           style: pw.TextStyle(
-                            fontSize: 9,
+                            fontSize: 9 * aj.texto,
                             fontWeight: pw.FontWeight.bold,
                             color: colorFila,
                           ),
                         ),
                       ],
                     ),
-                    if ((sub != null && sub.isNotEmpty) ||
-                        (medio != null && medio.isNotEmpty))
+                    if (aj.subtextos &&
+                        ((sub != null && sub.isNotEmpty) ||
+                            (medio != null && medio.isNotEmpty)))
                       pw.Padding(
                         padding: const pw.EdgeInsets.only(left: 58),
                         child: pw.Text(
@@ -4391,7 +4433,7 @@ class PdfService {
                             if (medio != null && medio.isNotEmpty) medio,
                           ].join(' · '),
                           style: pw.TextStyle(
-                            fontSize: 7.5,
+                            fontSize: 7.5 * aj.texto,
                             fontStyle: pw.FontStyle.italic,
                             color: _greyText,
                           ),
@@ -4402,14 +4444,14 @@ class PdfService {
                         padding: const pw.EdgeInsets.only(left: 58),
                         child: pw.Text(
                           diasDeLaMora,
-                          style: pw.TextStyle(fontSize: 7.5, color: _greyText),
+                          style: pw.TextStyle(fontSize: 7.5 * aj.texto, color: _greyText),
                         ),
                       ),
                   ],
                 ),
               );
             }),
-          pw.Divider(color: _greyLight, height: 14),
+          pw.Divider(color: _greyLight, height: 14 * aj.aire),
           // La mora cobrada va acá arriba, separada: no integra el total.
           filaResumen(
             'Mora cobrada',
@@ -4428,7 +4470,7 @@ class PdfService {
               pw.Text(
                 'TOTAL ABONADO EN CUOTAS DEL PLAN',
                 style: pw.TextStyle(
-                  fontSize: 10,
+                  fontSize: 10 * aj.texto,
                   fontWeight: pw.FontWeight.bold,
                   color: _darkText,
                   letterSpacing: 0.5,
@@ -4437,7 +4479,7 @@ class PdfService {
               pw.Text(
                 totalPlanAbonado.toCurrency(),
                 style: pw.TextStyle(
-                  fontSize: 14,
+                  fontSize: 14 * aj.texto,
                   fontWeight: pw.FontWeight.bold,
                   color: _darkText,
                 ),
@@ -4445,8 +4487,8 @@ class PdfService {
             ],
           ),
           if (explicacion.hayQueExplicar)
-            ..._explicacionDeLaMoraPdf(explicacion),
-          pw.SizedBox(height: 10),
+            ..._explicacionDeLaMoraPdf(explicacion, aj),
+          pw.SizedBox(height: 10 * aj.aire),
           pw.Text(
             'El "TOTAL ABONADO EN CUOTAS DEL PLAN" cuenta solo lo que se pagó '
             'de las cuotas: es lo único que baja el saldo del plan. La mora y '
@@ -4454,12 +4496,25 @@ class PdfService {
             'aparte y se listan por separado. Documento informativo: no '
             'reemplaza al recibo de pago.',
             style: pw.TextStyle(
-              fontSize: 7.5,
+              fontSize: 7.5 * aj.texto,
               fontStyle: pw.FontStyle.italic,
               color: _greyText,
             ),
           ),
-        ],
+    ];
+    }
+
+    const margen = pw.EdgeInsets.fromLTRB(24, 22, 24, 22);
+    final aj = await _ajusteDelEstadoDeCuenta(
+      theme: tema,
+      margin: margen,
+      construir: cuerpo,
+    );
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: margen,
+        build: (context) => cuerpo(aj),
       ),
     );
 
@@ -4469,13 +4524,13 @@ class PdfService {
   /// Debajo del total del Estado de cuenta: cómo se calcula la mora y por qué la hubo en esta cuenta, con la
   /// tabla de las cuotas (cuándo vencía cada una y cuándo se terminó de pagar). Cada pieza va suelta en el
   /// `MultiPage`, así se puede partir entre hojas.
-  static List<pw.Widget> _explicacionDeLaMoraPdf(ExplicacionDeLaMora e) {
+  static List<pw.Widget> _explicacionDeLaMoraPdf(ExplicacionDeLaMora e, AjustePdf aj) {
     pw.Widget titulo(String t) => pw.Padding(
-      padding: const pw.EdgeInsets.only(top: 12, bottom: 4),
+      padding: pw.EdgeInsets.only(top: 12 * aj.aire, bottom: 4 * aj.aire),
       child: pw.Text(
         t,
         style: pw.TextStyle(
-          fontSize: 8,
+          fontSize: 8 * aj.texto,
           fontWeight: pw.FontWeight.bold,
           color: _darkText,
           letterSpacing: 0.8,
@@ -4483,10 +4538,10 @@ class PdfService {
       ),
     );
     pw.Widget parrafo(String t) => pw.Padding(
-      padding: const pw.EdgeInsets.only(bottom: 4),
+      padding: pw.EdgeInsets.only(bottom: 4 * aj.aire),
       child: pw.Text(
         t,
-        style: pw.TextStyle(fontSize: 8.5, color: _darkText, lineSpacing: 1.5),
+        style: pw.TextStyle(fontSize: 8.5 * aj.texto, color: _darkText, lineSpacing: 1.5 * aj.aire),
       ),
     );
 
@@ -4496,12 +4551,12 @@ class PdfService {
       PdfColor? color,
       pw.TextAlign align = pw.TextAlign.left,
     }) => pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 2.5, horizontal: 4),
+      padding: pw.EdgeInsets.symmetric(vertical: 2.5 * aj.aire, horizontal: 4),
       child: pw.Text(
         t,
         textAlign: align,
         style: pw.TextStyle(
-          fontSize: 7.5,
+          fontSize: 7.5 * aj.texto,
           fontWeight: negrita ? pw.FontWeight.bold : pw.FontWeight.normal,
           color: color ?? _darkText,
         ),
@@ -4567,12 +4622,19 @@ class PdfService {
       );
     }
 
+    // Un título nunca queda solo al pie de una hoja: va pegado a su primer párrafo.
+    List<pw.Widget> seccion(String t, List<String> parrafos) => [
+      pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [titulo(t), if (parrafos.isNotEmpty) parrafo(parrafos.first)],
+      ),
+      ...parrafos.skip(1).map(parrafo),
+    ];
+
     return [
-      titulo(ExplicacionDeLaMora.tituloComoSeCalcula),
-      ...e.comoSeCalcula.map(parrafo),
-      titulo(ExplicacionDeLaMora.tituloPorQue),
-      ...e.porQue.map(parrafo),
-      pw.SizedBox(height: 2),
+      ...seccion(ExplicacionDeLaMora.tituloComoSeCalcula, e.comoSeCalcula),
+      ...seccion(ExplicacionDeLaMora.tituloPorQue, e.porQue),
+      pw.SizedBox(height: 2 * aj.aire),
       laTabla,
     ];
   }
