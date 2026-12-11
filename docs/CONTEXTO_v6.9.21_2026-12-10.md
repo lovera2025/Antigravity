@@ -2,6 +2,36 @@
 
 ## Para retomar en otro chat
 
+**LA 6.9.21 ESTÁ PUBLICADA (11-dic, ~8:30, con el usuario: "Sí, publicá").** Cómo se publicó:
+- la foto de la mora "antes de 6.9.21" `2b3caab6…` (656): contra "antes de 6.9.20" (`ed922b0f…`), 0 sospechosos
+  (25 fichas tocadas por cobros o ediciones, ninguna mora revivida). Como la 6.9.20 se instaló entre las dos, **sirve
+  también de foto "después de 6.9.20"**;
+- **el SQL de `barra_cajas_no_reabrir` corrido en la nube**: antes, 27 cajas (27 cerradas), 1.948 ventas y 2
+  disparadores; la prueba del bloque que se deshace sola dio "bien" y no dejó nada (ni la caja ni la función);
+  después, las mismas 27 cajas y 1.948 ventas, y 3 disparadores; la huella del cuerpo de la función en la nube
+  (`md5(prosrc)` `9cbfc933…`) es la del archivo. El disparador nuevo corre antes que `set_updated_at_upd_barra_cajas`
+  (orden alfabético): una caja que no se deja reabrir queda igual con su `updated_at` de ahora, así los demás equipos
+  bajan la cerrada;
+- versión **`6.9.21+96`**, el armado de cero (borrados `build\windows`, `build\flutter_assets`, `build\puesto`,
+  `build\barra_pagina` y `.dart_tool\flutter_build`; `installer\build_installer.ps1` desde Bash, entero): `ISCC` 431,
+  las dos páginas 146 + 146 con sus letras, sin `kernel_blob`; Setup 43.068.471, los dos APK firmados (121.623.238 y
+  121.155.670). Registro en `build/armado_6921/`;
+- commit `8c94a42`, tag `v6.9.21`, release "Junior Eventos 6.9.21" (el último, comprobado con `releases/latest`) con
+  el Setup y los dos APK, novedades **"Barra: las tablets le pasan todo al celular central, y el celular lo sube"**;
+- la web 6.9.21 / 96 en Vercel (151 archivos; `version.json` de `arguello-events.vercel.app` dice 6.9.21).
+
+**Falta (lo del usuario):**
+1. Instalar la 6.9.21 **el 11, antes de armar las barras del 12**: su celu, las tablets, las notebooks y las PCs.
+   Una tablet con la 6.9.20 anda igual, como antes (guarda todo y lo sube ella).
+2. Probar su celu como central con una tablet sin internet: vender, ver "Nada por entregar · lo sube la central" en
+   la tablet y "todo está en este celular" en el celu; al darle internet al celu, "Lo de las cajas: todo en la
+   nube". **Si algo no anda, se apaga la llave en esa central** (el panel de la central) y ese lugar trabaja como la
+   6.9.20.
+3. El 12 son dos fiestas en dos lugares (Buena Vista con su celu como central, Gregoria Morales con la notebook del
+   jefe): **dividir el stock en BARRA → STOCK GENERAL → DIVIDIR antes, con internet** (si no, las dos comparten el
+   stock y el "Quedan" de cada lugar sale mal). Ni el celu ni la notebook se borran hasta ver "todo en la nube".
+4. Con todo instalado, la foto de la mora "después de 6.9.21".
+
 **Pedido del usuario (10-dic, con su spec `SPEC_central_del_celu_sube_todo_2026-12-10.md`, que le llegó escrita
 contra la 6.9.4):** "las tablets no tendrán internet; al conectar o prender la central me pasan todo a mi celu y yo
 subo esos pendientes". Lo quiere **antes de las fiestas del 12** (dijo "la idea es hacerlo ya"). Plan aprobado:
@@ -39,9 +69,9 @@ subo esos pendientes". Lo quiere **antes de las fiestas del 12** (dijo "la idea 
 6. **La llave** (panel de la central, "Las tablets le entregan todo a este celular", prendida de fábrica,
    `GuardadoDeLaCentral.recibeTodo`): apagada, nadie suelta nada, como la 6.9.20. **Si el 11 la prueba con el celu
    no sale bien, se apaga y el 12 anda como antes.**
-7. **SQL en la nube, sin correr:** `supabase/migrations/20261210120000_barra_cajas_no_reabrir.sql`, un disparador
-   `before update` en `barra_cajas`: si a una caja cerrada le llega una versión abierta, queda la de la nube.
-   Protege a los equipos viejos. Trae su prueba en un bloque que se deshace solo. Se corre con su OK.
+7. **SQL en la nube, corrido el 11-dic:** `supabase/migrations/20261210120000_barra_cajas_no_reabrir.sql`, un
+   disparador `before update` en `barra_cajas`: si a una caja cerrada le llega una versión abierta, queda la de la
+   nube. Protege a los equipos viejos. Trae su prueba en un bloque que se deshace solo.
 
 **La revisión independiente (10-dic, noche):** mientras el celu conserve su base, ningún camino pierde una fila (el
 acuse sale después de guardar y de anotar la marca; la marca del celu no se saca antes de subir; la tablet suelta

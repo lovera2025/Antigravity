@@ -1341,11 +1341,15 @@ parezca hecho por una persona y no una IA", porque el papel tiene peso de contra
   12, probar el celular como central y la tele con dos celulares antes del 12, los proveedores con su OK y la foto
   "después de 6.9.20".
 
-**La 6.9.21: las tablets le entregan todo al celu y el celu sube — PROGRAMADA y probada el 10-dic a la noche, SIN
-PUBLICAR** (el usuario lo quiere para el 12: "la idea es hacerlo ya"; versión a poner `6.9.21+96`). Entrada: "Para
-retomar en otro chat" de `docs/CONTEXTO_v6.9.21_2026-12-10.md`. Sin migración en las PCs; **un SQL en la nube, sin
-correr**: `supabase/migrations/20261210120000_barra_cajas_no_reabrir.sql` (una caja cerrada no se reabre; trae su
-prueba en un bloque que se deshace solo).
+**La 6.9.21: las tablets le entregan todo al celu y el celu sube — PUBLICADA el 11-dic (~8:30), con el usuario**
+("Sí, publicá"; `6.9.21+96`, commit `8c94a42`, tag `v6.9.21`, release con el Setup y los dos APK, novedades "Barra:
+las tablets le pasan todo al celular central, y el celular lo sube", y la web 6.9.21 / 96; foto de la mora "antes de
+6.9.21" `2b3caab6…`, 0 sospechosos, que sirve también de "después de 6.9.20"). Entrada: "Para retomar en otro chat"
+de `docs/CONTEXTO_v6.9.21_2026-12-10.md`. Sin migración en las PCs; **un SQL en la nube, corrido el 11-dic** con su
+prueba ("bien") y los conteos iguales: `supabase/migrations/20261210120000_barra_cajas_no_reabrir.sql` (una caja
+cerrada no se reabre). **Falta: que la instale en todo el 11, probar su celu como central con una tablet sin
+internet, dividir el stock de las dos fiestas del 12 (Buena Vista con su celu, Gregoria Morales con la notebook del
+jefe) y la foto "después de 6.9.21".** La notebook como central hace lo mismo que el celu.
 - **La central dice "lo tengo"** (`{t:'recibido'}`, `CentralBarra._acusarSiEsIgual`/`_acusar`) con cada fila de esa
   caja que guardó igual, **después de anotar en el celu que hay algo por subir** (`SubidorDeLoDeOtros.hacerseCargo`,
   `seHaceCargo`). **La tablet suelta** lo que solo se agrega (`entregadasALaCentral`: no cuenta como subido) y deja la
